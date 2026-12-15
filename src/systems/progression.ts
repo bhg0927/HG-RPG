@@ -4,9 +4,10 @@
 import type { Item } from '../data/items';
 import type { SkillRanks } from '../data/skills';
 import { itemStats } from './items';
+import { masteryBonus } from './growth';
 import { skillEffects } from './skills';
 
-export const MAX_LEVEL = 30;
+export const MAX_LEVEL = 40;
 
 /** 다음 레벨까지 필요한 경험치 */
 export function expToNext(level: number): number {
@@ -49,8 +50,9 @@ export const CRIT_BASE = 0.1;
 export const CRIT_CAP = 0.6;
 export const SPEED_CAP = 1.4;
 
-export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}): DerivedStats {
+export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}, masteryLv = 0): DerivedStats {
   const fx = skillEffects(skills);
+  const mb = masteryBonus(masteryLv);
   const b = baseStats(level);
   let hp = 0;
   let atk = 0;
@@ -69,9 +71,9 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
   }
   return {
     maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct)),
-    atk: Math.round((b.atk + atk) * (1 + fx.atkPct)),
+    atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct)),
     def: b.def + def + fx.defAdd,
-    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd),
+    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd),
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100),
     attackSpeed: Math.min(SPEED_CAP, 1 + aspd / 100),
   };

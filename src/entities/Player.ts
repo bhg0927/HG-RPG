@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { FEEL, PLAYER, POTION } from '../config';
+import { AXE, FEEL, PLAYER, POTION, type ComboStep } from '../config';
 import { controls, settings, vibrate } from '../input/controls';
-import { run, skillFx, stats } from '../state/game';
+import { run, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import type { Enemy } from './Enemy';
 
@@ -11,6 +11,21 @@ export interface StrikeSpec {
   mult: number;
   angle: number;
   heavy: boolean;
+  /** 밀쳐내기 배율 */
+  knock?: number;
+  /** 맞은 적 기절 시간 */
+  stunMs?: number;
+}
+
+/** 무기 종류별 싸우는 방식 */
+function moveset() {
+  if (weaponType() === 'axe') return { combo: AXE.combo, resetMs: AXE.comboResetMs, skill: AXE.skill, knock: AXE.knockback, tex: 'axe' };
+  return { combo: PLAYER.combo, resetMs: PLAYER.comboResetMs, skill: PLAYER.skill, knock: 1, tex: 'sword' };
+}
+
+/** HUD 기술 버튼 이름 */
+export function currentSkillName() {
+  return moveset().skill.name;
 }
 
 /** 플레이어가 지도 장면(WorldScene)에 요청하는 것들 */
@@ -116,10 +131,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (time >= this.knockUntil) this.pstate = 'normal';
     } else {
       // ---- 공격 ----
-      const reachNow = PLAYER.combo[this.comboIndex].reach;
+      const ms = moveset();
+      if (this.sword.texture.key !== ms.tex) this.sword.setTexture(ms.tex);
+      this.comboIndex %= ms.combo.length;
+      const reachNow = ms.combo[this.comboIndex].reach;
       const target = this.arena.nearestEnemy(this.x, this.y, PLAYER.autoAimRange);
       const autoWants = settings.autoAttack && target !== null && Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y) <= reachNow + 6;
-      if (time - this.lastAttackAt > PLAYER.comboResetMs) this.comboIndex = 0;
+      if (time - this.lastAttackAt > ms.resetMs) this.comboIndex = 0;
       if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) this.attack(time, target);
 
       // ---- 이동 ----
@@ -150,7 +168,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private attack(time: number, target: Enemy | null) {
     if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
-    const step = PLAYER.combo[this.comboIndex];
+    const ms = moveset();
+    const step: ComboStep = ms.combo[this.comboIndex % ms.combo.length];
 
     const hits = this.arena.playerStrike({
       reach: step.reach,
@@ -158,6 +177,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       mult: step.mult + (step.heavy ? skillFx().finisherMult : 0),
       angle: this.facing,
       heavy: step.heavy,
+      knock: ms.knock,
     });
 
     // 맞힐 적이 멀면 앞으로 조금 내딛는다
@@ -168,17 +188,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     };
     this.lungeUntil = time + lungeTime;
 
-    this.swingVisual(step.heavy, hits > 0);
+    this.swingVisual(step.heavy, hits > 0, ms.tex === 'axe');
     const interval = step.interval / stats().attackSpeed;
     this.nextAttackAt = time + interval;
     this.attackLockUntil = time + interval * 0.7;
     this.lastAttackAt = time;
-    this.comboIndex = (this.comboIndex + 1) % PLAYER.combo.length;
+    this.comboIndex = (this.comboIndex + 1) % ms.combo.length;
   }
 
-  private swingVisual(heavy: boolean, hit: boolean) {
+  private swingVisual(heavy: boolean, hit: boolean, axe = false) {
     const scene = this.scene;
-    const arc = heavy ? 1.6 : 1.1;
+    const arc = (heavy ? 1.6 : 1.1) * (axe ? 1.15 : 1);
     this.swingFlip = !this.swingFlip;
     const from = this.facing + (this.swingFlip ? -arc : arc);
     const to = this.facing + (this.swingFlip ? arc : -arc);
@@ -187,7 +207,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.tweens.add({
       targets: this.sword,
       rotation: to,
-      duration: heavy ? 150 : 100,
+      duration: (heavy ? 150 : 100) * (axe ? 1.4 : 1),
       ease: 'Cubic.easeOut',
       onComplete: () => this.sword.setVisible(false),
     });
@@ -196,7 +216,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const slash = scene.add
       .image(this.x + Math.cos(this.facing) * off, this.y - 4 + Math.sin(this.facing) * off, 'slash')
       .setRotation(this.facing)
-      .setScale(heavy ? 0.95 : 0.7, (heavy ? 0.95 : 0.7) * (this.swingFlip ? 1 : -1))
+      .setScale((heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1), (heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * (this.swingFlip ? 1 : -1))
       .setDepth(this.y + 1)
       .setAlpha(hit ? 1 : 0.7);
     scene.tweens.add({
@@ -209,6 +229,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private useSkill(time: number) {
+    if (weaponType() === 'axe') {
+      this.groundSlam(time);
+      return;
+    }
     const fx = skillFx();
     const radius = PLAYER.skill.radius * (1 + fx.spinRadiusPct);
     this.skillCooldown = Math.max(1000, PLAYER.skill.cooldown - fx.spinCdMs);
@@ -235,6 +259,39 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       duration: 280,
       ease: 'Cubic.easeOut',
       onComplete: () => ring.destroy(),
+    });
+  }
+
+  /** 도끼 기술 「대지 강타」: 살짝 뛰어올라 내려찍어 주변 적을 기절시킨다 */
+  private groundSlam(time: number) {
+    const fx = skillFx();
+    const sk = AXE.skill;
+    const radius = sk.radius * (1 + fx.spinRadiusPct);
+    this.skillCooldown = Math.max(1200, sk.cooldown - fx.spinCdMs);
+    this.skillReadyAt = time + this.skillCooldown;
+    this.attackLockUntil = time + 420;
+    this.nextAttackAt = time + 440;
+    const scene = this.scene;
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1.5).setRotation(-Math.PI / 2 + (Math.cos(this.facing) < 0 ? -0.6 : 0.6));
+    scene.tweens.add({ targets: this, scaleY: 1.2, duration: 110, yoyo: true });
+    scene.tweens.add({
+      targets: this.sword,
+      rotation: Math.cos(this.facing) < 0 ? Math.PI * 0.9 : Math.PI * 0.1,
+      duration: 170,
+      delay: 110,
+      ease: 'Cubic.easeIn',
+      onComplete: () => {
+        this.sword.setVisible(false);
+        if (this.dead) return;
+        this.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: sk.mult + fx.spinMult, angle: this.facing, heavy: true, knock: 0.6, stunMs: sk.stunMs });
+        scene.cameras.main.shake(160, 0.01);
+        const ring = scene.add.circle(this.x, this.y, 6).setStrokeStyle(4, 0xffc27a, 1).setDepth(this.y + 1);
+        scene.tweens.add({ targets: ring, radius, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+        const crack = scene.add.circle(this.x, this.y, radius * 0.6, 0x6b4a2a, 0.35).setDepth(1.6);
+        scene.tweens.add({ targets: crack, alpha: 0, duration: 600, onComplete: () => crack.destroy() });
+        this.dust(10);
+      },
     });
   }
 

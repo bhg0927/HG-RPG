@@ -5,12 +5,13 @@
  * 막힘   #  성벽   X  던전 벽   T  나무   ~  물   H  집   F  울타리
  *        R  바위   B  덤불   W  우물   P  돌기둥
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
- * 표시   a b c  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
+ * 표시   a c d e  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
+ *        f 늑대   k 고블린 투석병   A 거대 늑대
  *        $  보물 상자
  *        M 상인   K 대장장이   E 촌장
  * 출구   지도마다 exits 에 정한 글자
  */
-export type MapId = 'town' | 'field' | 'dungeon' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -19,6 +20,8 @@ export interface ExitDef {
   arrive: string;
   /** 시련의 굴 층 */
   depth?: number;
+  /** 열리는 조건 (보스 처치 플래그) */
+  requires?: 'chiefDefeated' | 'wolfDefeated';
 }
 
 export interface MapDef {
@@ -33,6 +36,12 @@ export interface MapDef {
   rows: string[];
   /** 시련의 굴 층 (고정 지도는 없음) */
   depth?: number;
+  /** 권장 레벨 (지역 이름 아래에 표시) */
+  level?: string;
+  /** 지도 전체 색 (어두운 숲 등) */
+  tint?: number;
+  /** 카메라 바탕색 */
+  bg?: number;
 }
 
 export const MAPS: Record<FixedMapId, MapDef> = {
@@ -75,10 +84,12 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '변경 초원',
     floor: '.',
     tier: 1,
+    level: '권장 Lv 1~5',
     exits: {
       v: { to: 'town', arrive: 'a' },
       O: { to: 'dungeon', arrive: 'a' },
-      Q: { to: 'deep', arrive: 'a', depth: 1 },
+      Q: { to: 'deep', arrive: 'a', depth: 1, requires: 'chiefDefeated' },
+      Y: { to: 'forest', arrive: 'a', requires: 'chiefDefeated' },
     },
     rows: [
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
@@ -88,8 +99,8 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'TT..B.........:::::::......B......TT',
       'TT......g.......::.......g........TT',
       'TT...T......R...::...R......T.....TT',
-      'TT..............::................TT',
-      'TTT....g....g...::....g......g...TTT',
+      'YYe.............::................TT',
+      'YY.....g....g...::....g......g...TTT',
       'TT.......B......::.......B........TT',
       'TT..T...........::...........T....TT',
       'TT.....R.....g..::..g.....R.......TT',
@@ -118,6 +129,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '무너진 초소 지하',
     floor: 'w',
     tier: 2,
+    level: '권장 Lv 4~7',
     exits: { '^': { to: 'field', arrive: 'd' } },
     rows: [
       'XXXXXXX^^^XXXXXXX',
@@ -158,15 +170,101 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'XXXXXXXXXXXXXXXXX',
     ],
   },
+
+  forest: {
+    id: 'forest',
+    name: '검은 숲',
+    floor: '.',
+    tier: 4,
+    level: '권장 Lv 8~12',
+    tint: 0x7d8cab,
+    bg: 0x16241c,
+    exits: {
+      y: { to: 'field', arrive: 'e' },
+      O: { to: 'den', arrive: 'a' },
+    },
+    rows: [
+      'TTTTTTTTTTTTTTTTTOOTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTT..c.TTTTTTTTTTTTTTTT',
+      'TTTTTTTTTT$...k..:....k..TTTTTTTTTTT',
+      'TTTTTTT.........::.........TTTTTTTTT',
+      'TTTTTB....f......:.G...f.....BTTTTTT',
+      'TTTT....f...TT...:.....TT.f......TTT',
+      'TTT.........TT..::.....TT.........TT',
+      'TTT..R...........:..........R.....TT',
+      'TTTT.....k......::......k........TTT',
+      'TTTTTT..........:..............TTTTT',
+      'TTTTTTTTTT....:::...TTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTT...:.....TTTTTTTTTTTTTTTT',
+      'TTTTTTTT......:...........TTTTTTTTTT',
+      'TTTTTT...f....:.....B........TTTTTTT',
+      'TTTT.....f..::::.........f.....TTTTT',
+      'TTT$.........:...TT.....f.......TTTT',
+      'TTT....s.....:...TT..g..........TTTT',
+      'TTTT.........:.............k...TTTTT',
+      'TTTTTT......::........~~~.....TTTTTT',
+      'TTTTTTTTT...:........~~~~~...TTTTTTT',
+      'TTTTTTTTTT..:.........~~~...TTTTTTTT',
+      'TTTTTTTTT...:::::...........TTTTTTTT',
+      'TTTTTTT.........:::::.....k...TTTTTT',
+      'TTTTT....g...B......::.........TTTTT',
+      'TTTT.........f....f..:...........TTT',
+      'TTT....R..........G..:.....R.....TTT',
+      'TTTT......f..........::.....f....TTT',
+      'TTTTT.....................s......TTT',
+      'TTTTTTT....k.........::........TTTTT',
+      'TTTTTTTTTT.........:::.....TTTTTTTTT',
+      'TTTTTTTTTTTT......::........TTTTTTTT',
+      'TTTTTTTTTT.......::.....s.....TTTTTT',
+      'TTTTTTTT...s....::...........$..TTTT',
+      'TTTTTT.........::....B...........TTT',
+      'TTTT....B.....::.................TTT',
+      'TTTT.........::::::::::::::::::::a.y',
+      'TTTTT.....s.....................TTTy',
+      'TTTTTTT........g......f.....TTTTTTTT',
+      'TTTTTTTTTTT.................TTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+    ],
+  },
+
+  den: {
+    id: 'den',
+    name: '늑대 굴',
+    floor: '.',
+    tier: 5,
+    level: '보스 · 권장 Lv 11+',
+    tint: 0x6f7c9c,
+    bg: 0x10180f,
+    exits: { v: { to: 'forest', arrive: 'c' } },
+    rows: [
+      'TTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTT..........TTTTTT',
+      'TTTT..............TTTT',
+      'TTT....R......R....TTT',
+      'TTT................TTT',
+      'TT..................TT',
+      'TT.......,..,.......TT',
+      'TT.........A........TT',
+      'TT..................TT',
+      'TT....,.......,.....TT',
+      'TTT................TTT',
+      'TTT....R......R....TTT',
+      'TTTT..............TTTT',
+      'TTTTTT....::....TTTTTT',
+      'TTTTTTTTTT:aTTTTTTTTTT',
+      'TTTTTTTTTTvvTTTTTTTTTT',
+    ],
+  },
 };
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P']);
 export const GATES = ['1', '2', '3'];
-export const ARRIVALS = ['a', 'c', 'd'];
+export const ARRIVALS = ['a', 'c', 'd', 'e'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder' };
 export type NpcId = 'merchant' | 'smith' | 'elder';
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'G', 'C', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'G', 'C', 'A', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {

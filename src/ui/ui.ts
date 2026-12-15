@@ -3,7 +3,7 @@
  * 게임 그림(Phaser)과 따로 움직이며, 창이 열리면 onModalChange 로 알린다.
  */
 import './ui.css';
-import { BASE_BY_ID, RARITIES, SLOT_LABEL, SLOTS, type Item, type Slot } from '../data/items';
+import { BASE_BY_ID, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
 import type { MapId, NpcId } from '../data/maps';
 import { POTION } from '../config';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
@@ -28,7 +28,8 @@ import {
   useSave,
 } from '../state/game';
 import { exportCode, importCode, parseSave, SAVE_KEY } from '../state/save';
-import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, statLines } from '../systems/items';
+import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, statLines, weaponTypeOf } from '../systems/items';
+import { masteryKillsFor, masteryLevel, MASTERY_MAX, powerOf } from '../systems/growth';
 import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
 import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
@@ -115,7 +116,9 @@ function itemMini(item: Item) {
 
 function itemTitle(item: Item) {
   const r = RARITIES[item.rarity];
-  return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(SLOT_LABEL[getBase(item).slot])}</small>`;
+  const base = getBase(item);
+  const kind = base.slot === 'weapon' ? WEAPON_LABEL[weaponTypeOf(item)] : SLOT_LABEL[base.slot];
+  return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(kind)} · ${base.tier}단계</small>`;
 }
 
 /** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나 */
@@ -123,7 +126,15 @@ function deltaHtml(item: Item): string {
   const slot = getBase(item).slot;
   const cur = stats();
   const others = equippedItems().filter((i) => getBase(i).slot !== slot && i.uid !== item.uid);
-  const next = computeStats(run.save.level, [...others, item]);
+  const newWeapon = slot === 'weapon' ? item : run.save.equip.weapon;
+  const mLv = masteryLevel(run.save.mastery[weaponTypeOf(newWeapon)] ?? 0);
+  const next = computeStats(run.save.level, [...others, item], run.save.skills, mLv);
+  const dp = powerOf(next) - powerOf(cur);
+  const powerHtml = dp === 0 ? '' : `<b class="${dp > 0 ? 'up' : 'down'}">전투력 ${dp > 0 ? '▲' : '▼'}${Math.abs(dp)}</b> `;
+  const style =
+    slot === 'weapon' && weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon)
+      ? `<div class="muted small">싸우는 방식이 ${WEAPON_LABEL[weaponTypeOf(item)]}(으)로 바뀝니다</div>`
+      : '';
   const rows: [keyof DerivedStats, string, number][] = [
     ['atk', '공격력', 1],
     ['def', '방어력', 1],
@@ -140,7 +151,7 @@ function deltaHtml(item: Item): string {
       return `<span class="${d > 0 ? 'up' : 'down'}">${label} ${d > 0 ? '▲' : '▼'}${Math.abs(d)}${pct}</span>`;
     })
     .filter(Boolean);
-  return out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>';
+  return powerHtml + (out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>') + style;
 }
 
 function itemDetail(item: Item, equipped: boolean) {
@@ -299,8 +310,17 @@ function renderMenu() {
   } else if (menuTab === 'stats') {
     const st = stats();
     const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+    const mRow = (w: 'sword' | 'axe') => {
+      const kills = s.mastery[w] ?? 0;
+      const lv = masteryLevel(kills);
+      const next = lv >= MASTERY_MAX ? '최대' : `다음까지 ${masteryKillsFor(lv + 1) - kills}마리`;
+      return row(`${WEAPON_LABEL[w]} 숙련`, `${lv}  (공격력 +${lv}% · ${next})`);
+    };
     body = `<div class="ui-scroll"><table class="stats">
+      ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
       ${row('레벨', `${s.level}  (경험치 ${s.exp} / ${expToNext(s.level)})`)}
+      ${mRow('sword')}
+      ${s.flags.wolfDefeated || s.mastery.axe || weaponTypeOf(s.equip.weapon) === 'axe' ? mRow('axe') : ''}
       ${row('체력', `${run.hp} / ${st.maxHp}`)}
       ${row('공격력', st.atk)}
       ${row('방어력', st.def)}
@@ -312,6 +332,8 @@ function renderMenu() {
       ${row('봉인석 파편', `${s.shards} / 5`)}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
       ${row('처치한 몬스터', s.stats.kills)}
+      ${row('최고 연속 처치', s.stats.bestCombo)}
+      ${row('주운 전설 장비', s.stats.legendaries)}
       ${row('쓰러진 횟수', s.stats.deaths)}
       ${row('플레이 시간', fmtTime(s.stats.playMs))}
     </table>
@@ -398,6 +420,7 @@ let shopTab: 'buy' | 'sell' = 'buy';
 function shopStock(): string[] {
   const list = ['iron_sword', 'leather_armor', 'copper_ring'];
   if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
+  if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
   return list;
 }
 
@@ -518,7 +541,7 @@ function renderSmith() {
       renderSmith();
     };
   } else if (smithTab === 'craft') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest);
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated);
     const rows = RECIPES.map((r) => {
       const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
       return `<div class="row static"><span>${esc(r.name)} <small class="muted">${esc(r.desc)}${r.kind === 'item' ? ` · ${tier}단계` : ''}</small><br>
@@ -534,7 +557,7 @@ function renderSmith() {
         s.potions = Math.min(POTION_MAX, s.potions + 1);
         ui.toast('물약을 달였습니다', 'good');
       } else {
-        const item = makeItem(tier, Math.random, { slot: r.slot, minRarity: 1 });
+        const item = makeItem(tier, Math.random, { slot: r.slot, weapon: r.weapon, minRarity: 1 });
         addItem(item);
         ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
       }
@@ -575,14 +598,16 @@ const HELP =
   '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
   '■ 공격: [공격] 길게 누르면 3연속 베기 (가까운 적을 자동 조준)\n' +
   '■ 구르기: 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
-  '■ 회전 베기: 주변 적 모두 공격 (재사용 대기 있음)\n' +
+  '■ 기술 버튼: 검은 「회전 베기」(주변 공격), 도끼는 「대지 강타」(주변 기절)\n' +
   '■ 물약: 체력 회복\n' +
   '■ 오른쪽 위 [메뉴]: 장비 바꾸기 · 능력치 · 저장 코드';
 
 function talkElder() {
   const f = run.save.flags;
-  const text = f.chiefDefeated
-    ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n그동안 초원 북동쪽 무너진 굴, 「시련의 굴」이 다시 열렸다네. 들어갈 때마다 모양이 바뀌는 곳이라 하지. 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
+  const text = f.wolfDefeated
+    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n남은 파편은 버려진 광산, 안개 늪, 그리고 화산에 있다네. 광산 길은 아직 무너져 있으니 조금만 기다려 주게.\n\n그동안 「시련의 굴」에서 몸을 단련하게. 도끼를 쓴다면 숙련도를 처음부터 쌓아야 하니 서두르지 말고.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
+    : f.chiefDefeated
+    ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
   ui.dialog({
     speaker: '촌장 에드릭',

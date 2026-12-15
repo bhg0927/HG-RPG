@@ -54,6 +54,99 @@ export function makeTextures(scene: Phaser.Scene) {
   effects(scene);
   kenney(scene);
   materials(scene);
+  forestFolk(scene);
+}
+
+/** 글자 지도를 n배로 키운다 */
+function scaleRows(rows: string[], n: number): string[] {
+  const out: string[] = [];
+  for (const r of rows) {
+    const wide = [...r].map((c) => c.repeat(n)).join('');
+    for (let i = 0; i < n; i++) out.push(wide);
+  }
+  return out;
+}
+
+const WOLF_ROWS = [
+  '................',
+  '..........O..O..',
+  '.........OgOOgO.',
+  '.........OggggO.',
+  '.O......OgggEgOO',
+  'OgO....OgggggggN',
+  'OggOOOOgggggggOO',
+  '.OggggggggggOO..',
+  '..OgggggggggO...',
+  '..OglllllllgO...',
+  '..OggOOOOggO....',
+  '..OgO....OgO....',
+  '..OgO....OgO....',
+  '.OOO....OOO.....',
+  '................',
+  '................',
+];
+
+const GOBLIN_ROWS = [
+  '................',
+  '.....OOOOOO.....',
+  'OO..OggggggO..OO',
+  'OgOOggggggggOOgO',
+  '.OggRRggggRRggO.',
+  '..OggggNNggggO..',
+  '...OgTTTTTTgO...',
+  '....OOOOOOOO....',
+  '...OvvvvvvvvO...',
+  '..gOvvvvvvvvOg..',
+  '..gOvvLLLLvvOgs.',
+  '...OvvvvvvvvO.s.',
+  '....OccOOccO....',
+  '....OccO.OccO...',
+  '...OOOO..OOOO...',
+  '................',
+];
+
+const SLIME_ROWS = [
+  '....OOOOOOOO....',
+  '..OOggggggllOO..',
+  '.OggggggggglllO.',
+  'OgggggggggggllgO',
+  'OggWWgggggWWgggO',
+  'OggWDgggggWDgggO',
+  'OggggggggggggggO',
+  'OggggggMMggggggO',
+  'OddgggggggggggdO',
+  '.OdddggggggdddO.',
+  '..OOddddddddOO..',
+  '....OOOOOOOO....',
+];
+
+/** 검은 숲 식구들 + 도끼 + 전리품 빛기둥 */
+function forestFolk(scene: Phaser.Scene) {
+  pixelTexture(scene, 'wolf', WOLF_ROWS, { O: 0x2a2230, g: 0x80838f, l: 0xc4c6ce, E: 0xffd23a, N: 0x1a1418 });
+  pixelTexture(scene, 'bigwolf', scaleRows(WOLF_ROWS, 2), { O: 0x1c1620, g: 0x5d6070, l: 0xa9abb6, E: 0xff4a3a, N: 0x0e0a0c });
+  pixelTexture(scene, 'slinger', GOBLIN_ROWS, {
+    O: 0x3f2631, g: 0x9ccc65, R: 0xffd23a, N: 0x6b9b37, T: 0xf5f5dc,
+    v: 0x9a7a4a, L: 0x5d4037, c: 0x4e342e, s: 0x9e9e9e,
+  });
+  pixelTexture(scene, 'goldslime', SLIME_ROWS, { O: 0x7a4a00, g: 0xffc928, l: 0xfff3a0, d: 0xd99a00, W: 0xffffff, D: 0x3a2400, M: 0x7a4a00 });
+  pixelTexture(scene, 'axe', [
+    '..........bbb.',
+    '.........bBBBb',
+    'hhhhhhhhhbBBBb',
+    'hhhhhhhhhbBBBb',
+    '.........bBBBb',
+    '..........bbb.',
+  ], { h: 0x6d4c41, b: 0x4a505c, B: 0xd5dde6 });
+  pixelTexture(scene, 'rock-proj', ['.OO.', 'OssO', 'OsdO', '.OO.'], { O: 0x3a3430, s: 0x9a948a, d: 0x6e6862 });
+  pixelTexture(scene, 'mat-pelt', ['........', '.O....O.', '.OppppO.', 'OpplpppO', 'OpppplpO', '.OppppO.', '.O.OO.O.', '........'], { O: 0x2a1e2a, p: 0xb9a48a, l: 0xe0d4c0 });
+  // 전리품 빛기둥 (위로 갈수록 옅어짐)
+  drawTexture(scene, 'beam', 8, 64, (g) => {
+    for (let y = 0; y < 64; y++) {
+      const a = Math.pow(y / 63, 1.6);
+      g.fillStyle(0xffffff, a * 0.9).fillRect(2, y, 4, 1);
+      g.fillStyle(0xffffff, a * 0.35).fillRect(0, y, 8, 1);
+    }
+  });
 }
 
 /** 재료 아이콘 (8×8) */

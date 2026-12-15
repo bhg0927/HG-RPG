@@ -37,6 +37,17 @@ export const PLAYER = {
   hurtKnockback: 140,
 };
 
+/** 양손 도끼: 느리지만 넓고 세게, 적을 크게 밀어낸다 */
+export const AXE = {
+  combo: [
+    { reach: 30, halfAngle: deg(100), mult: 1.45, interval: 480, lunge: 5, heavy: false },
+    { reach: 34, halfAngle: deg(125), mult: 2.5, interval: 680, lunge: 10, heavy: true },
+  ] as ComboStep[],
+  comboResetMs: 800,
+  knockback: 1.5,
+  skill: { name: '대지 강타', radius: 42, mult: 2.9, cooldown: 5200, stunMs: 1300 },
+};
+
 export interface EnemyStats {
   name: string;
   hp: number;
@@ -83,9 +94,11 @@ export const TIER_SCALE = [
   { hp: 1, atk: 1, exp: 1 },
   { hp: 1.45, atk: 1.25, exp: 1.4 },
   { hp: 2, atk: 1.5, exp: 1.8 },
+  { hp: 3.2, atk: 2.1, exp: 3 },
+  { hp: 4, atk: 2.5, exp: 3.8 },
 ];
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'elite' | 'chief' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'chest';
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
@@ -115,6 +128,32 @@ export const DROPS: Record<DropKind, DropTable> = {
       { id: 'fang', chance: 1, min: 2, max: 3 },
     ],
   },
+  wolf: { exp: 12, gold: [4, 9], itemChance: 0.09, potionChance: 0.05, materials: [{ id: 'pelt', chance: 0.4, min: 1, max: 1 }] },
+  slinger: { exp: 13, gold: [5, 10], itemChance: 0.11, potionChance: 0.06, materials: [{ id: 'fang', chance: 0.4, min: 1, max: 1 }, { id: 'ore', chance: 0.12, min: 1, max: 1 }] },
+  goldslime: {
+    exp: 40,
+    gold: [90, 140],
+    itemChance: 1,
+    potionChance: 1,
+    minRarity: 2,
+    materials: [
+      { id: 'jelly', chance: 1, min: 3, max: 5 },
+      { id: 'ore', chance: 1, min: 2, max: 3 },
+    ],
+  },
+  bigwolf: {
+    exp: 420,
+    gold: [220, 300],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 3,
+    minRarity: 2,
+    allowBoss: true,
+    materials: [
+      { id: 'pelt', chance: 1, min: 4, max: 6 },
+      { id: 'ore', chance: 1, min: 3, max: 4 },
+    ],
+  },
   chest: { exp: 0, gold: [15, 30], itemChance: 0.5, potionChance: 0.3, minRarity: 1, materials: [{ id: 'ore', chance: 1, min: 1, max: 2 }] },
 };
 
@@ -127,6 +166,52 @@ export const BAT = {
   dashWidth: 10,
   recoverMs: 650,
   cooldownMs: 1300,
+};
+
+/** 늑대: 무리 지어 둘러싸고, 한 마리씩 번갈아 달려들어 문다 */
+export const WOLF = {
+  stats: { name: '늑대', hp: 34, atk: 13, def: 2, speed: 74, radius: 5, knockbackTaken: 1 } as EnemyStats,
+  circleRadius: 38, // 플레이어 둘레를 이 거리로 돈다
+  lungeRange: 60,
+  aimMs: 520,
+  lungeMs: 230,
+  lungeSpeed: 210,
+  lungeWidth: 10,
+  recoverMs: 500,
+  cooldownMs: 1800,
+  packGapMs: 650, // 무리 중 다른 늑대가 달려든 뒤 이만큼은 기다린다
+};
+
+/** 고블린 투석병: 거리를 두고 돌을 던진다 (떨어질 자리에 원형 예고) */
+export const SLINGER = {
+  stats: { name: '고블린 투석병', hp: 36, atk: 15, def: 2, speed: 50, radius: 5, knockbackTaken: 1 } as EnemyStats,
+  keepMin: 52,
+  keepMax: 96,
+  throwRange: 120,
+  aimMs: 380,
+  flightMs: 760,
+  hitRadius: 12,
+  cooldownMs: 1900,
+};
+
+/** 황금 슬라임: 드물게 나타나 도망친다. 잡으면 큰 보상 */
+export const GOLD_SLIME = {
+  stats: { name: '황금 슬라임', hp: 60, atk: 0, def: 4, speed: 66, radius: 6, knockbackTaken: 0.7 } as EnemyStats,
+  lifeMs: 16000,
+  /** 지도에 들어올 때 나타날 확률 */
+  chance: { field: 0.1, forest: 0.12, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
+};
+
+/** 강화 몬스터 (챔피언): 보통 몬스터가 낮은 확률로 특성을 달고 나온다 */
+export const CHAMPION = {
+  traits: [
+    { id: 'tough', name: '단단한', hp: 2.6, atk: 1.1, speed: 1, tint: 0xb0c4ff },
+    { id: 'fierce', name: '흉포한', hp: 1.6, atk: 1.6, speed: 1.05, tint: 0xff9a8a },
+    { id: 'swift', name: '날쌘', hp: 1.6, atk: 1.2, speed: 1.45, tint: 0xa8ffcf },
+  ],
+  /** 지도 단계별 기본 확률 (시련의 굴은 층마다 +1%) */
+  chanceByTier: [0, 0.03, 0.05, 0.05, 0.07, 0.07],
+  rewardMult: 4,
 };
 
 /** 고블린 정예: 고블린 수치에 곱한다 */
@@ -150,6 +235,17 @@ export const CHIEF = {
   recover: 700,
   phase2: 0.5, // 체력 50% 이하에서 2단계
   summonAt: [0.65, 0.3],
+};
+
+/** 거대 늑대 (검은 숲 보스) */
+export const BIGWOLF = {
+  stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 1500, atk: 34, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
+  bite: { range: 34, reach: 38, halfAngle: deg(60), windup: 520, gap: 260 },
+  pounce: { radius: 28, windup: 760, jump: 380, mult: 1.35 },
+  dash: { length: 170, width: 20, windup: 650, speed: 330, mult: 1.25 },
+  recover: 600,
+  phase2: 0.5,
+  howlAt: [0.7, 0.35],
 };
 
 export const POTION = { healRatio: 0.4, cooldownMs: 800, price: 25 };

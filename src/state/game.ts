@@ -3,6 +3,8 @@
  */
 import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
+import { masteryLevel } from '../systems/growth';
+import { weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, type DerivedStats } from '../systems/progression';
 import { skillEffects, type SkillEffects } from '../systems/skills';
 import { newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
@@ -35,11 +37,34 @@ export function equippedItems(save: SaveData = run.save): Item[] {
 
 export function stats(): DerivedStats {
   if (cachedVersion !== run.version) {
-    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills);
+    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills, currentMasteryLevel());
     cachedFx = skillEffects(run.save.skills);
     cachedVersion = run.version;
   }
   return cachedStats;
+}
+
+/** 지금 든 무기 종류 */
+export function weaponType() {
+  return weaponTypeOf(run.save.equip.weapon);
+}
+
+/** 지금 든 무기의 숙련 레벨 */
+export function currentMasteryLevel(): number {
+  return masteryLevel(run.save.mastery[weaponType()] ?? 0);
+}
+
+/** 처치 1회를 숙련도에 더한다. 숙련 레벨이 오르면 새 레벨을 돌려준다 */
+export function addMasteryKill(): number | null {
+  const w = weaponType();
+  const before = masteryLevel(run.save.mastery[w] ?? 0);
+  run.save.mastery[w] = (run.save.mastery[w] ?? 0) + 1;
+  const after = masteryLevel(run.save.mastery[w]!);
+  if (after > before) {
+    changed();
+    return after;
+  }
+  return null;
 }
 
 /** 스킬 트리 효과 (장비·스킬이 바뀔 때만 다시 계산) */

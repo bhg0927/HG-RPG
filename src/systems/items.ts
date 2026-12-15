@@ -10,6 +10,7 @@ import {
   type Item,
   type ItemBase,
   type StatKey,
+  type WeaponType,
 } from '../data/items';
 
 export type StatMap = Partial<Record<StatKey, number>>;
@@ -75,4 +76,9 @@ export function enhanceChance(plus: number): number {
   if (plus >= MAX_PLUS) return 0;
   const table = [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
   return table[plus];
+}
+
+/** 무기 종류 (무기가 없으면 검으로 친다) */
+export function weaponTypeOf(item: Item | undefined): WeaponType {
+  return (item && getBase(item).weapon) || 'sword';
 }

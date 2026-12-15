@@ -5,18 +5,23 @@
 export type Slot = 'weapon' | 'armor' | 'accessory';
 export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed';
 export type Rarity = 0 | 1 | 2 | 3;
+/** 무기 종류 = 싸우는 방식 (검: 빠른 3연타 / 도끼: 느리고 넓고 강한 2연타) */
+export type WeaponType = 'sword' | 'axe';
+export const WEAPON_LABEL: Record<WeaponType, string> = { sword: '검', axe: '양손 도끼' };
 
 export interface ItemBase {
   id: string;
   name: string;
   slot: Slot;
-  /** 0 = 시작 장비, 1 = 초원, 2 = 던전, 3 = 보스 */
+  /** 0 = 시작 장비, 1 = 초원, 2 = 초소 지하, 3 = 족장, 4 = 검은 숲, 5 = 늑대 굴 */
   tier: number;
   stats: Partial<Record<StatKey, number>>;
   /** 보스만 떨어뜨림 */
   bossOnly?: boolean;
   /** 상점 기준가 (판매가는 일부) */
   price: number;
+  /** 무기 종류 (무기만, 없으면 검) */
+  weapon?: WeaponType;
 }
 
 export const ITEM_BASES: ItemBase[] = [
@@ -26,15 +31,26 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'goblin_cleaver', name: '고블린 식칼', slot: 'weapon', tier: 2, stats: { atk: 8, crit: 3 }, price: 110 },
   { id: 'knight_longsword', name: '기사의 장검', slot: 'weapon', tier: 3, stats: { atk: 11 }, price: 180 },
   { id: 'chief_greatblade', name: '족장의 대도', slot: 'weapon', tier: 3, stats: { atk: 14, crit: 2 }, bossOnly: true, price: 260 },
+  { id: 'blackiron_sword', name: '흑철 검', slot: 'weapon', tier: 4, stats: { atk: 15, crit: 2 }, price: 280 },
+  { id: 'moonfang_sword', name: '달송곳니 검', slot: 'weapon', tier: 5, stats: { atk: 19, crit: 4 }, price: 400 },
+  // 양손 도끼: 같은 단계 검보다 공격력이 높지만 느리다
+  { id: 'woodsman_axe', name: '나무꾼 도끼', slot: 'weapon', tier: 4, stats: { atk: 20 }, price: 260, weapon: 'axe' },
+  { id: 'blackiron_axe', name: '흑철 도끼', slot: 'weapon', tier: 5, stats: { atk: 25, def: 2 }, price: 420, weapon: 'axe' },
+  { id: 'alpha_cleaver', name: '늑대왕의 도끼', slot: 'weapon', tier: 5, stats: { atk: 29, crit: 3 }, bossOnly: true, price: 560, weapon: 'axe' },
   // 갑옷
   { id: 'padded_armor', name: '누비 갑옷', slot: 'armor', tier: 0, stats: { def: 2, hp: 5 }, price: 15 },
   { id: 'leather_armor', name: '가죽 갑옷', slot: 'armor', tier: 1, stats: { def: 3, hp: 10 }, price: 60 },
   { id: 'chain_mail', name: '사슬 갑옷', slot: 'armor', tier: 2, stats: { def: 6, hp: 20 }, price: 120 },
   { id: 'guard_plate', name: '경비대 판금 갑옷', slot: 'armor', tier: 3, stats: { def: 9, hp: 35 }, price: 200 },
+  { id: 'wolfhide_armor', name: '늑대가죽 갑옷', slot: 'armor', tier: 4, stats: { def: 11, hp: 50, moveSpeed: 3 }, price: 290 },
+  { id: 'blackiron_plate', name: '흑철 판금 갑옷', slot: 'armor', tier: 5, stats: { def: 15, hp: 70 }, price: 420 },
+  { id: 'alpha_mantle', name: '잿빛 갈기 망토', slot: 'armor', tier: 5, stats: { def: 13, hp: 95, moveSpeed: 5 }, bossOnly: true, price: 540 },
   // 장신구
   { id: 'copper_ring', name: '구리 반지', slot: 'accessory', tier: 1, stats: { crit: 3 }, price: 80 },
   { id: 'fang_necklace', name: '송곳니 목걸이', slot: 'accessory', tier: 2, stats: { atk: 2, crit: 3 }, price: 130 },
   { id: 'seal_charm', name: '봉인의 부적', slot: 'accessory', tier: 3, stats: { hp: 25, def: 2 }, price: 190 },
+  { id: 'moon_pendant', name: '달빛 펜던트', slot: 'accessory', tier: 4, stats: { crit: 5, hp: 20 }, price: 280 },
+  { id: 'hunter_signet', name: '사냥꾼의 인장', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 5 }, price: 400 },
 ];
 
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));

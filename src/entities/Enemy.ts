@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, GOBLIN, SLIME, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import type { Player } from './Player';
 
@@ -13,7 +13,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'chief';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'goldslime' | 'chief' | 'bigwolf';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -25,6 +25,14 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   room = -1;
   /** 정예 (더 세고 전리품이 좋다) */
   elite = false;
+  /** 강화 몬스터 특성 이름 (예: '흉포한') */
+  champion: string | null = null;
+  /** 맞고 번쩍인 뒤 돌아갈 색 */
+  private baseTint: number | null = null;
+  private title?: Phaser.GameObjects.Text;
+  private stunStars?: Phaser.GameObjects.Text;
+  /** 밀쳐내기 배율 (도끼는 크게 민다) */
+  knockMult = 1;
   home: { x: number; y: number };
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
@@ -87,8 +95,55 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
+    this.title?.setPosition(this.x, this.y - this.displayHeight * 0.8 - 6);
+    if (this.stunStars) {
+      if (time >= this.knockUntil) {
+        this.stunStars.destroy();
+        this.stunStars = undefined;
+      } else {
+        this.stunStars.setPosition(this.x, this.y - this.displayHeight * 0.8 - 4);
+      }
+    }
     this.drawHpBar(time);
   }
+
+  /** 기본 색 (정예·강화 몬스터 표시). 맞고 번쩍인 뒤 이 색으로 돌아간다 */
+  setBaseTint(color: number | null) {
+    this.baseTint = color;
+    if (color === null) this.clearTint();
+    else this.setTint(color);
+  }
+
+  /** 머리 위 이름표 */
+  setTitle(text: string, color: string) {
+    this.title?.destroy();
+    this.title = this.scene.add
+      .text(this.x, this.y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color, stroke: '#000000', strokeThickness: 2 })
+      .setOrigin(0.5, 1)
+      .setResolution(6)
+      .setDepth(9000);
+  }
+
+  /** 기절: 잠깐 아무것도 못 한다 (보스는 안 걸림) */
+  stun(ms: number) {
+    if (!this.alive || !this.staggerable) return;
+    const until = this.scene.time.now + ms;
+    if (until <= this.knockUntil) return;
+    this.knockUntil = until;
+    this.telegraph.clear();
+    this.setAngle(0);
+    this.interrupt();
+    if (!this.stunStars) {
+      this.stunStars = this.scene.add
+        .text(this.x, this.y - 12, '✦✦', { fontFamily: 'monospace', fontSize: '7px', color: '#ffe680', stroke: '#000', strokeThickness: 2 })
+        .setOrigin(0.5, 1)
+        .setResolution(4)
+        .setDepth(9999);
+    }
+  }
+
+  /** 하던 행동을 끊고 처음 상태로 (기절 등) */
+  protected interrupt() {}
 
   protected abstract think(time: number, delta: number, player: Player): void;
 
@@ -137,12 +192,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.hpBarUntil = this.scene.time.now + 2000;
     this.notice();
     if (this.staggerable) {
-      const kb = FEEL.enemyKnockback * this.stats.knockbackTaken * (heavy ? 1.6 : 1);
+      const kb = FEEL.enemyKnockback * this.stats.knockbackTaken * (heavy ? 1.6 : 1) * this.knockMult;
       (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(fromAngle) * kb, Math.sin(fromAngle) * kb);
       this.knockUntil = this.scene.time.now + (heavy ? 220 : 140);
     }
     this.setTintFill(0xffffff);
-    this.scene.time.delayedCall(70, () => this.alive && this.clearTint());
+    this.scene.time.delayedCall(70, () => {
+      if (!this.alive) return;
+      if (this.baseTint === null) this.clearTint();
+      else this.setTint(this.baseTint);
+    });
     this.onHurt();
     this.host.onEnemyDamaged(this, amount, crit);
     if (this.hp <= 0) this.die();
@@ -155,6 +214,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.alive = false;
     this.telegraph.clear();
     this.hpBar.clear();
+    this.title?.destroy();
+    this.stunStars?.destroy();
     (this.body as Phaser.Physics.Arcade.Body).enable = false;
     const scene = this.scene;
     // 연기처럼 흩어짐
@@ -239,6 +300,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.telegraph?.destroy();
     this.shadowImg?.destroy();
     this.hpBar?.destroy();
+    this.title?.destroy();
+    this.stunStars?.destroy();
     super.destroy(fromScene);
   }
 }
@@ -328,6 +391,13 @@ export class Slime extends Enemy {
     }
   }
 
+  protected interrupt() {
+    this.setOrigin(0.5, 0.8).setScale(1);
+    this.s = 'recover';
+    this.stateUntil = this.scene.time.now;
+    this.attackReadyAt = Math.max(this.attackReadyAt, this.scene.time.now + 600);
+  }
+
   protected onHurt() {
     // 점프 중에 맞으면 그림 위치를 원래대로
     if (this.s === 'leap') {
@@ -401,6 +471,11 @@ export class Goblin extends Enemy {
         }
         break;
     }
+  }
+
+  protected interrupt() {
+    this.s = 'chase';
+    this.attackReadyAt = Math.max(this.attackReadyAt, this.scene.time.now + 500);
   }
 
   private strike(time: number, player: Player) {
@@ -500,6 +575,11 @@ export class Bat extends Enemy {
     }
   }
 
+  protected interrupt() {
+    this.s = 'recover';
+    this.stateUntil = this.scene.time.now;
+  }
+
   protected onHurt() {
     if (this.s === 'aim') {
       this.telegraph.clear();
@@ -507,5 +587,260 @@ export class Bat extends Enemy {
       this.stateUntil = this.scene.time.now + BAT.recoverMs;
       this.attackReadyAt = this.scene.time.now + BAT.recoverMs + BAT.cooldownMs;
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+type WolfState = 'circle' | 'aim' | 'lunge' | 'recover';
+/** 무리 전체가 함께 쓰는 "마지막으로 달려든 시각" (번갈아 공격하게) */
+let packLastLunge = -1e9;
+
+/** 늑대: 플레이어 둘레를 돌다가, 무리에서 한 마리씩 직선 예고 후 달려들어 문다 */
+export class Wolf extends Enemy {
+  readonly kind = 'wolf';
+  private s: WolfState = 'circle';
+  private stateUntil = 0;
+  private attackReadyAt = 0;
+  private aim = 0;
+  private hit = false;
+  private orbitDir = Math.random() < 0.5 ? 1 : -1;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = WOLF.stats) {
+    super(scene, x, y, 'wolf', stats, host);
+    this.attackReadyAt = scene.time.now + 700 + Math.random() * 900;
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    switch (this.s) {
+      case 'circle': {
+        if (player.dead) {
+          this.halt();
+          break;
+        }
+        if (d <= WOLF.lungeRange && time >= this.attackReadyAt && time - packLastLunge >= WOLF.packGapMs) {
+          packLastLunge = time;
+          this.s = 'aim';
+          this.stateUntil = time + WOLF.aimMs;
+          this.aim = Math.atan2(player.y - this.y, player.x - this.x);
+          this.halt();
+          break;
+        }
+        // 둘레의 한 점을 향해 달린다 → 빙글빙글 포위
+        const a = Math.atan2(this.y - player.y, this.x - player.x) + this.orbitDir * 0.55;
+        const tx = player.x + Math.cos(a) * WOLF.circleRadius;
+        const ty = player.y + Math.sin(a) * WOLF.circleRadius;
+        this.moveToward(tx, ty, this.stats.speed * (d > WOLF.circleRadius * 1.6 ? 1 : 0.75));
+        this.setFlipX(player.x < this.x);
+        if (body.blocked.left || body.blocked.right || body.blocked.up || body.blocked.down) this.orbitDir *= -1;
+        break;
+      }
+      case 'aim': {
+        const progress = 1 - (this.stateUntil - time) / WOLF.aimMs;
+        const len = (WOLF.lungeSpeed * WOLF.lungeMs) / 1000 + 8;
+        this.drawLineTelegraph(this.aim, len, WOLF.lungeWidth, progress);
+        this.setFlipX(Math.cos(this.aim) < 0);
+        this.setScale(1 + progress * 0.08, 1 - progress * 0.15); // 몸을 낮춤
+        this.halt();
+        if (time >= this.stateUntil) {
+          this.telegraph.clear();
+          this.setScale(1.1, 0.95);
+          this.s = 'lunge';
+          this.hit = false;
+          this.stateUntil = time + WOLF.lungeMs;
+        }
+        break;
+      }
+      case 'lunge':
+        body.setVelocity(Math.cos(this.aim) * WOLF.lungeSpeed, Math.sin(this.aim) * WOLF.lungeSpeed);
+        if (!this.hit && d <= this.radius + 7) {
+          this.hit = true;
+          player.hurt(this.stats.atk, this.x - Math.cos(this.aim) * 8, this.y - Math.sin(this.aim) * 8);
+        }
+        if (time >= this.stateUntil || !body.blocked.none) {
+          this.setScale(1);
+          this.halt();
+          this.s = 'recover';
+          this.stateUntil = time + WOLF.recoverMs;
+          this.attackReadyAt = time + WOLF.recoverMs + WOLF.cooldownMs + Math.random() * 600;
+          this.orbitDir = Math.random() < 0.5 ? 1 : -1;
+        }
+        break;
+      case 'recover':
+        body.velocity.scale(0.8);
+        if (time >= this.stateUntil) this.s = 'circle';
+        break;
+    }
+  }
+
+  protected interrupt() {
+    this.setScale(1);
+    this.s = 'recover';
+    this.stateUntil = this.scene.time.now;
+  }
+
+  protected onHurt() {
+    if (this.s === 'aim') {
+      this.telegraph.clear();
+      this.interrupt();
+      this.attackReadyAt = this.scene.time.now + WOLF.cooldownMs;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+type SlingerState = 'move' | 'aim';
+
+/** 고블린 투석병: 거리를 두고, 떨어질 자리에 원형 예고 → 돌이 날아와 떨어진다 */
+export class Slinger extends Enemy {
+  readonly kind = 'slinger';
+  private s: SlingerState = 'move';
+  private stateUntil = 0;
+  private attackReadyAt = 0;
+  private strafe = Math.random() < 0.5 ? 1 : -1;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = SLINGER.stats) {
+    super(scene, x, y, 'slinger', stats, host);
+    this.attackReadyAt = scene.time.now + 900 + Math.random() * 700;
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    const toPlayer = Math.atan2(player.y - this.y, player.x - this.x);
+    switch (this.s) {
+      case 'move': {
+        if (player.dead) {
+          this.halt();
+          break;
+        }
+        if (d <= SLINGER.throwRange && time >= this.attackReadyAt) {
+          this.s = 'aim';
+          this.stateUntil = time + SLINGER.aimMs;
+          this.halt();
+          this.setFlipX(player.x < this.x);
+          this.scene.tweens.add({ targets: this, angle: (player.x < this.x ? 1 : -1) * 14, yoyo: true, duration: SLINGER.aimMs / 2 });
+          break;
+        }
+        const body = this.body as Phaser.Physics.Arcade.Body;
+        let ang: number;
+        let sp = this.stats.speed;
+        if (d < SLINGER.keepMin) ang = toPlayer + Math.PI + this.strafe * 0.4; // 물러서기
+        else if (d > SLINGER.keepMax) ang = toPlayer + this.strafe * 0.3;
+        else {
+          ang = toPlayer + this.strafe * (Math.PI / 2);
+          sp *= 0.45;
+        }
+        body.setVelocity(Math.cos(ang) * sp, Math.sin(ang) * sp);
+        if (!body.blocked.none) this.strafe *= -1;
+        this.setFlipX(player.x < this.x);
+        break;
+      }
+      case 'aim':
+        this.halt();
+        if (time >= this.stateUntil) {
+          this.throwRock(player.x, player.y, player);
+          this.s = 'move';
+          this.attackReadyAt = time + SLINGER.cooldownMs + Math.random() * 500;
+          this.strafe = Math.random() < 0.5 ? 1 : -1;
+        }
+        break;
+    }
+  }
+
+  /** 돌 하나: 자기 예고 그림을 따로 가진다 (던진 사람이 쓰러져도 떨어진다) */
+  private throwRock(tx: number, ty: number, player: Player) {
+    const scene = this.scene;
+    const atk = this.stats.atk;
+    const g = scene.add.graphics().setDepth(2);
+    const rock = scene.add.image(this.x, this.y - 8, 'rock-proj').setDepth(9998);
+    const from = { x: this.x, y: this.y - 8 };
+    const shadow = scene.add.image(from.x, from.y + 8, 'shadow').setScale(0.5).setDepth(1.5);
+    const r = SLINGER.hitRadius;
+    scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: SLINGER.flightMs,
+      onUpdate: (tw) => {
+        const p = tw.getValue() ?? 0;
+        g.clear();
+        g.fillStyle(0xff3030, 0.18).fillCircle(tx, ty, r);
+        g.fillStyle(0xff3030, 0.35).fillCircle(tx, ty, r * p);
+        g.lineStyle(1, 0xff5050, 0.9).strokeCircle(tx, ty, r);
+        const x = from.x + (tx - from.x) * p;
+        const y = from.y + (ty - from.y) * p;
+        rock.setPosition(x, y - Math.sin(p * Math.PI) * 26).setRotation(p * 8);
+        shadow.setPosition(x, y + 2);
+      },
+      onComplete: () => {
+        g.destroy();
+        rock.destroy();
+        shadow.destroy();
+        if (!player.dead && Phaser.Math.Distance.Between(tx, ty, player.x, player.y) <= r + 3) player.hurt(atk, tx, ty - 4);
+        for (let i = 0; i < 5; i++) {
+          const pc = scene.add.image(tx, ty, 'px').setTint(0x9a948a).setDepth(ty + 1);
+          const a = (Math.PI * 2 * i) / 5;
+          scene.tweens.add({ targets: pc, x: tx + Math.cos(a) * 8, y: ty + Math.sin(a) * 5 - 3, alpha: 0, duration: 260, onComplete: () => pc.destroy() });
+        }
+      },
+    });
+  }
+
+  protected interrupt() {
+    this.s = 'move';
+    this.setAngle(0);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/** 황금 슬라임: 공격하지 않고 도망만 다닌다. 시간이 지나면 사라진다 */
+export class GoldSlime extends Enemy {
+  readonly kind = 'goldslime';
+  /** 플레이어를 알아챈 뒤부터 시간이 흐른다 */
+  private vanishAt = Number.POSITIVE_INFINITY;
+  private nextSparkle = 0;
+  private turn = Math.random() < 0.5 ? 1 : -1;
+  onEscape?: () => void;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = GOLD_SLIME.stats) {
+    super(scene, x, y, 'goldslime', stats, host);
+    this.aggroRange = 90;
+    this.showHpBar = true;
+  }
+
+  tick(time: number, delta: number, player: Player) {
+    if (!this.alive) return;
+    if (time >= this.nextSparkle) {
+      this.nextSparkle = time + 160;
+      const p = this.scene.add.image(this.x + Phaser.Math.Between(-6, 6), this.y - Phaser.Math.Between(2, 12), 'px').setTint(0xfff3a0).setDepth(this.y + 2);
+      this.scene.tweens.add({ targets: p, y: p.y - 6, alpha: 0, duration: 420, onComplete: () => p.destroy() });
+    }
+    if (this.aggro && !Number.isFinite(this.vanishAt)) this.vanishAt = time + GOLD_SLIME.lifeMs;
+    if (time >= this.vanishAt) {
+      this.escape();
+      return;
+    }
+    super.tick(time, delta, player);
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const away = Math.atan2(this.y - player.y, this.x - player.x) + Math.sin(time * 0.003) * 0.6;
+    const ang = body.blocked.none ? away : away + this.turn * (Math.PI / 2);
+    if (!body.blocked.none && Math.random() < 0.02) this.turn *= -1;
+    body.setVelocity(Math.cos(ang) * this.stats.speed, Math.sin(ang) * this.stats.speed);
+    this.setFlipX(Math.cos(ang) < 0);
+    this.setScale(1, 1 + Math.sin(time * 0.03) * 0.08);
+  }
+
+  /** 도망침: 쓰러진 것으로 치지 않는다 */
+  private escape() {
+    this.alive = false;
+    (this.body as Phaser.Physics.Arcade.Body).enable = false;
+    this.onEscape?.();
+    this.scene.tweens.add({ targets: this, alpha: 0, y: this.y - 10, duration: 400, onComplete: () => this.destroy() });
   }
 }

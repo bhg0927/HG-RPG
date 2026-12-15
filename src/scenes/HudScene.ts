@@ -4,7 +4,9 @@ import { EV } from '../events';
 import { controls } from '../input/controls';
 import { run, stats } from '../state/game';
 import { applyDeadZone } from '../systems/combat';
+import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
+import { currentSkillName } from '../entities/Player';
 import { pointsLeft } from '../systems/skills';
 import { ui } from '../ui/ui';
 import type { WorldScene } from './WorldScene';
@@ -55,6 +57,13 @@ export class HudScene extends Phaser.Scene {
   private goldText!: Phaser.GameObjects.Text;
   private bossText!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
+  private bannerSub!: Phaser.GameObjects.Text;
+  private powerText!: Phaser.GameObjects.Text;
+  private comboText!: Phaser.GameObjects.Text;
+  private comboSub!: Phaser.GameObjects.Text;
+  private shownPower = -1;
+  private shownCombo = 0;
+  private skillLabel = '';
   private fpsText!: Phaser.GameObjects.Text;
   private seenEntry = -1;
   private top = 10;
@@ -97,6 +106,10 @@ export class HudScene extends Phaser.Scene {
     this.goldText = this.txt(0, 0, '', 12, '#ffd54a');
     this.bossText = this.txt(0, 0, '', 13, '#ffd0c8').setOrigin(0.5, 1);
     this.bannerText = this.txt(0, 0, '', 22, '#ffe9b0').setOrigin(0.5).setAlpha(0);
+    this.bannerSub = this.txt(0, 0, '', 13, '#d8cfb5').setOrigin(0.5).setAlpha(0);
+    this.powerText = this.txt(0, 0, '', 12, '#ffb070');
+    this.comboText = this.txt(0, 0, '', 24, '#ffe680').setOrigin(1, 0.5).setAlpha(0);
+    this.comboSub = this.txt(0, 0, '', 11, '#d8cfb5').setOrigin(1, 0.5).setAlpha(0);
     this.fpsText = this.txt(0, 0, '', 10, '#9fb0a0').setOrigin(1, 0).setVisible(DEBUG);
 
     this.layout();
@@ -137,6 +150,10 @@ export class HudScene extends Phaser.Scene {
     this.lvText.setPosition(14, this.top);
     this.bossText.setPosition(w / 2, this.top + 62);
     this.bannerText.setPosition(w / 2, h * 0.3);
+    this.bannerSub.setPosition(w / 2, h * 0.3 + 22);
+    // 알림창(화면 위쪽)에 가리지 않게 화면 가운데 오른쪽
+    this.comboText.setPosition(w - 16, h * 0.42);
+    this.comboSub.setPosition(w - 16, h * 0.42 + 20);
     this.fpsText.setPosition(w - 60, this.top + 6);
   }
 
@@ -258,8 +275,9 @@ export class HudScene extends Phaser.Scene {
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
       this.bannerText.setText(world.map.name).setAlpha(0);
-      this.tweens.killTweensOf(this.bannerText);
-      this.tweens.add({ targets: this.bannerText, alpha: 1, duration: 400, yoyo: true, hold: 1300 });
+      this.bannerSub.setText(world.map.level ?? '').setAlpha(0);
+      this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
+      this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 400, yoyo: true, hold: 1300 });
     }
 
     // 체력·경험치
@@ -276,6 +294,44 @@ export class HudScene extends Phaser.Scene {
     this.lvText.setText(`Lv ${s.level}`);
     this.hpText.setPosition(x0 + 4, this.top + 1).setText(`${run.hp} / ${st.maxHp}`);
     this.goldText.setPosition(14, this.top + 28).setText(`${s.gold} G`);
+
+    // 전투력: 오르면 바로 보이게
+    const power = powerOf(st);
+    if (power !== this.shownPower) {
+      const diff = power - this.shownPower;
+      if (this.shownPower >= 0 && diff !== 0) this.powerPopup(diff);
+      this.shownPower = power;
+      this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}`);
+    }
+    this.powerText.setPosition(14, this.top + 44);
+
+    // 연속 처치
+    const combo = world.combo;
+    if (combo !== this.shownCombo) {
+      if (combo >= 3) {
+        this.comboText.setText(`${combo} 연속!`).setAlpha(1).setScale(1.35);
+        this.tweens.killTweensOf(this.comboText);
+        this.tweens.add({ targets: this.comboText, scale: 1, duration: 180, ease: 'Back.easeOut' });
+        this.comboText.setColor(combo >= 50 ? '#ff8a5a' : combo >= 25 ? '#ffb43a' : combo >= 10 ? '#ffd54a' : '#ffe9b0');
+        this.comboSub.setText(`경험치 +${Math.round(comboExpBonus(combo) * 100)}%`).setAlpha(1);
+      } else if (combo === 0 && this.shownCombo >= 3) {
+        this.tweens.killTweensOf(this.comboText);
+        this.tweens.add({ targets: [this.comboText, this.comboSub], alpha: 0, duration: 400 });
+      }
+      this.shownCombo = combo;
+    }
+    if (combo >= 3) {
+      // 남은 시간이 줄어들면 깜빡
+      const left = world.comboUntil - world.time.now;
+      this.comboSub.setAlpha(left < 1200 ? 0.4 + 0.6 * Math.abs(Math.sin(world.time.now * 0.012)) : 1);
+    }
+
+    // 기술 버튼 이름 (무기에 따라)
+    const skillName = currentSkillName();
+    if (skillName !== this.skillLabel) {
+      this.skillLabel = skillName;
+      this.skillBtn.text.setText(skillName.replace(' ', '\n'));
+    }
 
     // 보스 체력
     const boss = world.boss;
@@ -300,6 +356,16 @@ export class HudScene extends Phaser.Scene {
       this.potionBtn.text.setAlpha(s.potions > 0 ? 1 : 0.4);
     }
     this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);
+  }
+
+  private powerPopup(diff: number) {
+    const up = diff > 0;
+    const t = this.txt(this.powerText.x + this.powerText.width + 6, this.powerText.y, `${up ? '▲' : '▼'}${Math.abs(diff)}`, 12, up ? '#7dff9a' : '#ff8a7a');
+    this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 1400, delay: 400, onComplete: () => t.destroy() });
+    if (up) {
+      this.powerText.setScale(1.2);
+      this.tweens.add({ targets: this.powerText, scale: 1, duration: 300, ease: 'Back.easeOut' });
+    }
   }
 
   private drawCooldown(b: Button, ratio: number) {

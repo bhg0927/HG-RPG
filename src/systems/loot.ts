@@ -2,7 +2,7 @@
  * 전리품 뽑기. 난수 함수(rng)를 받아서 테스트에서 결과를 고정할 수 있다.
  */
 import type { MaterialId, Materials } from '../data/crafting';
-import { AFFIXES, ITEM_BASES, RARITIES, type Item, type Rarity, type Slot, type StatKey } from '../data/items';
+import { AFFIXES, ITEM_BASES, RARITIES, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
 
 export type Rng = () => number;
 
@@ -37,19 +37,30 @@ export interface MakeItemOptions {
   baseId?: string;
   rarity?: Rarity;
   slot?: Slot;
+  /** 무기 종류 고정 */
+  weapon?: WeaponType;
 }
 
-/** 기본 아이템은 3단계까지. 그보다 깊으면 3단계 아이템에 더 센 옵션이 붙는다 */
-export const MAX_BASE_TIER = 3;
+/** 기본 아이템은 5단계까지. 그보다 깊으면 5단계 아이템에 더 센 옵션이 붙는다 */
+export const MAX_BASE_TIER = 5;
 
 /** 단계(tier)에 맞는 아이템 하나 */
 export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): Item {
   let base = opts.baseId ? ITEM_BASES.find((b) => b.id === opts.baseId) : undefined;
   if (!base) {
     const top = Math.max(1, Math.min(tier, MAX_BASE_TIER));
-    const candidates = ITEM_BASES.filter(
-      (b) => b.tier >= 1 && b.tier <= top && b.tier >= top - 1 && (!b.bossOnly || opts.allowBoss) && (!opts.slot || b.slot === opts.slot),
-    );
+    const fits = (b: ItemBase) =>
+      b.tier >= 1 &&
+      (!b.bossOnly || opts.allowBoss) &&
+      (!opts.slot || b.slot === opts.slot) &&
+      (!opts.weapon || (b.slot === 'weapon' && (b.weapon ?? 'sword') === opts.weapon));
+    let candidates = ITEM_BASES.filter((b) => fits(b) && b.tier <= top && b.tier >= top - 1);
+    if (candidates.length === 0) {
+      // 그 단계에 없는 종류 (예: 낮은 단계의 도끼) → 가장 가까운 단계
+      const all = ITEM_BASES.filter((b) => fits(b) && !b.bossOnly);
+      const near = Math.min(...all.map((b) => Math.abs(b.tier - top)));
+      candidates = all.filter((b) => Math.abs(b.tier - top) === near);
+    }
     // 보스 전용은 잘 안 나오게, 높은 단계가 조금 더 잘 나오게
     base = pickWeighted(candidates, (b) => (b.bossOnly ? 1.5 : b.tier === top ? 2 : 1), rng);
   }

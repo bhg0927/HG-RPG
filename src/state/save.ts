@@ -4,6 +4,7 @@
 import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
+import type { Mastery } from '../systems/growth';
 import { MAX_LEVEL } from '../systems/progression';
 import { sanitizeRanks } from '../systems/skills';
 
@@ -22,6 +23,8 @@ export interface SaveData {
     introSeen: boolean;
     chiefDefeated: boolean;
     dungeonVisited: boolean;
+    forestVisited: boolean;
+    wolfDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -30,7 +33,9 @@ export interface SaveData {
   materials: Materials;
   /** 시련의 굴 최고 층 */
   deepest: number;
-  stats: { kills: number; deaths: number; playMs: number };
+  /** 무기별 처치 수 (숙련도) */
+  mastery: Mastery;
+  stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean };
   savedAt: number;
 }
@@ -47,12 +52,13 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false },
     shards: 0,
     skills: {},
     materials: {},
     deepest: 0,
-    stats: { kills: 0, deaths: 0, playMs: 0 },
+    mastery: {},
+    stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true },
     savedAt: 0,
   };
@@ -107,6 +113,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
     introSeen: bool(f.introSeen, false),
     chiefDefeated: bool(f.chiefDefeated, false),
     dungeonVisited: bool(f.dungeonVisited, false),
+    forestVisited: bool(f.forestVisited, false),
+    wolfDefeated: bool(f.wolfDefeated, false),
   };
   d.shards = num(r.shards, 0, 0, 99);
   d.skills = sanitizeRanks(r.skills);
@@ -117,8 +125,20 @@ export function normalizeSave(raw: unknown): SaveData | null {
     if (n > 0) d.materials[m] = n;
   }
   d.deepest = num(r.deepest, 0, 0, 999);
+  const ms = (r.mastery ?? {}) as Record<string, unknown>;
+  d.mastery = {};
+  for (const w of ['sword', 'axe'] as const) {
+    const n = num(ms[w], 0, 0, 1e9);
+    if (n > 0) d.mastery[w] = n;
+  }
   const s = (r.stats ?? {}) as Record<string, unknown>;
-  d.stats = { kills: num(s.kills, 0, 0, 1e9), deaths: num(s.deaths, 0, 0, 1e9), playMs: num(s.playMs, 0, 0, 1e12) };
+  d.stats = {
+    kills: num(s.kills, 0, 0, 1e9),
+    deaths: num(s.deaths, 0, 0, 1e9),
+    playMs: num(s.playMs, 0, 0, 1e12),
+    bestCombo: num(s.bestCombo, 0, 0, 1e9),
+    legendaries: num(s.legendaries, 0, 0, 1e9),
+  };
   const st = (r.settings ?? {}) as Record<string, unknown>;
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true) };
   d.savedAt = num(r.savedAt, 0, 0, 1e15);

@@ -52,7 +52,7 @@ export class GoblinChief extends Enemy {
     const ratio = this.hp / this.maxHp;
     if (this.phase === 1 && ratio <= CHIEF.phase2) {
       this.phase = 2;
-      this.setTint(0xff9a8a);
+      this.setBaseTint(0xff9a8a);
       this.chiefHost.onBossPhase(2);
     }
     const canInterrupt = this.s === 'chase' || this.s === 'recover';
@@ -153,7 +153,7 @@ export class GoblinChief extends Enemy {
         if (bumped || travelled >= CHIEF.charge.length || time >= this.stateUntil) {
           this.halt();
           if (bumped) this.scene.cameras.main.shake(160, 0.006);
-          this.stun(time, bumped ? CHIEF.charge.stun * 1.3 : CHIEF.charge.stun);
+          this.stunSelf(time, bumped ? CHIEF.charge.stun * 1.3 : CHIEF.charge.stun);
         }
         break;
       }
@@ -248,7 +248,7 @@ export class GoblinChief extends Enemy {
     this.enter('recover', time, (CHIEF.recover + 200) / this.pace);
   }
 
-  private stun(time: number, ms: number) {
+  private stunSelf(time: number, ms: number) {
     this.enter('stunned', time, ms);
     this.stars = this.scene.add
       .text(this.x, this.y - 22, '✦ ✦', { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680', stroke: '#000', strokeThickness: 2 })
