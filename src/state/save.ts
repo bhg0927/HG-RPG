@@ -6,6 +6,7 @@ import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
 import { newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
+import { recordItem, sanitizeCodex, type Codex } from '../systems/codex';
 import { MAX_LEVEL } from '../systems/progression';
 import { sanitizeRanks } from '../systems/skills';
 
@@ -31,6 +32,8 @@ export interface SaveData {
     swampVisited: boolean;
     staffFound: boolean;
     hydraDefeated: boolean;
+    volcanoVisited: boolean;
+    dragonDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -43,6 +46,8 @@ export interface SaveData {
   mastery: Mastery;
   /** 용병 */
   mercs: MercState;
+  /** 도감 */
+  codex: Codex;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean };
   savedAt: number;
@@ -60,13 +65,14 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false },
     shards: 0,
     skills: {},
     materials: {},
     deepest: 0,
     mastery: {},
     mercs: newMercState(),
+    codex: { kills: {}, items: ['rusty_sword', 'padded_armor'] },
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true },
     savedAt: 0,
@@ -129,8 +135,13 @@ export function normalizeSave(raw: unknown): SaveData | null {
     swampVisited: bool(f.swampVisited, false),
     staffFound: bool(f.staffFound, false),
     hydraDefeated: bool(f.hydraDefeated, false),
+    volcanoVisited: bool(f.volcanoVisited, false),
+    dragonDefeated: bool(f.dragonDefeated, false),
   };
   d.mercs = sanitizeMercs(r.mercs);
+  d.codex = sanitizeCodex(r.codex);
+  // 도감이 생기기 전 저장: 지금 가진 장비로 채운다
+  if (!r.codex) for (const it of [...d.inventory, ...Object.values(d.equip)]) if (it) recordItem(d.codex, it.base);
   d.shards = num(r.shards, 0, 0, 99);
   d.skills = sanitizeRanks(r.skills);
   const mats = (r.materials ?? {}) as Record<string, unknown>;

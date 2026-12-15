@@ -4,6 +4,7 @@
 import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
 import { masteryLevel } from '../systems/growth';
+import { codexBonus, recordItem, recordKill } from '../systems/codex';
 import { weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, type DerivedStats } from '../systems/progression';
 import { skillEffects, type SkillEffects } from '../systems/skills';
@@ -37,7 +38,7 @@ export function equippedItems(save: SaveData = run.save): Item[] {
 
 export function stats(): DerivedStats {
   if (cachedVersion !== run.version) {
-    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills, currentMasteryLevel());
+    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills, currentMasteryLevel(), codexBonus(run.save.codex));
     cachedFx = skillEffects(run.save.skills);
     cachedVersion = run.version;
   }
@@ -71,6 +72,13 @@ export function addMasteryKill(): number | null {
 export function skillFx(): SkillEffects {
   stats();
   return cachedFx;
+}
+
+/** 도감에 처치 기록. 처음 잡은 종류면 true (능력치 다시 계산) */
+export function codexKill(kind: string): boolean {
+  const first = recordKill(run.save.codex, kind);
+  if (first) changed();
+  return first;
 }
 
 export function changed() {
@@ -130,6 +138,7 @@ export function eraseSave() {
 export function addItem(item: Item): boolean {
   if (run.save.inventory.length >= INVENTORY_MAX) return false;
   run.save.inventory.push(item);
+  if (recordItem(run.save.codex, item.base)) changed();
   return true;
 }
 

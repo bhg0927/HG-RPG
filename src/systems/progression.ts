@@ -50,7 +50,7 @@ export const CRIT_BASE = 0.1;
 export const CRIT_CAP = 0.6;
 export const SPEED_CAP = 1.4;
 
-export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}, masteryLv = 0): DerivedStats {
+export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}, masteryLv = 0, bonus: { atkPct: number; hpPct: number } = { atkPct: 0, hpPct: 0 }): DerivedStats {
   const fx = skillEffects(skills);
   const mb = masteryBonus(masteryLv);
   const b = baseStats(level);
@@ -70,8 +70,8 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     aspd += s.attackSpeed ?? 0;
   }
   return {
-    maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct)),
-    atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct)),
+    maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct + bonus.hpPct)),
+    atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct + bonus.atkPct)),
     def: b.def + def + fx.defAdd,
     crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd),
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100),

@@ -3,7 +3,7 @@
  * 게임 그림(Phaser)과 따로 움직이며, 창이 열리면 onModalChange 로 알린다.
  */
 import './ui.css';
-import { BASE_BY_ID, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
+import { BASE_BY_ID, ITEM_BASES, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
 import type { MapId, NpcId } from '../data/maps';
 import { POTION } from '../config';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
@@ -32,6 +32,7 @@ import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, st
 import { masteryKillsFor, masteryLevel, MASTERY_MAX, powerOf } from '../systems/growth';
 import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
+import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex';
 import { MERC_IDS, MERC_TRAIN_MAX, MERCS, type MercId } from '../data/mercs';
 import { mercDamage, mercInterval, trainCost } from '../systems/mercs';
 import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
@@ -167,7 +168,7 @@ function itemDetail(item: Item, equipped: boolean) {
 }
 
 // ---------------------------------------------------------------------------
-let menuTab: 'bag' | 'skills' | 'stats' | 'settings' = 'bag';
+let menuTab: 'bag' | 'skills' | 'stats' | 'codex' | 'settings' = 'bag';
 
 function matsHtml(m: Materials): string {
   const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${MATERIALS[id].name} ${m[id]}</span>`);
@@ -191,10 +192,10 @@ let confirmKey: string | null = null;
 function renderMenu() {
   const s = run.save;
   const pts = pointsLeft(s.level, s.skills);
-  const tabs = (['bag', 'skills', 'stats', 'settings'] as const)
+  const tabs = (['bag', 'skills', 'stats', 'codex', 'settings'] as const)
     .map(
       (t) =>
-        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬 ★${pts}` : '스킬', stats: '능력', settings: '설정' }[t]}</button>`,
+        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬 ★${pts}` : '스킬', stats: '능력', codex: '도감', settings: '설정' }[t]}</button>`,
     )
     .join('');
   let body = '';
@@ -309,6 +310,27 @@ function renderMenu() {
       }
       renderMenu();
     };
+  } else if (menuTab === 'codex') {
+    const cb = codexBonus(s.codex);
+    const mons = CODEX_MONSTERS.map((m) => {
+      const n = s.codex.kills[m.kind] ?? 0;
+      const star = n > 0 && (m.boss || n >= CODEX_MASTER_KILLS) ? ' ★' : '';
+      return n > 0
+        ? `<div class="row static"><span>${m.boss ? '👑 ' : ''}${esc(m.name)}${star} <small class="muted">${esc(m.where)}</small></span><span class="small">${n.toLocaleString('ko-KR')}마리</span></div>`
+        : `<div class="row static"><span class="muted">??? <small>${esc(m.where)}</small></span><span class="muted small">-</span></div>`;
+    }).join('');
+    const bySlot = SLOTS.map((slot) => {
+      const all = ITEM_BASES.filter((b) => b.slot === slot);
+      const got = all.filter((b) => s.codex.items.includes(b.id)).length;
+      return `${SLOT_LABEL[slot]} ${got}/${all.length}`;
+    }).join(' · ');
+    const nextItems = 5 - (cb.items % 5);
+    body = `<div class="ui-scroll">
+      <p class="small">몬스터 <b>${cb.monsters} / ${cb.monstersTotal}</b> → 공격력 +${(cb.atkPct * 100).toFixed(1)}%<br>
+      장비 <b>${cb.items} / ${cb.itemsTotal}</b> → 체력 +${Math.round(cb.hpPct * 100)}% <span class="muted">(다음 보너스까지 ${nextItems}종)</span><br>
+      <span class="muted">${esc(bySlot)}</span></p>
+      <p class="muted small">새 몬스터를 잡거나 새 장비를 손에 넣으면 영원히 강해집니다. 일반 몬스터는 ${CODEX_MASTER_KILLS}마리를 잡으면 ★</p>
+      <div class="list">${mons}</div></div>`;
   } else if (menuTab === 'stats') {
     const st = stats();
     const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
@@ -426,6 +448,7 @@ function shopStock(): string[] {
   if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
   if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
   if (run.save.flags.golemDefeated) list.push('moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet');
+  if (run.save.flags.dragonDefeated) list.push('mistsilver_sword', 'bog_cleaver', 'swampwood_staff', 'scaled_mail', 'mist_charm');
   if (run.save.flags.hydraDefeated) list.push('runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring');
   return list;
 }
@@ -469,7 +492,7 @@ function renderShop() {
         return;
       }
       s.gold -= b.price;
-      s.inventory.push(makeItem(b.tier, Math.random, { baseId: b.id, rarity: 0 }));
+      addItem(makeItem(b.tier, Math.random, { baseId: b.id, rarity: 0 }));
       ui.toast(`${b.name}을(를) 샀습니다. 메뉴 → 장비에서 장착하세요`, 'good');
       renderShop();
     };
@@ -547,7 +570,7 @@ function renderSmith() {
       renderSmith();
     };
   } else if (smithTab === 'craft') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated);
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated);
     const rows = RECIPES.map((r) => {
       const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
       return `<div class="row static"><span>${esc(r.name)} <small class="muted">${esc(r.desc)}${r.kind === 'item' ? ` · ${tier}단계` : ''}</small><br>
@@ -682,8 +705,10 @@ const HELP =
 
 function talkElder() {
   const f = run.save.flags;
-  const text = f.hydraDefeated
-    ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n화산으로 가는 길은 용암이 식기를 기다려야 하네. 그때까지 「시련의 굴」에서 힘을 기르고, 장비를 단단히 다져 두게. 드래곤은 지금까지와는 차원이 다를 걸세.'
+  const text = f.dragonDefeated
+    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.'
+    : f.hydraDefeated
+    ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n초원 북동쪽 끝, 용암이 식으며 「잿불 화산」으로 오르는 길이 열렸다네. 꼭대기 「용의 둥지」에 흑요 드래곤이 깨어나려 하고 있어.\n\n화산엔 불덩이를 쏘는 화염 정령과 불을 뿜는 드레이크가 있다네. 분화구가 붉게 달아오르면 피하게.\n\n드래곤은 불을 뿜고 나면 목의 열기 배출구가 드러난다고 하네. 그때를 노리게. 준비가 되면 가게, 기사여.'
     : f.golemDefeated
     ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
     : f.wolfDefeated
@@ -804,6 +829,43 @@ export const ui = {
         ],
       });
     }
+  },
+
+  /** 엔딩: 이야기 몇 장 → 기록 화면 → onDone */
+  ending(onDone: () => void) {
+    const s = run.save;
+    const pages = [
+      { title: '흑요 드래곤을 쓰러뜨렸다!', text: '거대한 몸이 용암 속으로 무너지며, 마지막 다섯 번째 [봉인석 파편]이 당신의 발 앞에 떨어집니다. (5 / 5)' },
+      { title: '봉인', text: '다섯 개의 파편이 서로를 끌어당기며 하나의 돌이 됩니다.\n\n돌에서 흘러나온 빛이 화산 꼭대기를 덮고, 깨어나려던 드래곤의 숨결이 천천히 잦아듭니다.\n\n백 년 전 기사단이 했던 일을, 당신 혼자서 해냈습니다.' },
+      { title: '변경 요새', text: '요새로 돌아오자 촌장, 상인, 대장장이, 용병들이 문 앞에 모여 있습니다.\n\n「견습 기사」라고 부르던 사람은 이제 아무도 없습니다.\n\n변경에 새 기사가 생겼습니다.' },
+    ];
+    const credits = () => {
+      const cb = codexBonus(s.codex);
+      const rows = [
+        ['레벨', s.level],
+        ['플레이 시간', fmtTime(s.stats.playMs)],
+        ['처치한 몬스터', s.stats.kills.toLocaleString('ko-KR')],
+        ['최고 연속 처치', s.stats.bestCombo],
+        ['주운 전설 장비', s.stats.legendaries],
+        ['쓰러진 횟수', s.stats.deaths],
+        ['도감', `몬스터 ${cb.monsters}/${cb.monstersTotal} · 장비 ${cb.items}/${cb.itemsTotal}`],
+      ]
+        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
+        .join('');
+      show(
+        `<h3>용의 잔불 — 끝</h3>
+         <div class="ui-scroll"><table class="stats">${rows}</table>
+         <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p></div>
+         <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
+        { done: () => { ui.close(); onDone(); } },
+        { cls: 'dialog' },
+      );
+    };
+    const step = (i: number) => {
+      if (i >= pages.length) return credits();
+      ui.dialog({ title: pages[i].title, text: pages[i].text, choices: [{ label: i < pages.length - 1 ? '다음' : '기록 보기', action: () => step(i + 1), primary: true }] });
+    };
+    step(0);
   },
 
   openMenu(tab?: typeof menuTab) {

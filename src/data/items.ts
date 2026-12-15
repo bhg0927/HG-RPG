@@ -47,6 +47,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'apprentice_staff', name: '견습 마법사의 지팡이', slot: 'weapon', tier: 5, stats: { atk: 20, crit: 4 }, price: 420, weapon: 'staff' },
   { id: 'reed_staff', name: '갈대 지팡이', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5 }, price: 560, weapon: 'staff' },
   { id: 'swampwood_staff', name: '늪나무 지팡이', slot: 'weapon', tier: 7, stats: { atk: 28, crit: 7 }, price: 720, weapon: 'staff' },
+  { id: 'obsidian_sword', name: '흑요석 검', slot: 'weapon', tier: 8, stats: { atk: 35, crit: 8 }, price: 900 },
+  { id: 'magma_axe', name: '용암 도끼', slot: 'weapon', tier: 8, stats: { atk: 44, def: 4 }, price: 920, weapon: 'axe' },
+  { id: 'ember_staff', name: '잉걸불 지팡이', slot: 'weapon', tier: 8, stats: { atk: 33, crit: 9 }, price: 900, weapon: 'staff' },
+  { id: 'wyrm_fang', name: '용의 송곳니', slot: 'weapon', tier: 8, stats: { atk: 42, crit: 12 }, bossOnly: true, price: 1400 },
+  { id: 'wyrm_cleaver', name: '용 사냥 대도끼', slot: 'weapon', tier: 8, stats: { atk: 52, hp: 60 }, bossOnly: true, price: 1400, weapon: 'axe' },
+  { id: 'wyrm_staff', name: '용의 숨결 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 14 }, bossOnly: true, price: 1400, weapon: 'staff' },
   { id: 'hydra_staff', name: '세 머리 지팡이', slot: 'weapon', tier: 7, stats: { atk: 34, crit: 9 }, bossOnly: true, price: 1000, weapon: 'staff' },
   // 갑옷
   { id: 'padded_armor', name: '누비 갑옷', slot: 'armor', tier: 0, stats: { def: 2, hp: 5 }, price: 15 },
@@ -57,6 +63,8 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'blackiron_plate', name: '흑철 판금 갑옷', slot: 'armor', tier: 5, stats: { def: 15, hp: 70 }, price: 420 },
   { id: 'deepiron_plate', name: '심층철 판금 갑옷', slot: 'armor', tier: 6, stats: { def: 19, hp: 95 }, price: 580 },
   { id: 'scaled_mail', name: '비늘 사슬 갑옷', slot: 'armor', tier: 7, stats: { def: 23, hp: 125 }, price: 740 },
+  { id: 'drakescale_plate', name: '드레이크 비늘 갑옷', slot: 'armor', tier: 8, stats: { def: 28, hp: 160 }, price: 920 },
+  { id: 'wyrm_plate', name: '흑요 용린 갑옷', slot: 'armor', tier: 8, stats: { def: 32, hp: 220 }, bossOnly: true, price: 1400 },
   { id: 'hydra_scale', name: '히드라 비늘 갑옷', slot: 'armor', tier: 7, stats: { def: 25, hp: 160 }, bossOnly: true, price: 1000 },
   { id: 'alpha_mantle', name: '잿빛 갈기 망토', slot: 'armor', tier: 5, stats: { def: 13, hp: 95, moveSpeed: 5 }, bossOnly: true, price: 540 },
   // 장신구
@@ -66,6 +74,8 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'moon_pendant', name: '달빛 펜던트', slot: 'accessory', tier: 4, stats: { crit: 5, hp: 20 }, price: 280 },
   { id: 'hunter_signet', name: '사냥꾼의 인장', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 5 }, price: 400 },
   { id: 'ember_ring', name: '잉걸불 반지', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
+  { id: 'cinder_amulet', name: '잿불 부적', slot: 'accessory', tier: 8, stats: { atk: 8, crit: 8, hp: 60 }, price: 900 },
+  { id: 'wyrm_heart', name: '용의 심장', slot: 'accessory', tier: 8, stats: { atk: 12, crit: 10, hp: 100 }, bossOnly: true, price: 1400 },
   { id: 'mist_charm', name: '안개 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 7, hp: 40 }, price: 720 },
   { id: 'golem_heart', name: '무쇠 심장', slot: 'accessory', tier: 6, stats: { hp: 90, def: 6, atk: 4 }, bossOnly: true, price: 780 },
 ];

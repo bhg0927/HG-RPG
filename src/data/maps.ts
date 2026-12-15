@@ -10,11 +10,12 @@
  *        z 해골 병사   o 코볼트 광부   L 광산의 골렘   x 가시 함정 (밟을 수 있음)
  *        r h  광차 선로 (세로/가로, 바닥)   N 용병대장
  *        t 독두꺼비   m 늪 마녀   V 늪의 히드라   % 독 웅덩이 (밟을 수 있지만 독)
+ *        i 화염 정령   y 드레이크   D 흑요 드래곤   & 용암 (막힘)   * 분화구 (주기적으로 불기둥)
  *        $  보물 상자
  *        M 상인   K 대장장이   E 촌장
  * 출구   지도마다 exits 에 정한 글자
  */
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -24,7 +25,7 @@ export interface ExitDef {
   /** 시련의 굴 층 */
   depth?: number;
   /** 열리는 조건 (보스 처치 플래그) */
-  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated';
+  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated';
 }
 
 export interface MapDef {
@@ -96,14 +97,15 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       Q: { to: 'deep', arrive: 'a', depth: 1, requires: 'chiefDefeated' },
       Y: { to: 'forest', arrive: 'a', requires: 'chiefDefeated' },
       J: { to: 'swamp', arrive: 'a', requires: 'golemDefeated' },
+      U: { to: 'volcano', arrive: 'a', requires: 'hydraDefeated' },
     },
     rows: [
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTRRRRRRRRRTTTTTRQRTTTTTT',
       'TTT....,.....RRRROORRRR....,c...TTTT',
       'TT.....g.....RR..d...RR...g......TTT',
-      'TT..B.........:::::::......B......TT',
-      'TT......g.......::.......g........TT',
+      'TT..B.........:::::::......B.....nUU',
+      'TT......g.......::.......g........UU',
       'TT...T......R...::...R......T.....TT',
       'YYe.............::................TT',
       'YY.....g....g...::....g......g...TTT',
@@ -360,6 +362,103 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'TTTTTTTTTTTTTTTTTTTTTTTTTT',
     ],
   },
+  volcano: {
+    id: 'volcano',
+    name: '잿불 화산',
+    floor: 'w',
+    tier: 8,
+    level: '권장 Lv 26~32',
+    tint: 0x8a7c7c,
+    bg: 0x1a0806,
+    exits: {
+      u: { to: 'field', arrive: 'n' },
+      '>': { to: 'peak', arrive: 'a' },
+    },
+    rows: [
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXX>>XXXXXXXXXXXXXXXXXXX',
+      'XXwwwwwwwwiRwwwwRwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwywwwwwwww&c&wwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwww&&&wwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwww$ww*wwwww&&&wwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwwwywwwwwwwwwXX',
+      'XXww&&==wwwwww*wwwwwww&&&&wwwwwwwwRwwwXX',
+      'XX&&&&====wwwwwwwwww&&&&&&&=wwwwwwwwwwXX',
+      'XX&&&&====&wwwwwwww=&&&&&&&==wwwwwwww&XX',
+      'XX&&wwww==&&&wwww&==&&wwyw&==&=wwww&&&XX',
+      'XXwwwwwwww&&&&&&&&==wwwwwwww=&==&&&&&&XX',
+      'XXP*wwwwwww&&&&&&&=wwwww*wwww&==&&&&&&XX',
+      'XXwwwwwwwwwww&&&&wiwwwwwwwwwwww=&&&&&&XX',
+      'XXwwwww&&&wwwwwwwwwwwwwwwwwww&&&&&&&&&XX',
+      'XXwwwi&&&&&iwwwwwwwwwwwwwwwPw&&&&&&&&&XX',
+      'XXwwwww&&&wwwwwwwwwwwwww*wwww&&&&&&&&&XX',
+      'XXww*wwwwRwwwwwwwwwwwwwwwwwwwww&&&&&&&XX',
+      'XXwwwwwww&&&&wwwwwwwwwwwwww==&&&&&&&&&XX',
+      'XXwwwww=&&&&&&wiwwwwwwwyw&&==&&&&&&&&&XX',
+      'XXwww&==&&&&&&&&ww$wwww&&&&==&&&&&&&&&XX',
+      'XXww&&==&wwww&&&&&wwww&&&&&wwww&&&&&P&XX',
+      'XX&&&&=wwwwwww&&&&==&&&&&wwwwwww&&&&&&XX',
+      'XX&&&*wwwwwwwwww&&==&&&wwwwwwwwwww&&&&XX',
+      'XX&&wwwwwwwwywwwww==&&wwwwwww&&&w*ww&&XX',
+      'XXwwywwwwww&&&ww*wwwwywwwwww&&&&&wwwwwXX',
+      'XXwwiwwwww&&&&&wwwwwwwwwwwwww&&&wwPwwwXX',
+      'XXwwwwwwwww&&&wwwwwwwwwiw*wwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwwwww*wwwwwwwXX',
+      'XXwwwwwwwiRww&&&&wwwwwwwwwiwwww&&&&wwwXX',
+      'XXwwRwwwwww&&&&&&&&wwwwwwwwww&&&&&&&&wXX',
+      'XXwwwwwwww&&&&&&&&&&wwwwwwww=&&&&&&&&&XX',
+      'XX&&wwww&&&&&wwwP&&&&&wwRw&==&&wwww&&&XX',
+      'XX&&&&==&&&ww*wwwww&&&&&&&&==wwwwwwww&XX',
+      'XX&&&&==&&wwwwww*www&&&&&&&=wwwwwwwwwwXX',
+      'XXww&&==wwwwwR*wwwwwww&&&&wPwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwww&&&wwww*wwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwww&&&wwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwiwwwwwwwww&&&wwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwawwwwwwwwwwwww$wwwwXX',
+      'XXXXXXXXXXXXXXXXXXXuuXXXXXXXXXXXXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    ],
+  },
+  peak: {
+    id: 'peak',
+    name: '용의 둥지',
+    floor: 'w',
+    tier: 8,
+    level: '최종 보스 · 권장 Lv 30+',
+    tint: 0x7c6e6e,
+    bg: 0x140504,
+    exits: {
+      u: { to: 'volcano', arrive: 'c' },
+    },
+    rows: [
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXww&&&wwwwwwwwwwwwww&&&wwXX',
+      'XXw&&&&&wwwwwwwwwwww&&&&&wXX',
+      'XXww&&&wwwwwwwwwwwwww&&&wwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwDwwwwwwwwwwwwXX',
+      'XXwwwwwww*wwwwwwww*wwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwww*wwwwwwww*wwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXww&&&wwwwwwwwwwwwww&&&wwXX',
+      'XXw&&&&&wwwwwwwwwwww&&&&&wXX',
+      'XXww&&&wwwwwwwwwwwwww&&&wwXX',
+      'XXwwwwwwwwwwwwwwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwwcwwwwwwwwwwwXX',
+      'XXwwwwwwwwwwwawwwwwwwwwwwwXX',
+      'XXXXXXXXXXXXXuuXXXXXXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    ],
+  },
   mine: {
     id: 'mine',
     name: '버려진 광산',
@@ -452,16 +551,16 @@ export const MAPS: Record<FixedMapId, MapDef> = {
   },
 };
 
-export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P']);
+export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', '&']);
 export const GATES = ['1', '2', '3'];
-export const ARRIVALS = ['a', 'c', 'd', 'e', 'q'];
+export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n'];
 /** 밟을 수 있는 장식 (선로, 함정) */
-export const DECOR_FLOORS = ['r', 'h', 'x', '%'];
+export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain' };
 export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain';
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'G', 'C', 'A', 'L', 'V', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
-export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%']);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {
   return map.rows[ty]?.[tx] ?? '#';

@@ -58,6 +58,7 @@ export function makeTextures(scene: Phaser.Scene) {
   forestFolk(scene);
   mineFolk(scene);
   swampFolk(scene);
+  volcanoFolk(scene);
   hudIcons(scene);
 }
 
@@ -899,6 +900,132 @@ function swampFolk(scene: Phaser.Scene) {
   ctx.fillRect(0, 0, size, size);
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
+// ---------------------------------------------------------------------------
+
+/** 잿불 화산: 화염 정령 · 드레이크 · 흑요 드래곤 · 용암 · 분화구 */
+function volcanoFolk(scene: Phaser.Scene) {
+  pixelTexture(scene, 'spirit', [
+    '.......y........',
+    '......yo....y...',
+    '.....yoo...yo...',
+    '....yooo..yoo...',
+    '...yooorryoor...',
+    '...yoorrrroorr..',
+    '..yoorrwwrrorr..',
+    '..yorrwwwwrrrr..',
+    '..yorwwDwwDwrr..',
+    '..yorwwwwwwwrr..',
+    '..yorrwwwwwrrr..',
+    '...yorrwwwrrr...',
+    '....yorrrrrr....',
+    '.....yoorrr.....',
+    '......yorr......',
+    '.......rr.......',
+  ], { y: 0xffe080, o: 0xff9a30, r: 0xd8401c, w: 0xfff4c0, D: 0x6a1408 });
+  pixelTexture(scene, 'drake', [
+    '..................OO....',
+    '.................OhhO...',
+    '..OO............OhhhhO..',
+    '.OwwO..........OhhEhhhO.',
+    'OwwwwO.........OhhhhhhTT',
+    'OwwwwwO.......OhhhhhhO..',
+    '.OwwwwwO.....OhhhhOOO...',
+    '..OwwwwOOOOOOhhhhO......',
+    '...OwwOhhhhhhhhhhO......',
+    '....OhhhhhhhhhhhhO......',
+    '...OhhhhbbbbbbhhhO......',
+    '..OhhhhbbbbbbbbhhO......',
+    '.OhhOhhbbbbbbbbhO.......',
+    'OhhO.OhhbbbbbbhhO.......',
+    'OhO..OhhhhhhhhhO........',
+    'OO...OhhO..OhhO.........',
+    '.....OhhO..OhhO.........',
+    '.....OOOO..OOOO.........',
+  ], { O: 0x1a0806, h: 0xb8402a, b: 0xe0a060, w: 0x7a2a1a, E: 0xffe040, T: 0xff8030 });
+  // 흑요 드래곤 (48×40): 펼친 날개 + 몸통 + 머리, 가슴의 열기 배출구
+  drawTexture(scene, 'dragon', 48, 40, (g) => {
+    const O = 0x08060a;
+    const body = 0x2e2836;
+    const light = 0x5a5068;
+    const wing = 0x3a1e26;
+    const glow = 0xff7a2a;
+    // 날개
+    for (const sx of [-1, 1]) {
+      const pts = [
+        { x: 24 + sx * 6, y: 18 },
+        { x: 24 + sx * 23, y: 3 },
+        { x: 24 + sx * 21, y: 14 },
+        { x: 24 + sx * 23, y: 24 },
+        { x: 24 + sx * 12, y: 26 },
+      ];
+      g.fillStyle(O, 1).fillPoints(pts, true);
+      g.fillStyle(wing, 1).fillPoints(pts.map((p) => ({ x: p.x - sx, y: p.y + 1 })), true);
+      g.lineStyle(1, light, 1).lineBetween(24 + sx * 6, 18, 24 + sx * 23, 3);
+      g.lineBetween(24 + sx * 8, 20, 24 + sx * 21, 14);
+    }
+    // 꼬리
+    g.lineStyle(5, O, 1).lineBetween(24, 32, 34, 39);
+    g.lineStyle(3, body, 1).lineBetween(24, 32, 34, 39);
+    // 몸통
+    g.fillStyle(O, 1).fillEllipse(24, 25, 18, 20);
+    g.fillStyle(body, 1).fillEllipse(24, 25, 16, 18);
+    g.fillStyle(light, 1).fillRect(19, 19, 3, 1).fillRect(27, 19, 3, 1);
+    // 가슴 배출구 (빛나는 균열)
+    g.fillStyle(glow, 1).fillRect(23, 22, 2, 7).fillRect(21, 25, 6, 1);
+    g.fillStyle(0xffe0a0, 1).fillRect(23, 24, 2, 3);
+    // 목 + 머리
+    g.fillStyle(O, 1).fillRect(21, 9, 6, 9);
+    g.fillStyle(body, 1).fillRect(22, 10, 4, 8);
+    g.fillStyle(O, 1).fillRoundedRect(17, 1, 14, 11, 3);
+    g.fillStyle(body, 1).fillRoundedRect(18, 2, 12, 9, 2);
+    g.fillStyle(light, 1).fillRect(20, 3, 8, 1);
+    // 뿔
+    g.fillStyle(0xcfc6b0, 1).fillTriangle(18, 3, 15, 0, 20, 2).fillTriangle(30, 3, 33, 0, 28, 2);
+    // 눈
+    g.fillStyle(0xffb020, 1).fillRect(20, 5, 2, 2).fillRect(26, 5, 2, 2);
+    // 콧구멍 불씨
+    g.fillStyle(glow, 1).fillRect(22, 9, 1, 1).fillRect(25, 9, 1, 1);
+    // 다리
+    g.fillStyle(O, 1).fillRect(16, 31, 5, 5).fillRect(27, 31, 5, 5);
+    g.fillStyle(body, 1).fillRect(17, 31, 3, 4).fillRect(28, 31, 3, 4);
+  });
+  pixelTexture(scene, 'fireball', ['..rroo..', '.rooyyo.', 'rooyywyo', 'rooyywyo', '.rooyyo.', '..rroo..'], { r: 0xa02a10, o: 0xff7a20, y: 0xffd060, w: 0xfffbe0 });
+  pixelTexture(scene, 'meteor', [
+    'rr..........',
+    '.rro........',
+    '..rroo......',
+    '...rooo.....',
+    '....ooyOO...',
+    '.....oOkkO..',
+    '.....OkkkkO.',
+    '.....OkyykO.',
+    '.....OkkkkO.',
+    '......OOOO..',
+  ], { r: 0xa02a10, o: 0xff7a20, y: 0xffd060, O: 0x1a0806, k: 0x4a3030 });
+  // 용암 (두 장을 번갈아 깔아 흐르는 느낌)
+  for (const i of [0, 1]) {
+    noiseTile(scene, `lava${i}`, 900 + i, 0xff5a1a, [0xffa030, 0xffe070, 0xc83010], 26, (g, rnd) => {
+      g.fillStyle(0x8a2008, 1);
+      for (let k = 0; k < 3; k++) g.fillRect(Math.floor(rnd() * 12), Math.floor(rnd() * 14), 4 + Math.floor(rnd() * 3), 1);
+      g.fillStyle(0xffe080, 1).fillRect(3 + i * 6, 5 + i * 4, 2, 1);
+    });
+  }
+  // 분화구: 평소 (16×16) / 분출 (16×32, 바닥에서 위로 솟는 불기둥)
+  drawTexture(scene, 'vent-down', 16, 16, (g) => {
+    g.fillStyle(0x1a0c0a, 1).fillEllipse(8, 9, 14, 10);
+    g.fillStyle(0x4a1a10, 1).fillEllipse(8, 9, 10, 6);
+    g.fillStyle(0xff6a20, 1).fillRect(6, 9, 4, 1).fillRect(8, 8, 1, 3);
+  });
+  drawTexture(scene, 'vent-up', 16, 32, (g) => {
+    g.fillStyle(0x1a0c0a, 1).fillEllipse(8, 25, 14, 10);
+    g.fillStyle(0xd0401a, 0.9).fillTriangle(1, 27, 15, 27, 8, 0);
+    g.fillStyle(0xff8a30, 1).fillTriangle(3, 27, 13, 27, 8, 5);
+    g.fillStyle(0xffd060, 1).fillTriangle(5, 27, 11, 27, 8, 12);
+    g.fillStyle(0xfff4c0, 1).fillEllipse(8, 24, 5, 6);
+  });
+  pixelTexture(scene, 'mat-scale', ['........', '..OOOO..', '.OrrrrO.', 'OrlrrrrO', 'OrrrdrrO', '.OrddrO.', '..OddO..', '...OO...'], { O: 0x2a0a06, r: 0xe0603a, l: 0xffb080, d: 0x9a3018 });
 }
 
 // ---------------------------------------------------------------------------

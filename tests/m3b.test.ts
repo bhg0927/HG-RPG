@@ -94,7 +94,7 @@ describe('전리품', () => {
 
   it('골렘을 잡으면 제작 단계가 오른다', () => {
     expect(craftTier(true, 0, true, true)).toBe(craftTier(true, 0, true) + 1);
-    expect(craftTier(true, 40, true, true)).toBe(7);
+    expect(craftTier(true, 40, true, true)).toBe(8);
   });
 });
 

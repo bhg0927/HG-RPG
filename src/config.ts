@@ -112,9 +112,10 @@ export const TIER_SCALE = [
   { hp: 4, atk: 2.5, exp: 3.8 },
   { hp: 5.4, atk: 3.1, exp: 5 },
   { hp: 6.8, atk: 3.7, exp: 6.4 },
+  { hp: 8.4, atk: 4.4, exp: 8 },
 ];
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
@@ -200,6 +201,21 @@ export const DROPS: Record<DropKind, DropTable> = {
       { id: 'ore', chance: 1, min: 4, max: 6 },
     ],
   },
+  spirit: { exp: 26, gold: [12, 20], itemChance: 0.13, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.2, min: 1, max: 1 }] },
+  drake: { exp: 34, gold: [15, 26], itemChance: 0.16, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.55, min: 1, max: 2 }] },
+  dragon: {
+    exp: 4000,
+    gold: [1500, 1800],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 5,
+    minRarity: 3,
+    allowBoss: true,
+    materials: [
+      { id: 'scale', chance: 1, min: 8, max: 10 },
+      { id: 'ore', chance: 1, min: 6, max: 8 },
+    ],
+  },
   chest: { exp: 0, gold: [15, 30], itemChance: 0.5, potionChance: 0.3, minRarity: 1, materials: [{ id: 'ore', chance: 1, min: 1, max: 2 }] },
 };
 
@@ -245,7 +261,7 @@ export const GOLD_SLIME = {
   stats: { name: '황금 슬라임', hp: 60, atk: 0, def: 4, speed: 66, radius: 6, knockbackTaken: 0.7 } as EnemyStats,
   lifeMs: 16000,
   /** 지도에 들어올 때 나타날 확률 */
-  chance: { field: 0.1, forest: 0.12, mine: 0.14, swamp: 0.15, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
+  chance: { field: 0.1, forest: 0.12, mine: 0.14, swamp: 0.15, volcano: 0.16, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
 };
 
 /** 강화 몬스터 (챔피언): 보통 몬스터가 낮은 확률로 특성을 달고 나온다 */
@@ -256,7 +272,7 @@ export const CHAMPION = {
     { id: 'swift', name: '날쌘', hp: 1.6, atk: 1.2, speed: 1.45, tint: 0xa8ffcf },
   ],
   /** 지도 단계별 기본 확률 (시련의 굴은 층마다 +1%) */
-  chanceByTier: [0, 0.03, 0.05, 0.05, 0.07, 0.07, 0.09, 0.1],
+  chanceByTier: [0, 0.03, 0.05, 0.05, 0.07, 0.07, 0.09, 0.1, 0.11],
   rewardMult: 4,
 };
 
@@ -341,6 +357,47 @@ export const POISON = { tickMs: 500, tileAtk: 15, poolAtkMult: 0.4 };
 
 /** 안개: 플레이어 둘레만 보인다 */
 export const FOG = { clearRadius: 62, darkRadius: 118, alpha: 0.9 };
+
+/** 화염 정령: 떠다니며 불덩이 두 발을 직선으로 쏜다 (짧은 선 예고) */
+export const SPIRIT = {
+  stats: { name: '화염 정령', hp: 50, atk: 26, def: 4, speed: 40, radius: 5, knockbackTaken: 1.2 } as EnemyStats,
+  keepDist: 80,
+  range: 130,
+  aimMs: 650,
+  shots: 2,
+  shotGap: 260,
+  speed: 170,
+  hitRadius: 6,
+  cooldownMs: 2200,
+};
+
+/** 드레이크: 불을 뿜고(부채꼴), 멀면 직선으로 돌진 */
+export const DRAKE = {
+  stats: { name: '드레이크', hp: 80, atk: 30, def: 8, speed: 58, radius: 6, knockbackTaken: 0.8 } as EnemyStats,
+  breath: { range: 38, reach: 46, halfAngle: deg(40), windup: 700 },
+  dash: { range: 110, windup: 600, speed: 250, length: 120, width: 14 },
+  recoverMs: 650,
+  cooldownMs: 1500,
+};
+
+/** 분화구: 바닥이 붉게 달아오른 뒤 불기둥 */
+export const VENT = { cycleMs: 3200, warnMs: 800, upMs: 550, atk: 22 };
+
+/** 흑요 드래곤 (최종 보스) */
+export const DRAGON = {
+  stats: { name: '흑요 드래곤', hp: 9000, atk: 62, def: 30, speed: 34, radius: 14, knockbackTaken: 0 } as EnemyStats,
+  claw: { range: 46, reach: 54, halfAngle: deg(70), windup: 750 },
+  /** 화염 숨결: 긴 부채꼴. 끝나면 목의 열기 배출구가 드러난다 (무방비) */
+  breath: { reach: 110, halfAngle: deg(28), windup: 1100, sweep: deg(50), ms: 900, tickMs: 150 },
+  vent: { ms: 2200, damageMult: 1.5 },
+  meteor: { count: 5, countP2: 7, radius: 18, delay: 1200, spread: 80 },
+  /** 날아올라 직선으로 덮치기 */
+  dive: { windup: 900, speed: 300, length: 220, width: 26, mult: 1.3 },
+  recover: 700,
+  phase2: 0.6,
+  phase3: 0.25,
+  summonAt: [0.75, 0.45],
+};
 
 /** 늪의 히드라 (안개 늪 보스) */
 export const HYDRA = {
