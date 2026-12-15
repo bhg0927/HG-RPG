@@ -32,6 +32,7 @@ import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, st
 import { masteryKillsFor, masteryLevel, MASTERY_MAX, powerOf } from '../systems/growth';
 import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
+import { itemIcon, iconHtml } from './icons';
 import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex';
 import { MERC_IDS, MERC_TRAIN_MAX, MERCS, type MercId } from '../data/mercs';
 import { mercDamage, mercInterval, trainCost } from '../systems/mercs';
@@ -125,13 +126,25 @@ function itemTitle(item: Item) {
 }
 
 /** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나 */
-function deltaHtml(item: Item): string {
+function statsWith(item: Item): { cur: DerivedStats; next: DerivedStats } {
   const slot = getBase(item).slot;
   const cur = stats();
   const others = equippedItems().filter((i) => getBase(i).slot !== slot && i.uid !== item.uid);
   const newWeapon = slot === 'weapon' ? item : run.save.equip.weapon;
   const mLv = masteryLevel(run.save.mastery[weaponTypeOf(newWeapon)] ?? 0);
-  const next = computeStats(run.save.level, [...others, item], run.save.skills, mLv);
+  const next = computeStats(run.save.level, [...others, item], run.save.skills, mLv, codexBonus(run.save.codex));
+  return { cur, next };
+}
+
+/** 이 아이템으로 바꾸면 전투력이 얼마나 바뀌나 */
+function powerGain(item: Item): number {
+  const { cur, next } = statsWith(item);
+  return powerOf(next) - powerOf(cur);
+}
+
+function deltaHtml(item: Item): string {
+  const slot = getBase(item).slot;
+  const { cur, next } = statsWith(item);
   const dp = powerOf(next) - powerOf(cur);
   const powerHtml = dp === 0 ? '' : `<b class="${dp > 0 ? 'up' : 'down'}">전투력 ${dp > 0 ? '▲' : '▼'}${Math.abs(dp)}</b> `;
   const style =
@@ -157,14 +170,18 @@ function deltaHtml(item: Item): string {
   return powerHtml + (out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>') + style;
 }
 
-function itemDetail(item: Item, equipped: boolean) {
+/** 아이템 정보 팝업 (창 위에 겹침). 바깥을 누르면 닫힌다 */
+function itemPopup(item: Item, equipped: boolean, buttons: string): string {
   const lines = statLines(item);
-  return `
-    <div class="detail">
-      <div class="detail-title">${itemTitle(item)}</div>
-      <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
-      ${equipped ? '<div class="muted">장착 중</div>' : `<div class="delta">${deltaHtml(item)}</div>`}
-    </div>`;
+  const slot = getBase(item).slot;
+  const cur = run.save.equip[slot];
+  const vs = !equipped && cur ? `<div class="small muted">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span> · ${esc(itemMini(cur))}</div>` : '';
+  return `<div class="pop-bg" data-act="unsel"><div class="pop r${item.rarity}" data-act="noop">
+    <div class="pop-head">${itemIcon(item, 'big')}<div class="detail-title">${itemTitle(item)}</div></div>
+    <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
+    ${equipped ? '<div class="muted small">장착 중</div>' : `<div class="delta">${deltaHtml(item)}</div>${vs}`}
+    <div class="btns">${buttons}</div>
+  </div></div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +204,7 @@ function costHtml(r: Recipe): string {
   return mats.join(' · ');
 }
 let selected: string | null = null;
+let bagFilter: 'all' | Slot = 'all';
 let confirmKey: string | null = null;
 
 function renderMenu() {
@@ -195,7 +213,7 @@ function renderMenu() {
   const tabs = (['bag', 'skills', 'stats', 'codex', 'settings'] as const)
     .map(
       (t) =>
-        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬 ★${pts}` : '스킬', stats: '능력', codex: '도감', settings: '설정' }[t]}</button>`,
+        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬<span class="badge">${pts}</span>` : '스킬', stats: '능력', codex: '도감', settings: '설정' }[t]}</button>`,
     )
     .join('');
   let body = '';
@@ -211,40 +229,68 @@ function renderMenu() {
   if (menuTab === 'bag') {
     const slotsHtml = SLOTS.map((slot) => {
       const it = s.equip[slot];
-      return `<button class="eq ${it && selected === it.uid ? 'sel' : ''}" data-act="sel" data-uid="${it ? esc(it.uid) : ''}" ${it ? '' : 'disabled'}>
-        <span class="eq-slot">${SLOT_LABEL[slot]}</span>
-        ${it ? `<span class="r${it.rarity}">${esc(itemName(it))}</span><span class="mini">${esc(itemMini(it))}</span>` : '<span class="muted">비어 있음</span>'}
-      </button>`;
+      return it
+        ? `<button class="eq r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}">
+            ${itemIcon(it)}<span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}${it.plus ? ` · +${it.plus}` : ''}</span>
+            <span class="eq-name r${it.rarity}">${esc(getBase(it).name)}</span><span class="mini">${esc(itemMini(it))}</span></span>
+          </button>`
+        : `<button class="eq empty" disabled><span class="ico"></span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
     }).join('');
-    const inv = s.inventory
+    const counts: Record<string, number> = { all: s.inventory.length };
+    for (const it of s.inventory) counts[getBase(it).slot] = (counts[getBase(it).slot] ?? 0) + 1;
+    const chips = (['all', ...SLOTS] as const)
+      .map((f) => `<button class="chip ${bagFilter === f ? 'on' : ''}" data-act="filter" data-f="${f}">${f === 'all' ? '전체' : SLOT_LABEL[f]} ${counts[f] ?? 0}</button>`)
+      .join('');
+    const order = { weapon: 0, armor: 1, accessory: 2 } as const;
+    const shown = s.inventory
+      .filter((it) => bagFilter === 'all' || getBase(it).slot === bagFilter)
+      .map((it) => ({ it, b: getBase(it), gain: powerGain(it) }))
+      .sort((x, y) => order[x.b.slot] - order[y.b.slot] || y.b.tier - x.b.tier || y.it.rarity - x.it.rarity || y.it.plus - x.it.plus);
+    const tiles = shown
       .map(
-        (it) => `<button class="row ${selected === it.uid ? 'sel' : ''}" data-act="sel" data-uid="${esc(it.uid)}">
-          <span class="r${it.rarity}">${esc(itemName(it))}</span>
-          <span class="mini">${esc(SLOT_LABEL[getBase(it).slot])} · ${esc(itemMini(it))}</span>
+        ({ it, gain }) => `<button class="tile r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}" aria-label="${esc(itemName(it))}">
+          ${itemIcon(it)}${it.plus ? `<span class="plus">+${it.plus}</span>` : ''}${gain > 0 ? '<span class="gain">▲</span>' : ''}
         </button>`,
       )
       .join('');
-    let detail = '<div class="detail muted">아이템을 누르면 자세히 볼 수 있습니다</div>';
+    const empty = s.inventory.length
+      ? '<div class="muted pad">이 종류의 장비가 없습니다.</div>'
+      : '<div class="muted pad">가방이 비었습니다. 몬스터를 쓰러뜨려 장비를 모으세요.</div>';
+    let pop = '';
     const selEq = SLOTS.map((sl) => s.equip[sl]).find((i) => i?.uid === selected);
     const selInv = s.inventory.find((i) => i.uid === selected);
     if (selEq) {
-      detail = itemDetail(selEq, true) + `<div class="btns"><button data-act="unequip" data-slot="${getBase(selEq).slot}">해제</button></div>`;
+      pop = itemPopup(selEq, true, `<button data-act="unequip" data-slot="${getBase(selEq).slot}">해제</button><button data-act="unsel">닫기</button>`);
     } else if (selInv) {
       const armed = confirmKey === 'drop:' + selInv.uid;
-      detail =
-        itemDetail(selInv, false) +
-        `<div class="btns"><button class="primary" data-act="equip" data-uid="${esc(selInv.uid)}">장착</button>
-         <button class="${armed ? 'danger' : ''}" data-act="drop" data-uid="${esc(selInv.uid)}">${armed ? '정말 버리기' : '버리기'}</button></div>`;
+      pop = itemPopup(
+        selInv,
+        false,
+        `<button class="primary" data-act="equip" data-uid="${esc(selInv.uid)}">장착</button>
+         <button class="${armed ? 'danger' : ''}" data-act="drop" data-uid="${esc(selInv.uid)}">${armed ? '정말 버리기' : '버리기'}</button>
+         <button data-act="unsel">닫기</button>`,
+      );
     }
     body = `
       <div class="eqs">${slotsHtml}</div>
-      ${detail}
-      <div class="sub">가방 ${s.inventory.length} / ${INVENTORY_MAX} <span class="muted">· 물약 ${s.potions} · ${s.gold} G</span></div>
-      <div class="ui-scroll list">${inv || '<div class="muted pad">가방이 비었습니다. 몬스터를 쓰러뜨려 장비를 모으세요.</div>'}</div>
-      <div class="sub small">재료: ${matsHtml(s.materials)}</div>`;
+      <div class="sub">가방 <b>${s.inventory.length}</b> / ${INVENTORY_MAX} <span class="muted">· 물약 ${s.potions} · ${s.gold.toLocaleString('ko-KR')} G</span>
+        <span class="muted small hint">▲ = 지금보다 강해짐</span></div>
+      <div class="chips">${chips}</div>
+      <div class="ui-scroll"><div class="grid">${tiles}</div>${shown.length ? '' : empty}</div>
+      <div class="sub small mats">재료: ${matsHtml(s.materials)}</div>${pop}`;
     acts.sel = (el) => {
-      selected = el.dataset.uid === selected ? null : el.dataset.uid || null;
+      selected = el.dataset.uid || null;
       confirmKey = null;
+      renderMenu();
+    };
+    acts.unsel = () => {
+      selected = null;
+      confirmKey = null;
+      renderMenu();
+    };
+    acts.noop = () => {};
+    acts.filter = (el) => {
+      bagFilter = el.dataset.f as typeof bagFilter;
       renderMenu();
     };
     acts.equip = (el) => {
@@ -472,7 +518,7 @@ function renderShop() {
       .map((id) => {
         const b = BASE_BY_ID[id];
         const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
-        return `<div class="row static"><span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
+        return `<div class="row static">${iconHtml(id)}<span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
           <br><small>${deltaHtml(preview)}</small></span>
           <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
       })
@@ -500,11 +546,28 @@ function renderShop() {
     const rows = s.inventory
       .map((it) => {
         const armed = confirmKey === 'sell:' + it.uid;
-        return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span> <small class="muted">${esc(itemMini(it))}</small></span>
+        return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span> <small class="muted">${esc(itemMini(it))}</small></span>
           <button class="${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : `${sellPrice(it)} G`}</button></div>`;
       })
       .join('');
-    body = `<div class="ui-scroll list">${rows || '<div class="muted pad">팔 물건이 없습니다. (장착 중인 장비는 팔 수 없습니다)</div>'}</div>`;
+    const commons = s.inventory.filter((it) => it.rarity === 0);
+    const bulk = commons.reduce((g, it) => g + sellPrice(it), 0);
+    const bulkArmed = confirmKey === 'sellCommons';
+    const bulkBtn = commons.length
+      ? `<div class="btns"><button class="${bulkArmed ? 'danger' : ''}" data-act="sellCommons">${bulkArmed ? `정말 일반 ${commons.length}개 팔기 (${bulk} G)` : `일반 장비 모두 팔기 · ${commons.length}개 ${bulk} G`}</button></div>`
+      : '';
+    body = `${bulkBtn}<div class="ui-scroll list">${rows || '<div class="muted pad">팔 물건이 없습니다. (장착 중인 장비는 팔 수 없습니다)</div>'}</div>`;
+    acts.sellCommons = () => {
+      if (confirmKey !== 'sellCommons') {
+        confirmKey = 'sellCommons';
+        renderShop();
+        return;
+      }
+      for (const it of commons) if (removeItem(it.uid)) s.gold += sellPrice(it);
+      confirmKey = null;
+      ui.toast(`일반 장비 ${commons.length}개를 ${bulk} G에 팔았습니다`, 'good');
+      renderShop();
+    };
     acts.sell = (el) => {
       const key = 'sell:' + el.dataset.uid;
       if (confirmKey !== key) {
@@ -546,7 +609,7 @@ function renderSmith() {
       const chance = enhanceChance(it.plus);
       const cost = enhanceCost(it);
       const maxed = chance <= 0;
-      return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br>
+      return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span><br>
         <small class="muted">${maxed ? '최대 강화' : `+${it.plus} → +${it.plus + 1} · 성공 ${Math.round(chance * 100)}% · 기본 능력치 +10%`}</small></span>
         <button data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `${cost} G`}</button></div>`;
     }).join('');
@@ -599,7 +662,7 @@ function renderSmith() {
       if (!it) return `<div class="row static"><span class="muted">${SLOT_LABEL[slot]}: 없음</span></div>`;
       const ok = it.rarity >= 1;
       const aff = statLines(it).affix.join(', ') || '옵션 없음';
-      return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br><small class="muted">${esc(aff)}</small></span>
+      return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span><br><small class="muted">${esc(aff)}</small></span>
         <button data-act="reroll" data-slot="${slot}" ${!ok || !canAfford(s, REROLL) ? 'disabled' : ''}>${ok ? '재련' : '불가'}</button></div>`;
     }).join('');
     body = `<p class="muted small">고급 이상 장비의 랜덤 옵션을 다시 뽑습니다. 비용: ${costHtml(REROLL)}</p>

@@ -52,4 +52,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // 개발·테스트용 접근 지점
-Object.assign(window, { game, rpg: { run } });
+Object.assign(window, { game, rpg: { run, ui } });
