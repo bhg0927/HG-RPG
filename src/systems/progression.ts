@@ -2,7 +2,9 @@
  * 레벨과 능력치 계산 (순수 함수).
  */
 import type { Item } from '../data/items';
+import type { SkillRanks } from '../data/skills';
 import { itemStats } from './items';
+import { skillEffects } from './skills';
 
 export const MAX_LEVEL = 30;
 
@@ -47,7 +49,8 @@ export const CRIT_BASE = 0.1;
 export const CRIT_CAP = 0.6;
 export const SPEED_CAP = 1.4;
 
-export function computeStats(level: number, equipped: Item[]): DerivedStats {
+export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}): DerivedStats {
+  const fx = skillEffects(skills);
   const b = baseStats(level);
   let hp = 0;
   let atk = 0;
@@ -65,10 +68,10 @@ export function computeStats(level: number, equipped: Item[]): DerivedStats {
     aspd += s.attackSpeed ?? 0;
   }
   return {
-    maxHp: b.maxHp + hp,
-    atk: b.atk + atk,
-    def: b.def + def,
-    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100),
+    maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct)),
+    atk: Math.round((b.atk + atk) * (1 + fx.atkPct)),
+    def: b.def + def + fx.defAdd,
+    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd),
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100),
     attackSpeed: Math.min(SPEED_CAP, 1 + aspd / 100),
   };

@@ -1,30 +1,36 @@
 import Phaser from 'phaser';
-import { CHIEF, DEATH_GOLD_LOSS, DROPS, ENEMY_AI, FEEL, GOBLIN, SLIME, TIER_SCALE, TILE, VIEW_TILES_WIDE, type EnemyStats } from '../config';
+import { BAT, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, SLIME, TIER_SCALE, TILE, VIEW_TILES_WIDE, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
+import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, type Item } from '../data/items';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
-import { Enemy, Goblin, Slime } from '../entities/Enemy';
+import { Bat, Enemy, Goblin, Slime } from '../entities/Enemy';
 import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type StrikeSpec } from '../entities/Player';
 import { EV } from '../events';
 import { controls, resetControls, vibrate } from '../input/controls';
-import { addItem, gainExp, persist, POTION_MAX, run, stats } from '../state/game';
+import { addItem, gainExp, persist, POTION_MAX, run, skillFx, stats } from '../state/game';
+import { addMaterials } from '../systems/crafting';
+import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
 import { itemName } from '../systems/items';
-import { rollDrop, seededRng } from '../systems/loot';
+import { rollDrop, seededRng, type Drop } from '../systems/loot';
 import { ui } from '../ui/ui';
 
 export interface WorldStart {
   map: MapId;
   arrive: string;
   intro?: boolean;
+  /** 시련의 굴 층 */
+  depth?: number;
 }
 
 interface Pickup {
   img: Phaser.GameObjects.Image;
   glow?: Phaser.GameObjects.Image;
-  kind: 'gold' | 'potion' | 'item';
+  kind: 'gold' | 'potion' | 'item' | 'mat';
   amount: number;
   item?: Item;
+  mat?: MaterialId;
   readyAt: number;
   warned?: boolean;
 }
@@ -36,6 +42,23 @@ interface Gate {
 }
 
 const CAM_PAD = { top: 24, bottom: 80 };
+
+/** 시련의 굴 한 층을 새로 만든다 */
+export function makeDeepMap(depth: number, rng: () => number = Math.random): MapDef {
+  return {
+    id: 'deep',
+    name: `시련의 굴 지하 ${depth}층`,
+    floor: 'w',
+    tier: deepDropTier(depth),
+    depth,
+    exits: {
+      '^': { to: 'field', arrive: 'c' },
+      '>': { to: 'deep', arrive: 'a', depth: depth + 1 },
+      Z: { to: 'town', arrive: 'a' },
+    },
+    rows: generateDungeon(depth, rng).rows,
+  };
+}
 
 const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭' };
 
@@ -56,6 +79,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private npcs: { id: NpcId; sprite: Phaser.GameObjects.Sprite }[] = [];
   private pickups: Pickup[] = [];
   private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
+  private chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean }[] = [];
+  private lockWarnedAt = 0;
   private hitStopUntil = 0;
   private kbOwnsMove = false;
   private leaving = false;
@@ -66,7 +91,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   init(data: Partial<WorldStart>) {
-    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro };
+    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth };
   }
 
   create() {
@@ -75,6 +100,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.roomAlive = [];
     this.npcs = [];
     this.pickups = [];
+    this.chests = [];
     this.portal = null;
     this.boss = null;
     this.leaving = false;
@@ -82,7 +108,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     resetControls();
     controls.interact = null;
 
-    this.map = MAPS[this.startInfo.map];
+    const id = this.startInfo.map;
+    this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
     this.solids = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
 
@@ -98,7 +125,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     cam.setBounds(0, -CAM_PAD.top, this.map.rows[0].length * TILE, this.map.rows.length * TILE + CAM_PAD.top + CAM_PAD.bottom);
-    cam.setBackgroundColor(this.map.floor === 'w' ? 0x15120f : 0x173d1a);
+    cam.setBackgroundColor(this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b);
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.setRoundPixels(true);
     this.fitCamera();
@@ -118,6 +145,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.map.id === 'dungeon' && !run.save.flags.dungeonVisited) {
       run.save.flags.dungeonVisited = true;
       this.time.delayedCall(700, () => ui.toast('철창 너머로 가려면 방의 몬스터를 모두 쓰러뜨리세요'));
+    }
+    if (this.map.depth) {
+      if (this.map.depth > run.save.deepest) {
+        run.save.deepest = this.map.depth;
+        if (this.map.depth > 1) this.time.delayedCall(700, () => ui.toast(`최고 기록: 지하 ${this.map.depth}층`, 'good'));
+      }
+      if (this.map.depth === 1) this.time.delayedCall(900, () => ui.toast('들어올 때마다 모양이 바뀝니다. 계단(▼)은 더 깊이, 푸른 문은 요새로'));
     }
     persist();
     this.entryCount++;
@@ -164,7 +198,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         else if (ch === '#') key = 'wall';
         else if (ch === 'X') key = tileAt(m, tx, ty + 1) === 'X' ? 'dwall-top' : 'dwall-face';
         else if (ch === 'H') key = this.houseKey(tx, ty);
-        else if (ch === 'O') key = 'cave';
+        else if (ch === 'O' || ch === 'Q') key = 'cave';
+        else if (ch === '>') key = 'stairs-down';
+        else if (ch === 'Z') key = floorKey();
         else if (m.exits[ch]) key = m.floor === 'w' ? 'stairs' : 'dirt';
         else key = floorKey();
         rt.batchDrawFrame(key, undefined, px, py);
@@ -181,17 +217,27 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         else if (ch === 'B') rt.batchDrawFrame('bush', undefined, px, py);
         else if (ch === 'F') rt.batchDrawFrame('fence', undefined, px, py);
         else if (ch === 'P') rt.batchDrawFrame('pillar', undefined, px, py);
-        else if (ch === 'W' && tileAt(m, tx - 1, ty) !== 'W' && tileAt(m, tx, ty - 1) !== 'W') rt.batchDrawFrame('well', undefined, px, py);
+        else if (ch === 'W') rt.batchDrawFrame('well', undefined, px, py);
       }
     }
     rt.endDraw();
+
+    // 요새로 가는 푸른 문
+    for (let ty = 0; ty < H; ty++) {
+      for (let tx = 0; tx < W; tx++) {
+        if (m.rows[ty][tx] !== 'Z') continue;
+        const gfx = this.add.ellipse(tx * TILE + 8, ty * TILE + 10, 14, 7, 0x5ab0ff, 0.75).setDepth(1.5);
+        this.tweens.add({ targets: gfx, alpha: 0.4, scaleX: 1.15, yoyo: true, repeat: -1, duration: 700 });
+      }
+    }
 
     // 나무: 위로 솟아 있어서 따로 (플레이어가 뒤로 가려질 수 있게)
     for (let ty = 0; ty < H; ty++) {
       for (let tx = 0; tx < W; tx++) {
         if (m.rows[ty][tx] !== 'T') continue;
         const bottom = ty * TILE + TILE;
-        this.add.image(tx * TILE + TILE / 2, bottom + 4, 'tree').setOrigin(0.5, 1).setDepth(bottom);
+        const key = (tx * 7 + ty * 13) % 5 === 0 ? 'tree2' : 'tree';
+        this.add.image(tx * TILE + TILE / 2, bottom, key).setOrigin(0.5, 1).setDepth(bottom);
       }
     }
 
@@ -223,16 +269,20 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return arrival;
   }
 
-  /** 집 칸: 아래도 집이면 지붕, 아니면 앞벽 (가운데는 문) */
+  /** 집 칸: 맨 윗줄 지붕 / 가운데 지붕 / 앞벽(가운데는 문, 사이사이 창문) */
   private houseKey(tx: number, ty: number): string {
     const m = this.map;
-    if (tileAt(m, tx, ty + 1) === 'H') return 'roof';
     let l = tx;
     let r = tx;
-    while (tileAt(m, l - 1, ty) === 'H' && tileAt(m, l - 1, ty + 1) !== 'H') l--;
-    while (tileAt(m, r + 1, ty) === 'H' && tileAt(m, r + 1, ty + 1) !== 'H') r++;
-    if (tx === Math.floor((l + r) / 2)) return 'house-door';
-    return (tx - l) % 2 === 0 ? 'house-window' : 'house-plain';
+    while (tileAt(m, l - 1, ty) === 'H') l--;
+    while (tileAt(m, r + 1, ty) === 'H') r++;
+    const pos = tx === l ? 'l' : tx === r ? 'r' : 'm';
+    if (tileAt(m, tx, ty + 1) !== 'H') {
+      if (tx === Math.floor((l + r) / 2)) return 'house-door';
+      if (pos === 'm') return 'house-window';
+      return `hwall-${pos}`;
+    }
+    return tileAt(m, tx, ty - 1) === 'H' ? `roof2-${pos}` : `roof-${pos}`;
   }
 
   private addSolid(x: number, y: number, w: number, h: number): Phaser.GameObjects.Zone {
@@ -249,11 +299,23 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         const ch = m.rows[ty][tx];
         const x = tx * TILE + TILE / 2;
         const y = ty * TILE + TILE * 0.7;
-        if (ch === 's' || ch === 'g') {
+        if (ch === 's' || ch === 'g' || ch === 'b') {
           const room = this.gates.size > 0 ? roomIndex(m, ty) : -1;
-          const e = this.makeEnemy(ch === 's' ? 'slime' : 'goblin', x, y);
+          const e = this.makeEnemy(ch === 's' ? 'slime' : ch === 'g' ? 'goblin' : 'bat', x, y);
           e.room = room;
           if (room >= 0) this.roomAlive[room] = (this.roomAlive[room] ?? 0) + 1;
+        } else if (ch === 'G') {
+          const base = this.scaled(GOBLIN.stats);
+          const st = { ...base, name: ELITE.name, hp: Math.round(base.hp * ELITE.hp), atk: Math.round(base.atk * ELITE.atk), def: base.def + ELITE.def };
+          const e = new Goblin(this, x, y, this, st);
+          e.elite = true;
+          e.setTint(0xff9a8a);
+          e.aggroRange = ENEMY_AI.dungeonAggroRange;
+          this.enemies.add(e);
+        } else if (ch === '$') {
+          const img = this.add.image(x, ty * TILE + TILE, 'chest').setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
+          this.addSolid(tx * TILE + 2, ty * TILE + 6, TILE - 4, TILE - 6);
+          this.chests.push({ x, y: ty * TILE + 10, img, open: false });
         } else if (ch === 'C') {
           const st = { ...CHIEF.stats }; // 보스 수치는 단계 배율 없이 그대로
           this.boss = new GoblinChief(this, x, y, this, st);
@@ -268,13 +330,22 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
+  private tierScale() {
+    return this.map.depth ? deepScale(this.map.depth) : TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+  }
+
   private scaled(base: EnemyStats): EnemyStats {
-    const sc = TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+    const sc = this.tierScale();
     return { ...base, hp: Math.round(base.hp * sc.hp), atk: Math.round(base.atk * sc.atk) };
   }
 
-  private makeEnemy(kind: 'slime' | 'goblin', x: number, y: number): Enemy {
-    const e = kind === 'slime' ? new Slime(this, x, y, this, this.scaled(SLIME.stats)) : new Goblin(this, x, y, this, this.scaled(GOBLIN.stats));
+  private makeEnemy(kind: 'slime' | 'goblin' | 'bat', x: number, y: number): Enemy {
+    const e =
+      kind === 'slime'
+        ? new Slime(this, x, y, this, this.scaled(SLIME.stats))
+        : kind === 'goblin'
+          ? new Goblin(this, x, y, this, this.scaled(GOBLIN.stats))
+          : new Bat(this, x, y, this, this.scaled(BAT.stats));
     if (this.map.floor === 'w') e.aggroRange = ENEMY_AI.dungeonAggroRange;
     this.enemies.add(e);
     return e;
@@ -351,6 +422,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updatePickups(time, delta);
     if (this.leaving || this.player.dead) return;
     this.updateInteract();
+    this.updateChests();
     this.checkExits();
   }
 
@@ -374,6 +446,21 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
+  private updateChests() {
+    const p = this.player;
+    for (const c of this.chests) {
+      if (c.open || Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) > 16) continue;
+      c.open = true;
+      c.img.setTexture('chest-open');
+      this.tweens.add({ targets: c.img, scaleY: 1.15, yoyo: true, duration: 120 });
+      vibrate(20);
+      const drop = rollDrop(DROPS.chest, Math.max(2, this.map.tier), Math.random);
+      drop.gold = Math.round(drop.gold * this.tierScale().exp);
+      this.spawnDrop(drop, c.x, c.y + 6);
+      ui.toast('보물 상자를 열었습니다!', 'good');
+    }
+  }
+
   private checkExits() {
     const p = this.player;
     if (this.portal && Phaser.Math.Distance.Between(p.x, p.y, this.portal.x, this.portal.y) < 10) {
@@ -382,25 +469,35 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     const ch = tileAt(this.map, Math.floor(p.x / TILE), Math.floor(p.y / TILE));
     const exit = this.map.exits[ch];
-    if (exit) this.travel(exit.to, exit.arrive);
+    if (!exit) return;
+    if (exit.to === 'deep' && this.map.id === 'field' && !run.save.flags.chiefDefeated) {
+      // 족장을 잡기 전엔 막혀 있다
+      p.y += 6;
+      if (this.time.now - this.lockWarnedAt > 2500) {
+        this.lockWarnedAt = this.time.now;
+        ui.toast('무너진 돌무더기가 길을 막고 있습니다. (고블린 족장을 쓰러뜨리면 열립니다)', 'warn');
+      }
+      return;
+    }
+    this.travel(exit.to, exit.arrive, exit.depth);
   }
 
-  travel(to: MapId, arrive: string) {
+  travel(to: MapId, arrive: string, depth?: number) {
     if (this.leaving) return;
     this.leaving = true;
     resetControls();
     persist();
     const cam = this.cameras.main;
     cam.fadeOut(220, 0, 0, 0);
-    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: to, arrive }));
+    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: to, arrive, depth }));
   }
 
   // ---------------------------------------------------------------------------
   // 줍는 것들
   // ---------------------------------------------------------------------------
 
-  private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item) {
-    const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : 'bag';
+  private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item, mat?: MaterialId) {
+    const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : kind === 'mat' ? `mat-${mat}` : 'bag';
     const img = this.add.image(x, y, key).setDepth(y);
     let glow: Phaser.GameObjects.Image | undefined;
     if (item) {
@@ -417,7 +514,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const ty = y + Math.sin(ang) * dist * 0.6;
     this.tweens.add({ targets: [img, glow].filter(Boolean), x: tx, duration: 380, ease: 'Linear' });
     this.tweens.add({ targets: [img, glow].filter(Boolean), y: { from: y, to: ty }, duration: 380, ease: 'Bounce.easeOut' });
-    this.pickups.push({ img, glow, kind, amount, item, readyAt: this.time.now + 450 });
+    this.pickups.push({ img, glow, kind, amount, item, mat, readyAt: this.time.now + 450 });
   }
 
   private updatePickups(time: number, delta: number) {
@@ -457,6 +554,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (pk.kind === 'gold') {
       run.save.gold += pk.amount;
       this.floatAt(p.x, p.y - 16, `+${pk.amount} G`, '#ffd54a', 13);
+    } else if (pk.kind === 'mat' && pk.mat) {
+      addMaterials(run.save, { [pk.mat]: pk.amount });
+      this.floatAt(p.x, p.y - 16, `${MATERIALS[pk.mat].name} +${pk.amount}`, MATERIALS[pk.mat].color, 12);
     } else if (pk.kind === 'potion') {
       run.save.potions++;
       this.floatAt(p.x, p.y - 16, '물약 +1', '#ff8a8a', 13);
@@ -545,20 +645,20 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (this.roomAlive[enemy.room] <= 0) this.openGate(String(enemy.room + 1));
     }
 
-    const sc = TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+    const sc = this.tierScale();
+    const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const tier = enemy.kind === 'chief' ? 3 : Math.max(1, this.map.tier);
-    const drop = rollDrop(DROPS[enemy.kind], tier, Math.random);
+    const drop = rollDrop(DROPS[kind], tier, Math.random);
     const x = enemy.x;
     const y = enemy.y;
-    let gold = drop.gold;
-    const coins = Math.min(enemy.kind === 'chief' ? 8 : 3, Math.max(1, Math.ceil(gold / 5)));
-    for (let i = 0; i < coins; i++) {
-      const part = i === coins - 1 ? gold : Math.floor(drop.gold / coins);
-      gold -= part;
-      this.spawnPickup('gold', x, y, part);
+    this.spawnDrop(drop, x, y, enemy.kind === 'chief' ? 8 : 3);
+
+    const heal = skillFx().healOnKillPct;
+    if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {
+      const before = this.player.hp;
+      this.player.hp += Math.max(1, stats().maxHp * heal);
+      if (this.player.hp > before) this.onPlayerHealed(this.player.hp - before);
     }
-    for (let i = 0; i < drop.potions; i++) this.spawnPickup('potion', x, y, 1);
-    for (const item of drop.items) this.spawnPickup('item', x, y, 1, item);
 
     const exp = Math.round(drop.exp * sc.exp);
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
@@ -568,12 +668,31 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (enemy.kind === 'chief') this.onChiefDefeated(x, y);
   }
 
+  /** 골드·물약·아이템·재료를 바닥에 흩뿌린다 */
+  private spawnDrop(drop: Drop, x: number, y: number, maxCoins = 3) {
+    let gold = drop.gold;
+    if (gold > 0) {
+      const coins = Math.min(maxCoins, Math.max(1, Math.ceil(gold / 5)));
+      for (let i = 0; i < coins; i++) {
+        const part = i === coins - 1 ? gold : Math.floor(drop.gold / coins);
+        gold -= part;
+        this.spawnPickup('gold', x, y, part);
+      }
+    }
+    for (let i = 0; i < drop.potions; i++) this.spawnPickup('potion', x, y, 1);
+    for (const item of drop.items) this.spawnPickup('item', x, y, 1, item);
+    for (const m of MATERIAL_IDS) {
+      const n = drop.materials[m] ?? 0;
+      if (n > 0) this.spawnPickup('mat', x, y, n, undefined, m);
+    }
+  }
+
   private levelUp() {
     const p = this.player;
     const ring = this.add.circle(p.x, p.y - 4, 4).setStrokeStyle(2, 0xffe680, 1).setDepth(p.y + 5);
     this.tweens.add({ targets: ring, radius: 26, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
     this.floatAt(p.x, p.y - 22, 'LEVEL UP!', '#ffe680', 22);
-    ui.toast(`레벨 ${run.save.level}! 능력치가 오르고 체력이 회복되었습니다`, 'good');
+    ui.toast(`레벨 ${run.save.level}! 스킬 포인트 +1 (메뉴 → 스킬)`, 'good');
     vibrate(60);
     persist();
   }

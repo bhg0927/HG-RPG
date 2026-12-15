@@ -127,7 +127,7 @@ export class GoblinChief extends Enemy {
 
       case 'chargeWind': {
         const progress = 1 - (this.stateUntil - time) / (CHIEF.charge.windup / this.pace);
-        this.drawLineTelegraph(progress);
+        this.drawLineTelegraph(this.aim, CHIEF.charge.length, CHIEF.charge.width, progress);
         this.halt();
         this.x += Math.sin(time * 0.08) * 0.3; // 부들부들
         if (time >= this.stateUntil) {
@@ -255,23 +255,6 @@ export class GoblinChief extends Enemy {
       .setOrigin(0.5)
       .setResolution(4)
       .setDepth(9999);
-  }
-
-  private drawLineTelegraph(progress: number) {
-    const g = this.telegraph;
-    g.clear();
-    const c = Math.cos(this.aim);
-    const sn = Math.sin(this.aim);
-    const hw = CHIEF.charge.width / 2;
-    const quad = (len: number) => [
-      { x: this.x - sn * hw, y: this.y + c * hw },
-      { x: this.x + sn * hw, y: this.y - c * hw },
-      { x: this.x + sn * hw + c * len, y: this.y - c * hw + sn * len },
-      { x: this.x - sn * hw + c * len, y: this.y + c * hw + sn * len },
-    ];
-    g.fillStyle(0xff3030, 0.18).fillPoints(quad(CHIEF.charge.length), true);
-    g.fillStyle(0xff3030, 0.35).fillPoints(quad(CHIEF.charge.length * Phaser.Math.Clamp(progress, 0, 1)), true);
-    g.lineStyle(1, 0xff5050, 0.9).strokePoints(quad(CHIEF.charge.length), true);
   }
 
   private dust(n: number) {

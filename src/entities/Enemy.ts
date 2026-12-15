@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_AI, FEEL, GOBLIN, SLIME, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, GOBLIN, SLIME, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import type { Player } from './Player';
 
@@ -13,7 +13,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'chief';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'chief';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -23,6 +23,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   aggroRange: number = ENEMY_AI.aggroRange;
   /** 던전 방 번호 (-1 = 방에 속하지 않음) */
   room = -1;
+  /** 정예 (더 세고 전리품이 좋다) */
+  elite = false;
   home: { x: number; y: number };
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
@@ -197,6 +199,24 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     g.fillStyle(0xff3030, 0.18).fillCircle(x, y, r);
     g.fillStyle(0xff3030, 0.35).fillCircle(x, y, r * Phaser.Math.Clamp(progress, 0, 1));
     g.lineStyle(1, 0xff5050, 0.9).strokeCircle(x, y, r);
+  }
+
+  /** 직선 바닥 예고 (돌진) */
+  protected drawLineTelegraph(angle: number, length: number, width: number, progress: number) {
+    const g = this.telegraph;
+    g.clear();
+    const c = Math.cos(angle);
+    const sn = Math.sin(angle);
+    const hw = width / 2;
+    const quad = (len: number) => [
+      { x: this.x - sn * hw, y: this.y + c * hw },
+      { x: this.x + sn * hw, y: this.y - c * hw },
+      { x: this.x + sn * hw + c * len, y: this.y - c * hw + sn * len },
+      { x: this.x - sn * hw + c * len, y: this.y + c * hw + sn * len },
+    ];
+    g.fillStyle(0xff3030, 0.18).fillPoints(quad(length), true);
+    g.fillStyle(0xff3030, 0.35).fillPoints(quad(length * Phaser.Math.Clamp(progress, 0, 1)), true);
+    g.lineStyle(1, 0xff5050, 0.9).strokePoints(quad(length), true);
   }
 
   /** 부채꼴 바닥 예고 */
@@ -401,5 +421,91 @@ export class Goblin extends Enemy {
     this.s = 'recover';
     this.stateUntil = time + GOBLIN.recoverMs;
     this.attackReadyAt = time + GOBLIN.recoverMs + GOBLIN.cooldownMs;
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+type BatState = 'fly' | 'aim' | 'dash' | 'recover';
+
+/** 박쥐: 흔들흔들 날아오다가 직선 예고 후 빠르게 돌진 */
+export class Bat extends Enemy {
+  readonly kind = 'bat';
+  private s: BatState = 'fly';
+  private stateUntil = 0;
+  private attackReadyAt = 0;
+  private aim = 0;
+  private hit = false;
+  private wobble = Math.random() * 10;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = BAT.stats) {
+    super(scene, x, y, 'bat', stats, host);
+    this.attackReadyAt = scene.time.now + 900;
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    // 날갯짓: 그림만 위아래로
+    this.setOrigin(0.5, 0.9 + Math.sin(time * 0.012 + this.wobble) * 0.12);
+    switch (this.s) {
+      case 'fly': {
+        if (player.dead) {
+          this.halt();
+          break;
+        }
+        if (d <= BAT.attackRange && time >= this.attackReadyAt) {
+          this.s = 'aim';
+          this.stateUntil = time + BAT.aimMs;
+          this.aim = Math.atan2(player.y - this.y, player.x - this.x);
+          this.halt();
+          break;
+        }
+        const ang = Math.atan2(player.y - this.y, player.x - this.x) + Math.sin(time * 0.004 + this.wobble) * 0.9;
+        const sp = d < 30 ? -this.stats.speed * 0.5 : this.stats.speed;
+        body.setVelocity(Math.cos(ang) * sp, Math.sin(ang) * sp);
+        this.setFlipX(player.x < this.x);
+        break;
+      }
+      case 'aim': {
+        const progress = 1 - (this.stateUntil - time) / BAT.aimMs;
+        const len = (BAT.dashSpeed * BAT.dashMs) / 1000 + 8;
+        this.drawLineTelegraph(this.aim, len, BAT.dashWidth, progress);
+        this.halt();
+        if (time >= this.stateUntil) {
+          this.telegraph.clear();
+          this.s = 'dash';
+          this.hit = false;
+          this.stateUntil = time + BAT.dashMs;
+        }
+        break;
+      }
+      case 'dash':
+        body.setVelocity(Math.cos(this.aim) * BAT.dashSpeed, Math.sin(this.aim) * BAT.dashSpeed);
+        if (!this.hit && d <= this.radius + 7) {
+          this.hit = true;
+          player.hurt(this.stats.atk, this.x - Math.cos(this.aim) * 8, this.y - Math.sin(this.aim) * 8);
+        }
+        if (time >= this.stateUntil || !body.blocked.none) {
+          this.halt();
+          this.s = 'recover';
+          this.stateUntil = time + BAT.recoverMs;
+          this.attackReadyAt = time + BAT.recoverMs + BAT.cooldownMs;
+        }
+        break;
+      case 'recover':
+        body.velocity.scale(0.8);
+        if (time >= this.stateUntil) this.s = 'fly';
+        break;
+    }
+  }
+
+  protected onHurt() {
+    if (this.s === 'aim') {
+      this.telegraph.clear();
+      this.s = 'recover';
+      this.stateUntil = this.scene.time.now + BAT.recoverMs;
+      this.attackReadyAt = this.scene.time.now + BAT.recoverMs + BAT.cooldownMs;
+    }
   }
 }

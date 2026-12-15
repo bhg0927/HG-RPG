@@ -52,6 +52,82 @@ export function makeTextures(scene: Phaser.Scene) {
   tiles(scene);
   props(scene);
   effects(scene);
+  kenney(scene);
+  materials(scene);
+}
+
+/** 재료 아이콘 (8×8) */
+function materials(scene: Phaser.Scene) {
+  const O = 0x2a1e2a;
+  pixelTexture(scene, 'mat-jelly', ['........', '...OO...', '..OggO..', '.OgwggO.', '.OggggO.', '.OggggO.', '..OOOO..', '........'], { O, g: 0x6fe0a0, w: 0xe6fff0 });
+  pixelTexture(scene, 'mat-fang', ['........', '..OOOO..', '..OwwO..', '..OwwO..', '...OwO..', '...OwO..', '....O...', '........'], { O, w: 0xf0e6c8 });
+  pixelTexture(scene, 'mat-wing', ['........', 'O......O', 'OpO..OpO', 'OppOOppO', '.OppppO.', '..OppO..', '...OO...', '........'], { O, p: 0xc58ab0 });
+  pixelTexture(scene, 'mat-ore', ['........', '..OOOO..', '.OsswsO.', 'OssssswO', 'OswsssO.', '.OssssO.', '..OOOO..', '........'], { O, s: 0x8a97ab, w: 0xdde6f2 });
+}
+
+/** Kenney 픽셀아트 시트 (CC0, public/assets/kenney) */
+export const SHEETS = {
+  dungeon: { key: 'kd', url: 'assets/kenney/tiny-dungeon.png' },
+  town: { key: 'kt', url: 'assets/kenney/tiny-town.png' },
+} as const;
+
+/** 시트의 한 칸을 독립 텍스처로 복사한다 (기존 코드가 쓰던 이름을 그대로 쓰기 위해) */
+function fromSheet(scene: Phaser.Scene, key: string, sheet: string, frame: number) {
+  if (!scene.textures.exists(sheet)) return; // 시트를 못 불러왔으면 코드 그림을 그대로 쓴다
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const f = scene.textures.getFrame(sheet, frame);
+  const canvas = scene.textures.createCanvas(key, 16, 16)!;
+  canvas.context.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, 16, 16, 0, 0, 16, 16);
+  canvas.refresh();
+}
+
+function kenney(scene: Phaser.Scene) {
+  const T = (key: string, frame: number) => fromSheet(scene, key, SHEETS.town.key, frame);
+  const D = (key: string, frame: number) => fromSheet(scene, key, SHEETS.dungeon.key, frame);
+  // 마을·들판
+  T('grass0', 0);
+  T('grass1', 0);
+  T('grass2', 1);
+  T('flowers', 2);
+  T('dirt', 25);
+  T('dirt2', 40);
+  T('tree', 16);
+  T('tree2', 28);
+  T('bush', 5);
+  T('fence', 81);
+  T('wall', 126);
+  T('well', 104);
+  T('roof-l', 52);
+  T('roof-m', 53);
+  T('roof-r', 54);
+  T('roof2-l', 64);
+  T('roof2-m', 65);
+  T('roof2-r', 66);
+  T('hwall-l', 72);
+  T('hwall-m', 73);
+  T('hwall-r', 75);
+  T('house-window', 84);
+  T('house-door', 85);
+  // 던전
+  D('dwall-top', 0);
+  D('dwall-face', 40);
+  D('stone0', 48);
+  D('stone1', 49);
+  D('pillar', 41);
+  D('gate', 77);
+  D('stairs', 38);
+  D('stairs-down', 39);
+  D('cave', 10);
+  D('chest', 89);
+  D('chest-open', 91);
+  D('potion', 115);
+  // 인물·몬스터
+  D('player', 97);
+  D('slime', 108);
+  D('bat', 120);
+  D('npc-elder', 84);
+  D('npc-smith', 86);
+  D('npc-merchant', 88);
 }
 
 // ---------------------------------------------------------------------------
@@ -112,7 +188,7 @@ function characters(scene: Phaser.Scene) {
     '...OOOO..OOOO...',
     '................',
   ], {
-    O: 0x1a2b12, g: 0x7cb342, R: 0xff3b30, N: 0x558b2f, T: 0xf5f5dc,
+    O: 0x3f2631, g: 0x7cb342, R: 0xff3b30, N: 0x558b2f, T: 0xf5f5dc,
     v: 0x6d4c41, L: 0x3e2723, c: 0x4e342e, s: 0xcfd8dc,
   });
 
@@ -143,7 +219,7 @@ function characters(scene: Phaser.Scene) {
     '....OOOOOOO..OOOOOOOO...',
     '........................',
   ], {
-    w: 0xe8e2cc, W: 0xb8b09a, I: 0x3d3f45, i: 0x6b6f78, O: 0x14200e, g: 0x6a9f38, R: 0xffd23a,
+    w: 0xe8e2cc, W: 0xb8b09a, I: 0x3d3f45, i: 0x6b6f78, O: 0x3f2631, g: 0x6a9f38, R: 0xffd23a,
     N: 0x4a7a26, T: 0xf5f5dc, M: 0x2b2d33, m: 0x585c66, v: 0x7a3b2e, Y: 0xc9a14a, L: 0x2e1d14,
     c: 0x3e2a20, s: 0xd0d8dc,
   });
@@ -234,23 +310,23 @@ function tiles(scene: Phaser.Scene) {
 
   for (let i = 0; i < 2; i++) {
     drawTexture(scene, `water${i}`, 16, 16, (g) => {
-      g.fillStyle(0x2f5f8a, 1).fillRect(0, 0, 16, 16);
-      g.fillStyle(0x3b74a6, 1);
+      g.fillStyle(0x4f9fe0, 1).fillRect(0, 0, 16, 16);
+      g.fillStyle(0x76bdf0, 1);
       const o = i * 6;
       g.fillRect((2 + o) % 16, 3, 4, 1);
       g.fillRect((9 + o) % 16, 9, 5, 1);
       g.fillRect((4 + o) % 16, 13, 3, 1);
-      g.fillStyle(0x7fb2dc, 1).fillRect((3 + o) % 16, 3, 1, 1);
+      g.fillStyle(0xd2efff, 1).fillRect((3 + o) % 16, 3, 1, 1);
     });
   }
 
   drawTexture(scene, 'bridge', 16, 16, (g) => {
-    g.fillStyle(0x2f5f8a, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x4f9fe0, 1).fillRect(0, 0, 16, 16);
     for (let y = 0; y < 16; y += 4) {
-      g.fillStyle(0x9a6a3a, 1).fillRect(1, y, 14, 3);
-      g.fillStyle(0x6b4524, 1).fillRect(1, y + 3, 14, 1);
+      g.fillStyle(0xd08a4f, 1).fillRect(1, y, 14, 3);
+      g.fillStyle(0x8f4e3a, 1).fillRect(1, y + 3, 14, 1);
     }
-    g.fillStyle(0x5a3a1c, 1).fillRect(0, 0, 1, 16).fillRect(15, 0, 1, 16);
+    g.fillStyle(0x3f2631, 1).fillRect(0, 0, 1, 16).fillRect(15, 0, 1, 16);
   });
 
   // 던전 바닥: 큰 돌판 (벽돌 벽과 헷갈리지 않게 밝고 넓게)
@@ -367,9 +443,9 @@ function props(scene: Phaser.Scene) {
 
   drawTexture(scene, 'rock', 16, 16, (g) => {
     g.fillStyle(0x000000, 0.25).fillEllipse(8, 13, 15, 5);
-    g.fillStyle(0x3d3f45, 1).fillEllipse(8, 9, 15, 11);
-    g.fillStyle(0x7a7e88, 1).fillEllipse(8, 8, 13, 9);
-    g.fillStyle(0x9aa0ab, 1).fillEllipse(6, 6, 6, 3);
+    g.fillStyle(0x3f2631, 1).fillEllipse(8, 9, 15, 11);
+    g.fillStyle(0xa8b5c8, 1).fillEllipse(8, 8, 13, 9);
+    g.fillStyle(0xd6e0ec, 1).fillEllipse(6, 6, 6, 3);
   });
 
   drawTexture(scene, 'bush', 16, 16, (g) => {

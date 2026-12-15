@@ -1,7 +1,8 @@
 /**
  * 전리품 뽑기. 난수 함수(rng)를 받아서 테스트에서 결과를 고정할 수 있다.
  */
-import { AFFIXES, ITEM_BASES, RARITIES, type Item, type Rarity, type StatKey } from '../data/items';
+import type { MaterialId, Materials } from '../data/crafting';
+import { AFFIXES, ITEM_BASES, RARITIES, type Item, type Rarity, type Slot, type StatKey } from '../data/items';
 
 export type Rng = () => number;
 
@@ -35,17 +36,22 @@ export interface MakeItemOptions {
   allowBoss?: boolean;
   baseId?: string;
   rarity?: Rarity;
+  slot?: Slot;
 }
+
+/** 기본 아이템은 3단계까지. 그보다 깊으면 3단계 아이템에 더 센 옵션이 붙는다 */
+export const MAX_BASE_TIER = 3;
 
 /** 단계(tier)에 맞는 아이템 하나 */
 export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): Item {
   let base = opts.baseId ? ITEM_BASES.find((b) => b.id === opts.baseId) : undefined;
   if (!base) {
+    const top = Math.max(1, Math.min(tier, MAX_BASE_TIER));
     const candidates = ITEM_BASES.filter(
-      (b) => b.tier >= 1 && b.tier <= tier && b.tier >= tier - 1 && (!b.bossOnly || opts.allowBoss),
+      (b) => b.tier >= 1 && b.tier <= top && b.tier >= top - 1 && (!b.bossOnly || opts.allowBoss) && (!opts.slot || b.slot === opts.slot),
     );
     // 보스 전용은 잘 안 나오게, 높은 단계가 조금 더 잘 나오게
-    base = pickWeighted(candidates, (b) => (b.bossOnly ? 1.5 : b.tier === tier ? 2 : 1), rng);
+    base = pickWeighted(candidates, (b) => (b.bossOnly ? 1.5 : b.tier === top ? 2 : 1), rng);
   }
   const rarity = opts.rarity ?? rollRarity(rng, opts.minRarity ?? 0);
   const affixTier = Math.max(0, tier);
@@ -68,6 +74,7 @@ export interface DropTable {
   allowBoss?: boolean;
   /** 확정 물약 수 */
   potions?: number;
+  materials?: { id: MaterialId; chance: number; min: number; max: number }[];
 }
 
 export interface Drop {
@@ -75,6 +82,7 @@ export interface Drop {
   gold: number;
   items: Item[];
   potions: number;
+  materials: Materials;
 }
 
 export function rollDrop(table: DropTable, tier: number, rng: Rng): Drop {
@@ -83,7 +91,11 @@ export function rollDrop(table: DropTable, tier: number, rng: Rng): Drop {
     items.push(makeItem(tier, rng, { minRarity: table.minRarity, allowBoss: table.allowBoss }));
   }
   const potions = (table.potions ?? 0) + (rng() < table.potionChance ? 1 : 0);
-  return { exp: table.exp, gold: randInt(rng, table.gold[0], table.gold[1]), items, potions };
+  const materials: Materials = {};
+  for (const m of table.materials ?? []) {
+    if (rng() < m.chance) materials[m.id] = (materials[m.id] ?? 0) + randInt(rng, m.min, m.max);
+  }
+  return { exp: table.exp, gold: randInt(rng, table.gold[0], table.gold[1]), items, potions, materials };
 }
 
 /** 테스트·지도 장식용 결정적 난수 */

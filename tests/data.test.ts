@@ -18,6 +18,7 @@ describe('지도', () => {
     it(`${map.name}: 출구가 가리키는 도착 지점이 있다`, () => {
       for (const [ch, exit] of Object.entries(map.exits)) {
         expect(findChar(map, ch), `출구 ${ch}`).not.toBeNull();
+        if (exit.to === 'deep') continue; // 시련의 굴은 만들 때 도착 지점 'a'를 넣는다 (m2 테스트)
         expect(findChar(MAPS[exit.to], exit.arrive), `${exit.to}의 ${exit.arrive}`).not.toBeNull();
       }
     });

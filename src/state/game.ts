@@ -4,6 +4,7 @@
 import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
 import { addExp, computeStats, type DerivedStats } from '../systems/progression';
+import { skillEffects, type SkillEffects } from '../systems/skills';
 import { newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
 export const INVENTORY_MAX = 30;
@@ -26,6 +27,7 @@ export const run = {
 
 let cachedVersion = -1;
 let cachedStats: DerivedStats = computeStats(1, []);
+let cachedFx: SkillEffects = skillEffects({});
 
 export function equippedItems(save: SaveData = run.save): Item[] {
   return SLOTS.map((s) => save.equip[s]).filter((i): i is Item => !!i);
@@ -33,10 +35,17 @@ export function equippedItems(save: SaveData = run.save): Item[] {
 
 export function stats(): DerivedStats {
   if (cachedVersion !== run.version) {
-    cachedStats = computeStats(run.save.level, equippedItems());
+    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills);
+    cachedFx = skillEffects(run.save.skills);
     cachedVersion = run.version;
   }
   return cachedStats;
+}
+
+/** 스킬 트리 효과 (장비·스킬이 바뀔 때만 다시 계산) */
+export function skillFx(): SkillEffects {
+  stats();
+  return cachedFx;
 }
 
 export function changed() {

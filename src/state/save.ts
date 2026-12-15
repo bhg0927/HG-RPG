@@ -2,7 +2,10 @@
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
 import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { MATERIAL_IDS, type Materials } from '../data/crafting';
+import type { SkillRanks } from '../data/skills';
 import { MAX_LEVEL } from '../systems/progression';
+import { sanitizeRanks } from '../systems/skills';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -21,6 +24,12 @@ export interface SaveData {
     dungeonVisited: boolean;
   };
   shards: number;
+  /** 스킬 트리 단계 */
+  skills: SkillRanks;
+  /** 재료 개수 */
+  materials: Materials;
+  /** 시련의 굴 최고 층 */
+  deepest: number;
   stats: { kills: number; deaths: number; playMs: number };
   settings: { autoAttack: boolean; vibrate: boolean };
   savedAt: number;
@@ -40,6 +49,9 @@ export function newSave(): SaveData {
     },
     flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false },
     shards: 0,
+    skills: {},
+    materials: {},
+    deepest: 0,
     stats: { kills: 0, deaths: 0, playMs: 0 },
     settings: { autoAttack: false, vibrate: true },
     savedAt: 0,
@@ -97,6 +109,14 @@ export function normalizeSave(raw: unknown): SaveData | null {
     dungeonVisited: bool(f.dungeonVisited, false),
   };
   d.shards = num(r.shards, 0, 0, 99);
+  d.skills = sanitizeRanks(r.skills);
+  const mats = (r.materials ?? {}) as Record<string, unknown>;
+  d.materials = {};
+  for (const m of MATERIAL_IDS) {
+    const n = num(mats[m], 0, 0, 999);
+    if (n > 0) d.materials[m] = n;
+  }
+  d.deepest = num(r.deepest, 0, 0, 999);
   const s = (r.stats ?? {}) as Record<string, unknown>;
   d.stats = { kills: num(s.kills, 0, 0, 1e9), deaths: num(s.deaths, 0, 0, 1e9), playMs: num(s.playMs, 0, 0, 1e12) };
   const st = (r.settings ?? {}) as Record<string, unknown>;

@@ -85,11 +85,62 @@ export const TIER_SCALE = [
   { hp: 2, atk: 1.5, exp: 1.8 },
 ];
 
-export const DROPS: Record<'slime' | 'goblin' | 'chief', DropTable> = {
-  slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05 },
-  goblin: { exp: 11, gold: [4, 9], itemChance: 0.11, potionChance: 0.06 },
-  chief: { exp: 160, gold: [90, 130], itemChance: 1, potionChance: 0, potions: 2, minRarity: 2, allowBoss: true },
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'elite' | 'chief' | 'chest';
+
+export const DROPS: Record<DropKind, DropTable> = {
+  slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
+  goblin: { exp: 11, gold: [4, 9], itemChance: 0.11, potionChance: 0.06, materials: [{ id: 'fang', chance: 0.4, min: 1, max: 1 }] },
+  bat: { exp: 9, gold: [3, 7], itemChance: 0.08, potionChance: 0.05, materials: [{ id: 'wing', chance: 0.45, min: 1, max: 1 }] },
+  elite: {
+    exp: 45,
+    gold: [20, 35],
+    itemChance: 1,
+    potionChance: 0.5,
+    minRarity: 1,
+    materials: [
+      { id: 'ore', chance: 1, min: 1, max: 2 },
+      { id: 'fang', chance: 0.6, min: 1, max: 2 },
+    ],
+  },
+  chief: {
+    exp: 160,
+    gold: [90, 130],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 2,
+    minRarity: 2,
+    allowBoss: true,
+    materials: [
+      { id: 'ore', chance: 1, min: 2, max: 3 },
+      { id: 'fang', chance: 1, min: 2, max: 3 },
+    ],
+  },
+  chest: { exp: 0, gold: [15, 30], itemChance: 0.5, potionChance: 0.3, minRarity: 1, materials: [{ id: 'ore', chance: 1, min: 1, max: 2 }] },
 };
+
+export const BAT = {
+  stats: { name: '박쥐', hp: 20, atk: 10, def: 0, speed: 62, radius: 5, knockbackTaken: 1.5 } as EnemyStats,
+  attackRange: 46,
+  aimMs: 480, // 돌진 방향 예고
+  dashMs: 220,
+  dashSpeed: 230,
+  dashWidth: 10,
+  recoverMs: 650,
+  cooldownMs: 1300,
+};
+
+/** 고블린 정예: 고블린 수치에 곱한다 */
+export const ELITE = { name: '고블린 정예', hp: 3, atk: 1.4, def: 2 };
+
+/** 시련의 굴 층별 강함 */
+export function deepScale(depth: number) {
+  const d = Math.max(1, depth) - 1;
+  return { hp: 1.45 * (1 + 0.18 * d), atk: 1.25 * (1 + 0.09 * d), exp: 1.4 * (1 + 0.15 * d) };
+}
+/** 시련의 굴 전리품 단계 */
+export function deepDropTier(depth: number) {
+  return Math.min(6, 2 + Math.floor((Math.max(1, depth) - 1) / 2));
+}
 
 export const CHIEF = {
   stats: { name: '고블린 족장', hp: 560, atk: 21, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,

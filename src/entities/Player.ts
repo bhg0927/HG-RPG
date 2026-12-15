@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FEEL, PLAYER, POTION } from '../config';
 import { controls, settings, vibrate } from '../input/controls';
-import { run, stats } from '../state/game';
+import { run, skillFx, stats } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import type { Enemy } from './Enemy';
 
@@ -38,6 +38,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dodgeReadyAt = 0;
   private dodgeDir = { x: 1, y: 0 };
   private skillReadyAt = 0;
+  private skillCooldown: number = PLAYER.skill.cooldown;
   private invulnUntil = 0;
   private knockUntil = 0;
   private knockVec = { x: 0, y: 0 };
@@ -79,7 +80,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return Phaser.Math.Clamp((this.dodgeReadyAt - this.scene.time.now) / total, 0, 1);
   }
   get skillCooldownRatio() {
-    return Phaser.Math.Clamp((this.skillReadyAt - this.scene.time.now) / PLAYER.skill.cooldown, 0, 1);
+    return Phaser.Math.Clamp((this.skillReadyAt - this.scene.time.now) / this.skillCooldown, 0, 1);
   }
 
   tick(time: number, delta: number) {
@@ -154,7 +155,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const hits = this.arena.playerStrike({
       reach: step.reach,
       halfAngle: step.halfAngle,
-      mult: step.mult,
+      mult: step.mult + (step.heavy ? skillFx().finisherMult : 0),
       angle: this.facing,
       heavy: step.heavy,
     });
@@ -208,8 +209,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private useSkill(time: number) {
-    this.skillReadyAt = time + PLAYER.skill.cooldown;
-    this.arena.playerStrike({ reach: PLAYER.skill.radius, halfAngle: Math.PI, mult: PLAYER.skill.mult, angle: this.facing, heavy: true });
+    const fx = skillFx();
+    const radius = PLAYER.skill.radius * (1 + fx.spinRadiusPct);
+    this.skillCooldown = Math.max(1000, PLAYER.skill.cooldown - fx.spinCdMs);
+    this.skillReadyAt = time + this.skillCooldown;
+    this.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: PLAYER.skill.mult + fx.spinMult, angle: this.facing, heavy: true });
     this.attackLockUntil = time + 280;
     this.nextAttackAt = time + 300;
 
@@ -226,7 +230,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const ring = scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(3, 0xfff3c4, 1).setDepth(this.y + 1);
     scene.tweens.add({
       targets: ring,
-      radius: PLAYER.skill.radius,
+      radius,
       alpha: 0,
       duration: 280,
       ease: 'Cubic.easeOut',

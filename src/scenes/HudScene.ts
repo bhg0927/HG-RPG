@@ -5,6 +5,7 @@ import { controls } from '../input/controls';
 import { run, stats } from '../state/game';
 import { applyDeadZone } from '../systems/combat';
 import { expToNext } from '../systems/progression';
+import { pointsLeft } from '../systems/skills';
 import { ui } from '../ui/ui';
 import type { WorldScene } from './WorldScene';
 
@@ -248,6 +249,10 @@ export class HudScene extends Phaser.Scene {
     const player = world.player;
     const s = run.save;
     const st = stats();
+
+    // 스킬 포인트가 남으면 메뉴 버튼에 별
+    const menuLabel = pointsLeft(s.level, s.skills) > 0 ? '메뉴★' : '메뉴';
+    if (this.menuBtn.text.text !== menuLabel) this.menuBtn.text.setText(menuLabel).setColor(menuLabel === '메뉴' ? '#ffffff' : '#ffe08a');
 
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {

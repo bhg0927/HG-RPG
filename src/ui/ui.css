@@ -207,3 +207,16 @@ textarea.code {
   text-shadow: 0 0 18px rgba(255, 120, 40, 0.55), 0 2px 0 #5a2a0a;
 }
 .title-sub { color: #c9a874; margin: 4px 0 22px; font-size: 13px; }
+
+/* 스킬 */
+.sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sk-col h4 { margin: 4px 0 6px; text-align: center; }
+.skill { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 6px; margin-bottom: 6px; font-size: 12px; text-align: center; }
+.skill.has { border-color: #e0b04f; }
+.skill.locked { opacity: 0.45; }
+.sk-name { font-weight: bold; }
+.sk-rank { color: #e0b04f; letter-spacing: 1px; margin: 2px 0; }
+.sk-per { color: #c9bfae; min-height: 2.4em; }
+.sk-why { color: #8f8577; font-size: 11px; margin-top: 4px; }
+.skill button { margin-top: 4px; width: 100%; padding: 4px 0; }
+.lack { color: #ff7a6a; }

@@ -6,6 +6,8 @@ import './ui.css';
 import { BASE_BY_ID, RARITIES, SLOT_LABEL, SLOTS, type Item, type Slot } from '../data/items';
 import type { MapId, NpcId } from '../data/maps';
 import { POTION } from '../config';
+import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
+import { SKILL_COLUMNS, SKILLS, type SkillId } from '../data/skills';
 import { settings } from '../input/controls';
 import {
   changed,
@@ -13,6 +15,7 @@ import {
   equippedItems,
   eraseSave,
   hasSave,
+  addItem,
   INVENTORY_MAX,
   loadGame,
   persist,
@@ -26,7 +29,9 @@ import {
 } from '../state/game';
 import { exportCode, importCode, parseSave, SAVE_KEY } from '../state/save';
 import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, statLines } from '../systems/items';
+import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
+import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
 import { computeStats, expToNext, type DerivedStats } from '../systems/progression';
 
 export interface StartInfo {
@@ -149,14 +154,35 @@ function itemDetail(item: Item, equipped: boolean) {
 }
 
 // ---------------------------------------------------------------------------
-let menuTab: 'bag' | 'stats' | 'settings' = 'bag';
+let menuTab: 'bag' | 'skills' | 'stats' | 'settings' = 'bag';
+
+function matsHtml(m: Materials): string {
+  const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${MATERIALS[id].name} ${m[id]}</span>`);
+  return parts.length ? parts.join(' · ') : '<span class="muted">재료 없음</span>';
+}
+
+/** 제작법 비용: 가진 양 / 필요한 양 */
+function costHtml(r: Recipe): string {
+  const s = run.save;
+  const mats = MATERIAL_IDS.filter((id) => r.cost[id]).map((id) => {
+    const have = s.materials[id] ?? 0;
+    const need = r.cost[id]!;
+    return `<span class="${have >= need ? '' : 'lack'}">${MATERIALS[id].name} ${have}/${need}</span>`;
+  });
+  mats.push(`<span class="${s.gold >= r.gold ? '' : 'lack'}">${r.gold} G</span>`);
+  return mats.join(' · ');
+}
 let selected: string | null = null;
 let confirmKey: string | null = null;
 
 function renderMenu() {
   const s = run.save;
-  const tabs = (['bag', 'stats', 'settings'] as const)
-    .map((t) => `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', stats: '능력치', settings: '설정' }[t]}</button>`)
+  const pts = pointsLeft(s.level, s.skills);
+  const tabs = (['bag', 'skills', 'stats', 'settings'] as const)
+    .map(
+      (t) =>
+        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬 ★${pts}` : '스킬', stats: '능력', settings: '설정' }[t]}</button>`,
+    )
     .join('');
   let body = '';
   const acts: Actions = {
@@ -200,7 +226,8 @@ function renderMenu() {
       <div class="eqs">${slotsHtml}</div>
       ${detail}
       <div class="sub">가방 ${s.inventory.length} / ${INVENTORY_MAX} <span class="muted">· 물약 ${s.potions} · ${s.gold} G</span></div>
-      <div class="ui-scroll list">${inv || '<div class="muted pad">가방이 비었습니다. 몬스터를 쓰러뜨려 장비를 모으세요.</div>'}</div>`;
+      <div class="ui-scroll list">${inv || '<div class="muted pad">가방이 비었습니다. 몬스터를 쓰러뜨려 장비를 모으세요.</div>'}</div>
+      <div class="sub small">재료: ${matsHtml(s.materials)}</div>`;
     acts.sel = (el) => {
       selected = el.dataset.uid === selected ? null : el.dataset.uid || null;
       confirmKey = null;
@@ -227,6 +254,48 @@ function renderMenu() {
       }
       renderMenu();
     };
+  } else if (menuTab === 'skills') {
+    const cols = SKILL_COLUMNS.map((title, col) => {
+      const cards = SKILLS.filter((k) => k.col === col)
+        .sort((a, b) => a.row - b.row)
+        .map((k) => {
+          const r = rankOf(s.skills, k.id);
+          const chk = canLearn(s.level, s.skills, k.id);
+          const locked = !chk.ok && chk.reason !== '포인트 부족' && chk.reason !== '최대 단계';
+          return `<div class="skill ${r > 0 ? 'has' : ''} ${locked ? 'locked' : ''}">
+            <div class="sk-name">${esc(k.name)}</div>
+            <div class="sk-rank">${'●'.repeat(r)}${'○'.repeat(k.max - r)}</div>
+            <div class="sk-per">${esc(k.per)}</div>
+            ${chk.ok ? `<button class="primary" data-act="learn" data-id="${k.id}">배우기</button>` : `<div class="sk-why">${esc(r >= k.max ? '완성' : chk.reason)}</div>`}
+          </div>`;
+        })
+        .join('');
+      return `<div class="sk-col"><h4>${title}</h4>${cards}</div>`;
+    }).join('');
+    const cost = resetCost(s.level);
+    const armed = confirmKey === 'skreset';
+    body = `<div class="sub">남은 포인트 <b>${pts}</b> <span class="muted">· 레벨이 오를 때마다 1점</span></div>
+      <div class="ui-scroll"><div class="sk-grid">${cols}</div>
+      <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div></div>`;
+    acts.learn = (el) => {
+      s.skills = learn(s.level, s.skills, el.dataset.id as SkillId);
+      changed();
+      persist();
+      renderMenu();
+    };
+    acts.skreset = () => {
+      if (confirmKey !== 'skreset') {
+        confirmKey = 'skreset';
+      } else if (s.gold >= cost) {
+        s.gold -= cost;
+        s.skills = {};
+        changed();
+        persist();
+        confirmKey = null;
+        ui.toast('스킬 포인트를 돌려받았습니다', 'good');
+      }
+      renderMenu();
+    };
   } else if (menuTab === 'stats') {
     const st = stats();
     const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
@@ -241,6 +310,7 @@ function renderMenu() {
       ${row('골드', `${s.gold} G`)}
       ${row('물약', `${s.potions} / ${POTION_MAX}`)}
       ${row('봉인석 파편', `${s.shards} / 5`)}
+      ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
       ${row('처치한 몬스터', s.stats.kills)}
       ${row('쓰러진 횟수', s.stats.deaths)}
       ${row('플레이 시간', fmtTime(s.stats.playMs))}
@@ -403,40 +473,99 @@ function renderShop() {
   );
 }
 
+let smithTab: 'enhance' | 'craft' | 'reroll' = 'enhance';
+
 function renderSmith() {
   const s = run.save;
-  const rows = SLOTS.map((slot) => {
-    const it = s.equip[slot];
-    if (!it) return `<div class="row static"><span class="muted">${SLOT_LABEL[slot]}: 없음</span></div>`;
-    const chance = enhanceChance(it.plus);
-    const cost = enhanceCost(it);
-    const maxed = chance <= 0;
-    return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br>
-      <small class="muted">${maxed ? '최대 강화' : `+${it.plus} → +${it.plus + 1} · 성공 ${Math.round(chance * 100)}% · 기본 능력치 +10%`}</small></span>
-      <button data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `${cost} G`}</button></div>`;
-  }).join('');
-  show(
-    `<div class="head"><div class="speaker">대장장이 고른</div><div class="gold">${s.gold} G</div></div>
-     <p class="muted small">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않지만 비용은 사라집니다.</p>
-     <div class="ui-scroll list">${rows}</div>`,
-    {
-      enh: (el) => {
-        const it = s.equip[el.dataset.slot as Slot];
-        if (!it) return;
-        const cost = enhanceCost(it);
-        const chance = enhanceChance(it.plus);
-        if (s.gold < cost || chance <= 0) return;
-        s.gold -= cost;
-        if (Math.random() < chance) {
-          it.plus++;
-          changed();
-          ui.toast(`강화 성공! ${itemName(it)}`, 'good');
-        } else {
-          ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
-        }
-        renderSmith();
-      },
+  const tabs = (['enhance', 'craft', 'reroll'] as const)
+    .map((t) => `<button class="tab ${smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', craft: '제작', reroll: '재련' }[t]}</button>`)
+    .join('');
+  const acts: Actions = {
+    tab: (el) => {
+      smithTab = el.dataset.tab as typeof smithTab;
+      renderSmith();
     },
+  };
+  let body = '';
+  if (smithTab === 'enhance') {
+    const rows = SLOTS.map((slot) => {
+      const it = s.equip[slot];
+      if (!it) return `<div class="row static"><span class="muted">${SLOT_LABEL[slot]}: 없음</span></div>`;
+      const chance = enhanceChance(it.plus);
+      const cost = enhanceCost(it);
+      const maxed = chance <= 0;
+      return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br>
+        <small class="muted">${maxed ? '최대 강화' : `+${it.plus} → +${it.plus + 1} · 성공 ${Math.round(chance * 100)}% · 기본 능력치 +10%`}</small></span>
+        <button data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `${cost} G`}</button></div>`;
+    }).join('');
+    body = `<p class="muted small">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않지만 비용은 사라집니다.</p>
+      <div class="ui-scroll list">${rows}</div>`;
+    acts.enh = (el) => {
+      const it = s.equip[el.dataset.slot as Slot];
+      if (!it) return;
+      const cost = enhanceCost(it);
+      const chance = enhanceChance(it.plus);
+      if (s.gold < cost || chance <= 0) return;
+      s.gold -= cost;
+      if (Math.random() < chance) {
+        it.plus++;
+        changed();
+        ui.toast(`강화 성공! ${itemName(it)}`, 'good');
+      } else {
+        ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
+      }
+      persist();
+      renderSmith();
+    };
+  } else if (smithTab === 'craft') {
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest);
+    const rows = RECIPES.map((r) => {
+      const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
+      return `<div class="row static"><span>${esc(r.name)} <small class="muted">${esc(r.desc)}${r.kind === 'item' ? ` · ${tier}단계` : ''}</small><br>
+        <small>${costHtml(r)}</small></span>
+        <button data-act="craft" data-id="${r.id}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div>`;
+    }).join('');
+    body = `<p class="muted small">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 시련의 굴을 깊이 갈수록 오릅니다.</p>
+      <div class="ui-scroll list">${rows}</div>`;
+    acts.craft = (el) => {
+      const r = RECIPES.find((x) => x.id === el.dataset.id);
+      if (!r || !pay(s, r)) return;
+      if (r.kind === 'potion') {
+        s.potions = Math.min(POTION_MAX, s.potions + 1);
+        ui.toast('물약을 달였습니다', 'good');
+      } else {
+        const item = makeItem(tier, Math.random, { slot: r.slot, minRarity: 1 });
+        addItem(item);
+        ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
+      }
+      persist();
+      renderSmith();
+    };
+  } else {
+    const rows = SLOTS.map((slot) => {
+      const it = s.equip[slot];
+      if (!it) return `<div class="row static"><span class="muted">${SLOT_LABEL[slot]}: 없음</span></div>`;
+      const ok = it.rarity >= 1;
+      const aff = statLines(it).affix.join(', ') || '옵션 없음';
+      return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br><small class="muted">${esc(aff)}</small></span>
+        <button data-act="reroll" data-slot="${slot}" ${!ok || !canAfford(s, REROLL) ? 'disabled' : ''}>${ok ? '재련' : '불가'}</button></div>`;
+    }).join('');
+    body = `<p class="muted small">고급 이상 장비의 랜덤 옵션을 다시 뽑습니다. 비용: ${costHtml(REROLL)}</p>
+      <div class="ui-scroll list">${rows}</div>`;
+    acts.reroll = (el) => {
+      const it = s.equip[el.dataset.slot as Slot];
+      if (!it || it.rarity < 1 || !pay(s, REROLL)) return;
+      it.affixes = rerollAffixes(it, Math.random);
+      changed();
+      persist();
+      ui.toast('새 옵션이 새겨졌습니다', 'good');
+      renderSmith();
+    };
+  }
+  show(
+    `<div class="head"><div class="speaker">대장장이 고른</div><div class="gold">${s.gold} G</div></div><div class="head">${tabs}</div>
+     <div class="sub small">${matsHtml(s.materials)}</div>${body}`,
+    acts,
     { closable: true, wide: true, cls: 'keep' },
   );
 }
@@ -453,7 +582,7 @@ const HELP =
 function talkElder() {
   const f = run.save.flags;
   const text = f.chiefDefeated
-    ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n(M1 맛보기는 여기까지입니다. 장비를 모으고 대장간에서 강화해 보세요!)'
+    ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n그동안 초원 북동쪽 무너진 굴, 「시련의 굴」이 다시 열렸다네. 들어갈 때마다 모양이 바뀌는 곳이라 하지. 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
   ui.dialog({
     speaker: '촌장 에드릭',
@@ -548,7 +677,13 @@ export const ui = {
         speaker: '대장장이 고른',
         text: '족장을 잡았다며? 덕분에 화덕에 다시 불이 붙었네. 뭘 손봐 줄까?',
         choices: [
-          { label: '장비 강화', action: () => renderSmith() },
+          {
+            label: '대장간 열기',
+            action: () => {
+              smithTab = 'enhance';
+              renderSmith();
+            },
+          },
           { label: '그만두기', action: () => {} },
         ],
       });
