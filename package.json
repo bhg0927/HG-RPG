@@ -1,0 +1,21 @@
+{
+  "name": "hg-rpg",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "폰 브라우저용 1인 실시간 액션 RPG (중세 판타지)",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
+  }
+}

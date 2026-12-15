@@ -1,0 +1,293 @@
+import Phaser from 'phaser';
+import { FEEL, PLAYER } from '../config';
+import { controls, settings, vibrate } from '../input/controls';
+import type { Enemy } from './Enemy';
+
+export interface StrikeSpec {
+  reach: number;
+  halfAngle: number;
+  mult: number;
+  angle: number;
+  heavy: boolean;
+}
+
+/** 플레이어가 전투 장면(ArenaScene)에 요청하는 것들 */
+export interface ArenaApi {
+  nearestEnemy(x: number, y: number, range: number): Enemy | null;
+  playerStrike(spec: StrikeSpec): number;
+  onPlayerHurt(amount: number): void;
+  onPlayerDead(): void;
+}
+
+type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
+
+export class Player extends Phaser.Physics.Arcade.Sprite {
+  hp = PLAYER.maxHp;
+  facing = 0;
+  private pstate: PlayerState = 'normal';
+  private comboIndex = 0;
+  private nextAttackAt = 0;
+  private lastAttackAt = -99999;
+  private attackLockUntil = 0;
+  private lungeUntil = 0;
+  private lungeVec = { x: 0, y: 0 };
+  private dodgeUntil = 0;
+  private dodgeReadyAt = 0;
+  private dodgeDir = { x: 1, y: 0 };
+  private skillReadyAt = 0;
+  private invulnUntil = 0;
+  private knockUntil = 0;
+  private knockVec = { x: 0, y: 0 };
+  private swingFlip = false;
+  private readonly sword: Phaser.GameObjects.Image;
+  private readonly shadowImg: Phaser.GameObjects.Image;
+  private bobPhase = 0;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, private readonly arena: ArenaApi) {
+    super(scene, x, y, 'player');
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setCircle(PLAYER.radius, 8 - PLAYER.radius, 14 - PLAYER.radius * 2);
+    body.setCollideWorldBounds(true);
+    this.setOrigin(0.5, 0.75);
+
+    this.shadowImg = scene.add.image(x, y, 'shadow').setDepth(1);
+    this.sword = scene.add.image(x, y, 'sword').setOrigin(0.1, 0.5).setVisible(false);
+  }
+
+  get dead() {
+    return this.pstate === 'dead';
+  }
+  get invulnerable() {
+    return this.pstate === 'dodge' || this.scene.time.now < this.invulnUntil;
+  }
+  /** HUD 쿨타임 표시용 (0 = 사용 가능, 1 = 방금 씀) */
+  get dodgeCooldownRatio() {
+    const total = PLAYER.dodge.duration + PLAYER.dodge.cooldown;
+    return Phaser.Math.Clamp((this.dodgeReadyAt - this.scene.time.now) / total, 0, 1);
+  }
+  get skillCooldownRatio() {
+    return Phaser.Math.Clamp((this.skillReadyAt - this.scene.time.now) / PLAYER.skill.cooldown, 0, 1);
+  }
+
+  tick(time: number, delta: number) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.pstate === 'dead') {
+      body.setVelocity(0, 0);
+      return;
+    }
+
+    // ---- 버튼 입력 ----
+    if (controls.dodgeQueued) {
+      controls.dodgeQueued = false;
+      if (time >= this.dodgeReadyAt && this.pstate === 'normal') this.startDodge(time);
+    }
+    if (controls.skillQueued) {
+      controls.skillQueued = false;
+      if (time >= this.skillReadyAt && this.pstate === 'normal') this.useSkill(time);
+    }
+
+    const mx = controls.moveX;
+    const my = controls.moveY;
+    const moving = mx !== 0 || my !== 0;
+
+    if (this.pstate === 'dodge') {
+      body.setVelocity(this.dodgeDir.x * PLAYER.dodge.speed, this.dodgeDir.y * PLAYER.dodge.speed);
+      if (time >= this.dodgeUntil) this.endDodge();
+    } else if (this.pstate === 'knock') {
+      body.setVelocity(this.knockVec.x, this.knockVec.y);
+      if (time >= this.knockUntil) this.pstate = 'normal';
+    } else {
+      // ---- 공격 ----
+      const reachNow = PLAYER.combo[this.comboIndex].reach;
+      const target = this.arena.nearestEnemy(this.x, this.y, PLAYER.autoAimRange);
+      const autoWants = settings.autoAttack && target !== null && Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y) <= reachNow + 6;
+      if (time - this.lastAttackAt > PLAYER.comboResetMs) this.comboIndex = 0;
+      if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) this.attack(time, target);
+
+      // ---- 이동 ----
+      const attacking = time < this.attackLockUntil;
+      const speed = PLAYER.speed * (attacking ? PLAYER.attackMoveFactor : 1);
+      let vx = mx * speed;
+      let vy = my * speed;
+      if (time < this.lungeUntil) {
+        vx += this.lungeVec.x;
+        vy += this.lungeVec.y;
+      }
+      body.setVelocity(vx, vy);
+      if (!attacking && moving) this.facing = Math.atan2(my, mx);
+    }
+
+    // ---- 보이는 모습 ----
+    this.setFlipX(Math.cos(this.facing) < 0);
+    if (moving && this.pstate === 'normal') {
+      this.bobPhase += delta * 0.02;
+      this.setScale(1, 1 + Math.sin(this.bobPhase) * 0.06);
+    } else if (this.pstate !== 'dodge') {
+      this.setScale(1, 1);
+    }
+    this.setDepth(this.y);
+    this.shadowImg.setPosition(this.x, this.y + 1);
+    this.sword.setPosition(this.x, this.y - 5).setDepth(this.y + 0.5);
+  }
+
+  private attack(time: number, target: Enemy | null) {
+    if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
+    const step = PLAYER.combo[this.comboIndex];
+
+    const hits = this.arena.playerStrike({
+      reach: step.reach,
+      halfAngle: step.halfAngle,
+      mult: step.mult,
+      angle: this.facing,
+      heavy: step.heavy,
+    });
+
+    // 맞힐 적이 멀면 앞으로 조금 내딛는다
+    const lungeTime = 70;
+    this.lungeVec = {
+      x: (Math.cos(this.facing) * step.lunge * 1000) / lungeTime,
+      y: (Math.sin(this.facing) * step.lunge * 1000) / lungeTime,
+    };
+    this.lungeUntil = time + lungeTime;
+
+    this.swingVisual(step.heavy, hits > 0);
+    this.nextAttackAt = time + step.interval;
+    this.attackLockUntil = time + step.interval * 0.7;
+    this.lastAttackAt = time;
+    this.comboIndex = (this.comboIndex + 1) % PLAYER.combo.length;
+  }
+
+  private swingVisual(heavy: boolean, hit: boolean) {
+    const scene = this.scene;
+    const arc = heavy ? 1.6 : 1.1;
+    this.swingFlip = !this.swingFlip;
+    const from = this.facing + (this.swingFlip ? -arc : arc);
+    const to = this.facing + (this.swingFlip ? arc : -arc);
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setRotation(from).setScale(heavy ? 1.25 : 1);
+    scene.tweens.add({
+      targets: this.sword,
+      rotation: to,
+      duration: heavy ? 150 : 100,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.sword.setVisible(false),
+    });
+
+    const off = 10;
+    const slash = scene.add
+      .image(this.x + Math.cos(this.facing) * off, this.y - 4 + Math.sin(this.facing) * off, 'slash')
+      .setRotation(this.facing)
+      .setScale(heavy ? 0.95 : 0.7, (heavy ? 0.95 : 0.7) * (this.swingFlip ? 1 : -1))
+      .setDepth(this.y + 1)
+      .setAlpha(hit ? 1 : 0.7);
+    scene.tweens.add({
+      targets: slash,
+      alpha: 0,
+      scaleX: slash.scaleX * 1.15,
+      duration: heavy ? 200 : 130,
+      onComplete: () => slash.destroy(),
+    });
+  }
+
+  private useSkill(time: number) {
+    this.skillReadyAt = time + PLAYER.skill.cooldown;
+    this.arena.playerStrike({ reach: PLAYER.skill.radius, halfAngle: Math.PI, mult: PLAYER.skill.mult, angle: this.facing, heavy: true });
+    this.attackLockUntil = time + 280;
+    this.nextAttackAt = time + 300;
+
+    const scene = this.scene;
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1.5).setRotation(this.facing);
+    scene.tweens.add({
+      targets: this.sword,
+      rotation: this.facing + Math.PI * 2,
+      duration: 260,
+      ease: 'Sine.easeOut',
+      onComplete: () => this.sword.setVisible(false),
+    });
+    const ring = scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(3, 0xfff3c4, 1).setDepth(this.y + 1);
+    scene.tweens.add({
+      targets: ring,
+      radius: PLAYER.skill.radius,
+      alpha: 0,
+      duration: 280,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  private startDodge(time: number) {
+    const mx = controls.moveX;
+    const my = controls.moveY;
+    const len = Math.hypot(mx, my);
+    this.dodgeDir = len > 0 ? { x: mx / len, y: my / len } : { x: Math.cos(this.facing), y: Math.sin(this.facing) };
+    this.facing = Math.atan2(this.dodgeDir.y, this.dodgeDir.x);
+    this.pstate = 'dodge';
+    this.dodgeUntil = time + PLAYER.dodge.duration;
+    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown;
+    this.attackLockUntil = 0;
+    this.comboIndex = 0;
+    this.setAlpha(0.65);
+    this.scene.tweens.add({
+      targets: this,
+      angle: this.dodgeDir.x >= 0 ? 360 : -360,
+      duration: PLAYER.dodge.duration,
+      onComplete: () => this.setAngle(0),
+    });
+    this.dust(3);
+  }
+
+  private endDodge() {
+    this.pstate = 'normal';
+    this.setAlpha(1);
+  }
+
+  private dust(n: number) {
+    for (let i = 0; i < n; i++) {
+      const p = this.scene.add.image(this.x + Phaser.Math.Between(-4, 4), this.y, 'px').setTint(0xd8cfb5).setDepth(2);
+      this.scene.tweens.add({
+        targets: p,
+        y: p.y - Phaser.Math.Between(3, 7),
+        alpha: 0,
+        duration: 300,
+        onComplete: () => p.destroy(),
+      });
+    }
+  }
+
+  /** 적에게 맞음. 무적이면 false */
+  hurt(amount: number, fromX: number, fromY: number): boolean {
+    if (this.dead || this.invulnerable) return false;
+    const time = this.scene.time.now;
+    this.hp = Math.max(0, this.hp - amount);
+    this.invulnUntil = time + PLAYER.hurtInvulnMs;
+    const ang = Math.atan2(this.y - fromY, this.x - fromX);
+    this.knockVec = { x: Math.cos(ang) * PLAYER.hurtKnockback, y: Math.sin(ang) * PLAYER.hurtKnockback };
+    this.knockUntil = time + 120;
+    this.pstate = 'knock';
+    this.attackLockUntil = 0;
+
+    this.setTintFill(0xff4040);
+    this.scene.time.delayedCall(90, () => this.clearTint());
+    this.scene.tweens.add({ targets: this, alpha: 0.4, yoyo: true, repeat: 3, duration: 80, onComplete: () => this.setAlpha(1) });
+    this.scene.cameras.main.shake(FEEL.shakeHurt.ms, FEEL.shakeHurt.intensity);
+    vibrate(FEEL.vibrateHurtMs);
+    this.arena.onPlayerHurt(amount);
+
+    if (this.hp <= 0) {
+      this.pstate = 'dead';
+      this.setTint(0x777777).setAngle(90);
+      this.sword.setVisible(false);
+      this.arena.onPlayerDead();
+    }
+    return true;
+  }
+
+  destroy(fromScene?: boolean) {
+    this.sword?.destroy();
+    this.shadowImg?.destroy();
+    super.destroy(fromScene);
+  }
+}

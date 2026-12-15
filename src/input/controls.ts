@@ -1,0 +1,25 @@
+/**
+ * 화면 UI(조이스틱·버튼)와 키보드 입력을 모아 두는 공용 상태.
+ * HudScene이 쓰고, Player가 읽는다.
+ */
+export const controls = {
+  /** 조이스틱 이동 (-1 ~ 1, 데드존 적용 후) */
+  moveX: 0,
+  moveY: 0,
+  /** 화면 공격 버튼을 누르고 있음 */
+  attackHeld: false,
+  /** 키보드 공격 키를 누르고 있음 (PC 테스트용) */
+  attackKey: false,
+  /** 한 번 눌렀다는 신호. Player가 읽으면 false로 되돌린다 */
+  dodgeQueued: false,
+  skillQueued: false,
+};
+
+export const settings = {
+  autoAttack: false,
+  vibrate: true,
+};
+
+export function vibrate(ms: number): void {
+  if (settings.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(ms);
+}
