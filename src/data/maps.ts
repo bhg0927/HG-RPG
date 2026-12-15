@@ -7,11 +7,13 @@
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
  * 표시   a c d e  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
  *        f 늑대   k 고블린 투석병   A 거대 늑대
+ *        z 해골 병사   o 코볼트 광부   L 광산의 골렘   x 가시 함정 (밟을 수 있음)
+ *        r h  광차 선로 (세로/가로, 바닥)   N 용병대장
  *        $  보물 상자
  *        M 상인   K 대장장이   E 촌장
  * 출구   지도마다 exits 에 정한 글자
  */
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -21,7 +23,7 @@ export interface ExitDef {
   /** 시련의 굴 층 */
   depth?: number;
   /** 열리는 조건 (보스 처치 플래그) */
-  requires?: 'chiefDefeated' | 'wolfDefeated';
+  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated';
 }
 
 export interface MapDef {
@@ -60,7 +62,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       '#...HHHH...::...HHHH...#',
       '#.....:....::.....:....#',
       '#.,...:::::::::::::..,.#',
-      '#..........::..........#',
+      '#..........::......N...#',
       '#.HHH...,..::...W...,..#',
       '#.HHH......::......HHH.#',
       '#.HHH..M...::......HHH.#',
@@ -182,6 +184,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     exits: {
       y: { to: 'field', arrive: 'e' },
       O: { to: 'den', arrive: 'a' },
+      U: { to: 'mine', arrive: 'a', requires: 'wolfDefeated' },
     },
     rows: [
       'TTTTTTTTTTTTTTTTTOOTTTTTTTTTTTTTTTTT',
@@ -206,7 +209,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'TTTTTTTTT...:........~~~~~...TTTTTTT',
       'TTTTTTTTTT..:.........~~~...TTTTTTTT',
       'TTTTTTTTT...:::::...........TTTTTTTT',
-      'TTTTTTT.........:::::.....k...TTTTTT',
+      'UUd.............:::::.....k...TTTTTT',
       'TTTTT....g...B......::.........TTTTT',
       'TTTT.........f....f..:...........TTT',
       'TTT....R..........G..:.....R.....TTT',
@@ -256,16 +259,109 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'TTTTTTTTTTvvTTTTTTTTTT',
     ],
   },
+
+  mine: {
+    id: 'mine',
+    name: '버려진 광산',
+    floor: 'w',
+    tier: 6,
+    level: '권장 Lv 14~18',
+    tint: 0xb4a894,
+    bg: 0x140d0c,
+    exits: {
+      u: { to: 'forest', arrive: 'd' },
+      '>': { to: 'quarry', arrive: 'a' },
+    },
+    rows: [
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XuuXXXXXXXXXXXXXXXXXXwwwwwwwwwwwwww$wX',
+      'XwawwwwwwwwXXXXXXXXXXwwwwwwwowwwwwzwwX',
+      'XwwwwwwwwwwXXXXXXXXXXwwwwPwwwwwwPwwwwX',
+      'XwwwwwzwwwwhhhxhhxhhhwwwzwwwwwwwwwwwwX',
+      'XwwwwwwwwwwhhhhxhhhhhwwwwwwwwwzwwwwwwX',
+      'XwwwwwwwowwXXXXXXXXXXwwwwPwwwwwwPwwwwX',
+      'XwwwwwwwwwwXXXXXXXXXXwwwwwwwwwwwwwwowX',
+      'XXXXXXXXXXXXXXXXXXXXXwwwwwwwwwwwwwwwwX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXrrXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXrrXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXxrXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXrxXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXrrXXXXXXXX',
+      'XwwwwwwwwwwwwXXXXXXXXXXXXXXXrrXXXXXXXX',
+      'XwwwwwwwwwwwwXXXXXwwwwwwwwwwwwwwwwwwwX',
+      'XwwzwwwwwwwowXXXXXwwwwwwwwwwwwowwwwwwX',
+      'XwwwwwwwwwwwwXXXXXwwwwwwwwzwwwwwwwwwwX',
+      'XwwwPwwwwPwwwhhxhhwwwwPwwwwwwwwwPwwwwX',
+      'XwwwwwwwwwwwwhhhxhwwwwwwwwwwwGwwwwwwwX',
+      'XwowwwwwwwwwwXXXXXwwzwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwzwwXXXXXwwwwwwowwwwwwwwwzwwX',
+      'XwwwwwwwwwwwwXXXXXwwwwwwwwwwwwwwwwwwwX',
+      'XwwwPwwwwPwwwXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XwwwwwwwwwwwwXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'XwwwwwzwwwwwwXXXXXXXXXXXXXXXXXXXXXXXXX',
+      'X$wwwwwwwwwwwXXXXXXXXXXXXXXXwwwwwwwwwX',
+      'XXXXXrrXXXXXXXXXXXXXXXXXXXXXwwwwwwww$X',
+      'XXXXXxrXXXXXXXXXXXXXXXXXXXXXwwwzwwwwwX',
+      'XXXXXrxXXXXXXXXXXXXXXXXXXXXXwwwwwwwwwX',
+      'XXXXXrrXXXXXXXXXXXXXXXXXXXXXwwwwwGwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwwwXXXwwowwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwzwwwwwXXXwwwwwwwwwX',
+      'XwwwzwwwwwwwxwwwwwwwwwwwwXXXwwwwwwwwwX',
+      'XwwwwwwwPxwwwwwwPwwwwwwwwhxhwwwwwwzwwX',
+      'XwwwwwwwwwwwwwwwwwwwowwwwhhhwwwwwwwwwX',
+      'XwwwwwwwwwwwzwwxwwwwwwcwwXXXwwwwwww$wX',
+      'Xwwwwwwwwwwwwwwwwwwwww>>wXXXwwwwwwwwwX',
+      'Xw$wwwwwwwwwwwowwwwwwwwwwXXXXXXXXXXXXX',
+      'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+    ],
+  },
+
+  quarry: {
+    id: 'quarry',
+    name: '광산 심층 · 무쇠 채굴장',
+    floor: 'w',
+    tier: 6,
+    level: '보스 · 권장 Lv 17+',
+    tint: 0xa89a90,
+    bg: 0x100a0a,
+    exits: { u: { to: 'mine', arrive: 'c' } },
+    rows: [
+      'XXXXXXXXXXXXXXXXXXXXXXXX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwPwwwwwwwwwwwwwwPwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwLwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwPwwwwwwwwwwwwwwPwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwcwwwwwwwwwwX',
+      'XwwwwwwwwwwawwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwwwwwwwwwwX',
+      'XXXXXXXXXXXuuXXXXXXXXXXX',
+    ],
+  },
 };
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P']);
 export const GATES = ['1', '2', '3'];
 export const ARRIVALS = ['a', 'c', 'd', 'e'];
-export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder' };
-export type NpcId = 'merchant' | 'smith' | 'elder';
+/** 밟을 수 있는 장식 (선로, 함정) */
+export const DECOR_FLOORS = ['r', 'h', 'x'];
+export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain' };
+export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain';
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'G', 'C', 'A', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
-export const FLOORS = new Set(['.', ',', ':', '=', 'w']);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 'G', 'C', 'A', 'L', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {
   return map.rows[ty]?.[tx] ?? '#';

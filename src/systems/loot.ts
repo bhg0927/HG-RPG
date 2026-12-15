@@ -41,8 +41,8 @@ export interface MakeItemOptions {
   weapon?: WeaponType;
 }
 
-/** 기본 아이템은 5단계까지. 그보다 깊으면 5단계 아이템에 더 센 옵션이 붙는다 */
-export const MAX_BASE_TIER = 5;
+/** 기본 아이템은 6단계까지. 그보다 깊으면 6단계 아이템에 더 센 옵션이 붙는다 */
+export const MAX_BASE_TIER = 6;
 
 /** 단계(tier)에 맞는 아이템 하나 */
 export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): Item {

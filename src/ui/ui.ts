@@ -32,6 +32,8 @@ import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, st
 import { masteryKillsFor, masteryLevel, MASTERY_MAX, powerOf } from '../systems/growth';
 import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
+import { MERC_IDS, MERC_TRAIN_MAX, MERCS, type MercId } from '../data/mercs';
+import { mercDamage, mercInterval, trainCost } from '../systems/mercs';
 import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
 import { computeStats, expToNext, type DerivedStats } from '../systems/progression';
 
@@ -330,6 +332,7 @@ function renderMenu() {
       ${row('골드', `${s.gold} G`)}
       ${row('물약', `${s.potions} / ${POTION_MAX}`)}
       ${row('봉인석 파편', `${s.shards} / 5`)}
+      ${s.mercs.active ? row('동행 용병', `${MERCS[s.mercs.active].name} (훈련 ${s.mercs.train[s.mercs.active] ?? 0} · 피해 ${mercDamage(st.atk, s.mercs.active, s.mercs.train[s.mercs.active] ?? 0)})`) : ''}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
       ${row('처치한 몬스터', s.stats.kills)}
       ${row('최고 연속 처치', s.stats.bestCombo)}
@@ -421,6 +424,7 @@ function shopStock(): string[] {
   const list = ['iron_sword', 'leather_armor', 'copper_ring'];
   if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
   if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
+  if (run.save.flags.golemDefeated) list.push('moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet');
   return list;
 }
 
@@ -541,7 +545,7 @@ function renderSmith() {
       renderSmith();
     };
   } else if (smithTab === 'craft') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated);
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated);
     const rows = RECIPES.map((r) => {
       const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
       return `<div class="row static"><span>${esc(r.name)} <small class="muted">${esc(r.desc)}${r.kind === 'item' ? ` · ${tier}단계` : ''}</small><br>
@@ -594,18 +598,91 @@ function renderSmith() {
 }
 
 // ---------------------------------------------------------------------------
+function renderCaptain() {
+  const s = run.save;
+  const m = s.mercs;
+  const atk = stats().atk;
+  const rows = MERC_IDS.map((id: MercId) => {
+    const d = MERCS[id];
+    const owned = m.owned.includes(id);
+    const unlocked = !!s.flags[d.unlock];
+    const lv = m.train[id] ?? 0;
+    const head = `<span>${esc(d.name)} <small class="muted">${d.ranged ? '원거리' : '근접'} · ${esc(d.desc)}</small><br>`;
+    if (!unlocked) {
+      return `<div class="row static">${head}<small class="muted">🔒 ${d.unlock === 'golemDefeated' ? '광산의 골렘을 쓰러뜨리면' : '거대 늑대를 쓰러뜨리면'} 합류</small></span></div>`;
+    }
+    if (!owned) {
+      return `<div class="row static">${head}<small>피해 ${mercDamage(atk, id, 0)} · ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</small></span>
+        <button data-act="hire" data-id="${id}" ${s.gold < d.hire ? 'disabled' : ''}>고용 ${d.hire} G</button></div>`;
+    }
+    const active = m.active === id;
+    const maxed = lv >= MERC_TRAIN_MAX;
+    const cost = trainCost(lv);
+    const bones = s.materials.bone ?? 0;
+    const can = !maxed && s.gold >= cost.gold && bones >= (cost.materials.bone ?? 0);
+    return `<div class="row static">${head}<small>훈련 ${lv}/${MERC_TRAIN_MAX} · 피해 ${mercDamage(atk, id, lv)}${maxed ? '' : ` → ${mercDamage(atk, id, lv + 1)}`} · ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다</small>
+      ${maxed ? '' : `<br><small class="muted">훈련 비용: ${cost.gold} G · 뼛조각 ${cost.materials.bone} (보유 ${bones})</small>`}</span>
+      <span class="btns col"><button data-act="toggle" data-id="${id}" class="${active ? 'on' : ''}">${active ? '동행 중' : '데려가기'}</button>
+      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '최대' : '훈련'}</button></span></div>`;
+  }).join('');
+  const acts: Actions = {
+    hire: (el) => {
+      const id = el.dataset.id as MercId;
+      const d = MERCS[id];
+      if (s.gold < d.hire || m.owned.includes(id)) return;
+      s.gold -= d.hire;
+      m.owned.push(id);
+      m.active = id;
+      persist();
+      ui.toast(`${d.name}을(를) 고용했습니다! 사냥터에서 함께 싸웁니다`, 'good');
+      renderCaptain();
+    },
+    toggle: (el) => {
+      const id = el.dataset.id as MercId;
+      m.active = m.active === id ? null : id;
+      persist();
+      renderCaptain();
+    },
+    train: (el) => {
+      const id = el.dataset.id as MercId;
+      const lv = m.train[id] ?? 0;
+      if (lv >= MERC_TRAIN_MAX) return;
+      const cost = trainCost(lv);
+      const need = cost.materials.bone ?? 0;
+      if (s.gold < cost.gold || (s.materials.bone ?? 0) < need) return;
+      s.gold -= cost.gold;
+      s.materials.bone = (s.materials.bone ?? 0) - need;
+      m.train[id] = lv + 1;
+      persist();
+      ui.toast(`${MERCS[id].name} 훈련 ${lv + 1}단계!`, 'good');
+      renderCaptain();
+    },
+  };
+  show(
+    `<div class="head"><div class="speaker">용병대장 하르크</div><div class="gold">${s.gold} G</div></div>
+     <p class="muted small">용병은 한 명만 데려갈 수 있고, 맞지 않습니다. 피해는 내 공격력에 비례합니다.</p>
+     <div class="ui-scroll list">${rows}</div>`,
+    acts,
+    { closable: true, wide: true, cls: 'keep' },
+  );
+}
+
+// ---------------------------------------------------------------------------
 const HELP =
   '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
   '■ 공격: [공격] 길게 누르면 3연속 베기 (가까운 적을 자동 조준)\n' +
   '■ 구르기: 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
   '■ 기술 버튼: 검은 「회전 베기」(주변 공격), 도끼는 「대지 강타」(주변 기절)\n' +
   '■ 물약: 체력 회복\n' +
+  '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +
   '■ 오른쪽 위 [메뉴]: 장비 바꾸기 · 능력치 · 저장 코드';
 
 function talkElder() {
   const f = run.save.flags;
-  const text = f.wolfDefeated
-    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n남은 파편은 버려진 광산, 안개 늪, 그리고 화산에 있다네. 광산 길은 아직 무너져 있으니 조금만 기다려 주게.\n\n그동안 「시련의 굴」에서 몸을 단련하게. 도끼를 쓴다면 숙련도를 처음부터 쌓아야 하니 서두르지 말고.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
+  const text = f.golemDefeated
+    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n남은 둘은 안개 늪과 화산에 있다네. 늪으로 가는 길은 아직 물에 잠겨 있으니, 그동안 「시련의 굴」 깊은 곳에서 힘을 기르게.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
+    : f.wolfDefeated
+    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 남서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
     : f.chiefDefeated
     ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
@@ -676,6 +753,15 @@ export const ui = {
   talk(npc: NpcId) {
     if (npc === 'elder') {
       talkElder();
+    } else if (npc === 'captain') {
+      ui.dialog({
+        speaker: '용병대장 하르크',
+        text: '늑대 우두머리를 잡았다는 그 견습 기사로군. 내 사람들이 일거리를 찾고 있네.\n\n돈만 내면 사냥터까지 따라가 주지. 뼛조각을 가져오면 훈련도 시켜 주고. 맞아도 죽지는 않는 질긴 놈들이니 걱정 말게.',
+        choices: [
+          { label: '용병 보기', action: () => renderCaptain(), primary: true },
+          { label: '그만두기', action: () => {} },
+        ],
+      });
     } else if (npc === 'merchant') {
       ui.dialog({
         speaker: '상인 브람',

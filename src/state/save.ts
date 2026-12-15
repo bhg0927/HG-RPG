@@ -5,6 +5,7 @@ import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKe
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
+import { newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
 import { MAX_LEVEL } from '../systems/progression';
 import { sanitizeRanks } from '../systems/skills';
 
@@ -25,6 +26,8 @@ export interface SaveData {
     dungeonVisited: boolean;
     forestVisited: boolean;
     wolfDefeated: boolean;
+    mineVisited: boolean;
+    golemDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -35,6 +38,8 @@ export interface SaveData {
   deepest: number;
   /** 무기별 처치 수 (숙련도) */
   mastery: Mastery;
+  /** 용병 */
+  mercs: MercState;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean };
   savedAt: number;
@@ -52,12 +57,13 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false },
     shards: 0,
     skills: {},
     materials: {},
     deepest: 0,
     mastery: {},
+    mercs: newMercState(),
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true },
     savedAt: 0,
@@ -115,7 +121,10 @@ export function normalizeSave(raw: unknown): SaveData | null {
     dungeonVisited: bool(f.dungeonVisited, false),
     forestVisited: bool(f.forestVisited, false),
     wolfDefeated: bool(f.wolfDefeated, false),
+    mineVisited: bool(f.mineVisited, false),
+    golemDefeated: bool(f.golemDefeated, false),
   };
+  d.mercs = sanitizeMercs(r.mercs);
   d.shards = num(r.shards, 0, 0, 99);
   d.skills = sanitizeRanks(r.skills);
   const mats = (r.materials ?? {}) as Record<string, unknown>;

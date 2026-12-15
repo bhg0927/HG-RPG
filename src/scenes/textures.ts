@@ -55,6 +55,7 @@ export function makeTextures(scene: Phaser.Scene) {
   kenney(scene);
   materials(scene);
   forestFolk(scene);
+  mineFolk(scene);
 }
 
 /** 글자 지도를 n배로 키운다 */
@@ -644,4 +645,140 @@ function effects(scene: Phaser.Scene) {
       g.fillStyle(0xffffff, 0.06 + (16 - r) * 0.012).fillCircle(16, 16, r);
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+
+const SKELETON_ROWS = [
+  '................',
+  '.....OOOOOO.....',
+  '....OwwwwwwO....',
+  '....OwDwwDwO....',
+  '....OwwwwwwO....',
+  '.....OwTTwO.....',
+  '......OOOO......',
+  '...OOOwwwwOOO...',
+  '..OwO.OwwO.OwO..',
+  '..Ow.OwOOwO.wOs.',
+  '..O..OwwwwO..Os.',
+  '......OwwO...Os.',
+  '.....Ow..wO..O..',
+  '.....Ow..wO.....',
+  '....OOO..OOO....',
+  '................',
+];
+
+const KOBOLD_ROWS = [
+  '......yYy.......',
+  '.....OOOOO......',
+  '....OhhhhhO.....',
+  '...OrrrrrrrO....',
+  '..OrrRrrrRrrO...',
+  'OOrrrrrrrrrrrO..',
+  '.OrrrrNrrrrrO...',
+  '..OrTTTTTTrO....',
+  '...OOOOOOOO.....',
+  '..OvvvvvvvO.....',
+  '.rOvvbbbvvOr.p..',
+  '..OvvvvvvvO.ppp.',
+  '...OrrOrrO...p..',
+  '...OrO.OrO......',
+  '..OOO..OOO......',
+  '................',
+];
+
+/** 버려진 광산 식구들 + 함정·선로 + 용병 */
+function mineFolk(scene: Phaser.Scene) {
+  pixelTexture(scene, 'skeleton', SKELETON_ROWS, { O: 0x2a2428, w: 0xe8e2cc, D: 0xff5030, T: 0x6e6658, s: 0x9aa0a8 });
+  pixelTexture(scene, 'bones', [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.......OOOO.....',
+    '..O...OwwwwO....',
+    '.OwOOOOwDwDO.O..',
+    'OwwwwwwOwwwOOwO.',
+    '.OwOOwwwwwOwwwwO',
+    '..O.OOOOOOOOOOO.',
+    '................',
+  ], { O: 0x2a2428, w: 0xd8d0b8, D: 0x5a3020 });
+  pixelTexture(scene, 'kobold', KOBOLD_ROWS, {
+    O: 0x2a1a14, y: 0xfff080, Y: 0xffffff, h: 0x8a7020, r: 0xc06838, R: 0xffe040, N: 0x5a2a18,
+    T: 0xf5f5dc, v: 0x6a5a48, b: 0x3a2a20, p: 0x8a6a40,
+  });
+  // 골렘: 32×32 돌덩이 + 가슴의 심장석
+  drawTexture(scene, 'golem', 32, 32, (g) => {
+    g.fillStyle(0x241c1a, 1);
+    g.fillRoundedRect(4, 6, 24, 20, 4); // 몸 외곽
+    g.fillRoundedRect(0, 9, 8, 15, 3); // 왼팔
+    g.fillRoundedRect(24, 9, 8, 15, 3); // 오른팔
+    g.fillRoundedRect(8, 24, 7, 8, 2);
+    g.fillRoundedRect(17, 24, 7, 8, 2);
+    g.fillRoundedRect(10, 0, 12, 9, 3); // 머리
+    g.fillStyle(0x9a8c7e, 1);
+    g.fillRoundedRect(5, 7, 22, 18, 3);
+    g.fillRoundedRect(1, 10, 6, 13, 2);
+    g.fillRoundedRect(25, 10, 6, 13, 2);
+    g.fillRoundedRect(9, 25, 5, 6, 1);
+    g.fillRoundedRect(18, 25, 5, 6, 1);
+    g.fillRoundedRect(11, 1, 10, 7, 2);
+    g.fillStyle(0xc4b6a4, 1);
+    g.fillRect(7, 8, 8, 3);
+    g.fillRect(2, 11, 3, 4);
+    g.fillRect(26, 11, 3, 4);
+    g.fillStyle(0x5a4e46, 1); // 금
+    g.fillRect(18, 9, 1, 5);
+    g.fillRect(19, 13, 3, 1);
+    g.fillRect(8, 18, 4, 1);
+    g.fillRect(3, 19, 2, 1);
+    g.fillStyle(0xff7a30, 1); // 눈
+    g.fillRect(13, 3, 2, 2);
+    g.fillRect(17, 3, 2, 2);
+    g.fillStyle(0x5a2010, 1); // 닫힌 심장석
+    g.fillRect(14, 16, 4, 4);
+    g.fillStyle(0xc04020, 1);
+    g.fillRect(15, 17, 2, 2);
+  });
+  pixelTexture(scene, 'bomb', ['....y.', '...yO.', '.OOOO.', 'OddddO', 'OdwddO', 'OddddO', '.OOOO.'], { O: 0x1a1414, d: 0x4a3c3c, w: 0x9a8a8a, y: 0xffd040 });
+  pixelTexture(scene, 'boulder', ['..OOOO..', '.OsswsO.', 'OsssssdO', 'OswssddO', 'OsssdddO', '.OsdddO.', '..OOOO..'], { O: 0x2a2220, s: 0x8a7e72, w: 0xb8ae9e, d: 0x5c5048 });
+  pixelTexture(scene, 'arrow', ['.........w.', 'hhhhhhhhhwW', '.........w.'], { h: 0x8a6a40, w: 0xd0d0d8, W: 0xffffff });
+  pixelTexture(scene, 'mat-bone', ['........', '.OO.....', 'OwwO....', '.OwwO...', '..OwwO..', '...OwwO.', '....OwwO', '.....OO.'], { O: 0x3a3430, w: 0xe8e2cc });
+  // 가시 함정 (16×16 바닥 장식)
+  drawTexture(scene, 'spike-down', 16, 16, (g) => {
+    g.fillStyle(0x1c1614, 0.55).fillRoundedRect(2, 2, 12, 12, 2);
+    g.fillStyle(0x0c0808, 1);
+    for (const [x, y] of [[4, 4], [9, 4], [4, 9], [9, 9], [6.5, 6.5]]) g.fillRect(x, y, 3, 3);
+  });
+  drawTexture(scene, 'spike-up', 16, 16, (g) => {
+    g.fillStyle(0x1c1614, 0.55).fillRoundedRect(2, 2, 12, 12, 2);
+    for (const [x, y] of [[5, 5], [10, 5], [5, 10], [10, 10], [7.5, 7.5]]) {
+      g.fillStyle(0x3a3a44, 1).fillTriangle(x - 2.5, y + 2, x + 2.5, y + 2, x, y - 5);
+      g.fillStyle(0xd8dce6, 1).fillTriangle(x - 1, y + 1, x + 1, y + 1, x, y - 4);
+    }
+  });
+  // 광차 선로
+  drawTexture(scene, 'rail-h', 16, 16, (g) => {
+    g.fillStyle(0x5a3e28, 1);
+    for (const x of [1, 6, 11]) g.fillRect(x, 4, 3, 9);
+    g.fillStyle(0x8a8e98, 1).fillRect(0, 5, 16, 2).fillRect(0, 10, 16, 2);
+  });
+  drawTexture(scene, 'rail-v', 16, 16, (g) => {
+    g.fillStyle(0x5a3e28, 1);
+    for (const y of [1, 6, 11]) g.fillRect(4, y, 9, 3);
+    g.fillStyle(0x8a8e98, 1).fillRect(5, 0, 2, 16).fillRect(10, 0, 2, 16);
+  });
+  // 용병 (코드 그림 → Kenney 시트가 있으면 덮어씀)
+  pixelTexture(scene, 'merc-archer', GOBLIN_ROWS, { O: 0x2a1e1a, g: 0xf0c8a0, R: 0x3a2a20, N: 0xd09878, T: 0xf0c8a0, v: 0x3e7a3a, L: 0x5d4037, c: 0x4e342e, s: 0x8a6a40 });
+  pixelTexture(scene, 'merc-warden', GOBLIN_ROWS, { O: 0x1a1a22, g: 0xa8b0bc, R: 0x2a2a30, N: 0x8a92a0, T: 0x8a92a0, v: 0x5a6aa0, L: 0x3a3a48, c: 0x2e2e3a, s: 0xc0c8d4 });
+  pixelTexture(scene, 'npc-captain', GOBLIN_ROWS, { O: 0x1a1414, g: 0xd8a888, R: 0x3a2020, N: 0xa86848, T: 0xd8a888, v: 0x8a2a2a, L: 0x3a2a20, c: 0x2e2420, s: 0xb0b8c4 });
+  const D = (key: string, frame: number) => fromSheet(scene, key, SHEETS.dungeon.key, frame);
+  D('merc-archer', 99);
+  D('merc-warden', 87);
+  D('npc-captain', 96);
 }

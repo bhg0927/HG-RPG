@@ -13,7 +13,7 @@ export interface ItemBase {
   id: string;
   name: string;
   slot: Slot;
-  /** 0 = 시작 장비, 1 = 초원, 2 = 초소 지하, 3 = 족장, 4 = 검은 숲, 5 = 늑대 굴 */
+  /** 0 = 시작 장비, 1 = 초원, 2 = 초소 지하, 3 = 족장, 4 = 검은 숲, 5 = 늑대 굴, 6 = 광산 */
   tier: number;
   stats: Partial<Record<StatKey, number>>;
   /** 보스만 떨어뜨림 */
@@ -37,6 +37,10 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'woodsman_axe', name: '나무꾼 도끼', slot: 'weapon', tier: 4, stats: { atk: 20 }, price: 260, weapon: 'axe' },
   { id: 'blackiron_axe', name: '흑철 도끼', slot: 'weapon', tier: 5, stats: { atk: 25, def: 2 }, price: 420, weapon: 'axe' },
   { id: 'alpha_cleaver', name: '늑대왕의 도끼', slot: 'weapon', tier: 5, stats: { atk: 29, crit: 3 }, bossOnly: true, price: 560, weapon: 'axe' },
+  { id: 'runed_sword', name: '룬새김 검', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5 }, price: 560 },
+  { id: 'mine_breaker', name: '갱도 파쇄 도끼', slot: 'weapon', tier: 6, stats: { atk: 31, def: 3 }, price: 580, weapon: 'axe' },
+  { id: 'golem_fist', name: '무쇠심장 대도끼', slot: 'weapon', tier: 6, stats: { atk: 37, hp: 30 }, bossOnly: true, price: 800, weapon: 'axe' },
+  { id: 'heartstone_blade', name: '심장석 검', slot: 'weapon', tier: 6, stats: { atk: 29, crit: 7 }, bossOnly: true, price: 800 },
   // 갑옷
   { id: 'padded_armor', name: '누비 갑옷', slot: 'armor', tier: 0, stats: { def: 2, hp: 5 }, price: 15 },
   { id: 'leather_armor', name: '가죽 갑옷', slot: 'armor', tier: 1, stats: { def: 3, hp: 10 }, price: 60 },
@@ -44,6 +48,7 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'guard_plate', name: '경비대 판금 갑옷', slot: 'armor', tier: 3, stats: { def: 9, hp: 35 }, price: 200 },
   { id: 'wolfhide_armor', name: '늑대가죽 갑옷', slot: 'armor', tier: 4, stats: { def: 11, hp: 50, moveSpeed: 3 }, price: 290 },
   { id: 'blackiron_plate', name: '흑철 판금 갑옷', slot: 'armor', tier: 5, stats: { def: 15, hp: 70 }, price: 420 },
+  { id: 'deepiron_plate', name: '심층철 판금 갑옷', slot: 'armor', tier: 6, stats: { def: 19, hp: 95 }, price: 580 },
   { id: 'alpha_mantle', name: '잿빛 갈기 망토', slot: 'armor', tier: 5, stats: { def: 13, hp: 95, moveSpeed: 5 }, bossOnly: true, price: 540 },
   // 장신구
   { id: 'copper_ring', name: '구리 반지', slot: 'accessory', tier: 1, stats: { crit: 3 }, price: 80 },
@@ -51,6 +56,8 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'seal_charm', name: '봉인의 부적', slot: 'accessory', tier: 3, stats: { hp: 25, def: 2 }, price: 190 },
   { id: 'moon_pendant', name: '달빛 펜던트', slot: 'accessory', tier: 4, stats: { crit: 5, hp: 20 }, price: 280 },
   { id: 'hunter_signet', name: '사냥꾼의 인장', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 5 }, price: 400 },
+  { id: 'ember_ring', name: '잉걸불 반지', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
+  { id: 'golem_heart', name: '무쇠 심장', slot: 'accessory', tier: 6, stats: { hp: 90, def: 6, atk: 4 }, bossOnly: true, price: 780 },
 ];
 
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));

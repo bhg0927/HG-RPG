@@ -3,13 +3,14 @@
  */
 import type { Slot, WeaponType } from './items';
 
-export type MaterialId = 'jelly' | 'fang' | 'wing' | 'pelt' | 'ore';
+export type MaterialId = 'jelly' | 'fang' | 'wing' | 'pelt' | 'bone' | 'ore';
 
 export const MATERIALS: Record<MaterialId, { name: string; color: string; from: string }> = {
   jelly: { name: '슬라임 젤리', color: '#6fe0a0', from: '슬라임' },
   fang: { name: '고블린 송곳니', color: '#f0e6c8', from: '고블린' },
   wing: { name: '박쥐 날개', color: '#c58ab0', from: '박쥐 (시련의 굴)' },
   pelt: { name: '늑대 가죽', color: '#b9a48a', from: '늑대 (검은 숲)' },
+  bone: { name: '뼛조각', color: '#e8e2cc', from: '해골 병사 (광산)' },
   ore: { name: '철광석', color: '#a8b5c8', from: '보물 상자 · 정예 · 족장' },
 };
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];

@@ -46,6 +46,6 @@ export function rerollAffixes(item: Item, rng: Rng): Affix[] {
 }
 
 /** 대장간에서 만드는 장비의 단계: 족장 처치 후 3, 거대 늑대 처치 후 +1, 시련의 굴 4층마다 +1 */
-export function craftTier(chiefDefeated: boolean, deepest: number, wolfDefeated = false): number {
-  return Math.min(7, 2 + (chiefDefeated ? 1 : 0) + (wolfDefeated ? 1 : 0) + Math.floor(deepest / 4));
+export function craftTier(chiefDefeated: boolean, deepest: number, wolfDefeated = false, golemDefeated = false): number {
+  return Math.min(7, 2 + (chiefDefeated ? 1 : 0) + (wolfDefeated ? 1 : 0) + (golemDefeated ? 1 : 0) + Math.floor(deepest / 4));
 }
