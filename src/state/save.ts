@@ -28,6 +28,9 @@ export interface SaveData {
     wolfDefeated: boolean;
     mineVisited: boolean;
     golemDefeated: boolean;
+    swampVisited: boolean;
+    staffFound: boolean;
+    hydraDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -57,7 +60,7 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false },
     shards: 0,
     skills: {},
     materials: {},
@@ -123,6 +126,9 @@ export function normalizeSave(raw: unknown): SaveData | null {
     wolfDefeated: bool(f.wolfDefeated, false),
     mineVisited: bool(f.mineVisited, false),
     golemDefeated: bool(f.golemDefeated, false),
+    swampVisited: bool(f.swampVisited, false),
+    staffFound: bool(f.staffFound, false),
+    hydraDefeated: bool(f.hydraDefeated, false),
   };
   d.mercs = sanitizeMercs(r.mercs);
   d.shards = num(r.shards, 0, 0, 99);
@@ -136,7 +142,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.deepest = num(r.deepest, 0, 0, 999);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
   d.mastery = {};
-  for (const w of ['sword', 'axe'] as const) {
+  for (const w of ['sword', 'axe', 'staff'] as const) {
     const n = num(ms[w], 0, 0, 1e9);
     if (n > 0) d.mastery[w] = n;
   }

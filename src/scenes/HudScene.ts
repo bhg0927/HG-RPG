@@ -1,12 +1,11 @@
 import Phaser from 'phaser';
-import { PLAYER, UI } from '../config';
+import { UI } from '../config';
 import { EV } from '../events';
 import { controls } from '../input/controls';
-import { run, stats } from '../state/game';
+import { run, stats, weaponType } from '../state/game';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
-import { currentSkillName } from '../entities/Player';
 import { pointsLeft } from '../systems/skills';
 import { ui } from '../ui/ui';
 import type { WorldScene } from './WorldScene';
@@ -16,6 +15,8 @@ interface Button {
   y: number;
   r: number;
   bg: Phaser.GameObjects.Arc;
+  icon: Phaser.GameObjects.Image;
+  /** 작은 숫자·표시 (물약 개수, 메뉴 별) */
   text: Phaser.GameObjects.Text;
   cd: Phaser.GameObjects.Graphics;
   pointerId: number | null;
@@ -79,11 +80,12 @@ export class HudScene extends Phaser.Scene {
       .setResolution(DPR);
   }
 
-  private makeButton(label: string, color: number): Button {
+  private makeButton(icon: string, color: number): Button {
     const bg = this.add.circle(0, 0, 10, color, 0.35).setStrokeStyle(2, 0xffffff, 0.6);
+    const ico = this.add.image(0, 0, icon);
     const cd = this.add.graphics();
-    const text = this.txt(0, 0, label, 14).setOrigin(0.5).setAlign('center');
-    const b = { x: 0, y: 0, r: 10, bg, text, cd, pointerId: null };
+    const text = this.txt(0, 0, '', 14, '#ffe9b0').setOrigin(0.5);
+    const b = { x: 0, y: 0, r: 10, bg, icon: ico, text, cd, pointerId: null };
     this.buttons.push(b);
     return b;
   }
@@ -94,11 +96,11 @@ export class HudScene extends Phaser.Scene {
     this.buttons = [];
 
     this.joyGfx = this.add.graphics();
-    this.attackBtn = this.makeButton('공격', 0xe67e22);
-    this.dodgeBtn = this.makeButton('구르기', 0x3498db);
-    this.skillBtn = this.makeButton(PLAYER.skill.name.replace(' ', '\n'), 0x9b59b6);
-    this.potionBtn = this.makeButton('물약', 0xc0392b);
-    this.menuBtn = this.makeButton('메뉴', 0x5a4630);
+    this.attackBtn = this.makeButton('ico-sword', 0xe67e22);
+    this.dodgeBtn = this.makeButton('ico-dodge', 0x3498db);
+    this.skillBtn = this.makeButton('ico-spin', 0x9b59b6);
+    this.potionBtn = this.makeButton('ico-potion', 0xc0392b);
+    this.menuBtn = this.makeButton('ico-menu', 0x5a4630);
 
     this.barGfx = this.add.graphics();
     this.lvText = this.txt(0, 0, '', 13, '#ffe9b0');
@@ -138,7 +140,10 @@ export class HudScene extends Phaser.Scene {
     const place = (b: Button, x: number, y: number, r: number, font: number) => {
       Object.assign(b, { x, y, r });
       b.bg.setPosition(x, y).setRadius(r);
-      b.text.setPosition(x, y).setFontSize(Math.round(font));
+      // 아이콘은 16px 그림을 정수 배로 키워 또렷하게
+      const k = Math.max(1, Math.round((r * 1.15) / 16));
+      b.icon.setPosition(Math.round(x), Math.round(y)).setScale(k);
+      b.text.setPosition(x + r * 0.62, y + r * 0.6).setFontSize(Math.max(11, Math.round(font * 0.9)));
     };
     const ar = 46 * s;
     place(this.attackBtn, right - ar, bottom - ar - 20 * s, ar, ar * 0.42);
@@ -268,8 +273,8 @@ export class HudScene extends Phaser.Scene {
     const st = stats();
 
     // 스킬 포인트가 남으면 메뉴 버튼에 별
-    const menuLabel = pointsLeft(s.level, s.skills) > 0 ? '메뉴★' : '메뉴';
-    if (this.menuBtn.text.text !== menuLabel) this.menuBtn.text.setText(menuLabel).setColor(menuLabel === '메뉴' ? '#ffffff' : '#ffe08a');
+    const star = pointsLeft(s.level, s.skills) > 0 ? '★' : '';
+    if (this.menuBtn.text.text !== star) this.menuBtn.text.setText(star).setColor('#ffe08a');
 
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
@@ -326,11 +331,12 @@ export class HudScene extends Phaser.Scene {
       this.comboSub.setAlpha(left < 1200 ? 0.4 + 0.6 * Math.abs(Math.sin(world.time.now * 0.012)) : 1);
     }
 
-    // 기술 버튼 이름 (무기에 따라)
-    const skillName = currentSkillName();
-    if (skillName !== this.skillLabel) {
-      this.skillLabel = skillName;
-      this.skillBtn.text.setText(skillName.replace(' ', '\n'));
+    // 무기에 따라 공격·기술 아이콘
+    const wt = weaponType();
+    const skillIcon = wt === 'staff' ? 'ico-frost' : wt === 'axe' ? 'ico-slam' : 'ico-spin';
+    if (skillIcon !== this.skillLabel) {
+      this.skillLabel = skillIcon;
+      this.skillBtn.icon.setTexture(skillIcon);
     }
 
     // 보스 체력
@@ -348,12 +354,13 @@ export class HudScene extends Phaser.Scene {
     }
 
     // 버튼 글자·쿨타임
-    this.attackBtn.text.setText(controls.interact ? '대화' : '공격');
-    this.potionBtn.text.setText(`물약\n${s.potions}`);
+    const attackIcon = controls.interact ? 'ico-talk' : `ico-${wt}`;
+    if (this.attackBtn.icon.texture.key !== attackIcon) this.attackBtn.icon.setTexture(attackIcon);
+    this.potionBtn.text.setText(String(s.potions));
     if (player && !player.dead) {
       this.drawCooldown(this.dodgeBtn, player.dodgeCooldownRatio);
       this.drawCooldown(this.skillBtn, player.skillCooldownRatio);
-      this.potionBtn.text.setAlpha(s.potions > 0 ? 1 : 0.4);
+      this.potionBtn.icon.setAlpha(s.potions > 0 ? 1 : 0.4);
     }
     this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);
   }
@@ -371,10 +378,10 @@ export class HudScene extends Phaser.Scene {
   private drawCooldown(b: Button, ratio: number) {
     b.cd.clear();
     if (ratio <= 0) {
-      b.text.setAlpha(1);
+      b.icon.setAlpha(1);
       return;
     }
-    b.text.setAlpha(0.5);
+    b.icon.setAlpha(0.5);
     b.cd.fillStyle(0x000000, 0.5);
     b.cd.slice(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio, false);
     b.cd.fillPath();

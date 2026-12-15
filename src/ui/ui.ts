@@ -312,7 +312,7 @@ function renderMenu() {
   } else if (menuTab === 'stats') {
     const st = stats();
     const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
-    const mRow = (w: 'sword' | 'axe') => {
+    const mRow = (w: 'sword' | 'axe' | 'staff') => {
       const kills = s.mastery[w] ?? 0;
       const lv = masteryLevel(kills);
       const next = lv >= MASTERY_MAX ? '최대' : `다음까지 ${masteryKillsFor(lv + 1) - kills}마리`;
@@ -323,6 +323,7 @@ function renderMenu() {
       ${row('레벨', `${s.level}  (경험치 ${s.exp} / ${expToNext(s.level)})`)}
       ${mRow('sword')}
       ${s.flags.wolfDefeated || s.mastery.axe || weaponTypeOf(s.equip.weapon) === 'axe' ? mRow('axe') : ''}
+      ${s.flags.staffFound || s.mastery.staff || weaponTypeOf(s.equip.weapon) === 'staff' ? mRow('staff') : ''}
       ${row('체력', `${run.hp} / ${st.maxHp}`)}
       ${row('공격력', st.atk)}
       ${row('방어력', st.def)}
@@ -425,6 +426,7 @@ function shopStock(): string[] {
   if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
   if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
   if (run.save.flags.golemDefeated) list.push('moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet');
+  if (run.save.flags.hydraDefeated) list.push('runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring');
   return list;
 }
 
@@ -545,7 +547,7 @@ function renderSmith() {
       renderSmith();
     };
   } else if (smithTab === 'craft') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated);
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated);
     const rows = RECIPES.map((r) => {
       const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
       return `<div class="row static"><span>${esc(r.name)} <small class="muted">${esc(r.desc)}${r.kind === 'item' ? ` · ${tier}단계` : ''}</small><br>
@@ -670,17 +672,20 @@ function renderCaptain() {
 // ---------------------------------------------------------------------------
 const HELP =
   '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
-  '■ 공격: [공격] 길게 누르면 3연속 베기 (가까운 적을 자동 조준)\n' +
-  '■ 구르기: 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
-  '■ 기술 버튼: 검은 「회전 베기」(주변 공격), 도끼는 「대지 강타」(주변 기절)\n' +
-  '■ 물약: 체력 회복\n' +
+  '■ 공격(큰 주황 버튼, 무기 그림): 길게 누르면 연속 공격 (가까운 적 자동 조준). 사람 옆에선 말풍선으로 바뀌어 대화\n' +
+  '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
+  '■ 기술(보라 버튼): 검 「회전 베기」 · 도끼 「대지 강타」(기절) · 지팡이 「서리 장판」(얼림)\n' +
+  '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
+  '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
   '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +
-  '■ 오른쪽 위 [메뉴]: 장비 바꾸기 · 능력치 · 저장 코드';
+  '■ 오른쪽 위 가방: 메뉴 (장비 · 능력치 · 저장 코드). ★이 뜨면 스킬 포인트가 남은 것'
 
 function talkElder() {
   const f = run.save.flags;
-  const text = f.golemDefeated
-    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n남은 둘은 안개 늪과 화산에 있다네. 늪으로 가는 길은 아직 물에 잠겨 있으니, 그동안 「시련의 굴」 깊은 곳에서 힘을 기르게.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
+  const text = f.hydraDefeated
+    ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n화산으로 가는 길은 용암이 식기를 기다려야 하네. 그때까지 「시련의 굴」에서 힘을 기르고, 장비를 단단히 다져 두게. 드래곤은 지금까지와는 차원이 다를 걸세.'
+    : f.golemDefeated
+    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
     : f.wolfDefeated
     ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 남서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
     : f.chiefDefeated

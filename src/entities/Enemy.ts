@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, KOBOLD, SKELETON, SLIME, SLINGER, WOLF, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, KOBOLD, SKELETON, SLIME, SLINGER, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import type { Player } from './Player';
 
@@ -9,13 +9,15 @@ export interface EnemyHost {
   onEnemyKilled(enemy: Enemy): void;
   /** 해골이 뼈 무더기가 됨 (처음 한 번 안내용) */
   onSkeletonDown?(enemy: Enemy): void;
+  /** 바닥에 독 웅덩이 (ms 동안, atk = 한 번 맞을 때 공격력) */
+  poisonPool?(x: number, y: number, radius: number, ms: number, atk: number): void;
 }
 
 /**
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'goldslime' | 'chief' | 'bigwolf' | 'golem';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'goldslime' | 'chief' | 'bigwolf' | 'golem' | 'hydra';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -37,6 +39,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   knockMult = 1;
   /** 약점이 드러남: 방어력 무시 + 받는 피해 증가 (골렘) */
   exposed = false;
+  /** 약점 노출 중 받는 피해 배율 */
+  exposeMult = 1.6;
+  /** 숨어 있어 맞지 않음 (히드라 잠수) */
+  untargetable = false;
   /** 쓰러졌지만 아직 끝나지 않음 (해골 뼈 무더기) → 자동 조준은 하되 묵직한 공격만 통한다 */
   downed = false;
   home: { x: number; y: number };
@@ -1080,5 +1086,179 @@ export class Kobold extends Enemy {
   protected interrupt() {
     this.s = 'approach';
     this.readyAt = Math.max(this.readyAt, this.scene.time.now + 600);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+type ToadState = 'idle' | 'windup' | 'leap' | 'recover';
+
+/** 독두꺼비: 원형 예고 뒤 뛰어올라 덮치고, 떨어진 자리에 독 웅덩이 */
+export class Toad extends Enemy {
+  readonly kind = 'toad';
+  private s: ToadState = 'idle';
+  private stateUntil = 0;
+  private readyAt = 0;
+  private target = { x: 0, y: 0 };
+  private hopAt = 0;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = TOAD.stats) {
+    super(scene, x, y, 'toad', stats, host);
+    this.readyAt = scene.time.now + 800;
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    switch (this.s) {
+      case 'idle':
+        if (player.dead) {
+          this.halt();
+          break;
+        }
+        if (d <= TOAD.attackRange && time >= this.readyAt) {
+          this.s = 'windup';
+          this.stateUntil = time + TOAD.windupMs;
+          this.target = { x: player.x, y: player.y };
+          this.halt();
+          break;
+        }
+        // 짧게 깡충깡충 다가간다
+        if (time >= this.hopAt) {
+          this.hopAt = time + 700;
+          this.moveToward(player.x, player.y, this.stats.speed * 1.6);
+          this.scene.tweens.add({ targets: this, scaleY: 0.8, yoyo: true, duration: 120 });
+          this.scene.time.delayedCall(260, () => this.alive && this.s === 'idle' && this.halt());
+        }
+        break;
+      case 'windup': {
+        const p = 1 - (this.stateUntil - time) / TOAD.windupMs;
+        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius, p);
+        this.setScale(1 + p * 0.15, 1 - p * 0.25);
+        this.halt();
+        if (time >= this.stateUntil) {
+          this.s = 'leap';
+          this.stateUntil = time + TOAD.leapMs;
+          (this.body as Phaser.Physics.Arcade.Body).setVelocity(((this.target.x - this.x) * 1000) / TOAD.leapMs, ((this.target.y - this.y) * 1000) / TOAD.leapMs);
+          this.setScale(0.9, 1.15);
+        }
+        break;
+      }
+      case 'leap': {
+        const p = 1 - (this.stateUntil - time) / TOAD.leapMs;
+        this.setOrigin(0.5, 0.8 + Math.sin(Math.min(1, p) * Math.PI) * 1.2);
+        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius, 1);
+        if (time >= this.stateUntil) {
+          this.halt();
+          this.setOrigin(0.5, 0.8).setScale(1.2, 0.85);
+          this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 160 });
+          this.telegraph.clear();
+          if (Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= TOAD.hitRadius + 3) player.hurt(this.stats.atk, this.x, this.y);
+          this.host.poisonPool?.(this.x, this.y, TOAD.pool.radius, TOAD.pool.ms, this.stats.atk);
+          this.s = 'recover';
+          this.stateUntil = time + TOAD.recoverMs;
+          this.readyAt = time + TOAD.recoverMs + TOAD.cooldownMs;
+        }
+        break;
+      }
+      case 'recover':
+        this.halt();
+        if (time >= this.stateUntil) this.s = 'idle';
+        break;
+    }
+  }
+
+  protected interrupt() {
+    this.s = 'idle';
+    this.setOrigin(0.5, 0.8).setScale(1);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+type WitchState = 'roam' | 'cast' | 'blink';
+
+/** 늪 마녀: 거리를 두고 플레이어 자리에 독 웅덩이를 부른다. 붙으면 순간이동 */
+export class Witch extends Enemy {
+  readonly kind = 'witch';
+  private s: WitchState = 'roam';
+  private stateUntil = 0;
+  private castReadyAt = 0;
+  private blinkReadyAt = 0;
+  private target = { x: 0, y: 0 };
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = WITCH.stats) {
+    super(scene, x, y, 'witch', stats, host);
+    this.castReadyAt = scene.time.now + 900;
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    this.setFlipX(player.x < this.x);
+    switch (this.s) {
+      case 'roam': {
+        if (player.dead) {
+          this.halt();
+          break;
+        }
+        if (d < WITCH.blinkWhenCloser && time >= this.blinkReadyAt) {
+          this.s = 'blink';
+          this.stateUntil = time + 260;
+          this.halt();
+          this.scene.tweens.add({ targets: this, alpha: 0, scaleX: 0.3, duration: 240 });
+          break;
+        }
+        if (d <= WITCH.castRange && time >= this.castReadyAt) {
+          this.s = 'cast';
+          this.stateUntil = time + WITCH.castMs;
+          this.target = { x: player.x, y: player.y };
+          this.halt();
+          break;
+        }
+        // 거리 유지: 가까우면 물러나고 멀면 다가간다
+        const ang = Math.atan2(player.y - this.y, player.x - this.x);
+        const dir = d < WITCH.keepDist - 10 ? -1 : d > WITCH.keepDist + 20 ? 1 : 0;
+        const side = Math.sin(time * 0.0015) * 0.6;
+        body.setVelocity(Math.cos(ang) * this.stats.speed * dir + Math.cos(ang + Math.PI / 2) * this.stats.speed * side, Math.sin(ang) * this.stats.speed * dir + Math.sin(ang + Math.PI / 2) * this.stats.speed * side);
+        break;
+      }
+      case 'cast': {
+        const p = 1 - (this.stateUntil - time) / WITCH.castMs;
+        this.drawCircleTelegraph(this.target.x, this.target.y, WITCH.castRadius, p);
+        this.halt();
+        this.y += Math.sin(time * 0.03) * 0.15;
+        if (time >= this.stateUntil) {
+          this.telegraph.clear();
+          if (!player.dead && Phaser.Math.Distance.Between(this.target.x, this.target.y, player.x, player.y) <= WITCH.castRadius + 3) player.hurt(this.stats.atk, this.target.x, this.target.y);
+          this.host.poisonPool?.(this.target.x, this.target.y, WITCH.castRadius, WITCH.poolMs, this.stats.atk);
+          const burst = this.scene.add.circle(this.target.x, this.target.y, 4, 0x9ad04a, 0.8).setDepth(2);
+          this.scene.tweens.add({ targets: burst, radius: WITCH.castRadius, alpha: 0, duration: 260, onComplete: () => burst.destroy() });
+          this.s = 'roam';
+          this.castReadyAt = time + WITCH.cooldownMs;
+        }
+        break;
+      }
+      case 'blink':
+        this.halt();
+        if (time >= this.stateUntil) {
+          // 플레이어 반대편 쪽 먼 자리로
+          const host = this.host as EnemyHost & { freeSpotNear?(x: number, y: number, min: number, max: number): { x: number; y: number } | null };
+          const spot = host.freeSpotNear?.(player.x, player.y, 70, 100);
+          if (spot) this.setPosition(spot.x, spot.y);
+          this.setAlpha(1).setScale(1);
+          this.scene.tweens.add({ targets: this, scaleY: { from: 0.4, to: 1 }, duration: 200 });
+          this.s = 'roam';
+          this.blinkReadyAt = time + WITCH.blinkCdMs;
+          this.castReadyAt = Math.min(this.castReadyAt, time + 600);
+        }
+        break;
+    }
+  }
+
+  protected interrupt() {
+    this.telegraph.clear();
+    this.setAlpha(1).setScale(1);
+    this.s = 'roam';
+    this.castReadyAt = Math.max(this.castReadyAt, this.scene.time.now + 900);
   }
 }

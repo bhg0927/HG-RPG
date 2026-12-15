@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AXE, FEEL, PLAYER, POTION, type ComboStep } from '../config';
+import { AXE, FEEL, PLAYER, POTION, STAFF, type ComboStep } from '../config';
 import { controls, settings, vibrate } from '../input/controls';
 import { run, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
@@ -17,8 +17,17 @@ export interface StrikeSpec {
   stunMs?: number;
 }
 
+/** 범위 공격 (마법탄 폭발·서리 장판) */
+export interface BlastSpec {
+  mult: number;
+  heavy: boolean;
+  knock?: number;
+  stunMs?: number;
+}
+
 /** 무기 종류별 싸우는 방식 */
 function moveset() {
+  if (weaponType() === 'staff') return { combo: STAFF.combo, resetMs: STAFF.comboResetMs, skill: STAFF.skill, knock: 0.5, tex: 'staff' };
   if (weaponType() === 'axe') return { combo: AXE.combo, resetMs: AXE.comboResetMs, skill: AXE.skill, knock: AXE.knockback, tex: 'axe' };
   return { combo: PLAYER.combo, resetMs: PLAYER.comboResetMs, skill: PLAYER.skill, knock: 1, tex: 'sword' };
 }
@@ -32,6 +41,9 @@ export function currentSkillName() {
 export interface ArenaApi {
   nearestEnemy(x: number, y: number, range: number): Enemy | null;
   playerStrike(spec: StrikeSpec): number;
+  /** (x, y) 둘레 radius 안의 적에게 피해. only 가 있으면 그 적만 */
+  playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number;
+  solidAt(x: number, y: number): boolean;
   onPlayerHurt(amount: number): void;
   onPlayerDead(): void;
   onPlayerHealed(amount: number): void;
@@ -135,7 +147,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.sword.texture.key !== ms.tex) this.sword.setTexture(ms.tex);
       this.comboIndex %= ms.combo.length;
       const reachNow = ms.combo[this.comboIndex].reach;
-      const target = this.arena.nearestEnemy(this.x, this.y, PLAYER.autoAimRange);
+      const target = this.arena.nearestEnemy(this.x, this.y, ms.tex === 'staff' ? STAFF.autoAimRange : PLAYER.autoAimRange);
       const autoWants = settings.autoAttack && target !== null && Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y) <= reachNow + 6;
       if (time - this.lastAttackAt > ms.resetMs) this.comboIndex = 0;
       if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) this.attack(time, target);
@@ -170,6 +182,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
     const ms = moveset();
     const step: ComboStep = ms.combo[this.comboIndex % ms.combo.length];
+    if (ms.tex === 'staff') {
+      this.castBolt(step, target);
+      const interval = step.interval / stats().attackSpeed;
+      this.nextAttackAt = time + interval;
+      this.attackLockUntil = time + interval * 0.5;
+      this.lastAttackAt = time;
+      this.comboIndex = (this.comboIndex + 1) % ms.combo.length;
+      return;
+    }
 
     const hits = this.arena.playerStrike({
       reach: step.reach,
@@ -228,7 +249,103 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
+  /** 마법탄: 날아가다 처음 닿는 적을 맞힌다. 3타째는 터져서 주변까지 */
+  private castBolt(step: ComboStep, target: Enemy | null) {
+    const scene = this.scene;
+    const heavy = step.heavy;
+    const ang = this.facing;
+    const sx = this.x + Math.cos(ang) * 6;
+    const sy = this.y - 6 + Math.sin(ang) * 6;
+    const range = step.reach + (target ? 10 : 0);
+    const mult = step.mult + (heavy ? skillFx().finisherMult : 0);
+    const bolt = scene.add.image(sx, sy, heavy ? 'bolt-big' : 'bolt').setRotation(ang).setDepth(9000);
+    // 지팡이 들어 올리기
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1).setRotation(ang - 0.5);
+    scene.tweens.add({ targets: this.sword, rotation: ang, duration: 120, onComplete: () => this.sword.setVisible(false) });
+    const flash = scene.add.circle(sx, sy, heavy ? 5 : 3, 0xbfe6ff, 0.9).setDepth(9001);
+    scene.tweens.add({ targets: flash, alpha: 0, scale: 2, duration: 140, onComplete: () => flash.destroy() });
+
+    let travelled = 0;
+    let done = false;
+    const speed = STAFF.bolt.speed;
+    const finish = (hitEnemy: Enemy | null) => {
+      if (done) return;
+      done = true;
+      scene.events.off('update', step2);
+      const bx = bolt.x;
+      const by = bolt.y;
+      bolt.destroy();
+      if (heavy) {
+        this.arena.playerBlast(bx, by + 4, STAFF.bolt.blastRadius, { mult, heavy: true, knock: 0.7 });
+        const ring = scene.add.circle(bx, by + 2, 4).setStrokeStyle(3, 0x9fd3ff, 1).setDepth(9001);
+        scene.tweens.add({ targets: ring, radius: STAFF.bolt.blastRadius, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
+      } else if (hitEnemy) {
+        this.arena.playerBlast(bx, by, 99, { mult, heavy: false, knock: 0.5 }, hitEnemy);
+      }
+      for (let i = 0; i < (heavy ? 8 : 4); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const p = scene.add.image(bx, by, 'px').setTint(i % 2 ? 0xbfe6ff : 0x6aa8ff).setDepth(9001);
+        scene.tweens.add({ targets: p, x: bx + Math.cos(a) * 8, y: by + Math.sin(a) * 6, alpha: 0, duration: 220, onComplete: () => p.destroy() });
+      }
+    };
+    const step2 = (_t: number, delta: number) => {
+      if (!bolt.active || this.dead) {
+        // 지도를 옮겨 탄이 사라졌으면 조용히 정리
+        done = true;
+        scene.events.off('update', step2);
+        if (bolt.active) bolt.destroy();
+        return;
+      }
+      const d = (speed * delta) / 1000;
+      bolt.x += Math.cos(ang) * d;
+      bolt.y += Math.sin(ang) * d;
+      travelled += d;
+      const e = this.arena.nearestEnemy(bolt.x, bolt.y + 4, STAFF.bolt.hitRadius + 6);
+      if (e) return finish(e);
+      if (travelled >= range || this.arena.solidAt(bolt.x, bolt.y + 4)) finish(null);
+    };
+    scene.events.on('update', step2);
+  }
+
+  /** 지팡이 기술 「서리 장판」: 적 발밑에 얼음 장판. 여러 번 피해 + 얼림 */
+  private frostField(time: number) {
+    const fx = skillFx();
+    const sk = STAFF.skill;
+    const radius = sk.radius * (1 + fx.spinRadiusPct);
+    this.skillCooldown = Math.max(1500, sk.cooldown - fx.spinCdMs);
+    this.skillReadyAt = time + this.skillCooldown;
+    this.attackLockUntil = time + 250;
+    this.nextAttackAt = time + 260;
+    const target = this.arena.nearestEnemy(this.x, this.y, sk.range);
+    const x = target ? target.x : this.x + Math.cos(this.facing) * 40;
+    const y = target ? target.y : this.y + Math.sin(this.facing) * 40;
+    const scene = this.scene;
+    const field = scene.add.image(x, y, 'frost').setDepth(1.7).setAlpha(0).setScale((radius * 2) / 64);
+    scene.tweens.add({ targets: field, alpha: 0.85, duration: 150 });
+    this.sword.setVisible(true).setScale(1.2).setRotation(-Math.PI / 2);
+    scene.time.delayedCall(220, () => this.sword.setVisible(false));
+    let n = 0;
+    const tick = () => {
+      n++;
+      this.arena.playerBlast(x, y, radius, { mult: sk.mult + fx.spinMult * 0.25, heavy: false, knock: 0, stunMs: sk.stunMs });
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * radius;
+        const p = scene.add.image(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, 'px').setTint(0xe6f6ff).setDepth(2);
+        scene.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 400, onComplete: () => p.destroy() });
+      }
+      if (n >= sk.ticks) scene.tweens.add({ targets: field, alpha: 0, duration: 300, onComplete: () => field.destroy() });
+    };
+    tick();
+    scene.time.addEvent({ delay: sk.tickMs, repeat: sk.ticks - 2, callback: tick });
+  }
+
   private useSkill(time: number) {
+    if (weaponType() === 'staff') {
+      this.frostField(time);
+      return;
+    }
     if (weaponType() === 'axe') {
       this.groundSlam(time);
       return;

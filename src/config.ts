@@ -48,6 +48,20 @@ export const AXE = {
   skill: { name: '대지 강타', radius: 42, mult: 2.9, cooldown: 5200, stunMs: 1300 },
 };
 
+/** 마법 지팡이: 멀리서 마법탄. 3타째는 터지는 큰 탄. 근접 무기보다 한 방이 약하다 */
+export const STAFF = {
+  combo: [
+    { reach: 112, halfAngle: 0, mult: 0.85, interval: 340, lunge: 0, heavy: false },
+    { reach: 112, halfAngle: 0, mult: 0.85, interval: 340, lunge: 0, heavy: false },
+    { reach: 112, halfAngle: 0, mult: 1.6, interval: 560, lunge: 0, heavy: true },
+  ] as ComboStep[],
+  comboResetMs: 700,
+  autoAimRange: 120,
+  bolt: { speed: 260, hitRadius: 6, blastRadius: 20 },
+  /** 서리 장판: 적 발밑에 깔려 여러 번 피해 + 얼림(잠깐 멈춤) */
+  skill: { name: '서리 장판', radius: 34, mult: 0.55, ticks: 6, tickMs: 450, stunMs: 500, cooldown: 6500, range: 100 },
+};
+
 export interface EnemyStats {
   name: string;
   hp: number;
@@ -97,9 +111,10 @@ export const TIER_SCALE = [
   { hp: 3.2, atk: 2.1, exp: 3 },
   { hp: 4, atk: 2.5, exp: 3.8 },
   { hp: 5.4, atk: 3.1, exp: 5 },
+  { hp: 6.8, atk: 3.7, exp: 6.4 },
 ];
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'chest';
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
@@ -170,6 +185,21 @@ export const DROPS: Record<DropKind, DropTable> = {
       { id: 'bone', chance: 1, min: 4, max: 6 },
     ],
   },
+  toad: { exp: 20, gold: [8, 15], itemChance: 0.12, potionChance: 0.07, materials: [{ id: 'venom', chance: 0.45, min: 1, max: 1 }] },
+  witch: { exp: 28, gold: [12, 22], itemChance: 0.18, potionChance: 0.08, materials: [{ id: 'venom', chance: 0.6, min: 1, max: 2 }] },
+  hydra: {
+    exp: 1600,
+    gold: [600, 760],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 3,
+    minRarity: 2,
+    allowBoss: true,
+    materials: [
+      { id: 'venom', chance: 1, min: 5, max: 7 },
+      { id: 'ore', chance: 1, min: 4, max: 6 },
+    ],
+  },
   chest: { exp: 0, gold: [15, 30], itemChance: 0.5, potionChance: 0.3, minRarity: 1, materials: [{ id: 'ore', chance: 1, min: 1, max: 2 }] },
 };
 
@@ -215,7 +245,7 @@ export const GOLD_SLIME = {
   stats: { name: '황금 슬라임', hp: 60, atk: 0, def: 4, speed: 66, radius: 6, knockbackTaken: 0.7 } as EnemyStats,
   lifeMs: 16000,
   /** 지도에 들어올 때 나타날 확률 */
-  chance: { field: 0.1, forest: 0.12, mine: 0.14, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
+  chance: { field: 0.1, forest: 0.12, mine: 0.14, swamp: 0.15, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
 };
 
 /** 강화 몬스터 (챔피언): 보통 몬스터가 낮은 확률로 특성을 달고 나온다 */
@@ -226,7 +256,7 @@ export const CHAMPION = {
     { id: 'swift', name: '날쌘', hp: 1.6, atk: 1.2, speed: 1.45, tint: 0xa8ffcf },
   ],
   /** 지도 단계별 기본 확률 (시련의 굴은 층마다 +1%) */
-  chanceByTier: [0, 0.03, 0.05, 0.05, 0.07, 0.07, 0.09],
+  chanceByTier: [0, 0.03, 0.05, 0.05, 0.07, 0.07, 0.09, 0.1],
   rewardMult: 4,
 };
 
@@ -281,6 +311,50 @@ export const KOBOLD = {
 export const TRAP = { cycleMs: 2600, warnMs: 650, upMs: 450, atk: 18 };
 
 /** 광산의 골렘 「무쇠심장」 */
+/** 독두꺼비: 뛰어올라 덮치고, 떨어진 자리에 독 웅덩이를 남긴다 */
+export const TOAD = {
+  stats: { name: '독두꺼비', hp: 46, atk: 20, def: 4, speed: 40, radius: 6, knockbackTaken: 1 } as EnemyStats,
+  attackRange: 72,
+  windupMs: 620,
+  leapMs: 380,
+  hitRadius: 16,
+  recoverMs: 600,
+  cooldownMs: 1800,
+  pool: { radius: 13, ms: 3000 },
+};
+
+/** 늪 마녀: 거리를 두고 플레이어 자리에 독 웅덩이를 부른다. 가까이 가면 순간이동 */
+export const WITCH = {
+  stats: { name: '늪 마녀', hp: 58, atk: 22, def: 3, speed: 44, radius: 5, knockbackTaken: 1.1 } as EnemyStats,
+  keepDist: 72,
+  castRange: 125,
+  castMs: 900,
+  castRadius: 22,
+  poolMs: 3500,
+  blinkWhenCloser: 30,
+  blinkCdMs: 3200,
+  cooldownMs: 2300,
+};
+
+/** 독 웅덩이: 안에 있으면 일정 간격으로 피해 (방어력 적용) */
+export const POISON = { tickMs: 500, tileAtk: 15, poolAtkMult: 0.4 };
+
+/** 안개: 플레이어 둘레만 보인다 */
+export const FOG = { clearRadius: 62, darkRadius: 118, alpha: 0.9 };
+
+/** 늪의 히드라 (안개 늪 보스) */
+export const HYDRA = {
+  stats: { name: '늪의 히드라 「세 머리」', hp: 4200, atk: 50, def: 22, speed: 30, radius: 12, knockbackTaken: 0 } as EnemyStats,
+  bite: { range: 44, reach: 50, halfAngle: deg(55), windup: 700, gap: 330 },
+  spit: { windup: 750, count: 3, countP2: 5, spread: deg(22), speed: 135, radius: 7, poolMs: 2600 },
+  dive: { sinkMs: 600, hiddenMs: 900, emergeMs: 950, radius: 30, mult: 1.3, stuckMs: 1600 },
+  /** 솟아오른 직후 머리가 땅에 박혀 잠깐 무방비: 받는 피해 증가 */
+  stuckDamageMult: 1.4,
+  recover: 700,
+  phase2: 0.5,
+  summonAt: [0.66, 0.33],
+};
+
 export const GOLEM = {
   stats: { name: '광산의 골렘 「무쇠심장」', hp: 2600, atk: 42, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
   slam: { range: 40, reach: 46, halfAngle: deg(70), windup: 950 },

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FOG } from '../config';
 import { seededRng } from '../systems/loot';
 
 /**
@@ -56,6 +57,8 @@ export function makeTextures(scene: Phaser.Scene) {
   materials(scene);
   forestFolk(scene);
   mineFolk(scene);
+  swampFolk(scene);
+  hudIcons(scene);
 }
 
 /** 글자 지도를 n배로 키운다 */
@@ -781,4 +784,306 @@ function mineFolk(scene: Phaser.Scene) {
   D('merc-archer', 99);
   D('merc-warden', 87);
   D('npc-captain', 96);
+}
+
+// ---------------------------------------------------------------------------
+
+/** 안개 늪 식구들 + 지팡이·마법 효과 + 안개 */
+function swampFolk(scene: Phaser.Scene) {
+  pixelTexture(scene, 'toad', [
+    '................',
+    '................',
+    '................',
+    '...OO......OO...',
+    '..OyyO....OyyO..',
+    '..OyDOOOOOOyDO..',
+    '.OggggggggggggO.',
+    'OggglgggggglgggO',
+    'OgggggggggggggggO'.slice(0, 16),
+    'OgMMMMMMMMMMMMgO',
+    '.OgTTTTTTTTTTgO.',
+    '..OggggggggggO..',
+    '.OgggOOOOOOgggO.',
+    'OggOO......OOggO',
+    'OOO..........OOO',
+    '................',
+  ], { O: 0x1a2814, g: 0x6a9a3a, l: 0xb8e060, y: 0xffe060, D: 0x1a1414, M: 0x3a5a1a, T: 0xd8c890 });
+  pixelTexture(scene, 'witch', [
+    '.......OO.......',
+    '......OppO......',
+    '.....OpppO......',
+    '....OpppppO.....',
+    '..OOOOOOOOOOO...',
+    '....OssssO......',
+    '....OsEsEO......',
+    '....OsssssO.....',
+    '...OpOOOOpO..b..',
+    '..OpppppppO.OgO.',
+    '..OpppppppO..b..',
+    '.OpppppppppO.b..',
+    '.OppppppppppOb..',
+    'OpppppppppppOb..',
+    'OOOOOOOOOOOOO...',
+    '................',
+  ], { O: 0x140f18, p: 0x4a3a5a, s: 0xa8c890, E: 0xff6060, b: 0x6a4a2a, g: 0x9ad04a });
+  // 히드라: 몸통 + 세 머리 (40×32)
+  drawTexture(scene, 'hydra', 40, 32, (g) => {
+    const O = 0x0e1a0c;
+    const body = 0x4e7a34;
+    const light = 0x8ab84a;
+    const belly = 0xc8c080;
+    // 목 3개
+    for (const [x0, x1] of [[12, 6], [20, 20], [28, 34]]) {
+      g.lineStyle(7, O, 1).lineBetween(x0, 22, x1, 7);
+      g.lineStyle(5, body, 1).lineBetween(x0, 22, x1, 7);
+    }
+    // 머리
+    for (const hx of [6, 20, 34]) {
+      g.fillStyle(O, 1).fillRoundedRect(hx - 5, 1, 10, 9, 3);
+      g.fillStyle(body, 1).fillRoundedRect(hx - 4, 2, 8, 7, 2);
+      g.fillStyle(light, 1).fillRect(hx - 3, 3, 4, 1);
+      g.fillStyle(0xffe040, 1).fillRect(hx - 2, 4, 1, 2).fillRect(hx + 1, 4, 1, 2);
+      g.fillStyle(0xf0f0d0, 1).fillRect(hx - 3, 8, 1, 2).fillRect(hx + 2, 8, 1, 2);
+    }
+    // 몸통
+    g.fillStyle(O, 1).fillEllipse(20, 25, 30, 14);
+    g.fillStyle(body, 1).fillEllipse(20, 25, 28, 12);
+    g.fillStyle(belly, 1).fillEllipse(20, 27, 16, 6);
+    g.fillStyle(light, 1).fillRect(9, 21, 6, 1).fillRect(25, 21, 6, 1);
+    g.fillStyle(O, 1).fillRect(8, 30, 5, 2).fillRect(27, 30, 5, 2);
+  });
+  pixelTexture(scene, 'staff', [
+    '...........OO.',
+    'bbbbbbbbbbOccO',
+    'bbbbbbbbbbOccO',
+    '...........OO.',
+  ], { b: 0x7a5a3a, O: 0x2a3a6a, c: 0x9fd3ff });
+  pixelTexture(scene, 'bolt', ['.cc..', 'cwwcc', 'cwwwc', 'cwwcc', '.cc..'], { c: 0x6aa8ff, w: 0xe6f6ff });
+  pixelTexture(scene, 'bolt-big', ['..ccc...', '.cwwwcc.', 'cwwwwwcc', 'cwwwwwwc', 'cwwwwwcc', '.cwwwcc.', '..ccc...'], { c: 0x6aa8ff, w: 0xe6f6ff });
+  pixelTexture(scene, 'spit', ['.gg.', 'glgg', 'gggg', '.gg.'], { g: 0x8ac040, l: 0xd8ff90 });
+  pixelTexture(scene, 'mat-venom', ['........', '...OO...', '..OggO..', '.OglggO.', '.OgggdO.', '.OggddO.', '..OOOO..', '........'], { O: 0x1a2814, g: 0x9ad04a, l: 0xe0ffa0, d: 0x5a8a2a });
+  // 서리 장판 (64×64, 크기는 쓸 때 맞춘다)
+  drawTexture(scene, 'frost', 64, 64, (g) => {
+    g.fillStyle(0x9fd3ff, 0.28).fillEllipse(32, 32, 64, 46);
+    g.lineStyle(2, 0xe6f6ff, 0.9).strokeEllipse(32, 32, 62, 44);
+    g.fillStyle(0xe6f6ff, 0.7);
+    for (const [x, y] of [[20, 26], [40, 22], [30, 38], [46, 36], [16, 36], [34, 28]]) {
+      g.fillRect(x - 3, y, 7, 1).fillRect(x, y - 3, 1, 7);
+    }
+  });
+  // 독 웅덩이 (바닥 타일 16×16 / 웅덩이 32×32)
+  drawTexture(scene, 'poison', 16, 16, (g) => {
+    g.fillStyle(0x4a7a2a, 1).fillEllipse(8, 9, 15, 11);
+    g.fillStyle(0x7ab040, 1).fillEllipse(8, 9, 11, 7);
+    g.fillStyle(0xc8f070, 1).fillCircle(6, 8, 1).fillCircle(10, 10, 1);
+  });
+  drawTexture(scene, 'pool', 32, 32, (g) => {
+    g.fillStyle(0x5a9a2a, 0.55).fillEllipse(16, 16, 32, 24);
+    g.fillStyle(0x9ad04a, 0.6).fillEllipse(16, 16, 22, 15);
+    g.fillStyle(0xe0ffa0, 0.8).fillCircle(11, 14, 1.5).fillCircle(20, 18, 1.5).fillCircle(16, 12, 1);
+  });
+  // 안개: 가운데만 뚫린 어둠. 부드럽게 보이도록 선형 필터
+  const size = 128;
+  const tex = scene.textures.createCanvas('fog', size, size)!;
+  const ctx = tex.context;
+  const c = size / 2;
+  const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
+  const scale = 8; // 쓸 때 8배로 키운다 → 화면 1024px 영역
+  const r0 = FOG.clearRadius / (c * scale);
+  const r1 = FOG.darkRadius / (c * scale);
+  grad.addColorStop(0, 'rgba(14,26,22,0)');
+  grad.addColorStop(r0, 'rgba(14,26,22,0)');
+  grad.addColorStop(r1, 'rgba(14,26,22,1)');
+  grad.addColorStop(1, 'rgba(14,26,22,1)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
+// ---------------------------------------------------------------------------
+
+/** HUD 버튼 아이콘 (16×16 픽셀 그림, 버튼 크기에 맞춰 키운다) */
+function hudIcons(scene: Phaser.Scene) {
+  const W = 0xffffff;
+  pixelTexture(scene, 'ico-sword', [
+    '.............OO.',
+    '............OwwO',
+    '...........OwwlO',
+    '..........OwwlO.',
+    '.........OwwlO..',
+    '........OwwlO...',
+    '.......OwwlO....',
+    '..OO..OwwlO.....',
+    '..OgOOwwlO......',
+    '...OggwlO.......',
+    '....OggO........',
+    '...OhOggO.......',
+    '..OhO.OOgO......',
+    '.OhO....OO......',
+    'OyO.............',
+    'OO..............',
+  ], { O: 0x1a1414, w: W, l: 0xb8c4d0, g: 0xf2c14e, h: 0x7a5034, y: 0xf2c14e });
+  pixelTexture(scene, 'ico-axe', [
+    '.......OOOO.....',
+    '......OwwwwO....',
+    '.....OwwwwwwO...',
+    '....OwwlOOwwO...',
+    '....OwlOhOOwO...',
+    '.....OOhhO.OO...',
+    '......OhhO......',
+    '.....OhhO.......',
+    '....OhhO........',
+    '...OhhO.........',
+    '..OhhO..........',
+    '.OhhO...........',
+    'OhhO............',
+    'OyO.............',
+    'OO..............',
+    '................',
+  ], { O: 0x1a1414, w: W, l: 0xb8c4d0, h: 0x8a5a34, y: 0xf2c14e });
+  pixelTexture(scene, 'ico-staff', [
+    '...........OOO..',
+    '..........OcwcO.',
+    '..........OwwwO.',
+    '..........OcwcO.',
+    '.........OOOOO..',
+    '........ObbO....',
+    '.......ObbO.....',
+    '......ObbO......',
+    '.....ObbO.......',
+    '....ObbO........',
+    '...ObbO.........',
+    '..ObbO..........',
+    '.ObbO...........',
+    'ObbO............',
+    'OOO.............',
+    '................',
+  ], { O: 0x1a1414, w: W, c: 0x8fd0ff, b: 0x9a7048 });
+  pixelTexture(scene, 'ico-dodge', [
+    '................',
+    '......OOOOO.....',
+    '....OOwwwwwOO...',
+    '...OwwOOOOOwwO..',
+    '..OwO.....OOwO..',
+    '..OwO......OwwO.',
+    '.OwO......OwwwwO',
+    '.OwO.......OwwO.',
+    '.OwO........OO..',
+    '..OwO...........',
+    '..OwO.......OO..',
+    '...OwwO...OOwO..',
+    '....OOwwwwwwO...',
+    '......OOOOOO....',
+    '................',
+    '................',
+  ], { O: 0x1a1414, w: W });
+  pixelTexture(scene, 'ico-potion', [
+    '......OOOO......',
+    '......OkkO......',
+    '.......OO.......',
+    '......OwwO......',
+    '......OwwO......',
+    '.....OwrrwO.....',
+    '....OrrrrrrO....',
+    '...OrrwrrrrrO...',
+    '...OrwrrrrrrO...',
+    '...OrrrrrrrrO...',
+    '...OrrrrrrdrO...',
+    '....OrrrrddO....',
+    '.....OOOOOO.....',
+    '................',
+    '................',
+    '................',
+  ], { O: 0x1a1414, k: 0x9a7048, w: 0xe8f0ff, r: 0xe8503a, d: 0xa02818 });
+  pixelTexture(scene, 'ico-menu', [
+    '................',
+    '.....OOOOOO.....',
+    '....OO....OO....',
+    '...OO......OO...',
+    '..OOOOOOOOOOOO..',
+    '.ObbbbbbbbbbbbO.',
+    '.ObbbbbyybbbbbO.',
+    '.ObbbbbyybbbbbO.',
+    '.OddddddddddddO.',
+    '.ObbbbbbbbbbbbO.',
+    '.ObbbbbbbbbbbbO.',
+    '.ObbbbbbbbbbbbO.',
+    '.OddddddddddddO.',
+    '..OOOOOOOOOOOO..',
+    '................',
+    '................',
+  ], { O: 0x1a1414, b: 0xb07a48, d: 0x7a5030, y: 0xf2c14e });
+  pixelTexture(scene, 'ico-talk', [
+    '................',
+    '..OOOOOOOOOOOO..',
+    '.OwwwwwwwwwwwwO.',
+    '.OwwwwwwwwwwwwO.',
+    '.OwwOOwwOOwwOOO.'.slice(0, 16),
+    '.OwwOOwwOOwwOwO.',
+    '.OwwwwwwwwwwwwO.',
+    '.OwwwwwwwwwwwwO.',
+    '..OOOOwwOOOOOO..',
+    '.....OwwO.......',
+    '.....OwO........',
+    '.....OO.........',
+    '................',
+    '................',
+    '................',
+    '................',
+  ], { O: 0x1a1414, w: W });
+  pixelTexture(scene, 'ico-spin', [
+    '................',
+    '.....OOOOOO.....',
+    '...OOwwwwwwOO...',
+    '..OwwOOOOOOwwO..',
+    '.OwO..OOO...OwO.',
+    '.OwO.OwwwO..OwO.',
+    'OwO.OwOOOwO..OwO',
+    'OwO.OwOgOwO..OwO',
+    'OwO.OwOOOwO..OwO',
+    'OwO..OwwwO...OwO',
+    '.OwO..OOO...OwO.',
+    '.OwOO......OOwO.',
+    '..OOwwO..OwwOO..',
+    '....OOOwwOOO....',
+    '.......OO.......',
+    '................',
+  ], { O: 0x1a1414, w: 0xfff3c4, g: 0xf2c14e });
+  pixelTexture(scene, 'ico-slam', [
+    '.......OO.......',
+    '......OwwO......',
+    '......OwwO......',
+    '......OwwO......',
+    '....OOOwwOOO....',
+    '.....OwwwwO.....',
+    '......OwwO......',
+    '.......OO.......',
+    '................',
+    '.O....O..O....O.',
+    '..O...O..O...O..',
+    '...OyyyyyyyyO...',
+    '.OyyyyyyyyyyyyO.',
+    'OyyOyyyOOyyyOyyO',
+    'OOO.OOO..OOO.OOO',
+    '................',
+  ], { O: 0x1a1414, w: 0xffc27a, y: 0x8a6a40 });
+  pixelTexture(scene, 'ico-frost', [
+    '.......OO.......',
+    '.......wO.......',
+    '...O..OwwO..O...',
+    '..OwO.OwwO.OwO..',
+    '...OwOOwwOOwO...',
+    '....OwwwwwwO....',
+    '.OOOOwwccwwOOOO.',
+    'OwwwwwccccwwwwwO',
+    'OwwwwwccccwwwwwO',
+    '.OOOOwwccwwOOOO.',
+    '....OwwwwwwO....',
+    '...OwOOwwOOwO...',
+    '..OwO.OwwO.OwO..',
+    '...O..OwwO..O...',
+    '.......wO.......',
+    '.......OO.......',
+  ], { O: 0x1a3050, w: 0xe6f6ff, c: 0x8fd0ff });
 }
