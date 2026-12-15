@@ -1,0 +1,614 @@
+/**
+ * 화면 위에 겹치는 HTML 화면들: 제목, 대화창, 메뉴(장비·능력치·설정), 상점, 대장간, 알림.
+ * 게임 그림(Phaser)과 따로 움직이며, 창이 열리면 onModalChange 로 알린다.
+ */
+import './ui.css';
+import { BASE_BY_ID, RARITIES, SLOT_LABEL, SLOTS, type Item, type Slot } from '../data/items';
+import type { MapId, NpcId } from '../data/maps';
+import { POTION } from '../config';
+import { settings } from '../input/controls';
+import {
+  changed,
+  equip,
+  equippedItems,
+  eraseSave,
+  hasSave,
+  INVENTORY_MAX,
+  loadGame,
+  persist,
+  POTION_MAX,
+  removeItem,
+  run,
+  startNewGame,
+  stats,
+  unequip,
+  useSave,
+} from '../state/game';
+import { exportCode, importCode, parseSave, SAVE_KEY } from '../state/save';
+import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, statLines } from '../systems/items';
+import { makeItem } from '../systems/loot';
+import { computeStats, expToNext, type DerivedStats } from '../systems/progression';
+
+export interface StartInfo {
+  map: MapId;
+  arrive: string;
+  intro?: boolean;
+}
+
+interface Choice {
+  label: string;
+  action: () => void;
+  primary?: boolean;
+}
+
+type Actions = Record<string, (el: HTMLElement) => void>;
+
+const esc = (s: string | number) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const nl = (s: string) => esc(s).replace(/\n/g, '<br>');
+
+let root: HTMLDivElement;
+let modal: HTMLDivElement;
+let panel: HTMLDivElement;
+let toasts: HTMLDivElement;
+let actions: Actions = {};
+let backdropCloses = false;
+let open = false;
+
+function init() {
+  if (root) return;
+  root = document.createElement('div');
+  root.id = 'ui';
+  root.innerHTML = '<div class="ui-toasts"></div><div class="ui-modal hidden"><div class="ui-panel"></div></div>';
+  document.body.appendChild(root);
+  toasts = root.querySelector('.ui-toasts')!;
+  modal = root.querySelector('.ui-modal')!;
+  panel = root.querySelector('.ui-panel')!;
+  panel.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!el || el.hasAttribute('disabled')) return;
+    actions[el.dataset.act!]?.(el);
+  });
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal && backdropCloses) ui.close();
+  });
+}
+
+function show(html: string, acts: Actions, opts: { closable?: boolean; wide?: boolean; cls?: string } = {}) {
+  init();
+  panel.className = `ui-panel${opts.wide ? ' wide' : ''}${opts.cls ? ' ' + opts.cls : ''}`;
+  const closeBtn = opts.closable ? '<button class="ui-x" data-act="close" aria-label="닫기">✕</button>' : '';
+  const keepScroll = panel.querySelector('.ui-scroll')?.scrollTop ?? 0;
+  panel.innerHTML = closeBtn + html;
+  const sc = panel.querySelector('.ui-scroll');
+  if (sc && opts.cls === 'keep') sc.scrollTop = keepScroll;
+  actions = { close: () => ui.close(), ...acts };
+  backdropCloses = !!opts.closable;
+  modal.classList.remove('hidden');
+  if (!open) {
+    open = true;
+    ui.onModalChange(true);
+  }
+}
+
+function fmtTime(ms: number) {
+  const m = Math.floor(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
+}
+
+function itemMini(item: Item) {
+  const s = itemStats(item);
+  const parts: string[] = [];
+  if (s.atk) parts.push(`공 ${s.atk}`);
+  if (s.def) parts.push(`방 ${s.def}`);
+  if (s.hp) parts.push(`체 ${s.hp}`);
+  if (s.crit) parts.push(`치 ${s.crit}%`);
+  if (s.moveSpeed) parts.push(`이속 ${s.moveSpeed}%`);
+  if (s.attackSpeed) parts.push(`공속 ${s.attackSpeed}%`);
+  return parts.join(' · ');
+}
+
+function itemTitle(item: Item) {
+  const r = RARITIES[item.rarity];
+  return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(SLOT_LABEL[getBase(item).slot])}</small>`;
+}
+
+/** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나 */
+function deltaHtml(item: Item): string {
+  const slot = getBase(item).slot;
+  const cur = stats();
+  const others = equippedItems().filter((i) => getBase(i).slot !== slot && i.uid !== item.uid);
+  const next = computeStats(run.save.level, [...others, item]);
+  const rows: [keyof DerivedStats, string, number][] = [
+    ['atk', '공격력', 1],
+    ['def', '방어력', 1],
+    ['maxHp', '최대 체력', 1],
+    ['crit', '치명타', 100],
+    ['moveSpeed', '이동 속도', 100],
+    ['attackSpeed', '공격 속도', 100],
+  ];
+  const out = rows
+    .map(([k, label, mul]) => {
+      const d = Math.round((next[k] - cur[k]) * mul);
+      if (d === 0) return '';
+      const pct = mul === 100 ? '%' : '';
+      return `<span class="${d > 0 ? 'up' : 'down'}">${label} ${d > 0 ? '▲' : '▼'}${Math.abs(d)}${pct}</span>`;
+    })
+    .filter(Boolean);
+  return out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>';
+}
+
+function itemDetail(item: Item, equipped: boolean) {
+  const lines = statLines(item);
+  return `
+    <div class="detail">
+      <div class="detail-title">${itemTitle(item)}</div>
+      <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
+      ${equipped ? '<div class="muted">장착 중</div>' : `<div class="delta">${deltaHtml(item)}</div>`}
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+let menuTab: 'bag' | 'stats' | 'settings' = 'bag';
+let selected: string | null = null;
+let confirmKey: string | null = null;
+
+function renderMenu() {
+  const s = run.save;
+  const tabs = (['bag', 'stats', 'settings'] as const)
+    .map((t) => `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', stats: '능력치', settings: '설정' }[t]}</button>`)
+    .join('');
+  let body = '';
+  const acts: Actions = {
+    tab: (el) => {
+      menuTab = el.dataset.tab as typeof menuTab;
+      selected = null;
+      confirmKey = null;
+      renderMenu();
+    },
+  };
+
+  if (menuTab === 'bag') {
+    const slotsHtml = SLOTS.map((slot) => {
+      const it = s.equip[slot];
+      return `<button class="eq ${it && selected === it.uid ? 'sel' : ''}" data-act="sel" data-uid="${it ? esc(it.uid) : ''}" ${it ? '' : 'disabled'}>
+        <span class="eq-slot">${SLOT_LABEL[slot]}</span>
+        ${it ? `<span class="r${it.rarity}">${esc(itemName(it))}</span><span class="mini">${esc(itemMini(it))}</span>` : '<span class="muted">비어 있음</span>'}
+      </button>`;
+    }).join('');
+    const inv = s.inventory
+      .map(
+        (it) => `<button class="row ${selected === it.uid ? 'sel' : ''}" data-act="sel" data-uid="${esc(it.uid)}">
+          <span class="r${it.rarity}">${esc(itemName(it))}</span>
+          <span class="mini">${esc(SLOT_LABEL[getBase(it).slot])} · ${esc(itemMini(it))}</span>
+        </button>`,
+      )
+      .join('');
+    let detail = '<div class="detail muted">아이템을 누르면 자세히 볼 수 있습니다</div>';
+    const selEq = SLOTS.map((sl) => s.equip[sl]).find((i) => i?.uid === selected);
+    const selInv = s.inventory.find((i) => i.uid === selected);
+    if (selEq) {
+      detail = itemDetail(selEq, true) + `<div class="btns"><button data-act="unequip" data-slot="${getBase(selEq).slot}">해제</button></div>`;
+    } else if (selInv) {
+      const armed = confirmKey === 'drop:' + selInv.uid;
+      detail =
+        itemDetail(selInv, false) +
+        `<div class="btns"><button class="primary" data-act="equip" data-uid="${esc(selInv.uid)}">장착</button>
+         <button class="${armed ? 'danger' : ''}" data-act="drop" data-uid="${esc(selInv.uid)}">${armed ? '정말 버리기' : '버리기'}</button></div>`;
+    }
+    body = `
+      <div class="eqs">${slotsHtml}</div>
+      ${detail}
+      <div class="sub">가방 ${s.inventory.length} / ${INVENTORY_MAX} <span class="muted">· 물약 ${s.potions} · ${s.gold} G</span></div>
+      <div class="ui-scroll list">${inv || '<div class="muted pad">가방이 비었습니다. 몬스터를 쓰러뜨려 장비를 모으세요.</div>'}</div>`;
+    acts.sel = (el) => {
+      selected = el.dataset.uid === selected ? null : el.dataset.uid || null;
+      confirmKey = null;
+      renderMenu();
+    };
+    acts.equip = (el) => {
+      equip(el.dataset.uid!);
+      selected = null;
+      renderMenu();
+    };
+    acts.unequip = (el) => {
+      if (!unequip(el.dataset.slot as Slot)) ui.toast('가방이 가득 찼습니다', 'warn');
+      selected = null;
+      renderMenu();
+    };
+    acts.drop = (el) => {
+      const key = 'drop:' + el.dataset.uid;
+      if (confirmKey !== key) {
+        confirmKey = key;
+      } else {
+        removeItem(el.dataset.uid!);
+        selected = null;
+        confirmKey = null;
+      }
+      renderMenu();
+    };
+  } else if (menuTab === 'stats') {
+    const st = stats();
+    const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+    body = `<div class="ui-scroll"><table class="stats">
+      ${row('레벨', `${s.level}  (경험치 ${s.exp} / ${expToNext(s.level)})`)}
+      ${row('체력', `${run.hp} / ${st.maxHp}`)}
+      ${row('공격력', st.atk)}
+      ${row('방어력', st.def)}
+      ${row('치명타 확률', `${Math.round(st.crit * 100)}%`)}
+      ${row('이동 속도', `${Math.round(st.moveSpeed * 100)}%`)}
+      ${row('공격 속도', `${Math.round(st.attackSpeed * 100)}%`)}
+      ${row('골드', `${s.gold} G`)}
+      ${row('물약', `${s.potions} / ${POTION_MAX}`)}
+      ${row('봉인석 파편', `${s.shards} / 5`)}
+      ${row('처치한 몬스터', s.stats.kills)}
+      ${row('쓰러진 횟수', s.stats.deaths)}
+      ${row('플레이 시간', fmtTime(s.stats.playMs))}
+    </table>
+    <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p></div>`;
+  } else {
+    const code = exportCode(s);
+    const armed = confirmKey === 'reset';
+    body = `<div class="ui-scroll">
+      <div class="set-row"><span>자동 공격 <small class="muted">(가까운 적을 알아서 공격)</small></span>
+        <button class="toggle ${settings.autoAttack ? 'on' : ''}" data-act="auto">${settings.autoAttack ? '켬' : '끔'}</button></div>
+      <div class="set-row"><span>진동</span>
+        <button class="toggle ${settings.vibrate ? 'on' : ''}" data-act="vib">${settings.vibrate ? '켬' : '끔'}</button></div>
+      <h4>저장</h4>
+      <p class="muted small">게임은 이 브라우저에 자동 저장됩니다 (마지막 저장: ${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}).
+      iPhone Safari는 오래 접속하지 않으면 저장이 지워질 수 있으니, 가끔 <b>저장 코드</b>를 복사해 메모장에 보관하세요.</p>
+      <textarea class="code" readonly rows="3">${esc(code)}</textarea>
+      <div class="btns"><button data-act="copy">저장 코드 복사</button></div>
+      <h4>저장 코드로 불러오기</h4>
+      <textarea class="code" id="import-code" rows="3" placeholder="EMBER1: 로 시작하는 코드를 붙여넣기"></textarea>
+      <div class="btns"><button data-act="import">불러오기</button></div>
+      <h4>처음부터</h4>
+      <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="reset">${armed ? '정말 지우고 처음부터' : '모든 진행 지우기'}</button></div>
+      <p class="muted small">조작: 왼쪽 화면 드래그 = 이동 · 공격 버튼 길게 = 연속 공격 · PC는 WASD / J 공격 / K 구르기 / L 기술 / Q 물약 / E 대화 / I 메뉴</p>
+    </div>`;
+    acts.auto = () => {
+      settings.autoAttack = !settings.autoAttack;
+      renderMenu();
+    };
+    acts.vib = () => {
+      settings.vibrate = !settings.vibrate;
+      renderMenu();
+    };
+    acts.copy = () => copyText(code);
+    acts.import = () => {
+      const ta = panel.querySelector<HTMLTextAreaElement>('#import-code')!;
+      const data = importCode(ta.value);
+      if (!data) {
+        ui.toast('저장 코드가 올바르지 않습니다', 'danger');
+        return;
+      }
+      useSave(data);
+      persist();
+      ui.close();
+      ui.toast('저장 코드를 불러왔습니다', 'good');
+      ui.hooks.restartWorld({ map: 'town', arrive: 'a' });
+    };
+    acts.reset = () => {
+      if (confirmKey !== 'reset') {
+        confirmKey = 'reset';
+        renderMenu();
+        return;
+      }
+      confirmKey = null;
+      eraseSave();
+      startNewGame();
+      ui.close();
+      ui.hooks.restartWorld({ map: 'town', arrive: 'a', intro: true });
+    };
+  }
+  show(`<div class="head">${tabs}</div>${body}`, acts, { closable: true, wide: true, cls: 'keep' });
+}
+
+function copyText(text: string) {
+  const done = () => ui.toast('복사했습니다. 메모장 등에 붙여넣어 보관하세요', 'good');
+  const fallback = () => {
+    const ta = panel.querySelector<HTMLTextAreaElement>('textarea.code');
+    if (!ta) return;
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    try {
+      document.execCommand('copy');
+      done();
+    } catch {
+      ui.toast('자동 복사가 안 됩니다. 글자를 길게 눌러 직접 복사하세요', 'warn');
+    }
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+
+// ---------------------------------------------------------------------------
+let shopTab: 'buy' | 'sell' = 'buy';
+
+function shopStock(): string[] {
+  const list = ['iron_sword', 'leather_armor', 'copper_ring'];
+  if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
+  return list;
+}
+
+function renderShop() {
+  const s = run.save;
+  const tabs = `<button class="tab ${shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
+    <button class="tab ${shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>`;
+  const acts: Actions = {
+    tab: (el) => {
+      shopTab = el.dataset.tab as typeof shopTab;
+      confirmKey = null;
+      renderShop();
+    },
+  };
+  let body: string;
+  if (shopTab === 'buy') {
+    const potionRow = `<div class="row static"><span>물약 <small class="muted">최대 체력의 ${Math.round(POTION.healRatio * 100)}% 회복 · ${s.potions}/${POTION_MAX}</small></span>
+      <button data-act="buyPotion" ${s.gold < POTION.price || s.potions >= POTION_MAX ? 'disabled' : ''}>${POTION.price} G</button></div>`;
+    const rows = shopStock()
+      .map((id) => {
+        const b = BASE_BY_ID[id];
+        const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
+        return `<div class="row static"><span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
+          <br><small>${deltaHtml(preview)}</small></span>
+          <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
+      })
+      .join('');
+    body = `<div class="ui-scroll list">${potionRow}${rows}</div>`;
+    acts.buyPotion = () => {
+      if (s.gold < POTION.price || s.potions >= POTION_MAX) return;
+      s.gold -= POTION.price;
+      s.potions++;
+      renderShop();
+    };
+    acts.buy = (el) => {
+      const b = BASE_BY_ID[el.dataset.id!];
+      if (s.gold < b.price) return;
+      if (s.inventory.length >= INVENTORY_MAX) {
+        ui.toast('가방이 가득 찼습니다', 'warn');
+        return;
+      }
+      s.gold -= b.price;
+      s.inventory.push(makeItem(b.tier, Math.random, { baseId: b.id, rarity: 0 }));
+      ui.toast(`${b.name}을(를) 샀습니다. 메뉴 → 장비에서 장착하세요`, 'good');
+      renderShop();
+    };
+  } else {
+    const rows = s.inventory
+      .map((it) => {
+        const armed = confirmKey === 'sell:' + it.uid;
+        return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span> <small class="muted">${esc(itemMini(it))}</small></span>
+          <button class="${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : `${sellPrice(it)} G`}</button></div>`;
+      })
+      .join('');
+    body = `<div class="ui-scroll list">${rows || '<div class="muted pad">팔 물건이 없습니다. (장착 중인 장비는 팔 수 없습니다)</div>'}</div>`;
+    acts.sell = (el) => {
+      const key = 'sell:' + el.dataset.uid;
+      if (confirmKey !== key) {
+        confirmKey = key;
+        renderShop();
+        return;
+      }
+      const it = removeItem(el.dataset.uid!);
+      if (it) s.gold += sellPrice(it);
+      confirmKey = null;
+      renderShop();
+    };
+  }
+  show(
+    `<div class="head"><div class="speaker">상인 브람</div><div class="gold">${s.gold} G</div></div><div class="head">${tabs}</div>${body}`,
+    acts,
+    { closable: true, wide: true, cls: 'keep' },
+  );
+}
+
+function renderSmith() {
+  const s = run.save;
+  const rows = SLOTS.map((slot) => {
+    const it = s.equip[slot];
+    if (!it) return `<div class="row static"><span class="muted">${SLOT_LABEL[slot]}: 없음</span></div>`;
+    const chance = enhanceChance(it.plus);
+    const cost = enhanceCost(it);
+    const maxed = chance <= 0;
+    return `<div class="row static"><span><span class="r${it.rarity}">${esc(itemName(it))}</span><br>
+      <small class="muted">${maxed ? '최대 강화' : `+${it.plus} → +${it.plus + 1} · 성공 ${Math.round(chance * 100)}% · 기본 능력치 +10%`}</small></span>
+      <button data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `${cost} G`}</button></div>`;
+  }).join('');
+  show(
+    `<div class="head"><div class="speaker">대장장이 고른</div><div class="gold">${s.gold} G</div></div>
+     <p class="muted small">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않지만 비용은 사라집니다.</p>
+     <div class="ui-scroll list">${rows}</div>`,
+    {
+      enh: (el) => {
+        const it = s.equip[el.dataset.slot as Slot];
+        if (!it) return;
+        const cost = enhanceCost(it);
+        const chance = enhanceChance(it.plus);
+        if (s.gold < cost || chance <= 0) return;
+        s.gold -= cost;
+        if (Math.random() < chance) {
+          it.plus++;
+          changed();
+          ui.toast(`강화 성공! ${itemName(it)}`, 'good');
+        } else {
+          ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
+        }
+        renderSmith();
+      },
+    },
+    { closable: true, wide: true, cls: 'keep' },
+  );
+}
+
+// ---------------------------------------------------------------------------
+const HELP =
+  '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
+  '■ 공격: [공격] 길게 누르면 3연속 베기 (가까운 적을 자동 조준)\n' +
+  '■ 구르기: 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
+  '■ 회전 베기: 주변 적 모두 공격 (재사용 대기 있음)\n' +
+  '■ 물약: 체력 회복\n' +
+  '■ 오른쪽 위 [메뉴]: 장비 바꾸기 · 능력치 · 저장 코드';
+
+function talkElder() {
+  const f = run.save.flags;
+  const text = f.chiefDefeated
+    ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n(M1 맛보기는 여기까지입니다. 장비를 모으고 대장간에서 강화해 보세요!)'
+    : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
+  ui.dialog({
+    speaker: '촌장 에드릭',
+    text,
+    choices: [
+      { label: '알겠습니다', action: () => {}, primary: true },
+      { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: HELP, choices: [{ label: '확인', action: () => {} }] }) },
+    ],
+  });
+}
+
+// ---------------------------------------------------------------------------
+export const ui = {
+  /** 창이 열리고 닫힐 때 (main.ts 에서 게임을 멈추고 다시 움직이는 데 쓴다) */
+  onModalChange: (_open: boolean) => {},
+  hooks: {
+    restartWorld: (_start: StartInfo) => {},
+  },
+
+  isOpen() {
+    return open;
+  },
+
+  close() {
+    if (!open) return;
+    modal.classList.add('hidden');
+    panel.innerHTML = '';
+    actions = {};
+    open = false;
+    confirmKey = null;
+    ui.onModalChange(false);
+  },
+
+  toast(text: string, kind: 'info' | 'good' | 'warn' | 'danger' | 'item' = 'info', color?: string) {
+    init();
+    const el = document.createElement('div');
+    el.className = `ui-toast ${kind}`;
+    el.textContent = text;
+    if (color) el.style.borderColor = color;
+    if (color && kind === 'item') el.style.color = color;
+    toasts.appendChild(el);
+    while (toasts.children.length > 4) toasts.firstElementChild?.remove();
+    setTimeout(() => el.classList.add('out'), 2600);
+    setTimeout(() => el.remove(), 3100);
+  },
+
+  dialog(d: { title?: string; speaker?: string; text: string; choices: Choice[] }) {
+    const choices = d.choices
+      .map((c, i) => `<button class="${c.primary || i === 0 ? 'primary' : ''}" data-act="c${i}">${esc(c.label)}</button>`)
+      .join('');
+    const acts: Actions = {};
+    d.choices.forEach((c, i) => {
+      acts[`c${i}`] = () => {
+        ui.close();
+        c.action();
+      };
+    });
+    show(
+      `${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.speaker ? `<div class="speaker">${esc(d.speaker)}</div>` : ''}
+       <div class="ui-scroll text">${nl(d.text)}</div><div class="btns col">${choices}</div>`,
+      acts,
+      { cls: 'dialog' },
+    );
+  },
+
+  talk(npc: NpcId) {
+    if (npc === 'elder') {
+      talkElder();
+    } else if (npc === 'merchant') {
+      ui.dialog({
+        speaker: '상인 브람',
+        text: '어서 오게! 요즘 길이 험해서 물건 구하기가 하늘의 별 따기야. 그래도 자네한텐 싸게 주지.',
+        choices: [
+          {
+            label: '물건 보기',
+            action: () => {
+              shopTab = 'buy';
+              renderShop();
+            },
+          },
+          { label: '그만두기', action: () => {} },
+        ],
+      });
+    } else if (!run.save.flags.chiefDefeated) {
+      ui.dialog({
+        speaker: '대장장이 고른',
+        text: '화덕이 식은 지 오래야. 고블린 놈들이 광석 길을 막아서 쇠를 구할 수가 없거든.\n\n족장 놈을 처리하면 자네 장비를 제대로 손봐 주지.',
+        choices: [{ label: '알겠습니다', action: () => {} }],
+      });
+    } else {
+      ui.dialog({
+        speaker: '대장장이 고른',
+        text: '족장을 잡았다며? 덕분에 화덕에 다시 불이 붙었네. 뭘 손봐 줄까?',
+        choices: [
+          { label: '장비 강화', action: () => renderSmith() },
+          { label: '그만두기', action: () => {} },
+        ],
+      });
+    }
+  },
+
+  openMenu(tab?: typeof menuTab) {
+    if (open && !panel.classList.contains('keep')) return; // 대화 중엔 열지 않음
+    if (tab) menuTab = tab;
+    selected = null;
+    confirmKey = null;
+    renderMenu();
+  },
+
+  showTitle(onStart: (start: StartInfo) => void) {
+    init();
+    const saved = hasSave() ? parseSave(localStorageGet()) : null;
+    let armed = false;
+    const render = () => {
+      const cont = saved
+        ? `<button class="primary big" data-act="cont">이어하기 <small>Lv ${saved.level} · ${saved.gold} G${saved.flags.chiefDefeated ? ' · 족장 처치' : ''}</small></button>`
+        : '';
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
+      show(
+        `<div class="title-logo">용의 잔불</div>
+         <div class="title-sub">Embers of the Wyrm · 가제 · M1 맛보기 판</div>
+         <div class="btns col">${cont}
+           <button class="${saved ? (armed ? 'danger' : '') : 'primary big'}" data-act="new">${armed ? '기존 저장을 지우고 새로 시작' : '새로 시작'}</button>
+         </div>
+         ${ios ? '<p class="muted small">팁: Safari 공유 버튼 → “홈 화면에 추가”로 실행하면 전체 화면이 되고 저장도 더 오래 유지됩니다.</p>' : ''}
+         <p class="muted small">한 손 세로 화면 · 소리 없음 (추후 추가)</p>`,
+        {
+          cont: () => {
+            loadGame();
+            ui.close();
+            onStart({ map: 'town', arrive: 'a', intro: !run.save.flags.introSeen });
+          },
+          new: () => {
+            if (saved && !armed) {
+              armed = true;
+              render();
+              return;
+            }
+            startNewGame();
+            ui.close();
+            onStart({ map: 'town', arrive: 'a', intro: true });
+          },
+        },
+        { cls: 'title' },
+      );
+    };
+    render();
+  },
+};
+
+function localStorageGet(): string | null {
+  try {
+    return localStorage.getItem(SAVE_KEY);
+  } catch {
+    return null;
+  }
+}
+

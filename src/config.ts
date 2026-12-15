@@ -2,12 +2,13 @@
  * 조작감·전투 수치. 손맛 조정은 대부분 이 파일만 고치면 된다.
  * 시간 단위는 ms, 거리 단위는 월드 픽셀(타일 1칸 = 16px).
  */
+import type { DropTable } from './systems/loot';
+
 const deg = (d: number) => (d * Math.PI) / 180;
 
 export const TILE = 16;
 /** 화면 가로에 보이는 타일 수. 작을수록 크게 보인다 */
 export const VIEW_TILES_WIDE = 12;
-export const WORLD = { w: 30 * TILE, h: 40 * TILE };
 
 export interface ComboStep {
   reach: number; // 공격이 닿는 거리
@@ -18,11 +19,8 @@ export interface ComboStep {
   heavy: boolean; // 막타(화면 흔들림, 긴 타격 멈춤)
 }
 
+/** 공격력·방어력·체력은 레벨과 장비로 정해진다 (systems/progression.ts) */
 export const PLAYER = {
-  maxHp: 100,
-  atk: 10,
-  def: 5,
-  critChance: 0.12,
   speed: 82,
   radius: 5,
   attackMoveFactor: 0.35, // 공격 중 이동 속도 비율
@@ -72,15 +70,39 @@ export const GOBLIN = {
   cooldownMs: 800,
 };
 
-export const SPAWN = {
-  intervalMs: 900,
-  startAlive: 4, // 처음 동시에 있는 적 수
-  maxAlive: 14,
-  growEveryKills: 5, // 이만큼 잡을 때마다 동시 적 수 +1
-  minDistFromPlayer: 110,
-  goblinRatio: 0.4,
-  portalMs: 600, // 등장 예고
+/** 몬스터가 플레이어를 알아채는 거리 */
+export const ENEMY_AI = {
+  aggroRange: 80,
+  dungeonAggroRange: 110,
+  wanderSpeed: 0.35, // 기본 속도 대비
 };
+
+/** 지도 단계별 몬스터 강함 (지도의 tier 번호로 고른다) */
+export const TIER_SCALE = [
+  { hp: 1, atk: 1, exp: 1 },
+  { hp: 1, atk: 1, exp: 1 },
+  { hp: 1.45, atk: 1.25, exp: 1.4 },
+  { hp: 2, atk: 1.5, exp: 1.8 },
+];
+
+export const DROPS: Record<'slime' | 'goblin' | 'chief', DropTable> = {
+  slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05 },
+  goblin: { exp: 11, gold: [4, 9], itemChance: 0.11, potionChance: 0.06 },
+  chief: { exp: 160, gold: [90, 130], itemChance: 1, potionChance: 0, potions: 2, minRarity: 2, allowBoss: true },
+};
+
+export const CHIEF = {
+  stats: { name: '고블린 족장', hp: 560, atk: 21, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
+  cleave: { range: 36, reach: 40, halfAngle: deg(75), windup: 700, windup2: 520 },
+  slam: { radius: 30, windup: 850, jump: 420, mult: 1.3 },
+  charge: { length: 140, width: 18, windup: 800, speed: 270, mult: 1.2, stun: 950 },
+  recover: 700,
+  phase2: 0.5, // 체력 50% 이하에서 2단계
+  summonAt: [0.65, 0.3],
+};
+
+export const POTION = { healRatio: 0.4, cooldownMs: 800, price: 25 };
+export const DEATH_GOLD_LOSS = 0.1;
 
 export const FEEL = {
   hitStopMs: 40,

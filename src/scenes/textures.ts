@@ -1,0 +1,478 @@
+import Phaser from 'phaser';
+import { seededRng } from '../systems/loot';
+
+/**
+ * 모든 그림을 코드로 만든다 (외부 이미지 파일 없음).
+ * 문자 지도: '.' = 투명, 나머지 글자는 팔레트 색.
+ */
+type Palette = Record<string, number>;
+
+export function pixelTexture(scene: Phaser.Scene, key: string, rows: string[], palette: Palette): void {
+  const w = rows[0].length;
+  rows.forEach((r, i) => {
+    if (r.length !== w) throw new Error(`${key} ${i}번째 줄 길이가 ${r.length} (기대 ${w})`);
+  });
+  const g = scene.add.graphics();
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      const color = palette[ch];
+      if (color === undefined) throw new Error(`${key}: 팔레트에 없는 문자 '${ch}'`);
+      g.fillStyle(color, 1);
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+  g.generateTexture(key, w, rows.length);
+  g.destroy();
+}
+
+export function drawTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) {
+  const g = scene.add.graphics();
+  draw(g);
+  g.generateTexture(key, w, h);
+  g.destroy();
+}
+
+/** 바탕색 + 점 무늬 */
+function noiseTile(scene: Phaser.Scene, key: string, seed: number, base: number, dots: number[], count: number, extra?: (g: Phaser.GameObjects.Graphics, rnd: () => number) => void) {
+  drawTexture(scene, key, 16, 16, (g) => {
+    const rnd = seededRng(seed);
+    g.fillStyle(base, 1).fillRect(0, 0, 16, 16);
+    for (let i = 0; i < count; i++) {
+      g.fillStyle(dots[Math.floor(rnd() * dots.length)], 1);
+      g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1 + Math.floor(rnd() * 2));
+    }
+    extra?.(g, rnd);
+  });
+}
+
+export function makeTextures(scene: Phaser.Scene) {
+  characters(scene);
+  tiles(scene);
+  props(scene);
+  effects(scene);
+}
+
+// ---------------------------------------------------------------------------
+function characters(scene: Phaser.Scene) {
+  // 견습 기사
+  pixelTexture(scene, 'player', [
+    '......RR........',
+    '.....HHHHHH.....',
+    '....HhhhhhhH....',
+    '....HhVVVVhH....',
+    '....HhhhhhhH....',
+    '.....HHHHHH.....',
+    '....BBBBBBBB....',
+    '...SBbbbbbbBS...',
+    '...SBbYYbbbBS...',
+    '...SBbbbbbbBS...',
+    '....BBBBBBBB....',
+    '....BLLLLLLB....',
+    '.....PP..PP.....',
+    '.....PP..PP.....',
+    '.....KK..KK.....',
+    '................',
+  ], {
+    R: 0xd64545, H: 0x4a5160, h: 0xc8ced8, V: 0x1d2028, B: 0x1f3a6b, b: 0x3b6fd1,
+    Y: 0xf2c14e, S: 0xaab3bf, L: 0x6b4a2b, P: 0x4a4f5a, K: 0x3a2a1c,
+  });
+
+  pixelTexture(scene, 'slime', [
+    '....OOOOOOOO....',
+    '..OOggggggllOO..',
+    '.OggggggggglllO.',
+    'OgggggggggggllgO',
+    'OggWWgggggWWgggO',
+    'OggWDgggggWDgggO',
+    'OggggggggggggggO',
+    'OggggggMMggggggO',
+    'OddgggggggggggdO',
+    '.OdddggggggdddO.',
+    '..OOddddddddOO..',
+    '....OOOOOOOO....',
+  ], { O: 0x1e5631, g: 0x4caf50, l: 0xa5e8a8, d: 0x2e7d32, W: 0xffffff, D: 0x102010, M: 0x1b3d1f });
+
+  pixelTexture(scene, 'goblin', [
+    '................',
+    '.....OOOOOO.....',
+    'OO..OggggggO..OO',
+    'OgOOggggggggOOgO',
+    '.OggRRggggRRggO.',
+    '..OggggNNggggO..',
+    '...OgTTTTTTgO...',
+    '....OOOOOOOO....',
+    '...OvvvvvvvvO...',
+    '..gOvvvvvvvvOg..',
+    '..gOvvLLLLvvOgs.',
+    '...OvvvvvvvvO.s.',
+    '....OccOOccO....',
+    '....OccO.OccO...',
+    '...OOOO..OOOO...',
+    '................',
+  ], {
+    O: 0x1a2b12, g: 0x7cb342, R: 0xff3b30, N: 0x558b2f, T: 0xf5f5dc,
+    v: 0x6d4c41, L: 0x3e2723, c: 0x4e342e, s: 0xcfd8dc,
+  });
+
+  // 고블린 족장 (24x24): 뿔 투구, 견갑, 큰 칼
+  pixelTexture(scene, 'chief', [
+    '........................',
+    '...ww............ww.....',
+    '...wW....IIIIII..Ww.....',
+    '....wW..IiiiiiiI.Ww.....',
+    '.....wWIiiiiiiiiIW......',
+    '......IIIIIIIIIIII......',
+    'OO...OggggggggggggO...OO',
+    'OgOOOggRRggggggRRggOOOgO',
+    '.OgggggRRggggggRRgggggO.',
+    '..OggggggggNNgggggggggO.',
+    '...OggTTgTTgTTgTTgggO...',
+    '....OOOOOOOOOOOOOOOO....',
+    '..MMMOvvvvvvvvvvvvOMMM..',
+    '.MmmmOvvvvvvvvvvvvOmmmM.',
+    '.MmmOOvvvYYYYYYvvvOOmmMs',
+    '..gg.OvvvYvvvvYvvvO.ggss',
+    '..gg.OvvvYYYYYYvvvO.gss.',
+    '.....OvvvvvvvvvvvvOsss..',
+    '.....OLLLLLLLLLLLLOss...',
+    '.....OvvvvvOOvvvvvO.....',
+    '.....OcccccO.OcccccO....',
+    '.....OcccccO.OcccccO....',
+    '....OOOOOOO..OOOOOOOO...',
+    '........................',
+  ], {
+    w: 0xe8e2cc, W: 0xb8b09a, I: 0x3d3f45, i: 0x6b6f78, O: 0x14200e, g: 0x6a9f38, R: 0xffd23a,
+    N: 0x4a7a26, T: 0xf5f5dc, M: 0x2b2d33, m: 0x585c66, v: 0x7a3b2e, Y: 0xc9a14a, L: 0x2e1d14,
+    c: 0x3e2a20, s: 0xd0d8dc,
+  });
+
+  // 상인
+  pixelTexture(scene, 'npc-merchant', [
+    '................',
+    '.....GGGGGG.....',
+    '....GGggggGG....',
+    '....GgsssssG....',
+    '....GsDssDsG....',
+    '.....ssssss.....',
+    '.....sbbbbs.....',
+    '....GGGGGGGG....',
+    '...sGggggggGs...',
+    '...sGgYYYYgGs...',
+    '...LGggggggG....',
+    '..LLLGggggG.....',
+    '..LLL.GGGG......',
+    '.....bb..bb.....',
+    '.....bb..bb.....',
+    '................',
+  ], { G: 0x2f6b3a, g: 0x4f9a5a, s: 0xf0c8a0, D: 0x2a1a10, b: 0x5a3a22, Y: 0xe0b84a, L: 0x9a6a3a });
+
+  // 대장장이
+  pixelTexture(scene, 'npc-smith', [
+    '................',
+    '......ssss......',
+    '.....ssssss.....',
+    '.....sDssDs.....',
+    '.....ssssss.....',
+    '.....rrrrrr.....',
+    '......rrrr......',
+    '...ssAAAAAAss...',
+    '..sssAAAAAAsss..',
+    '..ss.AAAAAA.sHH.',
+    '..ss.AAAAAA..HH.',
+    '.....AAAAAA..W..',
+    '.....nnnnnn..W..',
+    '.....nn..nn.....',
+    '.....bb..bb.....',
+    '................',
+  ], { s: 0xd9a77a, D: 0x2a1a10, r: 0x8a3b1e, A: 0x5a4636, n: 0x3a3a44, b: 0x2a1c12, H: 0x9aa0aa, W: 0x6b4a2b });
+
+  // 촌장
+  pixelTexture(scene, 'npc-elder', [
+    '................',
+    '.....PPPPPP.....',
+    '....PPPPPPPP....',
+    '.....ssssss.....',
+    '.....sDssDs.....',
+    '.....wwwwww.....',
+    '.....wwwwww.....',
+    '....PPwwwwPP..L.',
+    '...PPPPwwPPPP.L.',
+    '...sPPPPPPPPs.L.',
+    '....PPPPPPPP..L.',
+    '....PPPYYPPP..L.',
+    '....PPPPPPPP..L.',
+    '....PPPPPPPP..L.',
+    '.....bb..bb...L.',
+    '................',
+  ], { P: 0x5b3d7a, s: 0xe8c09a, D: 0x2a1a10, w: 0xe6e6e6, Y: 0xd8b84a, b: 0x3a2a1c, L: 0x8a6a3a });
+
+  pixelTexture(scene, 'sword', [
+    '..G...........',
+    'hhGssssssssssw',
+    '..G...........',
+  ], { h: 0x5d4037, G: 0xf2c14e, s: 0xdfe6ee, w: 0xffffff });
+}
+
+// ---------------------------------------------------------------------------
+function tiles(scene: Phaser.Scene) {
+  const grassDots = [0x5a8a44, 0x426b32, 0x568540];
+  for (let i = 0; i < 3; i++) noiseTile(scene, `grass${i}`, 11 + i, 0x4d7a3a, grassDots, 14);
+  noiseTile(scene, 'flowers', 21, 0x4d7a3a, grassDots, 10, (g, rnd) => {
+    const colors = [0xf2e46a, 0xf5f5f5, 0xe57ab0, 0x9ad0ff];
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle(colors[Math.floor(rnd() * colors.length)], 1);
+      g.fillRect(1 + Math.floor(rnd() * 14), 1 + Math.floor(rnd() * 14), 1, 1);
+    }
+  });
+  noiseTile(scene, 'dirt', 31, 0x8a6b45, [0x7a5c3a, 0x9c7c52, 0x6e5234], 26);
+  noiseTile(scene, 'dirt2', 32, 0x8a6b45, [0x7a5c3a, 0x9c7c52, 0x6e5234], 26, (g) => {
+    g.fillStyle(0x9a948a, 1).fillRect(4, 6, 2, 2);
+    g.fillRect(11, 11, 1, 1);
+  });
+
+  for (let i = 0; i < 2; i++) {
+    drawTexture(scene, `water${i}`, 16, 16, (g) => {
+      g.fillStyle(0x2f5f8a, 1).fillRect(0, 0, 16, 16);
+      g.fillStyle(0x3b74a6, 1);
+      const o = i * 6;
+      g.fillRect((2 + o) % 16, 3, 4, 1);
+      g.fillRect((9 + o) % 16, 9, 5, 1);
+      g.fillRect((4 + o) % 16, 13, 3, 1);
+      g.fillStyle(0x7fb2dc, 1).fillRect((3 + o) % 16, 3, 1, 1);
+    });
+  }
+
+  drawTexture(scene, 'bridge', 16, 16, (g) => {
+    g.fillStyle(0x2f5f8a, 1).fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y += 4) {
+      g.fillStyle(0x9a6a3a, 1).fillRect(1, y, 14, 3);
+      g.fillStyle(0x6b4524, 1).fillRect(1, y + 3, 14, 1);
+    }
+    g.fillStyle(0x5a3a1c, 1).fillRect(0, 0, 1, 16).fillRect(15, 0, 1, 16);
+  });
+
+  // 던전 바닥: 큰 돌판 (벽돌 벽과 헷갈리지 않게 밝고 넓게)
+  for (let i = 0; i < 2; i++) {
+    drawTexture(scene, `stone${i}`, 16, 16, (g) => {
+      const rnd = seededRng(41 + i);
+      g.fillStyle(0x6a6255, 1).fillRect(0, 0, 16, 16);
+      g.fillStyle(0x736a5c, 1).fillRect(1, 1, 14, 1).fillRect(1, 1, 1, 14);
+      g.fillStyle(0x4e483f, 1).fillRect(0, 15, 16, 1).fillRect(15, 0, 1, 16);
+      for (let k = 0; k < 10; k++) {
+        g.fillStyle(rnd() < 0.5 ? 0x605848 : 0x776e60, 1);
+        g.fillRect(1 + Math.floor(rnd() * 14), 1 + Math.floor(rnd() * 14), 1, 1);
+      }
+      if (i === 1) {
+        g.fillStyle(0x4e483f, 1).fillRect(4, 5, 3, 1).fillRect(7, 6, 2, 1).fillRect(9, 7, 1, 2);
+      }
+    });
+  }
+
+  // 요새 성벽
+  drawTexture(scene, 'wall', 16, 16, (g) => {
+    g.fillStyle(0x6b6f78, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x50545c, 1);
+    g.fillRect(0, 7, 16, 1).fillRect(0, 15, 16, 1).fillRect(7, 0, 1, 7).fillRect(3, 8, 1, 7).fillRect(12, 8, 1, 7);
+    g.fillStyle(0x858a94, 1).fillRect(1, 1, 5, 1).fillRect(9, 1, 5, 1).fillRect(5, 9, 6, 1);
+  });
+
+  // 던전 벽: 윗면(어두움) / 앞면(벽돌)
+  drawTexture(scene, 'dwall-top', 16, 16, (g) => {
+    g.fillStyle(0x15120f, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x1e1a16, 1).fillRect(2, 3, 5, 1).fillRect(9, 10, 5, 1);
+  });
+  drawTexture(scene, 'dwall-face', 16, 16, (g) => {
+    g.fillStyle(0x4a4038, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x2e2823, 1);
+    g.fillRect(0, 5, 16, 1).fillRect(0, 10, 16, 1).fillRect(0, 15, 16, 1);
+    g.fillRect(5, 0, 1, 5).fillRect(11, 0, 1, 5).fillRect(2, 6, 1, 4).fillRect(9, 6, 1, 4).fillRect(6, 11, 1, 4).fillRect(13, 11, 1, 4);
+    g.fillStyle(0x6e645a, 1).fillRect(0, 0, 16, 1);
+  });
+
+  // 집: 지붕 / 앞벽(창문·문)
+  drawTexture(scene, 'roof', 16, 16, (g) => {
+    g.fillStyle(0x9c3b2e, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x6e2a20, 1);
+    for (let y = 3; y < 16; y += 4) g.fillRect(0, y, 16, 1);
+    for (let y = 0; y < 16; y += 4) g.fillRect(((y / 4) % 2) * 4 + 2, y, 1, 3).fillRect(((y / 4) % 2) * 4 + 10, y, 1, 3);
+    g.fillStyle(0xb5503f, 1).fillRect(0, 0, 16, 1);
+  });
+  const front = (key: string, inner: (g: Phaser.GameObjects.Graphics) => void) =>
+    drawTexture(scene, key, 16, 16, (g) => {
+      g.fillStyle(0xd8c8a0, 1).fillRect(0, 0, 16, 16);
+      g.fillStyle(0x6b4a2b, 1).fillRect(0, 0, 16, 2).fillRect(0, 0, 1, 16).fillRect(15, 0, 1, 16).fillRect(0, 15, 16, 1);
+      g.fillStyle(0x3a2a1a, 0.35).fillRect(0, 2, 16, 1);
+      inner(g);
+    });
+  front('house-plain', () => {});
+  front('house-window', (g) => {
+    g.fillStyle(0x6b4a2b, 1).fillRect(4, 5, 8, 6);
+    g.fillStyle(0x2b3a4a, 1).fillRect(5, 6, 6, 4);
+    g.fillStyle(0xf2d27a, 1).fillRect(5, 6, 2, 2);
+    g.fillStyle(0x6b4a2b, 1).fillRect(7, 6, 1, 4).fillRect(5, 8, 6, 1);
+  });
+  front('house-door', (g) => {
+    g.fillStyle(0x4a2e18, 1).fillRect(4, 5, 8, 11);
+    g.fillStyle(0x6e4626, 1).fillRect(5, 6, 6, 10);
+    g.fillStyle(0x4a2e18, 1).fillRect(8, 6, 1, 10);
+    g.fillStyle(0xe0c060, 1).fillRect(10, 11, 1, 1);
+  });
+
+  drawTexture(scene, 'cave', 16, 16, (g) => {
+    g.fillStyle(0x6b6155, 1).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x0c0a08, 1).fillRect(0, 4, 16, 12);
+    g.fillStyle(0x1c1814, 1).fillRect(0, 4, 16, 2);
+    g.fillStyle(0x857a6c, 1).fillRect(0, 0, 16, 2);
+  });
+
+  drawTexture(scene, 'stairs', 16, 16, (g) => {
+    g.fillStyle(0x24201c, 1).fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle(0x6e675e - i * 0x0a0a0a, 1).fillRect(1, 12 - i * 4, 14, 3);
+      g.fillStyle(0x2e2924, 1).fillRect(1, 15 - i * 4, 14, 1);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+function props(scene: Phaser.Scene) {
+  pixelTexture(scene, 'tree', [
+    '.....oooooo.....',
+    '...ooGGGGGGoo...',
+    '..oGGGGgGGGGGo..',
+    '.oGGgGGGGGGgGGo.',
+    '.oGGGGGGGgGGGGo.',
+    'oGGGGgGGGGGGGGGo',
+    'oGgGGGGGGGGgGGGo',
+    'oGGGGGGgGGGGGGdo',
+    'oGGGGGGGGGGGGddo',
+    '.oGGgGGGGGGGddo.',
+    '.oddGGGGGgGdddo.',
+    '..oddddGGddddo..',
+    '...ooddddddoo...',
+    '.....oottoo.....',
+    '.......tT.......',
+    '.......tT.......',
+    '.......tT.......',
+    '......ttTT......',
+    '.....s.tT.s.....',
+    '......ssss......',
+    '................',
+    '................',
+    '................',
+    '................',
+  ], { o: 0x173d1a, G: 0x2f6b2a, g: 0x4f8f3a, d: 0x24552a, t: 0x5a3a1f, T: 0x7a5230, s: 0x000000 });
+
+  drawTexture(scene, 'rock', 16, 16, (g) => {
+    g.fillStyle(0x000000, 0.25).fillEllipse(8, 13, 15, 5);
+    g.fillStyle(0x3d3f45, 1).fillEllipse(8, 9, 15, 11);
+    g.fillStyle(0x7a7e88, 1).fillEllipse(8, 8, 13, 9);
+    g.fillStyle(0x9aa0ab, 1).fillEllipse(6, 6, 6, 3);
+  });
+
+  drawTexture(scene, 'bush', 16, 16, (g) => {
+    g.fillStyle(0x000000, 0.25).fillEllipse(8, 13, 15, 5);
+    g.fillStyle(0x234d20, 1).fillCircle(5, 10, 5).fillCircle(11, 10, 5).fillCircle(8, 7, 5);
+    g.fillStyle(0x2f6b2a, 1).fillCircle(6, 9, 3).fillCircle(10, 7, 3);
+    g.fillStyle(0xd84a4a, 1).fillRect(4, 8, 1, 1).fillRect(11, 11, 1, 1);
+  });
+
+  drawTexture(scene, 'fence', 16, 16, (g) => {
+    g.fillStyle(0x6b4a2b, 1).fillRect(0, 6, 16, 2).fillRect(0, 11, 16, 2);
+    g.fillStyle(0x8a6238, 1).fillRect(2, 3, 3, 12).fillRect(11, 3, 3, 12);
+    g.fillStyle(0x4a321c, 1).fillRect(2, 14, 3, 1).fillRect(11, 14, 3, 1);
+  });
+
+  drawTexture(scene, 'well', 32, 32, (g) => {
+    g.fillStyle(0x000000, 0.25).fillEllipse(16, 27, 30, 8);
+    g.fillStyle(0x6b6f78, 1).fillEllipse(16, 20, 26, 14);
+    g.fillStyle(0x50545c, 1).fillEllipse(16, 22, 26, 10);
+    g.fillStyle(0x1d3550, 1).fillEllipse(16, 19, 18, 8);
+    g.fillStyle(0x6b4a2b, 1).fillRect(4, 4, 2, 16).fillRect(26, 4, 2, 16).fillRect(3, 3, 26, 3);
+    g.fillStyle(0x9c3b2e, 1).fillTriangle(1, 4, 16, -4, 31, 4);
+    g.fillStyle(0xcfcfcf, 1).fillRect(15, 6, 1, 8);
+    g.fillStyle(0x8a6238, 1).fillRect(13, 13, 5, 3);
+  });
+
+  drawTexture(scene, 'pillar', 16, 16, (g) => {
+    g.fillStyle(0x000000, 0.3).fillEllipse(8, 14, 14, 4);
+    g.fillStyle(0x6e675e, 1).fillRect(3, 2, 10, 12);
+    g.fillStyle(0x857d72, 1).fillRect(3, 2, 3, 12);
+    g.fillStyle(0x8f877b, 1).fillRect(2, 0, 12, 3);
+    g.fillStyle(0x4e4840, 1).fillRect(2, 13, 12, 2);
+  });
+
+  drawTexture(scene, 'gate', 16, 16, (g) => {
+    g.fillStyle(0x1a1816, 0.6).fillRect(0, 0, 16, 16);
+    g.fillStyle(0x7a7f88, 1);
+    for (let x = 1; x < 16; x += 4) g.fillRect(x, 0, 2, 16);
+    g.fillRect(0, 3, 16, 2).fillRect(0, 11, 16, 2);
+    g.fillStyle(0xaab0ba, 1);
+    for (let x = 1; x < 16; x += 4) g.fillRect(x, 0, 1, 16);
+  });
+
+  drawTexture(scene, 'shadow', 12, 5, (g) => {
+    g.fillStyle(0x000000, 0.3).fillEllipse(6, 2.5, 12, 5);
+  });
+
+  // 줍는 것들
+  pixelTexture(scene, 'coin', [
+    '.YYYY.',
+    'YyyyyY',
+    'YyWyyY',
+    'YyyyyY',
+    'YyyyyY',
+    '.YYYY.',
+  ], { Y: 0xa87a1a, y: 0xf2c14e, W: 0xfff4c0 });
+  pixelTexture(scene, 'bag', [
+    '...dd...',
+    '..dwwd..',
+    '...dd...',
+    '.dwwwwd.',
+    'dwwwwwwd',
+    'dwwwwwwd',
+    'dwwwwwwd',
+    '.dddddd.',
+  ], { d: 0x555555, w: 0xffffff });
+  pixelTexture(scene, 'potion', [
+    '..cc..',
+    '..gg..',
+    '.gRRg.',
+    'gRRWRg',
+    'gRRRRg',
+    '.gggg.',
+  ], { c: 0x8a6238, g: 0xbfe6ff, R: 0xd93a3a, W: 0xffc0c0 });
+}
+
+// ---------------------------------------------------------------------------
+function effects(scene: Phaser.Scene) {
+  drawTexture(scene, 'slash', 40, 40, (g) => {
+    g.lineStyle(4, 0xffffff, 0.95);
+    g.beginPath();
+    g.arc(20, 20, 15, -1.15, 1.15);
+    g.strokePath();
+    g.lineStyle(2, 0xfff3c4, 0.8);
+    g.beginPath();
+    g.arc(20, 20, 11, -0.9, 0.9);
+    g.strokePath();
+  });
+
+  drawTexture(scene, 'enemy-slash', 40, 40, (g) => {
+    g.lineStyle(3, 0xff5a4a, 0.95);
+    g.beginPath();
+    g.arc(20, 20, 15, -1.0, 1.0);
+    g.strokePath();
+  });
+
+  drawTexture(scene, 'px', 2, 2, (g) => {
+    g.fillStyle(0xffffff, 1).fillRect(0, 0, 2, 2);
+  });
+
+  drawTexture(scene, 'glow', 32, 32, (g) => {
+    for (let r = 16; r > 0; r -= 2) {
+      g.fillStyle(0xffffff, 0.06 + (16 - r) * 0.012).fillCircle(16, 16, r);
+    }
+  });
+}

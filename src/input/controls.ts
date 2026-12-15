@@ -13,7 +13,25 @@ export const controls = {
   /** 한 번 눌렀다는 신호. Player가 읽으면 false로 되돌린다 */
   dodgeQueued: false,
   skillQueued: false,
+  potionQueued: false,
+  /** 가까이 있는 NPC (있으면 공격 버튼이 '대화'가 된다) */
+  interact: null as string | null,
+  /** 대화하기 신호 */
+  interactQueued: false,
 };
+
+export function resetControls() {
+  Object.assign(controls, {
+    moveX: 0,
+    moveY: 0,
+    attackHeld: false,
+    attackKey: false,
+    dodgeQueued: false,
+    skillQueued: false,
+    potionQueued: false,
+    interactQueued: false,
+  });
+}
 
 export const settings = {
   autoAttack: false,

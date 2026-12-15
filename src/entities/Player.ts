@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
-import { FEEL, PLAYER } from '../config';
+import { FEEL, PLAYER, POTION } from '../config';
 import { controls, settings, vibrate } from '../input/controls';
+import { run, stats } from '../state/game';
+import { computeDamage } from '../systems/combat';
 import type { Enemy } from './Enemy';
 
 export interface StrikeSpec {
@@ -11,19 +13,20 @@ export interface StrikeSpec {
   heavy: boolean;
 }
 
-/** 플레이어가 전투 장면(ArenaScene)에 요청하는 것들 */
+/** 플레이어가 지도 장면(WorldScene)에 요청하는 것들 */
 export interface ArenaApi {
   nearestEnemy(x: number, y: number, range: number): Enemy | null;
   playerStrike(spec: StrikeSpec): number;
   onPlayerHurt(amount: number): void;
   onPlayerDead(): void;
+  onPlayerHealed(amount: number): void;
 }
 
 type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  hp = PLAYER.maxHp;
   facing = 0;
+  private potionReadyAt = 0;
   private pstate: PlayerState = 'normal';
   private comboIndex = 0;
   private nextAttackAt = 0;
@@ -54,6 +57,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.shadowImg = scene.add.image(x, y, 'shadow').setDepth(1);
     this.sword = scene.add.image(x, y, 'sword').setOrigin(0.1, 0.5).setVisible(false);
+  }
+
+  /** 체력은 게임 상태(run.hp)에 둔다: 지도를 옮겨도 유지 */
+  get hp() {
+    return run.hp;
+  }
+  set hp(v: number) {
+    run.hp = Math.max(0, Math.min(stats().maxHp, Math.round(v)));
   }
 
   get dead() {
@@ -87,6 +98,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       controls.skillQueued = false;
       if (time >= this.skillReadyAt && this.pstate === 'normal') this.useSkill(time);
     }
+    if (controls.potionQueued) {
+      controls.potionQueued = false;
+      this.drinkPotion(time);
+    }
 
     const mx = controls.moveX;
     const my = controls.moveY;
@@ -108,7 +123,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
       // ---- 이동 ----
       const attacking = time < this.attackLockUntil;
-      const speed = PLAYER.speed * (attacking ? PLAYER.attackMoveFactor : 1);
+      const speed = PLAYER.speed * stats().moveSpeed * (attacking ? PLAYER.attackMoveFactor : 1);
       let vx = mx * speed;
       let vy = my * speed;
       if (time < this.lungeUntil) {
@@ -153,8 +168,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.lungeUntil = time + lungeTime;
 
     this.swingVisual(step.heavy, hits > 0);
-    this.nextAttackAt = time + step.interval;
-    this.attackLockUntil = time + step.interval * 0.7;
+    const interval = step.interval / stats().attackSpeed;
+    this.nextAttackAt = time + interval;
+    this.attackLockUntil = time + interval * 0.7;
     this.lastAttackAt = time;
     this.comboIndex = (this.comboIndex + 1) % PLAYER.combo.length;
   }
@@ -257,11 +273,31 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 적에게 맞음. 무적이면 false */
-  hurt(amount: number, fromX: number, fromY: number): boolean {
+  /** 물약: 최대 체력의 일부 회복 */
+  private drinkPotion(time: number) {
+    if (this.dead || time < this.potionReadyAt || run.save.potions <= 0 || this.hp >= stats().maxHp) return;
+    run.save.potions--;
+    this.potionReadyAt = time + POTION.cooldownMs;
+    const before = this.hp;
+    this.hp += stats().maxHp * POTION.healRatio;
+    this.arena.onPlayerHealed(this.hp - before);
+    for (let i = 0; i < 6; i++) {
+      const p = this.scene.add.image(this.x + Phaser.Math.Between(-5, 5), this.y - Phaser.Math.Between(0, 8), 'px').setTint(0x7dff9a).setDepth(this.y + 2);
+      this.scene.tweens.add({ targets: p, y: p.y - 12, alpha: 0, duration: 500, delay: i * 40, onComplete: () => p.destroy() });
+    }
+  }
+
+  /** 회복 (레벨 업 등) */
+  healFull() {
+    this.hp = stats().maxHp;
+  }
+
+  /** 적에게 맞음. atk = 적 공격력 (내 방어력으로 줄인다). 무적이면 false */
+  hurt(atk: number, fromX: number, fromY: number): boolean {
     if (this.dead || this.invulnerable) return false;
     const time = this.scene.time.now;
-    this.hp = Math.max(0, this.hp - amount);
+    const amount = computeDamage(atk, 1, stats().def, false, Math.random());
+    this.hp = this.hp - amount;
     this.invulnUntil = time + PLAYER.hurtInvulnMs;
     const ang = Math.atan2(this.y - fromY, this.x - fromX);
     this.knockVec = { x: Math.cos(ang) * PLAYER.hurtKnockback, y: Math.sin(ang) * PLAYER.hurtKnockback };

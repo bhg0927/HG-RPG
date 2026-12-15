@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FEEL, GOBLIN, SLIME, type EnemyStats } from '../config';
+import { ENEMY_AI, FEEL, GOBLIN, SLIME, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import type { Player } from './Player';
 
@@ -13,8 +13,22 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
+export type EnemyKind = 'slime' | 'goblin' | 'chief';
+
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
+  abstract readonly kind: EnemyKind;
   hp: number;
+  /** 플레이어를 알아챘는가. 알아채기 전엔 근처를 어슬렁거린다 */
+  aggro = false;
+  aggroRange: number = ENEMY_AI.aggroRange;
+  /** 던전 방 번호 (-1 = 방에 속하지 않음) */
+  room = -1;
+  home: { x: number; y: number };
+  /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
+  protected staggerable = true;
+  protected showHpBar = true;
+  private wanderUntil = 0;
+  private wanderVec = { x: 0, y: 0 };
   readonly maxHp: number;
   readonly stats: EnemyStats;
   protected readonly telegraph: Phaser.GameObjects.Graphics;
@@ -46,6 +60,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.telegraph = scene.add.graphics().setDepth(2);
     this.shadowImg = scene.add.image(x, y, 'shadow').setDepth(1);
     this.hpBar = scene.add.graphics();
+    this.home = { x, y };
   }
 
   get radius() {
@@ -56,9 +71,15 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   tick(time: number, delta: number, player: Player) {
     if (!this.alive) return;
     const body = this.body as Phaser.Physics.Arcade.Body;
+    if (!this.aggro) {
+      const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+      if (d <= this.aggroRange && !player.dead) this.notice();
+    }
     if (time < this.knockUntil) {
       // 밀려나는 중엔 생각하지 않는다 (속도는 맞을 때 정해 둠)
       body.velocity.scale(0.86);
+    } else if (!this.aggro) {
+      this.wander(time);
     } else {
       this.think(time, delta, player);
     }
@@ -68,6 +89,35 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   protected abstract think(time: number, delta: number, player: Player): void;
+
+  /** 플레이어를 알아챔: 머리 위에 '!' */
+  notice() {
+    if (this.aggro || !this.alive) return;
+    this.aggro = true;
+    const mark = this.scene.add
+      .text(this.x, this.y - this.displayHeight - 2, '!', { fontFamily: 'monospace', fontSize: '10px', color: '#ffdd55', stroke: '#000', strokeThickness: 2 })
+      .setOrigin(0.5, 1)
+      .setResolution(4)
+      .setDepth(9999);
+    this.scene.tweens.add({ targets: mark, y: mark.y - 6, alpha: 0, duration: 600, delay: 200, onComplete: () => mark.destroy() });
+  }
+
+  private wander(time: number) {
+    if (time >= this.wanderUntil) {
+      const dHome = Phaser.Math.Distance.Between(this.x, this.y, this.home.x, this.home.y);
+      if (Math.random() < 0.45) {
+        this.wanderVec = { x: 0, y: 0 };
+      } else {
+        // 집에서 멀어졌으면 돌아가는 쪽으로
+        const ang = dHome > 36 ? Math.atan2(this.home.y - this.y, this.home.x - this.x) : Math.random() * Math.PI * 2;
+        const sp = this.stats.speed * ENEMY_AI.wanderSpeed;
+        this.wanderVec = { x: Math.cos(ang) * sp, y: Math.sin(ang) * sp };
+        if (this.wanderVec.x !== 0) this.setFlipX(this.wanderVec.x < 0);
+      }
+      this.wanderUntil = time + Phaser.Math.Between(700, 1600);
+    }
+    (this.body as Phaser.Physics.Arcade.Body).setVelocity(this.wanderVec.x, this.wanderVec.y);
+  }
 
   protected moveToward(x: number, y: number, speed: number) {
     const ang = Math.atan2(y - this.y, x - this.x);
@@ -83,9 +133,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (!this.alive) return;
     this.hp -= amount;
     this.hpBarUntil = this.scene.time.now + 2000;
-    const kb = FEEL.enemyKnockback * this.stats.knockbackTaken * (heavy ? 1.6 : 1);
-    (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(fromAngle) * kb, Math.sin(fromAngle) * kb);
-    this.knockUntil = this.scene.time.now + (heavy ? 220 : 140);
+    this.notice();
+    if (this.staggerable) {
+      const kb = FEEL.enemyKnockback * this.stats.knockbackTaken * (heavy ? 1.6 : 1);
+      (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(fromAngle) * kb, Math.sin(fromAngle) * kb);
+      this.knockUntil = this.scene.time.now + (heavy ? 220 : 140);
+    }
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(70, () => this.alive && this.clearTint());
     this.onHurt();
@@ -96,7 +149,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** 맞았을 때 하위 클래스가 반응할 곳 (예: 예고 중이었으면 유지) */
   protected onHurt() {}
 
-  private die() {
+  protected die() {
     this.alive = false;
     this.telegraph.clear();
     this.hpBar.clear();
@@ -128,7 +181,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   private drawHpBar(time: number) {
     this.hpBar.clear();
-    if (time > this.hpBarUntil || this.hp >= this.maxHp) return;
+    if (!this.showHpBar || time > this.hpBarUntil || this.hp >= this.maxHp) return;
     const w = 14;
     const x = this.x - w / 2;
     const y = this.y - this.displayHeight * 0.8 - 4;
@@ -176,14 +229,15 @@ type SlimeState = 'hop' | 'rest' | 'telegraph' | 'leap' | 'recover';
 
 /** 슬라임: 통통 튀며 다가오다가, 바닥 예고 후 점프 박치기 */
 export class Slime extends Enemy {
+  readonly kind = 'slime';
   private s: SlimeState = 'rest';
   private stateUntil = 0;
   private attackReadyAt = 0;
   private target = { x: 0, y: 0 };
   private leapFrom = { x: 0, y: 0 };
 
-  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost) {
-    super(scene, x, y, 'slime', SLIME.stats, host);
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = SLIME.stats) {
+    super(scene, x, y, 'slime', stats, host);
     this.attackReadyAt = scene.time.now + 800;
   }
 
@@ -272,14 +326,15 @@ type GoblinState = 'chase' | 'windup' | 'recover';
 
 /** 고블린: 쫓아와서 칼을 치켜들고(부채꼴 예고) 베기 */
 export class Goblin extends Enemy {
+  readonly kind = 'goblin';
   private s: GoblinState = 'chase';
   private stateUntil = 0;
   private attackReadyAt = 0;
   private aim = 0;
   private strafe = Math.random() < 0.5 ? 1 : -1;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost) {
-    super(scene, x, y, 'goblin', GOBLIN.stats, host);
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = GOBLIN.stats) {
+    super(scene, x, y, 'goblin', stats, host);
     this.attackReadyAt = scene.time.now + 600;
   }
 

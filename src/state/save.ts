@@ -1,0 +1,151 @@
+/**
+ * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
+ */
+import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { MAX_LEVEL } from '../systems/progression';
+
+export const SAVE_KEY = 'hg-rpg-save-v1';
+export const SAVE_VERSION = 1;
+
+export interface SaveData {
+  v: number;
+  level: number;
+  exp: number;
+  gold: number;
+  potions: number;
+  inventory: Item[];
+  equip: Partial<Record<Slot, Item>>;
+  flags: {
+    introSeen: boolean;
+    chiefDefeated: boolean;
+    dungeonVisited: boolean;
+  };
+  shards: number;
+  stats: { kills: number; deaths: number; playMs: number };
+  settings: { autoAttack: boolean; vibrate: boolean };
+  savedAt: number;
+}
+
+export function newSave(): SaveData {
+  return {
+    v: SAVE_VERSION,
+    level: 1,
+    exp: 0,
+    gold: 50,
+    potions: 3,
+    inventory: [],
+    equip: {
+      weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
+      armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
+    },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false },
+    shards: 0,
+    stats: { kills: 0, deaths: 0, playMs: 0 },
+    settings: { autoAttack: false, vibrate: true },
+    savedAt: 0,
+  };
+}
+
+const num = (v: unknown, def: number, min: number, max: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : def;
+const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+
+/** 외부에서 온 아이템 검증. 이상하면 null */
+export function sanitizeItem(raw: unknown): Item | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.base !== 'string' || !BASE_BY_ID[r.base]) return null;
+  const uid = typeof r.uid === 'string' && /^[a-z0-9-]{1,40}$/i.test(r.uid) ? r.uid : null;
+  if (!uid) return null;
+  const affixes = Array.isArray(r.affixes)
+    ? r.affixes
+        .filter((a): a is { stat: StatKey; value: number } => !!a && typeof a === 'object' && (a as { stat: string }).stat in AFFIXES)
+        .slice(0, 3)
+        .map((a) => ({ stat: a.stat, value: num(a.value, 0, 0, 999) }))
+    : [];
+  return {
+    uid,
+    base: r.base,
+    rarity: num(r.rarity, 0, 0, 3) as Item['rarity'],
+    tier: num(r.tier, 0, 0, 10),
+    affixes,
+    plus: num(r.plus, 0, 0, MAX_PLUS),
+  };
+}
+
+/** 어떤 값이 와도 올바른 저장 데이터로 정리한다. 형식이 아예 아니면 null */
+export function normalizeSave(raw: unknown): SaveData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (r.v !== SAVE_VERSION) return null;
+  const d = newSave();
+  d.level = num(r.level, 1, 1, MAX_LEVEL);
+  d.exp = num(r.exp, 0, 0, 1e9);
+  d.gold = num(r.gold, 0, 0, 1e9);
+  d.potions = num(r.potions, 0, 0, 99);
+  d.inventory = Array.isArray(r.inventory) ? r.inventory.map(sanitizeItem).filter((i): i is Item => i !== null).slice(0, 60) : [];
+  d.equip = {};
+  const eq = (r.equip ?? {}) as Record<string, unknown>;
+  for (const slot of SLOTS) {
+    const item = sanitizeItem(eq[slot]);
+    if (item && BASE_BY_ID[item.base].slot === slot) d.equip[slot] = item;
+  }
+  const f = (r.flags ?? {}) as Record<string, unknown>;
+  d.flags = {
+    introSeen: bool(f.introSeen, false),
+    chiefDefeated: bool(f.chiefDefeated, false),
+    dungeonVisited: bool(f.dungeonVisited, false),
+  };
+  d.shards = num(r.shards, 0, 0, 99);
+  const s = (r.stats ?? {}) as Record<string, unknown>;
+  d.stats = { kills: num(s.kills, 0, 0, 1e9), deaths: num(s.deaths, 0, 0, 1e9), playMs: num(s.playMs, 0, 0, 1e12) };
+  const st = (r.settings ?? {}) as Record<string, unknown>;
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true) };
+  d.savedAt = num(r.savedAt, 0, 0, 1e15);
+  return d;
+}
+
+export function parseSave(json: string | null): SaveData | null {
+  if (!json) return null;
+  try {
+    return normalizeSave(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+// ---- 저장 코드: JSON → UTF-8 → base64 ----
+const CODE_PREFIX = 'EMBER1:';
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function fromBase64(b64: string): string {
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportCode(save: SaveData): string {
+  return CODE_PREFIX + toBase64(JSON.stringify(save));
+}
+
+export function importCode(code: string): SaveData | null {
+  const trimmed = code.replace(/\s+/g, '');
+  if (!trimmed.startsWith(CODE_PREFIX)) return null;
+  try {
+    return parseSave(fromBase64(trimmed.slice(CODE_PREFIX.length)));
+  } catch {
+    return null;
+  }
+}
+
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}

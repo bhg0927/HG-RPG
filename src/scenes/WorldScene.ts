@@ -1,0 +1,674 @@
+import Phaser from 'phaser';
+import { CHIEF, DEATH_GOLD_LOSS, DROPS, ENEMY_AI, FEEL, GOBLIN, SLIME, TIER_SCALE, TILE, VIEW_TILES_WIDE, type EnemyStats } from '../config';
+import { RARITIES, type Item } from '../data/items';
+import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
+import { Enemy, Goblin, Slime } from '../entities/Enemy';
+import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
+import { Player, type ArenaApi, type StrikeSpec } from '../entities/Player';
+import { EV } from '../events';
+import { controls, resetControls, vibrate } from '../input/controls';
+import { addItem, gainExp, persist, POTION_MAX, run, stats } from '../state/game';
+import { computeDamage, inSector, nearest } from '../systems/combat';
+import { itemName } from '../systems/items';
+import { rollDrop, seededRng } from '../systems/loot';
+import { ui } from '../ui/ui';
+
+export interface WorldStart {
+  map: MapId;
+  arrive: string;
+  intro?: boolean;
+}
+
+interface Pickup {
+  img: Phaser.GameObjects.Image;
+  glow?: Phaser.GameObjects.Image;
+  kind: 'gold' | 'potion' | 'item';
+  amount: number;
+  item?: Item;
+  readyAt: number;
+  warned?: boolean;
+}
+
+interface Gate {
+  zones: Phaser.GameObjects.Zone[];
+  images: Phaser.GameObjects.Image[];
+  open: boolean;
+}
+
+const CAM_PAD = { top: 24, bottom: 80 };
+
+const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭' };
+
+/**
+ * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
+ */
+export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
+  player!: Player;
+  map!: MapDef;
+  boss: GoblinChief | null = null;
+  /** 지도에 들어올 때마다 1씩 (HUD가 지역 이름을 띄우는 신호) */
+  entryCount = 0;
+  private startInfo!: WorldStart;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private solids!: Phaser.Physics.Arcade.StaticGroup;
+  private gates = new Map<string, Gate>();
+  private roomAlive: number[] = [];
+  private npcs: { id: NpcId; sprite: Phaser.GameObjects.Sprite }[] = [];
+  private pickups: Pickup[] = [];
+  private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
+  private hitStopUntil = 0;
+  private kbOwnsMove = false;
+  private leaving = false;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+
+  constructor() {
+    super('world');
+  }
+
+  init(data: Partial<WorldStart>) {
+    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro };
+  }
+
+  create() {
+    // 장면을 다시 시작해도 같은 객체를 쓰므로 모두 초기화
+    this.gates = new Map();
+    this.roomAlive = [];
+    this.npcs = [];
+    this.pickups = [];
+    this.portal = null;
+    this.boss = null;
+    this.leaving = false;
+    this.hitStopUntil = 0;
+    resetControls();
+    controls.interact = null;
+
+    this.map = MAPS[this.startInfo.map];
+    this.solids = this.physics.add.staticGroup();
+    this.enemies = this.physics.add.group();
+
+    const arrival = this.buildMap();
+    this.player = new Player(this, arrival.x, arrival.y, this);
+    this.spawnMarkers();
+
+    this.physics.add.collider(this.player, this.solids);
+    this.physics.add.collider(this.enemies, this.solids);
+    this.physics.add.collider(this.enemies, this.enemies);
+
+    // 카메라
+    // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
+    const cam = this.cameras.main;
+    cam.setBounds(0, -CAM_PAD.top, this.map.rows[0].length * TILE, this.map.rows.length * TILE + CAM_PAD.top + CAM_PAD.bottom);
+    cam.setBackgroundColor(this.map.floor === 'w' ? 0x15120f : 0x173d1a);
+    cam.startFollow(this.player, true, 0.15, 0.15);
+    cam.setRoundPixels(true);
+    this.fitCamera();
+    this.scale.on('resize', this.fitCamera, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.fitCamera, this));
+    cam.fadeIn(250, 0, 0, 0);
+
+    this.setupKeyboard();
+    if (!this.scene.isActive('hud')) this.scene.launch('hud');
+
+    // 지도별 처리
+    if (this.map.safe) {
+      const wasHurt = run.hp < stats().maxHp;
+      run.hp = stats().maxHp;
+      if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 쉬어 체력을 회복했습니다');
+    }
+    if (this.map.id === 'dungeon' && !run.save.flags.dungeonVisited) {
+      run.save.flags.dungeonVisited = true;
+      this.time.delayedCall(700, () => ui.toast('철창 너머로 가려면 방의 몬스터를 모두 쓰러뜨리세요'));
+    }
+    persist();
+    this.entryCount++;
+
+    if (this.startInfo.intro) this.time.delayedCall(400, () => this.playIntro());
+  }
+
+  private fitCamera() {
+    const cam = this.cameras.main;
+    cam.setSize(this.scale.width, this.scale.height);
+    // 지도가 화면보다 작으면 조금 더 확대해서 빈 곳이 안 보이게
+    const mapH = this.map.rows.length * TILE + CAM_PAD.top + CAM_PAD.bottom;
+    const mapW = this.map.rows[0].length * TILE;
+    cam.setZoom(Math.max(this.scale.width / (TILE * VIEW_TILES_WIDE), this.scale.height / mapH, this.scale.width / mapW));
+  }
+
+  // ---------------------------------------------------------------------------
+  // 지도 만들기
+  // ---------------------------------------------------------------------------
+
+  /** 바닥을 한 장의 그림(RenderTexture)으로 굽고, 막힌 칸에 충돌 상자를 만든다. 도착 위치를 돌려준다 */
+  private buildMap(): { x: number; y: number } {
+    const m = this.map;
+    const H = m.rows.length;
+    const W = m.rows[0].length;
+    this.physics.world.setBounds(0, 0, W * TILE, H * TILE);
+    const rt = this.add.renderTexture(0, 0, W * TILE, H * TILE).setOrigin(0, 0).setDepth(0);
+    const rnd = seededRng(m.id.length * 977 + H * 31 + W);
+    const floorKey = () => (m.floor === 'w' ? (rnd() < 0.3 ? 'stone1' : 'stone0') : rnd() < 0.08 ? 'flowers' : `grass${Math.floor(rnd() * 3)}`);
+    let arrival = { x: (W * TILE) / 2, y: (H * TILE) / 2 };
+
+    rt.beginDraw();
+    // 1단계: 바닥
+    for (let ty = 0; ty < H; ty++) {
+      for (let tx = 0; tx < W; tx++) {
+        const ch = m.rows[ty][tx];
+        const px = tx * TILE;
+        const py = ty * TILE;
+        let key: string;
+        if (ch === ',') key = 'flowers';
+        else if (ch === ':') key = rnd() < 0.15 ? 'dirt2' : 'dirt';
+        else if (ch === '=') key = 'bridge';
+        else if (ch === '~') key = `water${(tx + ty) % 2}`;
+        else if (ch === '#') key = 'wall';
+        else if (ch === 'X') key = tileAt(m, tx, ty + 1) === 'X' ? 'dwall-top' : 'dwall-face';
+        else if (ch === 'H') key = this.houseKey(tx, ty);
+        else if (ch === 'O') key = 'cave';
+        else if (m.exits[ch]) key = m.floor === 'w' ? 'stairs' : 'dirt';
+        else key = floorKey();
+        rt.batchDrawFrame(key, undefined, px, py);
+        if (ch === this.startInfo.arrive) arrival = { x: px + TILE / 2, y: py + TILE * 0.7 };
+      }
+    }
+    // 2단계: 바닥 위 물건
+    for (let ty = 0; ty < H; ty++) {
+      for (let tx = 0; tx < W; tx++) {
+        const ch = m.rows[ty][tx];
+        const px = tx * TILE;
+        const py = ty * TILE;
+        if (ch === 'R') rt.batchDrawFrame('rock', undefined, px, py);
+        else if (ch === 'B') rt.batchDrawFrame('bush', undefined, px, py);
+        else if (ch === 'F') rt.batchDrawFrame('fence', undefined, px, py);
+        else if (ch === 'P') rt.batchDrawFrame('pillar', undefined, px, py);
+        else if (ch === 'W' && tileAt(m, tx - 1, ty) !== 'W' && tileAt(m, tx, ty - 1) !== 'W') rt.batchDrawFrame('well', undefined, px, py);
+      }
+    }
+    rt.endDraw();
+
+    // 나무: 위로 솟아 있어서 따로 (플레이어가 뒤로 가려질 수 있게)
+    for (let ty = 0; ty < H; ty++) {
+      for (let tx = 0; tx < W; tx++) {
+        if (m.rows[ty][tx] !== 'T') continue;
+        const bottom = ty * TILE + TILE;
+        this.add.image(tx * TILE + TILE / 2, bottom + 4, 'tree').setOrigin(0.5, 1).setDepth(bottom);
+      }
+    }
+
+    // 충돌: 막힌 칸을 가로로 이어 붙여 상자 수를 줄인다
+    for (let ty = 0; ty < H; ty++) {
+      let start = -1;
+      for (let tx = 0; tx <= W; tx++) {
+        const solid = tx < W && SOLID.has(m.rows[ty][tx]);
+        if (solid && start < 0) start = tx;
+        if (!solid && start >= 0) {
+          this.addSolid(start * TILE, ty * TILE, (tx - start) * TILE, TILE);
+          start = -1;
+        }
+      }
+    }
+
+    // 철창
+    for (const g of GATES) {
+      const gate: Gate = { zones: [], images: [], open: false };
+      for (let ty = 0; ty < H; ty++) {
+        for (let tx = 0; tx < W; tx++) {
+          if (m.rows[ty][tx] !== g) continue;
+          gate.zones.push(this.addSolid(tx * TILE, ty * TILE, TILE, TILE));
+          gate.images.push(this.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0).setDepth(ty * TILE + TILE));
+        }
+      }
+      if (gate.zones.length) this.gates.set(g, gate);
+    }
+    return arrival;
+  }
+
+  /** 집 칸: 아래도 집이면 지붕, 아니면 앞벽 (가운데는 문) */
+  private houseKey(tx: number, ty: number): string {
+    const m = this.map;
+    if (tileAt(m, tx, ty + 1) === 'H') return 'roof';
+    let l = tx;
+    let r = tx;
+    while (tileAt(m, l - 1, ty) === 'H' && tileAt(m, l - 1, ty + 1) !== 'H') l--;
+    while (tileAt(m, r + 1, ty) === 'H' && tileAt(m, r + 1, ty + 1) !== 'H') r++;
+    if (tx === Math.floor((l + r) / 2)) return 'house-door';
+    return (tx - l) % 2 === 0 ? 'house-window' : 'house-plain';
+  }
+
+  private addSolid(x: number, y: number, w: number, h: number): Phaser.GameObjects.Zone {
+    const z = this.add.zone(x + w / 2, y + h / 2, w, h);
+    this.physics.add.existing(z, true);
+    this.solids.add(z);
+    return z;
+  }
+
+  private spawnMarkers() {
+    const m = this.map;
+    for (let ty = 0; ty < m.rows.length; ty++) {
+      for (let tx = 0; tx < m.rows[ty].length; tx++) {
+        const ch = m.rows[ty][tx];
+        const x = tx * TILE + TILE / 2;
+        const y = ty * TILE + TILE * 0.7;
+        if (ch === 's' || ch === 'g') {
+          const room = this.gates.size > 0 ? roomIndex(m, ty) : -1;
+          const e = this.makeEnemy(ch === 's' ? 'slime' : 'goblin', x, y);
+          e.room = room;
+          if (room >= 0) this.roomAlive[room] = (this.roomAlive[room] ?? 0) + 1;
+        } else if (ch === 'C') {
+          const st = { ...CHIEF.stats }; // 보스 수치는 단계 배율 없이 그대로
+          this.boss = new GoblinChief(this, x, y, this, st);
+          this.boss.room = -1;
+          if (this.gates.has('3')) this.boss.aggroRange = 0; // 철창이 열리면 깨어난다
+          this.enemies.add(this.boss);
+        } else if (NPC_CHARS[ch]) {
+          this.addNpc(NPC_CHARS[ch], x, ty * TILE + TILE * 0.75);
+          this.addSolid(tx * TILE + 3, ty * TILE + 4, TILE - 6, TILE - 4);
+        }
+      }
+    }
+  }
+
+  private scaled(base: EnemyStats): EnemyStats {
+    const sc = TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+    return { ...base, hp: Math.round(base.hp * sc.hp), atk: Math.round(base.atk * sc.atk) };
+  }
+
+  private makeEnemy(kind: 'slime' | 'goblin', x: number, y: number): Enemy {
+    const e = kind === 'slime' ? new Slime(this, x, y, this, this.scaled(SLIME.stats)) : new Goblin(this, x, y, this, this.scaled(GOBLIN.stats));
+    if (this.map.floor === 'w') e.aggroRange = ENEMY_AI.dungeonAggroRange;
+    this.enemies.add(e);
+    return e;
+  }
+
+  private addNpc(id: NpcId, x: number, y: number) {
+    const sprite = this.add.sprite(x, y, `npc-${id}`).setOrigin(0.5, 0.75).setDepth(y);
+    this.add.image(x, y + 1, 'shadow').setDepth(1);
+    this.add
+      .text(x, y - 14, NPC_NAMES[id], {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '6px',
+        color: '#ffe9b0',
+        stroke: '#000000',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(6)
+      .setDepth(9000);
+    this.tweens.add({ targets: sprite, scaleY: 1.04, yoyo: true, repeat: -1, duration: 900 + Math.random() * 300, ease: 'Sine.easeInOut' });
+    this.npcs.push({ id, sprite });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 입력
+  // ---------------------------------------------------------------------------
+
+  private setupKeyboard() {
+    const kb = this.input.keyboard!;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,E,Q,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys.K.on('down', () => (controls.dodgeQueued = true));
+    this.keys.SHIFT.on('down', () => (controls.dodgeQueued = true));
+    this.keys.L.on('down', () => (controls.skillQueued = true));
+    this.keys.Q.on('down', () => (controls.potionQueued = true));
+    this.keys.I.on('down', () => ui.openMenu());
+    this.keys.ESC.on('down', () => ui.openMenu());
+    const talk = () => {
+      if (controls.interact) controls.interactQueued = true;
+    };
+    this.keys.E.on('down', talk);
+    this.keys.J.on('down', talk);
+    this.keys.SPACE.on('down', talk);
+  }
+
+  private readKeyboard() {
+    const k = this.keys;
+    const x = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
+    const y = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
+    if (x || y) {
+      const len = Math.hypot(x, y);
+      controls.moveX = x / len;
+      controls.moveY = y / len;
+      this.kbOwnsMove = true;
+    } else if (this.kbOwnsMove) {
+      controls.moveX = 0;
+      controls.moveY = 0;
+      this.kbOwnsMove = false;
+    }
+    controls.attackKey = !controls.interact && (k.J.isDown || k.SPACE.isDown);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 매 프레임
+  // ---------------------------------------------------------------------------
+
+  update(time: number, delta: number) {
+    if (this.leaving) resetControls();
+    else this.readKeyboard();
+
+    if (this.physics.world.isPaused && time >= this.hitStopUntil) this.physics.world.resume();
+
+    this.player.tick(time, delta);
+    for (const obj of this.enemies.getChildren()) (obj as Enemy).tick(time, delta, this.player);
+    this.updatePickups(time, delta);
+    if (this.leaving || this.player.dead) return;
+    this.updateInteract();
+    this.checkExits();
+  }
+
+  private updateInteract() {
+    let best: NpcId | null = null;
+    let bestD = 24;
+    for (const n of this.npcs) {
+      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
+      if (d < bestD) {
+        best = n.id;
+        bestD = d;
+      }
+    }
+    controls.interact = best;
+    if (controls.interactQueued) {
+      controls.interactQueued = false;
+      if (best) {
+        controls.attackHeld = false;
+        ui.talk(best);
+      }
+    }
+  }
+
+  private checkExits() {
+    const p = this.player;
+    if (this.portal && Phaser.Math.Distance.Between(p.x, p.y, this.portal.x, this.portal.y) < 10) {
+      this.travel('town', 'a');
+      return;
+    }
+    const ch = tileAt(this.map, Math.floor(p.x / TILE), Math.floor(p.y / TILE));
+    const exit = this.map.exits[ch];
+    if (exit) this.travel(exit.to, exit.arrive);
+  }
+
+  travel(to: MapId, arrive: string) {
+    if (this.leaving) return;
+    this.leaving = true;
+    resetControls();
+    persist();
+    const cam = this.cameras.main;
+    cam.fadeOut(220, 0, 0, 0);
+    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: to, arrive }));
+  }
+
+  // ---------------------------------------------------------------------------
+  // 줍는 것들
+  // ---------------------------------------------------------------------------
+
+  private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item) {
+    const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : 'bag';
+    const img = this.add.image(x, y, key).setDepth(y);
+    let glow: Phaser.GameObjects.Image | undefined;
+    if (item) {
+      const color = Phaser.Display.Color.HexStringToColor(RARITIES[item.rarity].color).color;
+      img.setTint(color);
+      if (item.rarity >= 1) {
+        glow = this.add.image(x, y, 'glow').setTint(color).setAlpha(0.7).setDepth(y - 0.1).setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({ targets: glow, alpha: 0.3, yoyo: true, repeat: -1, duration: 600 });
+      }
+    }
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 6 + Math.random() * 12;
+    const tx = x + Math.cos(ang) * dist;
+    const ty = y + Math.sin(ang) * dist * 0.6;
+    this.tweens.add({ targets: [img, glow].filter(Boolean), x: tx, duration: 380, ease: 'Linear' });
+    this.tweens.add({ targets: [img, glow].filter(Boolean), y: { from: y, to: ty }, duration: 380, ease: 'Bounce.easeOut' });
+    this.pickups.push({ img, glow, kind, amount, item, readyAt: this.time.now + 450 });
+  }
+
+  private updatePickups(time: number, delta: number) {
+    if (this.player.dead) return;
+    const p = this.player;
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      if (time < pk.readyAt) continue;
+      const full =
+        (pk.kind === 'item' && run.save.inventory.length >= 30) || (pk.kind === 'potion' && run.save.potions >= POTION_MAX);
+      const d = Phaser.Math.Distance.Between(pk.img.x, pk.img.y, p.x, p.y - 3);
+      if (full) {
+        if (d < 12 && !pk.warned) {
+          pk.warned = true;
+          ui.toast(pk.kind === 'item' ? '가방이 가득 찼습니다 (메뉴에서 정리)' : '물약을 더 들 수 없습니다', 'warn');
+        }
+        if (d > 30) pk.warned = false;
+        continue;
+      }
+      if (d < 7) {
+        this.collect(pk);
+        pk.img.destroy();
+        pk.glow?.destroy();
+        this.pickups.splice(i, 1);
+      } else if (d < 36) {
+        const step = Math.min(d, (170 * delta) / 1000);
+        const ang = Math.atan2(p.y - 3 - pk.img.y, p.x - pk.img.x);
+        pk.img.x += Math.cos(ang) * step;
+        pk.img.y += Math.sin(ang) * step;
+        pk.glow?.setPosition(pk.img.x, pk.img.y);
+      }
+    }
+  }
+
+  private collect(pk: Pickup) {
+    const p = this.player;
+    if (pk.kind === 'gold') {
+      run.save.gold += pk.amount;
+      this.floatAt(p.x, p.y - 16, `+${pk.amount} G`, '#ffd54a', 13);
+    } else if (pk.kind === 'potion') {
+      run.save.potions++;
+      this.floatAt(p.x, p.y - 16, '물약 +1', '#ff8a8a', 13);
+    } else if (pk.item && addItem(pk.item)) {
+      const r = RARITIES[pk.item.rarity];
+      ui.toast(`[${r.name}] ${itemName(pk.item)} 획득`, 'item', r.color);
+      persist();
+    }
+  }
+
+  private floatAt(x: number, y: number, text: string, color: string, size: number) {
+    const cam = this.cameras.main;
+    this.game.events.emit(EV.float, (x - cam.worldView.x) * cam.zoom, (y - cam.worldView.y) * cam.zoom, text, color, size);
+  }
+
+  // ---------------------------------------------------------------------------
+  // ArenaApi (플레이어가 부르는 것)
+  // ---------------------------------------------------------------------------
+
+  nearestEnemy(x: number, y: number, range: number): Enemy | null {
+    const alive = this.enemies.getChildren().filter((e) => (e as Enemy).alive) as Enemy[];
+    return nearest({ x, y }, alive, range);
+  }
+
+  playerStrike(spec: StrikeSpec): number {
+    const p = this.player;
+    const st = stats();
+    let hits = 0;
+    for (const obj of [...this.enemies.getChildren()]) {
+      const e = obj as Enemy;
+      if (!e.alive) continue;
+      if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) continue;
+      const crit = Math.random() < st.crit;
+      const dmg = computeDamage(st.atk, spec.mult, e.stats.def, crit, Math.random());
+      e.takeHit(dmg, crit, Math.atan2(e.y - p.y, e.x - p.x), spec.heavy);
+      hits++;
+    }
+    if (hits > 0) {
+      this.hitStop(spec.heavy ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
+      vibrate(FEEL.vibrateHitMs);
+      if (spec.heavy) this.cameras.main.shake(FEEL.shakeHeavy.ms, FEEL.shakeHeavy.intensity);
+    }
+    return hits;
+  }
+
+  private hitStop(ms: number) {
+    this.hitStopUntil = Math.max(this.hitStopUntil, this.time.now + ms);
+    if (!this.physics.world.isPaused) this.physics.world.pause();
+  }
+
+  onPlayerHurt(amount: number) {
+    this.floatAt(this.player.x, this.player.y - 16, `-${amount}`, '#ff6b5a', 15);
+  }
+
+  onPlayerHealed(amount: number) {
+    this.floatAt(this.player.x, this.player.y - 16, `+${amount}`, '#7dff9a', 15);
+  }
+
+  onPlayerDead() {
+    const s = run.save;
+    s.stats.deaths++;
+    const lost = Math.floor(s.gold * DEATH_GOLD_LOSS);
+    s.gold -= lost;
+    persist();
+    this.time.delayedCall(900, () => {
+      ui.dialog({
+        title: '쓰러졌다…',
+        text: `정신을 잃은 당신을 순찰병이 요새로 데려왔습니다.${lost > 0 ? `\n치료비로 ${lost} G를 냈습니다.` : ''}`,
+        choices: [{ label: '요새에서 다시 일어나기', action: () => this.travel('town', 'a') }],
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // EnemyHost / ChiefHost (적이 부르는 것)
+  // ---------------------------------------------------------------------------
+
+  onEnemyDamaged(enemy: Enemy, amount: number, crit: boolean) {
+    this.floatAt(enemy.x, enemy.y - enemy.displayHeight - 2, crit ? `${amount}!` : String(amount), crit ? '#ffd54a' : '#ffffff', crit ? 22 : 16);
+  }
+
+  onEnemyKilled(enemy: Enemy) {
+    run.save.stats.kills++;
+    if (enemy.room >= 0) {
+      this.roomAlive[enemy.room]--;
+      if (this.roomAlive[enemy.room] <= 0) this.openGate(String(enemy.room + 1));
+    }
+
+    const sc = TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+    const tier = enemy.kind === 'chief' ? 3 : Math.max(1, this.map.tier);
+    const drop = rollDrop(DROPS[enemy.kind], tier, Math.random);
+    const x = enemy.x;
+    const y = enemy.y;
+    let gold = drop.gold;
+    const coins = Math.min(enemy.kind === 'chief' ? 8 : 3, Math.max(1, Math.ceil(gold / 5)));
+    for (let i = 0; i < coins; i++) {
+      const part = i === coins - 1 ? gold : Math.floor(drop.gold / coins);
+      gold -= part;
+      this.spawnPickup('gold', x, y, part);
+    }
+    for (let i = 0; i < drop.potions; i++) this.spawnPickup('potion', x, y, 1);
+    for (const item of drop.items) this.spawnPickup('item', x, y, 1, item);
+
+    const exp = Math.round(drop.exp * sc.exp);
+    this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
+    const gained = gainExp(exp);
+    if (gained > 0) this.levelUp();
+
+    if (enemy.kind === 'chief') this.onChiefDefeated(x, y);
+  }
+
+  private levelUp() {
+    const p = this.player;
+    const ring = this.add.circle(p.x, p.y - 4, 4).setStrokeStyle(2, 0xffe680, 1).setDepth(p.y + 5);
+    this.tweens.add({ targets: ring, radius: 26, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
+    this.floatAt(p.x, p.y - 22, 'LEVEL UP!', '#ffe680', 22);
+    ui.toast(`레벨 ${run.save.level}! 능력치가 오르고 체력이 회복되었습니다`, 'good');
+    vibrate(60);
+    persist();
+  }
+
+  private openGate(ch: string) {
+    const gate = this.gates.get(ch);
+    if (!gate || gate.open) return;
+    gate.open = true;
+    for (const z of gate.zones) z.destroy();
+    for (const img of gate.images) {
+      this.tweens.add({ targets: img, y: img.y - 10, alpha: 0, duration: 500, onComplete: () => img.destroy() });
+    }
+    this.cameras.main.shake(200, 0.004);
+    if (ch === '3') {
+      ui.toast('묵직한 철창이 올라갑니다… 안쪽에서 거친 숨소리가 들립니다', 'warn');
+      if (this.boss) this.boss.aggroRange = 100;
+    } else {
+      ui.toast('철창이 열렸습니다');
+    }
+  }
+
+  summonMinions(x: number, y: number) {
+    ui.toast('족장의 함성! 졸개들이 몰려옵니다', 'warn');
+    const kinds: ('goblin' | 'slime')[] = ['goblin', 'goblin', 'slime'];
+    kinds.forEach((kind, i) => {
+      const ang = (Math.PI * 2 * i) / kinds.length + Math.random() * 0.5;
+      const sx = Phaser.Math.Clamp(x + Math.cos(ang) * 34, 30, this.map.rows[0].length * TILE - 30);
+      const sy = y + Math.sin(ang) * 26;
+      const portal = this.add.ellipse(sx, sy, 4, 2, 0x9b59ff, 0.6).setDepth(1.5);
+      this.tweens.add({ targets: portal, width: 18, height: 8, duration: 500, ease: 'Back.easeOut' });
+      this.time.delayedCall(500, () => {
+        portal.destroy();
+        if (this.player.dead) return;
+        const e = this.makeEnemy(kind, sx, sy);
+        e.room = -1;
+        e.notice();
+      });
+    });
+  }
+
+  onBossPhase() {
+    ui.toast('족장이 분노했습니다! 공격이 빨라집니다', 'danger');
+    this.cameras.main.shake(250, 0.006);
+  }
+
+  private onChiefDefeated(x: number, y: number) {
+    const s = run.save;
+    const first = !s.flags.chiefDefeated;
+    s.flags.chiefDefeated = true;
+    if (first) s.shards = Math.max(s.shards, 1);
+    persist();
+
+    // 돌아가는 문
+    const cx = Phaser.Math.Clamp(x, 40, this.map.rows[0].length * TILE - 40);
+    const gfx = this.add.ellipse(cx, y + 20, 4, 2, 0x5ab0ff, 0.75).setDepth(1.5);
+    this.tweens.add({ targets: gfx, width: 20, height: 10, duration: 600, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: gfx, alpha: 0.45, yoyo: true, repeat: -1, duration: 700, delay: 600 });
+    this.time.delayedCall(700, () => (this.portal = { x: cx, y: y + 20, gfx }));
+
+    this.time.delayedCall(1400, () => {
+      if (first) {
+        ui.dialog({
+          title: '고블린 족장을 쓰러뜨렸다!',
+          text:
+            '족장의 목에 걸려 있던 검은 돌이 빛을 내며 부서집니다.\n\n' +
+            '[봉인석 파편]을 얻었습니다.\n\n' +
+            '파편에서 희미한 열기가 느껴집니다. 아주 먼 곳, 화산 쪽에서 무언가가 뒤척이는 것 같습니다…\n\n' +
+            '푸른 빛의 문을 지나면 요새로 돌아갑니다.',
+          choices: [{ label: '확인', action: () => {} }],
+        });
+      } else {
+        ui.toast('족장을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+
+  private playIntro() {
+    ui.dialog({
+      title: '용의 잔불',
+      text:
+        '백 년 전, 기사단은 흑요 드래곤을 화산 깊은 곳에 봉인했습니다.\n\n' +
+        '그 기사단도 이제는 없고, 변경 요새에 남은 것은 견습 기사인 당신 하나뿐.\n\n' +
+        '그런데 요즘 들어 슬라임과 고블린이 부쩍 늘었습니다. 봉인에 금이 가고 있다는 소문이 돕니다…',
+      choices: [
+        {
+          label: '촌장에게 가 본다',
+          action: () => {
+            run.save.flags.introSeen = true;
+            persist();
+            ui.toast('촌장 에드릭에게 다가가 [대화]를 누르세요');
+          },
+        },
+      ],
+    });
+  }
+}
