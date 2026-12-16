@@ -133,11 +133,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   position: relative;
 }
 .tab .badge {
-  position: absolute;
-  top: 1px;
-  right: 2px;
+  display: inline-block;
+  vertical-align: 1px;
+  margin-left: 3px;
   min-width: 16px;
-  padding: 0 3px;
+  padding: 0 4px;
   box-sizing: border-box;
   border-radius: 8px;
   background: #d0402a;
@@ -148,6 +148,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .tab.on { background: #6b4a1f !important; border-color: #e0b060 !important; }
 .toggle { min-width: 64px; }
+.seg { display: flex; gap: 4px; }
+.ui-panel .seg .toggle { min-width: 0; padding: 6px 9px; font-size: 13px; }
 .toggle.on { background: #2e5a2a !important; border-color: #6fdc6f !important; }
 
 /* ---- 장비 ---- */

@@ -2,6 +2,7 @@
  * 화면 위에 겹치는 HTML 화면들: 제목, 대화창, 메뉴(장비·능력치·설정), 상점, 대장간, 알림.
  * 게임 그림(Phaser)과 따로 움직이며, 창이 열리면 onModalChange 로 알린다.
  */
+import { audio, setIgnoreSilent, setSfxLevel, sfx } from '../audio/sfx';
 import './ui.css';
 import { BASE_BY_ID, ITEM_BASES, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
 import { MAPS, type MapId, type NpcId } from '../data/maps';
@@ -58,6 +59,9 @@ const esc = (s: string | number) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const nl = (s: string) => esc(s).replace(/\n/g, '<br>');
 
+const CAN_VIBRATE = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+const HAS_AUDIO_SESSION = typeof navigator !== 'undefined' && 'audioSession' in navigator;
+
 let root: HTMLDivElement;
 let modal: HTMLDivElement;
 let panel: HTMLDivElement;
@@ -78,6 +82,7 @@ function init() {
   panel.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!el || el.hasAttribute('disabled')) return;
+    if (el.tagName === 'BUTTON') sfx('click');
     actions[el.dataset.act!]?.(el);
   });
   modal.addEventListener('click', (e) => {
@@ -417,11 +422,24 @@ function renderMenu() {
     body = `<div class="ui-scroll">
       <div class="set-row"><span>자동 공격 <small class="muted">(가까운 적을 알아서 공격)</small></span>
         <button class="toggle ${settings.autoAttack ? 'on' : ''}" data-act="auto">${settings.autoAttack ? '켬' : '끔'}</button></div>
-      <div class="set-row"><span>진동</span>
-        <button class="toggle ${settings.vibrate ? 'on' : ''}" data-act="vib">${settings.vibrate ? '켬' : '끔'}</button></div>
+      <div class="set-row"><span>효과음</span><span class="seg">${['끔', '작게', '보통', '크게']
+        .map((l, i) => `<button class="toggle ${audio.level === i ? 'on' : ''}" data-act="sfx" data-v="${i}">${l}</button>`)
+        .join('')}</span></div>
+      ${
+        HAS_AUDIO_SESSION
+          ? `<div class="set-row"><span>무음 모드에서도 소리 <small class="muted">(아이폰 옆 무음 스위치를 켜 둬도 재생)</small></span>
+        <button class="toggle ${audio.ignoreSilent ? 'on' : ''}" data-act="silent">${audio.ignoreSilent ? '켬' : '끔'}</button></div>`
+          : '<p class="muted small">아이폰은 무음 모드(옆 스위치)를 켜면 효과음이 들리지 않습니다.</p>'
+      }
+      ${
+        CAN_VIBRATE
+          ? `<div class="set-row"><span>진동</span>
+        <button class="toggle ${settings.vibrate ? 'on' : ''}" data-act="vib">${settings.vibrate ? '켬' : '끔'}</button></div>`
+          : '<p class="muted small">진동: 이 기기의 브라우저는 진동을 지원하지 않습니다 (아이폰은 크롬·사파리 모두 미지원).</p>'
+      }
       <h4>저장</h4>
       <p class="muted small">게임은 이 브라우저에 자동 저장됩니다 (마지막 저장: ${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}).
-      iPhone Safari는 오래 접속하지 않으면 저장이 지워질 수 있으니, 가끔 <b>저장 코드</b>를 복사해 메모장에 보관하세요.</p>
+      브라우저 데이터를 지우거나 다른 브라우저·홈 화면 앱으로 옮기면 저장이 따로 놀 수 있으니, 가끔 <b>저장 코드</b>를 복사해 메모장에 보관하세요.</p>
       <textarea class="code" readonly rows="3">${esc(code)}</textarea>
       <div class="btns"><button data-act="copy">저장 코드 복사</button></div>
       <h4>저장 코드로 불러오기</h4>
@@ -433,6 +451,17 @@ function renderMenu() {
     </div>`;
     acts.auto = () => {
       settings.autoAttack = !settings.autoAttack;
+      renderMenu();
+    };
+    acts.sfx = (el) => {
+      setSfxLevel(Number(el.dataset.v));
+      persist();
+      renderMenu();
+      sfx('coin');
+    };
+    acts.silent = () => {
+      setIgnoreSilent(!audio.ignoreSilent);
+      persist();
       renderMenu();
     };
     acts.vib = () => {
@@ -666,8 +695,10 @@ function renderSmith() {
       if (Math.random() < chance) {
         it.plus++;
         changed();
+        sfx('success');
         ui.toast(`강화 성공! ${itemName(it)}`, 'good');
       } else {
+        sfx('fail');
         ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
       }
       persist();
@@ -692,6 +723,7 @@ function renderSmith() {
       } else {
         const item = makeItem(tier, Math.random, { slot: r.slot, weapon: r.weapon, minRarity: 1 });
         addItem(item);
+        sfx(item.rarity >= 3 ? 'legend' : item.rarity >= 2 ? 'rare' : 'success');
         ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
       }
       persist();

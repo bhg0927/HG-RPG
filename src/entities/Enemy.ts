@@ -1,3 +1,4 @@
+import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
@@ -200,6 +201,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   takeHit(amount: number, crit: boolean, fromAngle: number, heavy: boolean) {
     if (!this.alive) return;
+    sfx(crit ? 'crit' : 'hit');
     this.hp -= amount;
     this.hpBarUntil = this.scene.time.now + 2000;
     this.notice();
@@ -933,6 +935,7 @@ export class Skeleton extends Enemy {
 
   takeHit(amount: number, crit: boolean, fromAngle: number, heavy: boolean) {
     if (!this.alive) return;
+    sfx(crit ? 'crit' : 'hit');
     if (this.downed) {
       if (!heavy) {
         // 가벼운 공격은 튕겨 나간다
@@ -1072,6 +1075,7 @@ export class Kobold extends Enemy {
         bomb.destroy();
         if (!player.dead && Phaser.Math.Distance.Between(x, y, player.x, player.y) <= r + 3) player.hurt(atk, x, y);
         scene.cameras.main.shake(120, 0.006);
+        sfx('explode');
         const boom = scene.add.circle(x, y, 4, 0xffb040, 0.9).setDepth(y + 2);
         scene.tweens.add({ targets: boom, radius: r, alpha: 0, duration: 260, onComplete: () => boom.destroy() });
         for (let i = 0; i < 8; i++) {

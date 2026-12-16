@@ -1,3 +1,4 @@
+import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { AXE, FEEL, PLAYER, POTION, STAFF, type ComboStep } from '../config';
 import { controls, settings, vibrate } from '../input/controls';
@@ -210,6 +211,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.lungeUntil = time + lungeTime;
 
     this.swingVisual(step.heavy, hits > 0, ms.tex === 'axe');
+    sfx(step.heavy || ms.tex === 'axe' ? 'heavy' : 'swing');
     const interval = step.interval / stats().attackSpeed;
     this.nextAttackAt = time + interval;
     this.attackLockUntil = time + interval * 0.7;
@@ -259,6 +261,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const range = step.reach + (target ? 10 : 0);
     const mult = step.mult + (heavy ? skillFx().finisherMult : 0);
     const bolt = scene.add.image(sx, sy, heavy ? 'bolt-big' : 'bolt').setRotation(ang).setDepth(9000);
+    sfx('bolt');
     // 지팡이 들어 올리기
     scene.tweens.killTweensOf(this.sword);
     this.sword.setVisible(true).setScale(1).setRotation(ang - 0.5);
@@ -277,6 +280,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const by = bolt.y;
       bolt.destroy();
       if (heavy) {
+        sfx('blast');
         this.arena.playerBlast(bx, by + 4, STAFF.bolt.blastRadius, { mult, heavy: true, knock: 0.7 });
         const ring = scene.add.circle(bx, by + 2, 4).setStrokeStyle(3, 0x9fd3ff, 1).setDepth(9001);
         scene.tweens.add({ targets: ring, radius: STAFF.bolt.blastRadius, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
@@ -342,6 +346,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private useSkill(time: number) {
+    sfx(weaponType() === 'staff' ? 'frost' : weaponType() === 'axe' ? 'slam' : 'spin');
     if (weaponType() === 'staff') {
       this.frostField(time);
       return;
@@ -413,6 +418,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private startDodge(time: number) {
+    sfx('dodge');
     const mx = controls.moveX;
     const my = controls.moveY;
     const len = Math.hypot(mx, my);
@@ -455,6 +461,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private drinkPotion(time: number) {
     if (this.dead || time < this.potionReadyAt || run.save.potions <= 0 || this.hp >= stats().maxHp) return;
     run.save.potions--;
+    sfx('potion');
     this.potionReadyAt = time + POTION.cooldownMs;
     const before = this.hp;
     this.hp += stats().maxHp * POTION.healRatio;
@@ -483,6 +490,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.pstate = 'knock';
     this.attackLockUntil = 0;
 
+    sfx('hurt');
     this.setTintFill(0xff4040);
     this.scene.time.delayedCall(90, () => this.clearTint());
     this.scene.tweens.add({ targets: this, alpha: 0.4, yoyo: true, repeat: 3, duration: 80, onComplete: () => this.setAlpha(1) });

@@ -1,3 +1,4 @@
+import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { DRAGON, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
@@ -65,6 +66,7 @@ export class Dragon extends Enemy {
       this.halt();
       this.enter('roar', time, 1100);
       this.scene.cameras.main.shake(600, 0.01);
+      sfx('roar');
       this.scene.tweens.add({ targets: this, scaleY: 1.15, yoyo: true, duration: 220, repeat: 1 });
     }
     // 분노: 쉬는 틈에도 유성 한두 개
@@ -280,6 +282,7 @@ export class Dragon extends Enemy {
             onComplete: () => {
               m.destroy();
               scene.cameras.main.shake(90, 0.005);
+              sfx('explode');
               if (!player.dead && Phaser.Math.Distance.Between(x, y, player.x, player.y) <= r + 3) player.hurt(atk, x, y);
               const boom = scene.add.circle(x, y, 4, 0xffa040, 0.9).setDepth(y + 2);
               scene.tweens.add({ targets: boom, radius: r, alpha: 0, duration: 280, onComplete: () => boom.destroy() });

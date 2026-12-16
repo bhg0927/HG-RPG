@@ -60,3 +60,20 @@ describe('길잡이 돌 · 귀환', () => {
     expect(back.portal).toEqual({ map: 'deep', depth: 6, x: 100, y: 200 });
   });
 });
+
+describe('효과음 설정 저장', () => {
+  it('음량·무음 모드 설정이 저장 코드로 오가고, 이상한 값은 고친다', () => {
+    const s = newSave();
+    expect(s.settings.sfx).toBe(2);
+    s.settings.sfx = 0;
+    s.settings.ignoreSilent = true;
+    const back = importCode(exportCode(s))!;
+    expect(back.settings.sfx).toBe(0);
+    expect(back.settings.ignoreSilent).toBe(true);
+    const bad = normalizeSave({ ...JSON.parse(JSON.stringify(newSave())), settings: { sfx: 99 } })!;
+    expect(bad.settings.sfx).toBe(3);
+    const legacy = JSON.parse(JSON.stringify(newSave()));
+    delete legacy.settings.sfx;
+    expect(normalizeSave(legacy)!.settings.sfx).toBe(2);
+  });
+});

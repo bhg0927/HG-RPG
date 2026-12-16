@@ -1,6 +1,7 @@
 /**
  * 실행 중인 게임 상태 (한 개뿐). 장면과 화면 UI가 함께 읽고 쓴다.
  */
+import { audio, setIgnoreSilent, setSfxLevel } from '../audio/sfx';
 import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
 import { masteryLevel } from '../systems/growth';
@@ -101,6 +102,8 @@ export function useSave(s: SaveData) {
   run.save = s;
   settings.autoAttack = s.settings.autoAttack;
   settings.vibrate = s.settings.vibrate;
+  setSfxLevel(s.settings.sfx);
+  setIgnoreSilent(s.settings.ignoreSilent);
   run.version++;
   run.hp = stats().maxHp;
 }
@@ -117,7 +120,7 @@ export function persist(): boolean {
   const now = performance.now();
   run.save.stats.playMs += now - lastPersist;
   lastPersist = now;
-  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate };
+  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, ignoreSilent: audio.ignoreSilent };
   run.save.savedAt = Date.now();
   try {
     storage()?.setItem(SAVE_KEY, JSON.stringify(run.save));

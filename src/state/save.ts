@@ -55,7 +55,7 @@ export interface SaveData {
   /** 귀환 문: 요새로 돌아오기 전 자리 */
   portal: PortalSave | null;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean };
   savedAt: number;
 }
 
@@ -82,7 +82,7 @@ export function newSave(): SaveData {
     visited: [],
     portal: null,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
     savedAt: 0,
   };
 }
@@ -176,7 +176,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false) };
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }

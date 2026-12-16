@@ -106,13 +106,13 @@ export const ENEMY_AI = {
 export const TIER_SCALE = [
   { hp: 1, atk: 1, exp: 1 },
   { hp: 1, atk: 1, exp: 1 },
-  { hp: 1.45, atk: 1.25, exp: 1.4 },
-  { hp: 2, atk: 1.5, exp: 1.8 },
-  { hp: 3.2, atk: 2.1, exp: 3 },
-  { hp: 4, atk: 2.5, exp: 3.8 },
-  { hp: 5.4, atk: 3.1, exp: 5 },
-  { hp: 6.8, atk: 3.7, exp: 6.4 },
-  { hp: 8.4, atk: 4.4, exp: 8 },
+  { hp: 1.45, atk: 1.45, exp: 1.4 },
+  { hp: 2, atk: 1.8, exp: 1.8 },
+  { hp: 3.2, atk: 2.8, exp: 3 },
+  { hp: 4, atk: 3.4, exp: 3.8 },
+  { hp: 5.6, atk: 4.2, exp: 5.2 },
+  { hp: 7.6, atk: 6, exp: 7 },
+  { hp: 10, atk: 7.2, exp: 9 },
 ];
 
 export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
@@ -282,7 +282,7 @@ export const ELITE = { name: '고블린 정예', hp: 3, atk: 1.4, def: 2 };
 /** 시련의 굴 층별 강함 */
 export function deepScale(depth: number) {
   const d = Math.max(1, depth) - 1;
-  return { hp: 1.45 * (1 + 0.18 * d), atk: 1.25 * (1 + 0.09 * d), exp: 1.4 * (1 + 0.15 * d) };
+  return { hp: 1.45 * (1 + 0.18 * d), atk: 1.25 * (1 + 0.11 * d), exp: 1.4 * (1 + 0.15 * d) };
 }
 /** 시련의 굴 전리품 단계 */
 export function deepDropTier(depth: number) {
@@ -290,7 +290,7 @@ export function deepDropTier(depth: number) {
 }
 
 export const CHIEF = {
-  stats: { name: '고블린 족장', hp: 560, atk: 21, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '고블린 족장', hp: 560, atk: 24, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
   cleave: { range: 36, reach: 40, halfAngle: deg(75), windup: 700, windup2: 520 },
   slam: { radius: 30, windup: 850, jump: 420, mult: 1.3 },
   charge: { length: 140, width: 18, windup: 800, speed: 270, mult: 1.2, stun: 950 },
@@ -385,7 +385,7 @@ export const VENT = { cycleMs: 3200, warnMs: 800, upMs: 550, atk: 22 };
 
 /** 흑요 드래곤 (최종 보스) */
 export const DRAGON = {
-  stats: { name: '흑요 드래곤', hp: 9000, atk: 62, def: 30, speed: 34, radius: 14, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '흑요 드래곤', hp: 6500, atk: 150, def: 30, speed: 34, radius: 14, knockbackTaken: 0 } as EnemyStats,
   claw: { range: 46, reach: 54, halfAngle: deg(70), windup: 750 },
   /** 화염 숨결: 긴 부채꼴. 끝나면 목의 열기 배출구가 드러난다 (무방비) */
   breath: { reach: 110, halfAngle: deg(28), windup: 1100, sweep: deg(50), ms: 900, tickMs: 150 },
@@ -401,7 +401,7 @@ export const DRAGON = {
 
 /** 늪의 히드라 (안개 늪 보스) */
 export const HYDRA = {
-  stats: { name: '늪의 히드라 「세 머리」', hp: 4200, atk: 50, def: 22, speed: 30, radius: 12, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '늪의 히드라 「세 머리」', hp: 4000, atk: 100, def: 22, speed: 30, radius: 12, knockbackTaken: 0 } as EnemyStats,
   bite: { range: 44, reach: 50, halfAngle: deg(55), windup: 700, gap: 330 },
   spit: { windup: 750, count: 3, countP2: 5, spread: deg(22), speed: 135, radius: 7, poolMs: 2600 },
   dive: { sinkMs: 600, hiddenMs: 900, emergeMs: 950, radius: 30, mult: 1.3, stuckMs: 1600 },
@@ -413,7 +413,7 @@ export const HYDRA = {
 };
 
 export const GOLEM = {
-  stats: { name: '광산의 골렘 「무쇠심장」', hp: 2600, atk: 42, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '광산의 골렘 「무쇠심장」', hp: 2600, atk: 70, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
   slam: { range: 40, reach: 46, halfAngle: deg(70), windup: 950 },
   rockfall: { count: 4, radius: 15, delay: 1150, spread: 64 },
   shockwave: { radius: 62, windup: 1300, safe: 0 },
@@ -426,7 +426,7 @@ export const GOLEM = {
 
 /** 거대 늑대 (검은 숲 보스) */
 export const BIGWOLF = {
-  stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 1500, atk: 34, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 1500, atk: 44, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
   bite: { range: 34, reach: 38, halfAngle: deg(60), windup: 520, gap: 260 },
   pounce: { radius: 28, windup: 760, jump: 380, mult: 1.35 },
   dash: { length: 170, width: 20, windup: 650, speed: 330, mult: 1.25 },

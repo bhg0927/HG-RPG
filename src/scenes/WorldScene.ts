@@ -1,3 +1,4 @@
+import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TIER_SCALE, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
@@ -534,7 +535,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const g = new GoldSlime(this, p.x, p.y, this, st);
     g.onEscape = () => ui.toast('황금 슬라임이 땅속으로 도망쳤습니다…', 'warn');
     this.enemies.add(g);
-    this.time.delayedCall(1200, () => ui.toast('✨ 어디선가 짤랑거리는 소리가… 황금 슬라임이 나타났습니다!', 'item', '#ffd54a'));
+    this.time.delayedCall(1200, () => {
+      sfx('goldslime');
+      ui.toast('✨ 어디선가 짤랑거리는 소리가… 황금 슬라임이 나타났습니다!', 'item', '#ffd54a');
+    });
   }
 
   private addNpc(id: NpcId, x: number, y: number) {
@@ -640,6 +644,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         this.tweens.add({ targets: fx, width: 30, height: 15, duration: RECALL_MS, ease: 'Sine.easeIn' });
         p.setTint(0xbfe2ff);
         this.recall = { until: time + RECALL_MS, hp: run.hp, fx };
+        sfx('recall');
         ui.toast('귀환 주문을 외웁니다… (움직이거나 맞으면 끊김)');
       }
     }
@@ -714,6 +719,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       drop.gold = Math.round(drop.gold * this.tierScale().exp);
       this.spawnDrop(drop, c.x, c.y + 6);
       ui.toast('보물 상자를 열었습니다!', 'good');
+      sfx('chest');
     }
   }
 
@@ -756,6 +762,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.leaving = true;
     this.recall?.fx.destroy();
     this.recall = null;
+    sfx('travel');
     resetControls();
     persist();
     const cam = this.cameras.main;
@@ -792,8 +799,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       beam = this.add.image(tx, ty + 2, 'beam').setOrigin(0.5, 1).setTint(color).setBlendMode(Phaser.BlendModes.ADD).setDepth(9500).setScale(item.rarity >= 3 ? 1.6 : 1.1, 0);
       this.tweens.add({ targets: beam, scaleY: item.rarity >= 3 ? 1.4 : 1, duration: 420, ease: 'Back.easeOut' });
       this.tweens.add({ targets: beam, alpha: 0.55, yoyo: true, repeat: -1, duration: 500, delay: 420 });
-      if (item.rarity >= 3) this.legendaryMoment(tx, ty, color);
-      else vibrate(25);
+      if (item.rarity >= 3) {
+        this.legendaryMoment(tx, ty, color);
+        sfx('legend');
+      } else {
+        vibrate(25);
+        sfx('rare');
+      }
     }
     this.pickups.push({ img, glow, kind, amount, item, mat, readyAt: this.time.now + 450, beam });
   }
@@ -836,15 +848,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const p = this.player;
     if (pk.kind === 'gold') {
       run.save.gold += pk.amount;
+      sfx('coin');
       this.floatAt(p.x, p.y - 16, `+${pk.amount} G`, '#ffd54a', 13);
     } else if (pk.kind === 'mat' && pk.mat) {
       addMaterials(run.save, { [pk.mat]: pk.amount });
+      sfx('item');
       this.floatAt(p.x, p.y - 16, `${MATERIALS[pk.mat].name} +${pk.amount}`, MATERIALS[pk.mat].color, 12);
     } else if (pk.kind === 'potion') {
       run.save.potions++;
+      sfx('item');
       this.floatAt(p.x, p.y - 16, '물약 +1', '#ff8a8a', 13);
     } else if (pk.item && addItem(pk.item)) {
       const r = RARITIES[pk.item.rarity];
+      sfx(pk.item.rarity >= 2 ? 'rare' : 'item');
       if (pk.item.rarity >= 3) run.save.stats.legendaries++;
       ui.toast(`[${r.name}] ${itemName(pk.item)} 획득`, 'item', r.color);
       persist();
@@ -933,6 +949,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   onPlayerDead() {
+    sfx('death');
     const s = run.save;
     s.stats.deaths++;
     const lost = Math.floor(s.gold * DEATH_GOLD_LOSS);
@@ -957,8 +974,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   onEnemyKilled(enemy: Enemy) {
     run.save.stats.kills++;
+    sfx(enemy === this.boss ? 'bossDown' : 'kill');
     const codexKind = enemy.elite ? 'elite' : enemy.kind;
     if (codexKill(codexKind)) {
+      this.time.delayedCall(300, () => sfx('codex'));
       this.time.delayedCall(300, () => ui.toast(`📖 도감에 새 몬스터 등록: ${enemy.elite ? '고블린 정예' : enemy.stats.name.replace(/^(단단한|흉포한|날쌘) /, '')} (공격력 +0.5%)`, 'good'));
     }
     if (enemy.room >= 0) {
@@ -1028,6 +1047,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const p = this.player;
     const g = comboMilestoneGold(this.combo, this.map.tier);
     this.floatAt(p.x, p.y - 34, `${this.combo} 연속 처치!`, '#ffe680', 22);
+    sfx('combo');
     this.spawnDrop({ exp: 0, gold: g, items: [], potions: 0, materials: {} }, p.x, p.y - 4, 6);
     this.cameras.main.flash(120, 255, 240, 160);
     vibrate(40);
@@ -1078,6 +1098,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const ring = this.add.circle(p.x, p.y - 4, 4).setStrokeStyle(2, 0xffe680, 1).setDepth(p.y + 5);
     this.tweens.add({ targets: ring, radius: 26, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
     this.floatAt(p.x, p.y - 22, 'LEVEL UP!', '#ffe680', 22);
+    sfx('levelup');
     ui.toast(`레벨 ${run.save.level}! 스킬 포인트 +1 (가방 메뉴 → 스킬)`, 'good');
     vibrate(60);
     persist();
@@ -1102,6 +1123,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   summonMinions(x: number, y: number) {
     const bk = this.boss?.kind;
+    sfx('roar');
     ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 무리가 달려옵니다' : bk === 'hydra' ? '히드라의 포효! 늪에서 독두꺼비가 튀어나옵니다' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 드레이크가 날아듭니다' : bk === 'golem' ? '골렘이 땅을 울립니다! 광산 깊은 곳에서 무언가 기어 나옵니다' : '족장의 함성! 졸개들이 몰려옵니다', 'warn');
     const kinds: NormalKind[] = bk === 'bigwolf' ? ['wolf', 'wolf', 'wolf'] : bk === 'golem' ? ['skeleton', 'kobold', 'skeleton'] : bk === 'hydra' ? ['toad', 'toad', 'toad'] : bk === 'dragon' ? ['drake', 'spirit', 'drake'] : ['goblin', 'goblin', 'slime'];
     kinds.forEach((kind, i) => {
@@ -1125,9 +1147,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       // 골렘 심장석 노출: 짧고 눈에 띄게
       const bk = this.boss?.kind;
       const label = bk === 'hydra' ? '무방비!' : bk === 'dragon' ? '열기 배출구 노출!' : '심장석 노출!';
+      sfx('success');
       if (this.boss) this.floatAt(this.boss.x, this.boss.y - 40, label, bk === 'hydra' ? '#b8ff8a' : bk === 'dragon' ? '#ffe0a0' : '#ff9a50', 16);
       return;
     }
+    sfx('phase');
     const bk = this.boss?.kind;
     if (bk === 'dragon') {
       ui.toast(phase === 3 ? '드래곤이 분노했습니다! 하늘에서 쉬지 않고 불덩이가 떨어집니다' : '드래곤의 비늘이 붉게 달아오릅니다! 더 빨라지고 유성이 늘어납니다', 'danger');
@@ -1224,7 +1248,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         if (t.img.texture.key !== upKey) {
           t.img.setTexture(upKey).clearTint();
           if (t.vent) t.img.setOrigin(0, 0.5).setDepth(t.y + 8);
-          if (Phaser.Math.Distance.Between(t.x, t.y, p.x, p.y) < 70) this.cameras.main.shake(40, 0.0015);
+          if (Phaser.Math.Distance.Between(t.x, t.y, p.x, p.y) < 70) {
+            this.cameras.main.shake(40, 0.0015);
+            if (t.vent) sfx('vent');
+          }
         }
         // 불기둥은 한 칸 반 크기
         const reach = t.vent ? 10 : 8;

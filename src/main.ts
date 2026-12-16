@@ -1,3 +1,4 @@
+import { initAudio } from './audio/sfx';
 import Phaser from 'phaser';
 import { EV } from './events';
 import { resetControls } from './input/controls';
@@ -45,6 +46,8 @@ ui.hooks.restartWorld = (start) => {
   if (worldRunning()) game.scene.getScene('world').scene.restart(start);
   else game.scene.start('world', start);
 };
+
+initAudio();
 
 // 앱을 내리거나 탭을 닫을 때 저장
 document.addEventListener('visibilitychange', () => {
