@@ -47,6 +47,7 @@ import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socketCount } from '../systems/gems';
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
+import { AWAKEN_MAX, awakenScale } from '../systems/awaken';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
@@ -1143,12 +1144,41 @@ function talkElder() {
     : f.chiefDefeated
     ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
+  const aw = run.save.awaken;
   ui.dialog({
     speaker: '촌장 에드릭',
-    text,
+    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석에서 드래곤의 숨결이 다시 느껴진다네. 쓰러질 때마다 더 강해져서 돌아오는 모양이야.` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
+      ...(f.dragonDefeated && aw.unlocked > 0 ? [{ label: `각성한 드래곤 단계 고르기 (지금 ${aw.pick} / ${aw.unlocked})`, action: () => pickAwaken() }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: HELP, choices: [{ label: '확인', action: () => {} }] }) },
+    ],
+  });
+}
+
+/** 각성 단계 고르기: 낮추기 · 올리기를 눌러 가며 정한다 */
+function pickAwaken() {
+  const aw = run.save.awaken;
+  const sc = awakenScale(aw.pick);
+  const next = awakenScale(aw.pick + 1);
+  const set = (lv: number) => {
+    aw.pick = Math.max(1, Math.min(aw.unlocked, lv));
+    persist();
+    pickAwaken();
+  };
+  ui.dialog({
+    title: `각성한 드래곤 · ${aw.pick}단계`,
+    text:
+      `다음에 「용의 둥지」에서 만날 드래곤의 강함입니다.\n\n` +
+      `■ 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)} · 방어 +${sc.def} · 공격 준비 ${Math.round((sc.pace - 1) * 100)}% 빨라짐\n` +
+      `■ 보상: 경험치 ×${sc.exp.toFixed(1)} · 골드 ×${sc.gold.toFixed(1)} · 전설 장비 +${sc.bonusItems}개\n\n` +
+      `열린 가장 높은 단계(${aw.unlocked})를 잡으면 다음 단계가 열립니다 (최대 ${AWAKEN_MAX}).` +
+      (aw.pick < AWAKEN_MAX ? `\n다음 단계는 체력 ×${next.hp.toFixed(1)} · 공격 ×${next.atk.toFixed(1)}.` : ''),
+    choices: [
+      { label: '이 단계로 하겠습니다', action: () => {}, primary: true },
+      ...(aw.pick < aw.unlocked ? [{ label: `한 단계 올리기 (→ ${aw.pick + 1})`, action: () => set(aw.pick + 1) }] : []),
+      ...(aw.pick > 1 ? [{ label: `한 단계 낮추기 (→ ${aw.pick - 1})`, action: () => set(aw.pick - 1) }] : []),
+      ...(aw.pick !== aw.unlocked ? [{ label: `가장 높은 단계로 (→ ${aw.unlocked})`, action: () => set(aw.unlocked) }] : []),
     ],
   });
 }

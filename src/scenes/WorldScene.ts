@@ -23,6 +23,7 @@ import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS } from '../data/se
 import { gemColor, gemName, returnGems, rollGem, type GemSource } from '../systems/gems';
 import { unlockAt } from '../systems/growth';
 import { emberLeft } from '../systems/ember';
+import { awakenedDragon, awakenScale, onDragonKill } from '../systems/awaken';
 import { addMaterials } from '../systems/crafting';
 import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
@@ -568,8 +569,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
           this.boss = new BigWolf(this, x, y, this, { ...BIGWOLF.stats });
           this.enemies.add(this.boss);
         } else if (ch === 'D') {
-          this.boss = new Dragon(this, x, y, this, { ...DRAGON.stats });
+          const lv = run.save.flags.dragonDefeated ? run.save.awaken.pick : 0;
+          const dragon = new Dragon(this, x, y, this, awakenedDragon(DRAGON.stats, lv));
+          dragon.awaken = lv;
+          dragon.basePace = awakenScale(lv).pace;
+          if (lv > 0) dragon.setBaseTint(0xd8b0ff);
+          this.boss = dragon;
           this.enemies.add(this.boss);
+          if (lv > 0) this.time.delayedCall(600, () => ui.toast(`각성 ${lv}단계 흑요 드래곤 (체력 ×${awakenScale(lv).hp.toFixed(1)} · 공격 ×${awakenScale(lv).atk.toFixed(1)})`, 'warn'));
         } else if (ch === 'V') {
           this.boss = new Hydra(this, x, y, this, { ...HYDRA.stats });
           this.enemies.add(this.boss);
@@ -595,8 +602,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
-  private makeEnemy(kind: NormalKind, x: number, y: number, canChampion = false): Enemy {
+  private makeEnemy(kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }): Enemy {
     let st = this.scaled({ slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind]);
+    if (boost) st = { ...st, hp: Math.round(st.hp * boost.hp), atk: Math.round(st.atk * boost.atk) };
     const trait = canChampion && Math.random() < this.championChance() ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
     if (trait) {
       st = {
@@ -1323,6 +1331,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       pity: run.save.pity,
     });
     this.trackPity(drop);
+    const awakenLv = enemy instanceof Dragon ? enemy.awaken : 0;
+    if (awakenLv > 0) {
+      const asc = awakenScale(awakenLv);
+      drop.exp = Math.round(drop.exp * asc.exp);
+      drop.gold = Math.round(drop.gold * asc.gold);
+      for (let i = 0; i < asc.bonusItems; i++) drop.items.push(makeItem(8, Math.random, { minRarity: 3, allowBoss: true, luck: b.fortune }));
+    }
     const x = enemy.x;
     const y = enemy.y;
     if (kind === 'goldslime') drop.gold = Math.round(drop.gold * sc.exp);
@@ -1395,7 +1410,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (enemy.kind === 'bigwolf') this.onWolfDefeated(x, y);
     if (enemy.kind === 'golem') this.onGolemDefeated(x, y);
     if (enemy.kind === 'hydra') this.onHydraDefeated(x, y);
-    if (enemy.kind === 'dragon') this.onDragonDefeated(x, y);
+    if (enemy.kind === 'dragon') this.onDragonDefeated(x, y, awakenLv);
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) this.onFirstStaff(x, y);
   }
 
@@ -1532,6 +1547,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sfx('roar');
     ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 무리가 달려옵니다' : bk === 'hydra' ? '히드라의 포효! 늪에서 독두꺼비가 튀어나옵니다' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 드레이크가 날아듭니다' : bk === 'golem' ? '골렘이 땅을 울립니다! 광산 깊은 곳에서 무언가 기어 나옵니다' : '족장의 함성! 졸개들이 몰려옵니다', 'warn');
     const kinds: NormalKind[] = bk === 'bigwolf' ? ['wolf', 'wolf', 'wolf'] : bk === 'golem' ? ['skeleton', 'kobold', 'skeleton'] : bk === 'hydra' ? ['toad', 'toad', 'toad'] : bk === 'dragon' ? ['drake', 'spirit', 'drake'] : ['goblin', 'goblin', 'slime'];
+    // 각성한 드래곤의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
+    const aw = this.boss instanceof Dragon ? awakenScale(this.boss.awaken) : null;
+    const minionBoost = aw && aw.hp > 1 ? { hp: Math.sqrt(aw.hp) * 1.5, atk: Math.sqrt(aw.atk) * 1.2 } : undefined;
     kinds.forEach((kind, i) => {
       const ang = (Math.PI * 2 * i) / kinds.length + Math.random() * 0.5;
       const sx = Phaser.Math.Clamp(x + Math.cos(ang) * 34, 30, this.map.rows[0].length * TILE - 30);
@@ -1541,7 +1559,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(500, () => {
         portal.destroy();
         if (this.player.dead) return;
-        const e = this.makeEnemy(kind, sx, sy);
+        const e = this.makeEnemy(kind, sx, sy, false, minionBoost);
         e.room = -1;
         e.notice();
       });
@@ -1757,10 +1775,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   /** 최종 보스 처치 → 엔딩 */
-  private onDragonDefeated(x: number, y: number) {
+  private onDragonDefeated(x: number, y: number, foughtLv: number) {
     const s = run.save;
     const first = !s.flags.dragonDefeated;
     s.flags.dragonDefeated = true;
+    const opened = onDragonKill(s.awaken, foughtLv);
     s.shards = Math.max(s.shards, 5);
     if (first) this.spawnPickup('item', x, y, 1, makeItem(8, Math.random, { minRarity: 3, allowBoss: true }));
     persist();
@@ -1769,7 +1788,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.openPortal(x, y);
     this.time.delayedCall(2200, () => {
       if (first) ui.ending(() => this.travel('town', 'a'));
-      else ui.toast('흑요 드래곤을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      else if (opened) ui.banner(`각성 ${opened}단계가 열렸습니다`, `다음에 만날 드래곤은 더 강합니다 (촌장에게서 단계를 고를 수 있어요). 푸른 문으로 요새에 돌아갈 수 있습니다`, '#d8b0ff');
+      else ui.toast(`각성 ${foughtLv}단계 드래곤을 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다`, 'good');
     });
   }
 

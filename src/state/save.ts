@@ -12,6 +12,7 @@ import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } fr
 import type { FixedMapId } from '../data/maps';
 import { fitRanks, sanitizeRanks } from '../systems/skills';
 import { newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
+import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { rollPower } from '../systems/loot';
@@ -64,6 +65,8 @@ export interface SaveData {
   gems: GemBag;
   /** 잔불 각인 (만렙 이후 성장) */
   ember: EmberState;
+  /** 각성한 드래곤 (엔딩 뒤 재도전 단계) */
+  awaken: AwakenState;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
   /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
@@ -97,6 +100,7 @@ export function newSave(): SaveData {
     portal: null,
     gems: {},
     ember: newEmber(),
+    awaken: newAwaken(),
     pity: 0,
     journalSeen: '',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
@@ -195,6 +199,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.skills = fitRanks(d.level, sanitizeRanks(r.skills));
   d.gems = sanitizeGemBag(r.gems);
   d.ember = sanitizeEmber(r.ember);
+  d.awaken = sanitizeAwaken(r.awaken, d.flags.dragonDefeated);
   d.pity = num(r.pity, 0, 0, 999);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   const mats = (r.materials ?? {}) as Record<string, unknown>;
