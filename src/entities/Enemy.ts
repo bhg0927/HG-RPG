@@ -1,6 +1,6 @@
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, TREASURE_GOB, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import type { Player } from './Player';
 
@@ -20,7 +20,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -62,6 +62,13 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected knockUntil = 0;
   private hpBarUntil = 0;
   alive = true;
+  /** 몬스터 무리 습격으로 나온 적 */
+  horde = false;
+  /** 걷기 동작: 기본 그림과 한 걸음 그림을 번갈아 */
+  private readonly baseKey: string;
+  private readonly walkKey: string;
+  private readonly hasWalk: boolean;
+  private walkT = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -86,6 +93,28 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.shadowImg = scene.add.image(x, y, 'shadow').setDepth(1);
     this.hpBar = scene.add.graphics();
     this.home = { x, y };
+    this.baseKey = texture;
+    this.walkKey = `${texture}-w`;
+    this.hasWalk = scene.textures.exists(this.walkKey);
+  }
+
+  /** 움직이는 동안 걸음 그림을 번갈아 보여 준다 (공격 준비 등으로 그림이 바뀌면 건드리지 않음) */
+  private animateWalk(delta: number) {
+    if (!this.hasWalk) return;
+    const key = this.texture.key;
+    if (key !== this.baseKey && key !== this.walkKey) return;
+    const v = (this.body as Phaser.Physics.Arcade.Body).velocity;
+    const sp = Math.abs(v.x) + Math.abs(v.y);
+    if (sp > 8) {
+      this.walkT += delta * (0.55 + sp / 90);
+      if (this.walkT >= 140) {
+        this.walkT = 0;
+        this.setTexture(key === this.baseKey ? this.walkKey : this.baseKey);
+      }
+    } else if (key === this.walkKey) {
+      this.walkT = 0;
+      this.setTexture(this.baseKey);
+    }
   }
 
   get radius() {
@@ -108,6 +137,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     } else {
       this.think(time, delta, player);
     }
+    this.animateWalk(delta);
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.title?.setPosition(this.x, this.y - this.displayHeight * 0.8 - 6);
@@ -212,6 +242,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(fromAngle) * kb, Math.sin(fromAngle) * kb);
       this.knockUntil = this.scene.time.now + (heavy ? 220 : 140);
     }
+    hitSpark(this.scene, this, fromAngle, crit, heavy);
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(70, () => {
       if (!this.alive) return;
@@ -249,7 +280,11 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.stunStars?.destroy();
     (this.body as Phaser.Physics.Arcade.Body).enable = false;
     const scene = this.scene;
-    // 연기처럼 흩어짐
+    // 번쩍 + 연기처럼 흩어짐
+    const flash = scene.add.image(this.x, this.y - 4, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(0.5).setAlpha(0.9).setDepth(this.y + 2);
+    scene.tweens.add({ targets: flash, scale: 1.1, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
+    const ring = scene.add.circle(this.x, this.y - 3, 3).setStrokeStyle(1.5, 0xffffff, 0.9).setDepth(this.y + 2);
+    scene.tweens.add({ targets: ring, radius: 12 + this.radius, alpha: 0, duration: 260, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
     for (let i = 0; i < 8; i++) {
       const p = scene.add.image(this.x, this.y - 4, 'px').setTint(i % 2 ? 0xdedede : 0x9a9a9a).setDepth(this.y + 1);
       const a = (Math.PI * 2 * i) / 8;
@@ -1492,5 +1527,112 @@ export function breathFx(scene: Phaser.Scene, x: number, y: number, ang: number,
     const r = reach * (0.5 + Math.random() * 0.5);
     const p = scene.add.image(x, y, 'px').setTint(i % 3 === 0 ? 0xffe060 : i % 3 === 1 ? 0xff8a30 : 0xd03a20).setScale(2).setDepth(9000);
     scene.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, alpha: 0, scale: 0.5, duration: 260 + Math.random() * 140, onComplete: () => p.destroy() });
+  }
+}
+
+/** 한꺼번에 떠 있는 타격 파편 수 (폰 성능을 위해 너무 많으면 줄인다) */
+let sparkLive = 0;
+
+/** 맞은 자리에 번쩍이는 별 + 맞은 방향으로 튀는 파편 */
+export function hitSpark(scene: Phaser.Scene, e: Phaser.GameObjects.Sprite & { radius: number }, fromAngle: number, crit: boolean, heavy: boolean) {
+  const hx = e.x - Math.cos(fromAngle) * e.radius * 0.5;
+  const hy = e.y - e.displayHeight * 0.35 - Math.sin(fromAngle) * e.radius * 0.3;
+  const star = scene.add
+    .image(hx, hy, 'spark')
+    .setBlendMode(Phaser.BlendModes.ADD)
+    .setRotation(Math.random() * Math.PI)
+    .setScale(crit ? 1.1 : heavy ? 0.9 : 0.65)
+    .setTint(crit ? 0xffe070 : 0xffffff)
+    .setDepth(e.y + 3);
+  scene.tweens.add({ targets: star, scale: star.scale * 1.5, alpha: 0, duration: crit ? 170 : 120, onComplete: () => star.destroy() });
+  if (sparkLive > 90) return;
+  const n = crit ? 7 : heavy ? 6 : 4;
+  for (let i = 0; i < n; i++) {
+    const a = fromAngle + (Math.random() * 2 - 1) * 0.9;
+    const d = 7 + Math.random() * (crit ? 14 : 9);
+    const p = scene.add
+      .image(hx, hy, 'px')
+      .setTint(crit ? (i % 2 ? 0xffd040 : 0xff8a30) : i % 2 ? 0xffffff : 0xffe9b0)
+      .setScale(crit ? 1 : 0.75)
+      .setDepth(e.y + 3);
+    sparkLive++;
+    scene.tweens.add({
+      targets: p,
+      x: hx + Math.cos(a) * d,
+      y: hy + Math.sin(a) * d * 0.7 + 3,
+      alpha: 0,
+      scale: 0.3,
+      duration: 200 + Math.random() * 120,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        sparkLive--;
+        p.destroy();
+      },
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/** 보물 고블린: 자루를 메고 도망친다. 때릴 때마다 금화가 떨어지고, 잡으면 큰 보상. 시간이 지나면 문을 열고 사라진다 */
+export class TreasureGoblin extends Enemy {
+  readonly kind = 'treasure';
+  private vanishAt = Number.POSITIVE_INFINITY;
+  private nextSparkle = 0;
+  private turn = Math.random() < 0.5 ? 1 : -1;
+  onEscape?: () => void;
+  /** 맞을 때마다 (금화 떨어뜨리기) */
+  onStruck?: () => void;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = TREASURE_GOB.stats) {
+    super(scene, x, y, 'treasuregob', stats, host);
+    this.aggroRange = 100;
+    this.setTitle('보물 고블린', '#ffd54a');
+  }
+
+  /** 남은 시간 (0~1). 알아채기 전엔 1 */
+  get timeLeft() {
+    if (!Number.isFinite(this.vanishAt)) return 1;
+    return Phaser.Math.Clamp((this.vanishAt - this.scene.time.now) / TREASURE_GOB.lifeMs, 0, 1);
+  }
+
+  tick(time: number, delta: number, player: Player) {
+    if (!this.alive) return;
+    if (time >= this.nextSparkle) {
+      this.nextSparkle = time + 140;
+      const p = this.scene.add.image(this.x + Phaser.Math.Between(-5, 5), this.y - Phaser.Math.Between(2, 12), 'px').setTint(0xffd54a).setDepth(this.y + 2);
+      this.scene.tweens.add({ targets: p, y: p.y - 6, alpha: 0, duration: 420, onComplete: () => p.destroy() });
+    }
+    if (this.aggro && !Number.isFinite(this.vanishAt)) this.vanishAt = time + TREASURE_GOB.lifeMs;
+    if (time >= this.vanishAt) {
+      this.escape();
+      return;
+    }
+    super.tick(time, delta, player);
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    // 멀어지면 숨을 고른다 (따라잡을 기회)
+    const speed = this.stats.speed * (d > 120 ? 0.45 : 1);
+    const away = Math.atan2(this.y - player.y, this.x - player.x) + Math.sin(time * 0.004) * 0.8;
+    const ang = body.blocked.none ? away : away + this.turn * (Math.PI / 2);
+    if (!body.blocked.none && Math.random() < 0.03) this.turn *= -1;
+    body.setVelocity(Math.cos(ang) * speed, Math.sin(ang) * speed);
+    this.setFlipX(Math.cos(ang) < 0);
+  }
+
+  protected onHurt() {
+    this.onStruck?.();
+  }
+
+  private escape() {
+    this.alive = false;
+    (this.body as Phaser.Physics.Arcade.Body).enable = false;
+    this.onEscape?.();
+    const portal = this.scene.add.ellipse(this.x, this.y + 2, 4, 2, 0xffd54a, 0.8).setDepth(1.5);
+    this.scene.tweens.add({ targets: portal, width: 20, height: 9, duration: 250, yoyo: true, hold: 250, onComplete: () => portal.destroy() });
+    this.scene.tweens.add({ targets: this, alpha: 0, scaleY: 0.2, duration: 400, delay: 200, onComplete: () => this.destroy() });
   }
 }

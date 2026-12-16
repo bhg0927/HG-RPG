@@ -431,3 +431,9 @@ textarea.code {
 .journal-clue b { color: #9fe0ff; margin-right: 4px; }
 .journal-notes { margin: 0; padding-left: 18px; font-size: 13.5px; }
 .journal-notes li { margin: 3px 0; }
+
+/* 의뢰 게시판 */
+.quest .qbar { height: 5px; background: rgba(0,0,0,0.45); border-radius: 3px; margin: 4px 0 3px; overflow: hidden; max-width: 220px; }
+.quest .qbar i { display: block; height: 100%; background: #c9a24a; }
+.quest.done .qbar i { background: #7dff9a; }
+.quest.done b { color: #c8ffb0; }

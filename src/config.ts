@@ -130,7 +130,7 @@ export const TIER_SCALE = [
   { hp: 13, atk: 8.6, exp: 10 },
 ];
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
@@ -162,6 +162,14 @@ export const DROPS: Record<DropKind, DropTable> = {
   },
   wolf: { exp: 12, gold: [4, 9], itemChance: 0.09, potionChance: 0.05, materials: [{ id: 'pelt', chance: 0.4, min: 1, max: 1 }] },
   slinger: { exp: 13, gold: [5, 10], itemChance: 0.11, potionChance: 0.06, materials: [{ id: 'fang', chance: 0.4, min: 1, max: 1 }, { id: 'ore', chance: 0.12, min: 1, max: 1 }] },
+  treasure: {
+    exp: 30,
+    gold: [120, 180],
+    itemChance: 1,
+    potionChance: 1,
+    minRarity: 1,
+    materials: [{ id: 'ore', chance: 1, min: 2, max: 4 }],
+  },
   goldslime: {
     exp: 40,
     gold: [90, 140],
@@ -277,6 +285,28 @@ export const GOLD_SLIME = {
   lifeMs: 16000,
   /** 지도에 들어올 때 나타날 확률 */
   chance: { field: 0.1, forest: 0.12, mine: 0.14, swamp: 0.15, volcano: 0.16, deep: 0.14, dungeon: 0.06 } as Record<string, number>,
+};
+
+/** 보물 고블린: 자루를 메고 도망치는 고블린 (사냥터에 가끔) */
+export const TREASURE_GOB = {
+  stats: { name: '보물 고블린', hp: 120, atk: 0, def: 6, speed: 72, radius: 5, knockbackTaken: 0.5 } as EnemyStats,
+  lifeMs: 14000,
+  /** 지도에 들어올 때 나타날 확률 */
+  chance: { field: 0.06, forest: 0.08, mine: 0.09, swamp: 0.1, volcano: 0.1, deep: 0.08 } as Record<string, number>,
+  /** 맞을 때 떨어지는 금화 (지도 단계 배율이 곱해짐) */
+  coinPerHit: 3,
+};
+
+/** 몬스터 무리 습격 */
+export const HORDE = {
+  /** 지도에 들어올 때 습격이 예정될 확률 */
+  chance: 0.45,
+  /** 들어온 뒤 습격까지 (ms) */
+  delayMs: [35000, 80000] as [number, number],
+  /** 한 번에 나오는 수 (지도 단계마다 조금씩 늘어남) */
+  wave: 5,
+  waves: 2,
+  maps: ['field', 'forest', 'mine', 'swamp', 'volcano', 'deep'] as string[],
 };
 
 /** 강화 몬스터 (챔피언): 보통 몬스터가 낮은 확률로 특성을 달고 나온다 */

@@ -10,6 +10,7 @@ import { pointsLeft } from '../systems/skills';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
+import { auxUnlocked } from '../data/aux';
 import type { WorldScene } from './WorldScene';
 
 interface Button {
@@ -51,6 +52,7 @@ export class HudScene extends Phaser.Scene {
   private attackBtn!: Button;
   private dodgeBtn!: Button;
   private skillBtn!: Button;
+  private auxBtn!: Button;
   private potionBtn!: Button;
   private menuBtn!: Button;
   private recallBtn!: Button;
@@ -104,6 +106,7 @@ export class HudScene extends Phaser.Scene {
     this.attackBtn = this.makeButton('ico-sword', 0xe67e22);
     this.dodgeBtn = this.makeButton('ico-dodge', 0x3498db);
     this.skillBtn = this.makeButton('ico-spin', 0x9b59b6);
+    this.auxBtn = this.makeButton('ico-dash', 0x2a8a6a);
     this.potionBtn = this.makeButton('ico-potion', 0xc0392b);
     this.menuBtn = this.makeButton('ico-menu', 0x5a4630);
     this.recallBtn = this.makeButton('ico-recall', 0x1e4a7a);
@@ -156,6 +159,7 @@ export class HudScene extends Phaser.Scene {
     place(this.attackBtn, right - ar, bottom - ar - 20 * s, ar, ar * 0.42);
     place(this.dodgeBtn, this.attackBtn.x - ar - 46 * s, bottom - 26 * s, 31 * s, 31 * s * 0.36);
     place(this.skillBtn, this.attackBtn.x - 12 * s, this.attackBtn.y - ar - 50 * s, 31 * s, 31 * s * 0.34);
+    place(this.auxBtn, this.attackBtn.x - 86 * s, this.skillBtn.y + 18 * s, 27 * s, 27 * s * 0.36);
     place(this.potionBtn, this.dodgeBtn.x - 14 * s, this.dodgeBtn.y - 31 * s - 44 * s, 25 * s, 25 * s * 0.42);
     place(this.menuBtn, w - 30, this.top + 20, 21, 12);
     place(this.recallBtn, w - 30, this.top + 68, 19, 11);
@@ -200,6 +204,7 @@ export class HudScene extends Phaser.Scene {
       }
       if (btn === this.dodgeBtn) controls.dodgeQueued = true;
       if (btn === this.skillBtn) controls.skillQueued = true;
+      if (btn === this.auxBtn) controls.auxQueued = true;
       if (btn === this.potionBtn) controls.potionQueued = true;
       return;
     }
@@ -372,6 +377,16 @@ export class HudScene extends Phaser.Scene {
       this.skillBtn.icon.setTexture(skillIcon);
     }
 
+    // 보조 기술: 고른 기술 그림, 아직 못 쓰면 숨김
+    const auxOn = auxUnlocked(s.aux, s.level);
+    if (this.auxBtn.bg.visible !== auxOn) {
+      this.auxBtn.bg.setVisible(auxOn);
+      this.auxBtn.icon.setVisible(auxOn);
+      this.auxBtn.cd.setVisible(auxOn);
+    }
+    const auxIcon = `ico-${s.aux}`;
+    if (this.auxBtn.icon.texture.key !== auxIcon) this.auxBtn.icon.setTexture(auxIcon);
+
     // 보스 체력
     const boss = world.boss;
     if (boss && boss.alive && boss.aggro) {
@@ -393,6 +408,7 @@ export class HudScene extends Phaser.Scene {
     if (player && !player.dead) {
       this.drawCooldown(this.dodgeBtn, player.dodgeCooldownRatio);
       this.drawCooldown(this.skillBtn, player.skillCooldownRatio);
+      this.drawCooldown(this.auxBtn, player.auxCooldownRatio);
       this.potionBtn.icon.setAlpha(s.potions > 0 ? 1 : 0.4);
     }
     this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);

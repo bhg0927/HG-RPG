@@ -24,6 +24,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'bat', name: '박쥐', where: '시련의 굴' },
   { kind: 'elite', name: '고블린 정예', where: '초소 지하 · 시련의 굴' },
   { kind: 'goldslime', name: '황금 슬라임', where: '어디서나 (드묾)' },
+  { kind: 'treasure', name: '보물 고블린', where: '사냥터 (드묾)' },
   { kind: 'wolf', name: '늑대', where: '검은 숲' },
   { kind: 'slinger', name: '고블린 투석병', where: '검은 숲' },
   { kind: 'skeleton', name: '해골 병사', where: '버려진 광산' },

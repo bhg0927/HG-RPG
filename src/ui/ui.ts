@@ -51,6 +51,10 @@ import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
+import { gainExp, lastEmberGain, stashItem } from '../state/game';
+import { fillQuests, isDone, questHint, questReward, questTitle, QUEST_REGIONS, QUEST_STREAK, rerollCost } from '../systems/quests';
+import { BOSS_KINDS, bossRankLabel, bossRankReward, bossRankScale } from '../systems/bossRank';
+import { AUX, AUX_IDS, auxUnlocked } from '../data/aux';
 
 export interface StartInfo {
   map: MapId;
@@ -514,8 +518,16 @@ function renderMenu() {
     } else {
       ember = `<p class="muted small">✦ 레벨 ${MAX_LEVEL}이 되면 「잔불 각인」이 열려 끝없이 강해질 수 있습니다.</p>`;
     }
+    const auxRows = AUX_IDS.map((id) => {
+      const d = AUX[id];
+      const on = s.aux === id;
+      const ok = auxUnlocked(id, s.level);
+      return `<div class="row static"><span>${esc(d.name)} <small class="muted">대기 ${d.cooldown / 1000}초</small><br><small class="muted">${esc(d.desc)}</small></span>
+        ${ok ? `<button data-act="aux" data-id="${id}" class="${on ? 'on' : ''}">${on ? '끼는 중' : '끼기'}</button>` : `<small class="muted">🔒 Lv ${d.level}</small>`}</div>`;
+    }).join('');
     body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
-      <div class="ui-scroll"><div class="sk-grid">${cols}</div>
+      <div class="ui-scroll"><h4>보조 기술 <small class="muted">초록 버튼 · 무기와 상관없이 하나만 (PC: F)</small></h4><div class="list">${auxRows}</div>
+      <div class="sk-grid">${cols}</div>
       <div class="ks-wrap"><h4>◆ 핵심 특성</h4><p class="muted small">레벨 ${KEYSTONE_LEVEL}부터 · 갈래마다 둘 중 하나만 · 싸우는 방식이 바뀝니다 (초기화로 다시 고를 수 있음)</p>${ksRows}</div>
       <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div>
       ${ember}</div>`;
@@ -529,6 +541,13 @@ function renderMenu() {
         sfx('legend');
         ui.banner(`핵심 특성 「${def.name}」`, def.per, '#ffd27a');
       }
+      renderMenu();
+    };
+    acts.aux = (el) => {
+      const id = el.dataset.id as (typeof AUX_IDS)[number];
+      if (!auxUnlocked(id, s.level)) return;
+      s.aux = id;
+      persist();
       renderMenu();
     };
     acts.ember = (el) => {
@@ -1118,13 +1137,95 @@ function renderCaptain() {
 }
 
 // ---------------------------------------------------------------------------
+/** 의뢰 게시판: 짧은 목표 3개 + 보상, 보스 다시 도전 단계 */
+function renderBoard() {
+  const s = run.save;
+  const qs = s.quests;
+  fillQuests(qs, s.flags, Math.random);
+  const cost = rerollCost(s.level);
+  const rows = qs.list
+    .map((q) => {
+      const done = isDone(q);
+      const rw = questReward(q, s.level, () => 0.99);
+      const pct = Math.round((q.have / q.need) * 100);
+      return `<div class="row static quest ${done ? 'done' : ''}"><span><b>${esc(questTitle(q))}</b> <small class="muted">${q.have} / ${q.need}</small>
+        <div class="qbar"><i style="width:${pct}%"></i></div>
+        <small class="muted">${esc(questHint(q))}</small><br>
+        <small>보상: ${rw.gold.toLocaleString('ko-KR')} G · 경험치 ${rw.exp.toLocaleString('ko-KR')} · 물약 ${rw.potions}${q.kind === 'boss' ? ' · 보석' : ' · 보석(확률)'}</small></span>
+        ${done ? `<button class="primary" data-act="claim" data-id="${q.id}">보상 받기</button>` : `<button data-act="reroll" data-id="${q.id}" ${s.gold < cost ? 'disabled' : ''}>바꾸기<br><small>${cost} G</small></button>`}</div>`;
+    })
+    .join('');
+  const toStreak = QUEST_STREAK - (qs.done % QUEST_STREAK);
+  const ranks = BOSS_KINDS.filter((k) => (s.codex.kills[k] ?? 0) > 0)
+    .map((k) => {
+      const r = s.bossRank[k] ?? 0;
+      const sc = bossRankScale(r);
+      const rw = bossRankReward(r);
+      const name = CODEX_MONSTERS.find((m) => m.kind === k)?.name ?? k;
+      return `<div class="row static"><span>${esc(name)} <b>${r > 0 ? bossRankLabel(r) : '기본'}</b><br><small class="muted">체력 +${Math.round((sc.hp - 1) * 100)}% · 보상 +${Math.round((rw.exp - 1) * 100)}%${rw.bonusItem === 3 ? ' · 전설 확정' : rw.bonusItem === 2 ? ' · 희귀 장비 덤' : ''}</small></span></div>`;
+    })
+    .join('');
+  const acts: Actions = {
+    claim: (el) => {
+      const i = qs.list.findIndex((q) => q.id === el.dataset.id);
+      if (i < 0 || !isDone(qs.list[i])) return;
+      const q = qs.list[i];
+      const rw = questReward(q, s.level, Math.random);
+      qs.list.splice(i, 1);
+      qs.done++;
+      s.gold += rw.gold;
+      s.potions = Math.min(POTION_MAX, s.potions + rw.potions);
+      if (rw.gem) s.gems[rw.gem] = (s.gems[rw.gem] ?? 0) + 1;
+      const lv = gainExp(rw.exp);
+      sfx('success');
+      ui.toast(`의뢰 보상: ${rw.gold} G · 경험치 ${rw.exp}${rw.gem ? ` · ${gemName(rw.gem)}` : ''}`, 'good', '#ffe08a');
+      if (lv > 0) {
+        sfx('levelup');
+        ui.toast(`레벨 ${s.level}! 스킬 포인트 +${lv}`, 'good');
+      }
+      if (lastEmberGain > 0) ui.toast(`잔불 각인 포인트 +${lastEmberGain}`, 'good');
+      if (qs.done % QUEST_STREAK === 0) {
+        const tier = Math.max(...QUEST_REGIONS.filter((r) => !r.needs || s.flags[r.needs as keyof typeof s.flags]).map((r) => r.tier));
+        const item = makeItem(tier, Math.random, { minRarity: 2 });
+        if (addItem(item) || stashItem(item)) {
+          sfx('rare');
+          ui.banner(`📜 의뢰 ${qs.done}회 달성!`, `[${RARITIES[item.rarity].name}] ${itemName(item)} 을(를) 받았습니다`, RARITIES[item.rarity].color);
+        }
+      }
+      fillQuests(qs, s.flags, Math.random);
+      changed();
+      persist();
+      renderBoard();
+    },
+    reroll: (el) => {
+      const i = qs.list.findIndex((q) => q.id === el.dataset.id);
+      if (i < 0 || s.gold < cost) return;
+      s.gold -= cost;
+      qs.list.splice(i, 1);
+      fillQuests(qs, s.flags, Math.random);
+      persist();
+      renderBoard();
+    },
+  };
+  show(
+    `<div class="head"><div class="speaker">📜 의뢰 게시판</div><div class="gold">${s.gold} G</div></div>
+     <p class="muted small">끝낸 의뢰는 여기서 보상을 받습니다. ${QUEST_STREAK}개마다 희귀 이상 장비 (다음까지 <b>${toStreak}</b>개 · 지금까지 ${qs.done}개)</p>
+     <div class="ui-scroll list">${rows}
+     ${ranks ? `<h4>보스 다시 도전 단계</h4><p class="muted small">잡을 때마다 한 단계 올라 세지고 보상이 커집니다 (최대 ★10). 그 보스에게 쓰러지면 한 단계 내려갑니다.</p>${ranks}` : ''}</div>`,
+    acts,
+    { closable: true, wide: true, cls: 'keep', view: 'board' },
+  );
+}
+
 const HELP =
   '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
   '■ 공격(큰 주황 버튼, 무기 그림): 길게 누르면 연속 공격 (가까운 적 자동 조준). 사람 옆에선 말풍선으로 바뀌어 대화\n' +
   '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
   '■ 기술(보라 버튼): 검 「회전 베기」 · 도끼 「대지 강타」(기절) · 지팡이 「서리 장판」(얼림)\n' +
   '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
+  '■ 보조 기술(초록 버튼): 돌진 베기 · 수호 태세(Lv 8) · 화염병(Lv 14) · 전투 함성(Lv 20). 메뉴 → 스킬에서 하나 골라 낍니다\n' +
   '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
+  '■ 의뢰 게시판(요새): 짧은 목표를 끝내고 보상을 받으세요. 사냥터엔 가끔 몬스터 무리와 보물 고블린이 나타납니다\n' +
   '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +
   '■ 오른쪽 위 가방: 메뉴 (장비 · 스킬 · 능력 · 도감 · 설정). ★이 뜨면 스킬 포인트가 남은 것\n' +
   '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열립니다 (움직이거나 맞으면 끊김)\n' +
@@ -1225,7 +1326,9 @@ export const ui = {
   },
 
   talk(npc: NpcId) {
-    if (npc === 'waypoint') {
+    if (npc === 'board') {
+      renderBoard();
+    } else if (npc === 'waypoint') {
       renderWaypoints();
     } else if (npc === 'elder') {
       talkElder();

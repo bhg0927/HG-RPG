@@ -13,6 +13,8 @@ export const controls = {
   /** 한 번 눌렀다는 신호. Player가 읽으면 false로 되돌린다 */
   dodgeQueued: false,
   skillQueued: false,
+  /** 보조 기술 */
+  auxQueued: false,
   potionQueued: false,
   /** 귀환 버튼 */
   recallQueued: false,
@@ -30,6 +32,7 @@ export function resetControls() {
     attackKey: false,
     dodgeQueued: false,
     skillQueued: false,
+    auxQueued: false,
     potionQueued: false,
     recallQueued: false,
     interactQueued: false,
