@@ -13,6 +13,7 @@ import type { FixedMapId } from '../data/maps';
 import { fitRanks, sanitizeRanks } from '../systems/skills';
 import { legacyEmberExp, newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
 import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
+import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { rollPower } from '../systems/loot';
@@ -74,6 +75,8 @@ export interface SaveData {
   awaken: AwakenState;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
+  /** 무기 기술 변형 · 기술 룬 */
+  techs: TechState;
   /** 밸런스 규칙 판 (RULES_VERSION) */
   rules: number;
   /** 규칙이 바뀌어 옮긴 내용 (불러온 뒤 한 번 알려 준다) */
@@ -111,6 +114,7 @@ export function newSave(): SaveData {
     ember: newEmber(),
     awaken: newAwaken(),
     pity: 0,
+    techs: newTechState(),
     rules: RULES_VERSION,
     migrated: '',
     journalSeen: '',
@@ -212,6 +216,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.ember = sanitizeEmber(r.ember);
   d.awaken = sanitizeAwaken(r.awaken, d.flags.dragonDefeated);
   d.pity = num(r.pity, 0, 0, 999);
+  d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
   d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 300) : '';
   if (d.rules < 2) migrateRules2(d);

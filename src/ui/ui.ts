@@ -48,6 +48,8 @@ import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socket
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
 import { AWAKEN_MAX, awakenScale } from '../systems/awaken';
+import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, TECHS, TECHS_OF, type TechId } from '../data/techs';
+import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, techUnlocked, unequipRune } from '../systems/techs';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
@@ -515,8 +517,79 @@ function renderMenu() {
     } else {
       ember = `<p class="muted small">✦ 레벨 ${MAX_LEVEL}이 되면 「잔불 각인」이 열려 끝없이 강해질 수 있습니다.</p>`;
     }
-    body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
-      <div class="ui-scroll"><div class="sk-grid">${cols}</div>
+    // ---- 무기 기술 (변형 · 룬) ----
+    const wt = weaponTypeOf(s.equip.weapon);
+    const cur = activeTech(s.techs, wt, s.level);
+    const techCards = TECHS_OF[wt]
+      .map((id) => {
+        const t = TECHS[id];
+        const open = techUnlocked(id, s.level);
+        const on = id === cur;
+        return `<div class="skill tech ${on ? 'has' : ''} ${open ? '' : 'locked'}">
+          <div class="sk-name">${esc(t.name)}</div>
+          <div class="sk-per">${esc(t.desc)}</div>
+          <div class="sk-rank muted">대기 ${(t.cooldown / 1000).toFixed(1)}초</div>
+          ${on ? '<div class="sk-why"><b class="ks-on">사용 중</b></div>' : open ? `<button class="primary" data-act="tech" data-id="${id}">고르기</button>` : `<div class="sk-why">🔒 레벨 ${t.level}</div>`}
+        </div>`;
+      })
+      .join('');
+    const slots = runeSlots(s.level);
+    const slotHtml = RUNE_SLOT_LEVELS.map((lv, i) => {
+      if (i >= slots) return `<div class="row static"><span class="muted">룬 ${i + 1}칸 · 🔒 레벨 ${lv}</span></div>`;
+      const k = s.techs.runes[i];
+      return k
+        ? `<div class="row static"><span><b style="color:${RUNES[parseRune(k)!.type].color}">✧ ${esc(runeName(k))}</b><br><small class="muted">${esc(runeDesc(k))}</small></span><button data-act="runeoff" data-i="${i}">빼기</button></div>`
+        : `<div class="row static"><span class="muted">룬 ${i + 1}칸 · 비어 있음</span></div>`;
+    }).join('');
+    const bagKeys = Object.keys(s.techs.bag).filter((k) => (s.techs.bag[k] ?? 0) > 0).sort();
+    const bagHtml = bagKeys.length
+      ? bagKeys
+          .map((k) => {
+            const n = s.techs.bag[k];
+            const r = parseRune(k)!;
+            const dup = s.techs.runes.some((x, i) => i < slots && parseRune(x)?.type === r.type);
+            const putBtns = slots === 0 ? '' : Array.from({ length: slots }, (_, i) => `<button data-act="runeon" data-k="${k}" data-i="${i}" ${dup && parseRune(s.techs.runes[i])?.type !== r.type ? 'disabled' : ''}>${slots > 1 ? `${i + 1}칸에` : '끼우기'}</button>`).join('');
+            const mg = n >= 3 && r.grade < RUNE_MAX_GRADE ? `<button data-act="runemerge" data-k="${k}" ${canMergeRune(s.techs.bag, k, s.gold) ? '' : 'disabled'}>합치기 ${runeMergeGold(r.grade)} G</button>` : '';
+            return `<div class="row static"><span><b style="color:${RUNES[r.type].color}">✧ ${esc(runeName(k))}</b> ×${n}<br><small class="muted">${esc(runeDesc(k))}</small></span><span class="btns-inline">${putBtns}${mg}</span></div>`;
+          })
+          .join('')
+      : `<p class="muted small">가진 룬이 없습니다. 25레벨 이상 지역의 보스는 반드시, 강화 몬스터 · 정예는 가끔 룬을 떨어뜨립니다.</p>`;
+    const nr = nextReward(s.level);
+    const techSection = `<div class="tech-wrap"><h4>⚔ 무기 기술 <small class="muted">${esc(WEAPON_LABEL[wt])} · 기술 버튼에 쓸 기술 하나</small></h4>
+      <div class="sk-grid">${techCards}</div>
+      <h4>✧ 기술 룬 <small class="muted">지금 쓰는 기술에만 · 같은 룬 3개 → 한 등급 위</small></h4>
+      <div class="list">${slotHtml}</div><div class="list">${bagHtml}</div>
+      ${nr ? `<p class="muted small">다음 구간 보상 · <b>Lv ${nr.level}</b>: ${esc(nr.text)}</p>` : ''}</div>`;
+    acts.tech = (el) => {
+      if (pickTech(s.techs, el.dataset.id as TechId, s.level)) {
+        persist();
+        ui.toast(`기술 「${TECHS[el.dataset.id as TechId].name}」`, 'good');
+      }
+      renderMenu();
+    };
+    acts.runeon = (el) => {
+      if (equipRune(s.techs, Number(el.dataset.i), el.dataset.k!, s.level)) persist();
+      else ui.toast('같은 종류의 룬은 한 칸에만 끼울 수 있습니다', 'warn');
+      renderMenu();
+    };
+    acts.runeoff = (el) => {
+      unequipRune(s.techs, Number(el.dataset.i));
+      persist();
+      renderMenu();
+    };
+    acts.runemerge = (el) => {
+      const cost = mergeRune(s.techs.bag, el.dataset.k!, s.gold);
+      if (cost > 0) {
+        s.gold -= cost;
+        persist();
+        sfx('legend');
+        const r = parseRune(el.dataset.k!)!;
+        ui.toast(`✧ ${runeName(`${r.type}${r.grade + 1}`)}이(가) 되었습니다`, 'item', RUNES[r.type].color);
+      }
+      renderMenu();
+    };
+    body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 40까지 레벨마다 1점, 그 뒤 2레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
+      <div class="ui-scroll">${techSection}<div class="sk-grid">${cols}</div>
       <div class="ks-wrap"><h4>◆ 핵심 특성</h4><p class="muted small">레벨 ${KEYSTONE_LEVEL}부터 · 갈래마다 둘 중 하나만 · 싸우는 방식이 바뀝니다 (초기화로 다시 고를 수 있음)</p>${ksRows}</div>
       <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div>
       ${ember}</div>`;
@@ -1124,6 +1197,7 @@ const HELP =
   '■ 공격(큰 주황 버튼, 무기 그림): 길게 누르면 연속 공격 (가까운 적 자동 조준). 사람 옆에선 말풍선으로 바뀌어 대화\n' +
   '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
   '■ 기술(보라 버튼): 검 「회전 베기」 · 도끼 「대지 강타」(기절) · 지팡이 「서리 장판」(얼림)\n' +
+  '■ 레벨 25 · 45에 무기마다 기술이 하나씩 더 열립니다 (메뉴 → 스킬 → 무기 기술). 레벨 30 · 50엔 기술 룬 칸\n' +
   '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
   '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
   '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +

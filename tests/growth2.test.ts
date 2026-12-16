@@ -210,13 +210,14 @@ describe('잔불 각인', () => {
 });
 
 describe('숙련 해금', () => {
-  it('5 · 15 · 30 에 새 동작', () => {
+  it('5 · 15 · 30 · 40 · 50 에 새 동작', () => {
     expect(masteryPerks(4)).toEqual({ combo: false, skill: false, cap: false });
     expect(masteryPerks(15)).toEqual({ combo: true, skill: true, cap: false });
     expect(unlockAt('sword', 5)?.name).toBe('4연격');
     expect(unlockAt('sword', 6)).toBeNull();
     expect(nextUnlock('axe', 15)?.lv).toBe(30);
-    expect(nextUnlock('staff', 30)).toBeNull();
+    expect(nextUnlock('staff', 30)?.lv).toBe(40);
+    expect(nextUnlock('staff', 50)).toBeNull();
     expect(masteryKillsFor(5)).toBe(180);
   });
 });

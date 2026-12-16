@@ -25,6 +25,9 @@ import { unlockAt } from '../systems/growth';
 import { emberLeft } from '../systems/ember';
 import { awakenedDragon, awakenScale, onDragonKill } from '../systems/awaken';
 import { bossStats, deepLevel, levelGap, zoneScale } from '../systems/levels';
+import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
+import { RUNES } from '../data/techs';
+import { pointsTotal } from '../systems/skills';
 import { addMaterials } from '../systems/crafting';
 import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
@@ -146,7 +149,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private lockWarnedAt = 0;
   private hitStopUntil = 0;
   /** 지속 피해 (불씨·맹독) */
-  private dots: { e: Enemy; kind: 'fire' | 'poison'; until: number; next: number; perTick: number }[] = [];
+  private dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
   /** 불꽃 발자국 */
   private fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   private leechAcc = 0;
@@ -1142,7 +1145,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
@@ -1159,6 +1162,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
     if (o.stunMs && e.alive) e.stun(o.stunMs);
     if (o.proc !== false) this.procs(e, dmg, crit);
+    o.onHit?.(e, dmg);
     return dmg;
   }
 
@@ -1180,7 +1184,20 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (crit && b.powers.has('chain')) this.chainLightning(e);
   }
 
-  private addDot(e: Enemy, kind: 'fire' | 'poison', perTick: number, ms: number) {
+  /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
+  techDot(e: Enemy, kind: 'fire' | 'bleed', perSec: number, ms: number) {
+    this.addDot(e, kind, stats().atk * perSec * 0.5 * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, ms);
+  }
+
+  enemiesNear(x: number, y: number, range: number): Enemy[] {
+    return this.livingEnemies()
+      .map((e) => ({ e, d: Phaser.Math.Distance.Between(x, y, e.x, e.y) }))
+      .filter((o) => o.d <= range)
+      .sort((a, b) => a.d - b.d)
+      .map((o) => o.e);
+  }
+
+  private addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {
     const now = this.time.now;
     const d = this.dots.find((x) => x.e === e && x.kind === kind);
     if (d) {
@@ -1203,10 +1220,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (time < d.next) continue;
       d.next = time + 500;
       const amount = Math.max(1, Math.round(d.perTick * mult * (100 / (100 + d.e.stats.def))));
-      const color = d.kind === 'fire' ? 0xff8a3a : 0x8ee05a;
+      const color = d.kind === 'fire' ? 0xff8a3a : d.kind === 'bleed' ? 0xe04848 : 0x8ee05a;
       const p = this.add.image(d.e.x + Phaser.Math.Between(-3, 3), d.e.y - 4, 'px').setTint(color).setDepth(d.e.y + 2);
       this.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 380, onComplete: () => p.destroy() });
-      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : '#9eea6a');
+      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : d.kind === 'bleed' ? '#ff6a6a' : '#9eea6a');
     }
   }
 
@@ -1364,6 +1381,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) this.spawnPickup('gem', x, y, 1, undefined, undefined, g);
     }
+    // 기술 룬 (25레벨 지역부터: 보스 확정, 강화 몬스터 · 정예 가끔)
+    if (bossTier || enemy.champion || enemy.elite) {
+      const rune = rollRune(sc.level, bossTier ? 'boss' : 'champion', Math.random);
+      if (rune) {
+        run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
+        this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)}을(를) 얻었습니다 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
+      }
+    }
     // 보스 세트 조각
     const setId = SET_OF_BOSS[enemy.kind];
     if (setId) {
@@ -1402,8 +1427,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const bonus = comboExpBonus(this.combo);
     const exp = Math.round(drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp * (1 + bonus));
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
+    const lvBefore = run.save.level;
     const gained = gainExp(exp);
-    if (gained > 0) this.levelUp();
+    if (gained > 0) this.levelUp(lvBefore);
     if (lastEmberGain > 0) this.emberPoint();
 
     const mastery = addMasteryKill();
@@ -1523,7 +1549,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
-  private levelUp() {
+  private levelUp(from = run.save.level - 1) {
     const p = this.player;
     this.cameras.main.flash(160, 255, 240, 180);
     for (let i = 0; i < 14; i++) {
@@ -1535,7 +1561,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.tweens.add({ targets: ring, radius: 26, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
     this.floatAt(p.x, p.y - 22, 'LEVEL UP!', '#ffe680', 22);
     sfx('levelup');
-    ui.toast(`레벨 ${run.save.level}! 스킬 포인트 +1 (가방 메뉴 → 스킬)`, 'good');
+    const pts = pointsTotal(run.save.level) - pointsTotal(from);
+    ui.toast(`레벨 ${run.save.level}!${pts > 0 ? ` 스킬 포인트 +${pts} (가방 메뉴 → 스킬)` : ''}`, 'good');
+    // 구간 보상 (기술 변형 · 룬 칸 · 핵심 특성 …)
+    const news = rewardsBetween(from, run.save.level);
+    if (news.length) {
+      this.time.delayedCall(700, () => {
+        sfx('legend');
+        ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
+      });
+    }
     vibrate(60);
     persist();
   }

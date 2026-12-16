@@ -7,6 +7,8 @@ import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { pointsLeft } from '../systems/skills';
+import { TECHS } from '../data/techs';
+import { currentTech } from '../entities/Player';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
@@ -366,7 +368,8 @@ export class HudScene extends Phaser.Scene {
 
     // 무기에 따라 공격·기술 아이콘
     const wt = weaponType();
-    const skillIcon = wt === 'staff' ? 'ico-frost' : wt === 'axe' ? 'ico-slam' : 'ico-spin';
+    const skillIcon = TECHS[currentTech()].icon;
+    void wt;
     if (skillIcon !== this.skillLabel) {
       this.skillLabel = skillIcon;
       this.skillBtn.icon.setTexture(skillIcon);
