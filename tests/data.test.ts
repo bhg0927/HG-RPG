@@ -50,7 +50,7 @@ describe('레벨', () => {
   });
 
   it('경험치가 넘치면 여러 단계 오른다', () => {
-    const r = addExp(1, 0, 20 + 57 + 5);
+    const r = addExp(1, 0, 20 + 60 + 5);
     expect(r).toEqual({ level: 3, exp: 5, gained: 2 });
   });
 

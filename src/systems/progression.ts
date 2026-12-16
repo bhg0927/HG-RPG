@@ -9,9 +9,14 @@ import { skillEffects } from './skills';
 
 export const MAX_LEVEL = 40;
 
-/** 다음 레벨까지 필요한 경험치 */
+/**
+ * 다음 레벨까지 필요한 경험치.
+ * 뒤 단계 지역일수록 몬스터 경험치가 크게 늘어 레벨이 너무 빨리 올라서,
+ * 레벨마다 6%씩 더 무겁게 했다 → 지역마다 한 레벨에 일반 몬스터 약 15~30마리.
+ */
+export const EXP_GROWTH = 0.06;
 export function expToNext(level: number): number {
-  return Math.round(20 * Math.pow(level, 1.5));
+  return Math.round(20 * Math.pow(level, 1.5) * (1 + EXP_GROWTH * (level - 1)));
 }
 
 export function addExp(level: number, exp: number, gain: number): { level: number; exp: number; gained: number } {

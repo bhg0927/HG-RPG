@@ -174,7 +174,7 @@ export const DROPS: Record<DropKind, DropTable> = {
     ],
   },
   bigwolf: {
-    exp: 420,
+    exp: 300, // 처음 잡을 때 약 1레벨 (보스 지역 단계 배율이 곱해짐)
     gold: [220, 300],
     itemChance: 1,
     potionChance: 0,
@@ -189,7 +189,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   skeleton: { exp: 16, gold: [6, 12], itemChance: 0.12, potionChance: 0.06, materials: [{ id: 'bone', chance: 0.5, min: 1, max: 2 }] },
   kobold: { exp: 15, gold: [8, 15], itemChance: 0.1, potionChance: 0.08, materials: [{ id: 'ore', chance: 0.35, min: 1, max: 1 }] },
   golem: {
-    exp: 900,
+    exp: 550, // 처음 잡을 때 약 1레벨 (보스 지역 단계 배율이 곱해짐)
     gold: [400, 520],
     itemChance: 1,
     potionChance: 0,
@@ -204,7 +204,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   toad: { exp: 20, gold: [8, 15], itemChance: 0.12, potionChance: 0.07, materials: [{ id: 'venom', chance: 0.45, min: 1, max: 1 }] },
   witch: { exp: 28, gold: [12, 22], itemChance: 0.18, potionChance: 0.08, materials: [{ id: 'venom', chance: 0.6, min: 1, max: 2 }] },
   hydra: {
-    exp: 1600,
+    exp: 800, // 처음 잡을 때 약 1레벨 (보스 지역 단계 배율이 곱해짐)
     gold: [600, 760],
     itemChance: 1,
     potionChance: 0,
@@ -219,7 +219,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   spirit: { exp: 26, gold: [12, 20], itemChance: 0.13, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.2, min: 1, max: 1 }] },
   drake: { exp: 34, gold: [15, 26], itemChance: 0.16, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.55, min: 1, max: 2 }] },
   dragon: {
-    exp: 4000,
+    exp: 1100, // 처음 잡을 때 약 1레벨 (보스 지역 단계 배율이 곱해짐)
     gold: [1500, 1800],
     itemChance: 1,
     potionChance: 0,
