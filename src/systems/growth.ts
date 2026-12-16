@@ -29,10 +29,10 @@ export function masteryLevel(kills: number): number {
   return lv;
 }
 
-/** 숙련 보너스: 레벨마다 공격력 +1%, 5레벨마다 치명타 +1% */
+/** 숙련 보너스: 레벨마다 공격력 +0.6%, 5레벨마다 치명타 +1% */
 export function masteryBonus(level: number): { atkPct: number; critAdd: number } {
   const lv = Math.max(0, Math.min(MASTERY_MAX, Math.floor(level)));
-  return { atkPct: lv * 0.01, critAdd: Math.floor(lv / 5) * 0.01 };
+  return { atkPct: lv * 0.006, critAdd: Math.floor(lv / 5) * 0.01 };
 }
 
 export type Mastery = Partial<Record<WeaponType, number>>;

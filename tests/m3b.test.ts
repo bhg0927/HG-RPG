@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DROPS, GOLEM, SKELETON, TIER_SCALE } from '../src/config';
+import { BIGWOLF, DROPS, GOLEM, SKELETON } from '../src/config';
+import { bossStats, zoneScale } from '../src/systems/levels';
 import { BASE_BY_ID, ITEM_BASES } from '../src/data/items';
 import { MAPS, SOLID } from '../src/data/maps';
 import { MERCS, MERC_TRAIN_MAX } from '../src/data/mercs';
@@ -60,12 +61,12 @@ describe('버려진 광산 · 채석장', () => {
   });
 
   it('6단계 몬스터가 5단계보다 세다', () => {
-    expect(TIER_SCALE[6].hp).toBeGreaterThan(TIER_SCALE[5].hp);
-    expect(TIER_SCALE[6].atk).toBeGreaterThan(TIER_SCALE[5].atk);
+    expect(zoneScale('mine').hp).toBeGreaterThan(zoneScale('den').hp);
+    expect(zoneScale('mine').atk).toBeGreaterThan(zoneScale('den').atk);
   });
 
   it('골렘이 거대 늑대보다 튼튼하고 약점 노출이 의미가 있다', () => {
-    expect(GOLEM.stats.hp).toBeGreaterThan(1500);
+    expect(bossStats(GOLEM.stats, 'quarry').hp).toBeGreaterThan(bossStats(BIGWOLF.stats, 'den').hp);
     expect(GOLEM.expose.damageMult).toBeGreaterThan(1);
     expect(SKELETON.reviveHp).toBeGreaterThan(0);
     expect(SKELETON.reviveHp).toBeLessThan(1);

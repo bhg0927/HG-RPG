@@ -6,6 +6,7 @@ import { BASE_BY_ID } from '../data/items';
 import { controls, settings, vibrate } from '../input/controls';
 import { build, emberBreaksNow, perks, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
+import { levelGap } from '../systems/levels';
 import type { Enemy } from './Enemy';
 
 export interface StrikeSpec {
@@ -712,7 +713,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.arena.floatText(this.x, this.y - 18, '막음!', '#9fe0ff', 13);
       return false;
     }
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult));
+    const gap = levelGap(run.save.level, run.zoneLv || run.save.level).taken;
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap));
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
       this.undyingReadyAt = time + POWER_FX.undying.cooldownMs;

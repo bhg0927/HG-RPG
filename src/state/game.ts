@@ -29,6 +29,8 @@ export const run = {
   hp: 100,
   /** 장비·레벨이 바뀔 때마다 증가 → 능력치 캐시 갱신 */
   version: 0,
+  /** 지금 지도의 몬스터 레벨 (0 = 안전 지대) */
+  zoneLv: 0,
 };
 
 let cachedVersion = -1;

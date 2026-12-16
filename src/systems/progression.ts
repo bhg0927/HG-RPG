@@ -6,12 +6,20 @@ import type { SkillRanks } from '../data/skills';
 import { itemStats } from './items';
 import { masteryBonus } from './growth';
 import { skillEffects } from './skills';
+import { rewardScale } from './levels';
 
-export const MAX_LEVEL = 40;
+export const MAX_LEVEL = 60;
 
-/** 다음 레벨까지 필요한 경험치 */
+/**
+ * 다음 레벨까지 필요한 경험치.
+ * "그 레벨에 맞는 지역의 보통 몬스터를 몇 마리 잡아야 하나"로 정한다:
+ * 3레벨 약 12마리 → 20레벨 약 32마리 → 45레벨 약 62마리 → 59레벨 약 79마리.
+ */
 export function expToNext(level: number): number {
-  return Math.round(20 * Math.pow(level, 1.5));
+  const L = Math.max(1, level);
+  const kills = 8 + 1.2 * L;
+  const mobExp = 7 + 0.6 * L;
+  return Math.round(kills * mobExp * rewardScale(L).exp);
 }
 
 export function addExp(level: number, exp: number, gain: number): { level: number; exp: number; gained: number } {

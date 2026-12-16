@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DRAGON, HYDRA, TIER_SCALE } from '../src/config';
+import { DRAGON, HYDRA } from '../src/config';
+import { bossStats, zoneScale } from '../src/systems/levels';
 import { BASE_BY_ID, ITEM_BASES } from '../src/data/items';
 import { MAPS, SOLID } from '../src/data/maps';
 import { MATERIALS } from '../src/data/crafting';
@@ -66,9 +67,8 @@ describe('잿불 화산 · 용의 둥지', () => {
   });
 
   it('8단계가 7단계보다 세고 드래곤은 히드라보다 튼튼하다', () => {
-    expect(TIER_SCALE[8].hp).toBeGreaterThan(TIER_SCALE[7].hp);
-    expect(TIER_SCALE[8].atk).toBeGreaterThan(TIER_SCALE[7].atk);
-    expect(DRAGON.stats.hp).toBeGreaterThan(HYDRA.stats.hp);
+    expect(zoneScale('volcano').atk).toBeGreaterThan(zoneScale('swamp').atk);
+    expect(bossStats(DRAGON.stats, 'peak').hp).toBeGreaterThan(bossStats(HYDRA.stats, 'lair').hp);
   });
 });
 

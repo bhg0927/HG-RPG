@@ -1,5 +1,5 @@
 /**
- * 잔불 각인 (레벨 40 이후 무한 성장). 순수 함수.
+ * 잔불 각인 (레벨 60 이후 무한 성장). 순수 함수.
  * 만렙 뒤에 얻는 경험치가 「각인 포인트」가 되고, 원하는 능력에 1점씩 투자한다.
  * 투자 10점마다 「돌파」: 주는 피해 +3% (계단처럼 크게 뛰는 고비).
  */
@@ -7,7 +7,7 @@ export type EmberStat = 'might' | 'vital' | 'keen' | 'iron' | 'fortune';
 export const EMBER_STATS: EmberStat[] = ['might', 'vital', 'keen', 'iron', 'fortune'];
 
 export const EMBER_DEFS: Record<EmberStat, { name: string; per: string; max: number }> = {
-  might: { name: '힘의 각인', per: '공격력 +1%', max: 100 },
+  might: { name: '힘의 각인', per: '공격력 +0.5%', max: 100 },
   vital: { name: '생명의 각인', per: '최대 체력 +1.5%', max: 100 },
   keen: { name: '예리함의 각인', per: '치명타 +0.25%', max: 40 },
   iron: { name: '강철의 각인', per: '방어력 +1', max: 100 },
@@ -31,7 +31,14 @@ export function newEmber(): EmberState {
 
 /** 다음 포인트까지 필요한 경험치 */
 export function emberExpFor(earned: number): number {
-  return 5000 + 150 * earned;
+  return Math.round(25000 * (1 + 0.03 * Math.max(0, earned)));
+}
+
+/** 예전 규칙(만렙 40)의 각인 포인트를 모으는 데 든 경험치 합계: 저장 이전용 */
+export function legacyEmberExp(st: EmberState): number {
+  let sum = st.exp;
+  for (let i = 0; i < st.earned; i++) sum += 5000 + 150 * i;
+  return sum;
 }
 
 /** 경험치를 넣고 새로 얻은 포인트 수를 돌려준다 (state 를 바꾼다) */
@@ -72,7 +79,7 @@ export function emberBreaks(st: EmberState): number {
 export function emberBonus(st: EmberState) {
   const n = (k: EmberStat) => st.spent[k] ?? 0;
   return {
-    atkPct: 0.01 * n('might'),
+    atkPct: 0.005 * n('might'),
     hpPct: 0.015 * n('vital'),
     critAdd: 0.0025 * n('keen'),
     defAdd: n('iron'),

@@ -7,11 +7,11 @@ import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
 import { newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
 import { recordItem, sanitizeCodex, type Codex } from '../systems/codex';
-import { MAX_LEVEL } from '../systems/progression';
+import { addExp, MAX_LEVEL } from '../systems/progression';
 import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } from '../systems/travel';
 import type { FixedMapId } from '../data/maps';
 import { fitRanks, sanitizeRanks } from '../systems/skills';
-import { newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
+import { legacyEmberExp, newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
 import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
@@ -19,6 +19,11 @@ import { rollPower } from '../systems/loot';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
+/**
+ * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3).
+ * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
+ */
+export const RULES_VERSION = 2;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
 export const INVENTORY_HARD_MAX = 60;
 
@@ -69,6 +74,10 @@ export interface SaveData {
   awaken: AwakenState;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
+  /** 밸런스 규칙 판 (RULES_VERSION) */
+  rules: number;
+  /** 규칙이 바뀌어 옮긴 내용 (불러온 뒤 한 번 알려 준다) */
+  migrated: string;
   /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
   journalSeen: string;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
@@ -102,6 +111,8 @@ export function newSave(): SaveData {
     ember: newEmber(),
     awaken: newAwaken(),
     pity: 0,
+    rules: RULES_VERSION,
+    migrated: '',
     journalSeen: '',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
@@ -201,6 +212,9 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.ember = sanitizeEmber(r.ember);
   d.awaken = sanitizeAwaken(r.awaken, d.flags.dragonDefeated);
   d.pity = num(r.pity, 0, 0, 999);
+  d.rules = num(r.rules, 1, 1, RULES_VERSION);
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 300) : '';
+  if (d.rules < 2) migrateRules2(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
@@ -227,6 +241,27 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false) };
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
+}
+
+/** 만렙 40 → 60: 잔불 각인 포인트를 경험치로 돌려받는다 */
+function migrateRules2(d: SaveData) {
+  const refund = legacyEmberExp(d.ember);
+  const before = d.level;
+  if (refund > 0) {
+    const r = addExp(d.level, d.exp, refund);
+    d.level = r.level;
+    d.exp = r.exp;
+  }
+  const pts = d.ember.earned;
+  d.ember = newEmber();
+  d.skills = fitRanks(d.level, d.skills);
+  d.rules = 2;
+  d.migrated =
+    '성장 규칙이 바뀌었습니다 (만렙 40 → 60).\n\n' +
+    '■ 지역마다 몬스터 레벨이 생겼습니다. 나보다 레벨이 높은 곳은 버겁고, 레벨을 올리면 숨통이 트입니다.\n' +
+    '■ 잔불 각인은 이제 60레벨부터 열립니다.' +
+    (pts > 0 ? `\n■ 모아 둔 각인 ${pts}점은 경험치로 돌려받았습니다: 레벨 ${before} → ${d.level}` : '') +
+    '\n■ 보스와 몬스터가 강해졌습니다. 막히면 레벨을 올리거나 장비를 바꿔 보세요.';
 }
 
 export function parseSave(json: string | null): SaveData | null {

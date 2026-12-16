@@ -312,7 +312,7 @@ export class HudScene extends Phaser.Scene {
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
-      this.bannerText.setText(world.map.name).setAlpha(0);
+      this.bannerText.setText(run.zoneLv > 0 ? `${world.map.name} · Lv ${run.zoneLv}` : world.map.name).setAlpha(0);
       this.bannerSub.setText(world.map.level ?? '').setAlpha(0);
       this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
       this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 400, yoyo: true, hold: 1300 });

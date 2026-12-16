@@ -105,7 +105,7 @@ export const RARITIES: RarityDef[] = [
   { name: '일반', color: '#d9d4c7', mult: 1, affixes: 0, weight: 70 },
   { name: '고급', color: '#6fdc6f', mult: 1.15, affixes: 1, weight: 22 },
   { name: '희귀', color: '#5aa9ff', mult: 1.3, affixes: 2, weight: 7 },
-  { name: '전설', color: '#ffb43a', mult: 1.5, affixes: 3, weight: 1 },
+  { name: '전설', color: '#ffb43a', mult: 1.4, affixes: 3, weight: 1 },
 ];
 
 export const STAT_LABEL: Record<StatKey, string> = {

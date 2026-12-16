@@ -40,7 +40,7 @@ export const SETS: SetDef[] = [
     boss: 'chief',
     pieces: { weapon: ['chief_greatblade'], armor: ['chief_hide'], accessory: ['chief_totem'] },
     two: { desc: '최대 체력 +12%', fx: { hpPct: 0.12 } },
-    three: { desc: '공격력 +15%, 골드 +30%', fx: { atkPct: 0.15, goldPct: 0.3 } },
+    three: { desc: '공격력 +12%, 골드 +30%', fx: { atkPct: 0.12, goldPct: 0.3 } },
   },
   {
     id: 'wolf',

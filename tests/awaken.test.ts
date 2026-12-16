@@ -10,7 +10,7 @@ describe('각성한 드래곤', () => {
 
   it('단계가 오를수록 체력·공격·방어·속도가 커진다', () => {
     let prev = awakenedDragon(DRAGON.stats, 1);
-    expect(prev.hp).toBe(DRAGON.stats.hp * 3);
+    expect(prev.hp).toBe(DRAGON.stats.hp * 2);
     for (let lv = 2; lv <= AWAKEN_MAX; lv++) {
       const cur = awakenedDragon(DRAGON.stats, lv);
       expect(cur.hp).toBeGreaterThan(prev.hp);

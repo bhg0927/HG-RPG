@@ -18,13 +18,13 @@ export function newAwaken(): AwakenState {
   return { unlocked: 0, pick: 0 };
 }
 
-/** 단계별 배율. 1단계부터 확 세지고, 단계마다 체력 ×1.35, 공격 ×1.12 */
+/** 단계별 배율. 1단계에 체력 ×2, 그 뒤 단계마다 체력 ×1.22, 공격 ×1.08 (보스 수치가 지역 레벨 기준으로 바뀐 v0.3 에 맞춤) */
 export function awakenScale(level: number) {
   const L = Math.max(0, Math.min(AWAKEN_MAX, Math.floor(level)));
   if (L === 0) return { hp: 1, atk: 1, def: 0, pace: 1, exp: 1, gold: 1, bonusItems: 0 };
   return {
-    hp: 3 * Math.pow(1.35, L - 1),
-    atk: 1.5 * Math.pow(1.12, L - 1),
+    hp: 2 * Math.pow(1.22, L - 1),
+    atk: 1.3 * Math.pow(1.08, L - 1),
     def: 6 * L,
     /** 공격 준비 동작이 빨라진다 (최대 1.4배) */
     pace: Math.min(1.4, 1 + 0.04 * L),

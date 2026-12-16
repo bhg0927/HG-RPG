@@ -2,6 +2,7 @@
  * 모험 수첩 (순수 함수): 지금 목표를 "소문"으로 흘리고, 원하면 더 자세한 "단서"를 보여 준다.
  * 보스를 처음 쓰러뜨렸을 때 열린 길의 대략적 방향(새 소식)도 여기서 정한다.
  */
+import { ZONE_LEVEL } from './levels';
 import type { ExitDef } from '../data/maps';
 import { eulReul } from './travel';
 
@@ -27,7 +28,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'chief',
       boss: 'chiefDefeated',
-      where: '초원 북쪽 끝 바위 동굴',
+      where: `초원 북쪽 끝 바위 동굴 · 권장 Lv ${ZONE_LEVEL.dungeon}`,
       title: '고블린 족장 (봉인석 파편 1 / 5)',
       rumor: '초원 북쪽 끝 바위 동굴이 옛 기사단 초소의 지하로 이어진다. 고블린 족장이 거기 눌러앉았다고 한다.',
       clue: '요새 북쪽 문 → 변경 초원 → 가운데 흙길을 따라 강의 다리를 건너 맨 위까지. 바위 사이 동굴이 「무너진 초소 지하」. 방의 몬스터를 모두 쓰러뜨리면 다음 철창이 열린다.',
@@ -37,7 +38,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'wolf',
       boss: 'wolfDefeated',
-      where: '초원 서쪽 → 검은 숲 맨 위 동굴',
+      where: `초원 서쪽 → 검은 숲 맨 위 동굴 · 권장 Lv ${ZONE_LEVEL.den}`,
       title: '늑대 우두머리 (봉인석 파편 2 / 5)',
       rumor: '초원 서쪽을 막던 가시덤불이 걷혔다. 그 너머 검은 숲, 늑대 무리의 우두머리가 두 번째 파편을 삼켰다고 한다.',
       clue: '변경 초원 왼쪽 끝(강 북쪽) → 「검은 숲」. 숲을 가로질러 맨 위로 가면 동굴 「늑대 굴」.',
@@ -47,7 +48,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'golem',
       boss: 'golemDefeated',
-      where: '검은 숲 서쪽 끝 갱도 → 광산 깊은 곳',
+      where: `검은 숲 서쪽 끝 갱도 → 광산 깊은 곳 · 권장 Lv ${ZONE_LEVEL.quarry}`,
       title: '광산의 골렘 (봉인석 파편 3 / 5)',
       rumor: '늑대가 사라진 뒤로, 검은 숲 서쪽 끝 무너졌던 갱도에서 쇠 부딪는 소리가 들린다고 한다.',
       clue: '검은 숲 왼쪽 끝 가운데쯤의 갱도 → 「버려진 광산」. 갱도는 미로처럼 이어지니 선로를 따라가다 맨 아래쪽 계단(▼)을 내려가면 채석장, 거기 골렘이 있다.',
@@ -57,7 +58,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'hydra',
       boss: 'hydraDefeated',
-      where: '초원 남동쪽 → 안개 늪 맨 위',
+      where: `초원 남동쪽 → 안개 늪 맨 위 · 권장 Lv ${ZONE_LEVEL.lair}`,
       title: '늪의 히드라 (봉인석 파편 4 / 5)',
       rumor: '초원 남동쪽, 강 아래쪽에서 물이 빠지며 안개 낀 늪으로 가는 길이 드러났다고 한다. 히드라가 파편을 삼켰다는 이야기다.',
       clue: '변경 초원에서 강을 건너 남쪽 → 오른쪽 끝 → 「안개 늪」. 다리를 건너며 계속 위로 올라가면 맨 위 동굴이 「히드라의 둥지」.',
@@ -67,7 +68,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'dragon',
       boss: 'dragonDefeated',
-      where: '초원 북동쪽 → 잿불 화산 꼭대기',
+      where: `초원 북동쪽 → 잿불 화산 꼭대기 · 권장 Lv ${ZONE_LEVEL.peak}`,
       title: '흑요 드래곤 (봉인석 파편 5 / 5)',
       rumor: '초원 북동쪽 끝, 용암이 식으며 화산으로 오르는 길이 열렸다. 꼭대기에서 드래곤이 깨어나려 한다.',
       clue: '변경 초원 강 북쪽 오른쪽 끝 → 「잿불 화산」. 화산 맨 위 계단을 오르면 「용의 둥지」.',

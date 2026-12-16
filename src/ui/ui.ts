@@ -508,7 +508,7 @@ function renderMenu() {
         return `<div class="row static"><span>${esc(d.name)} <b>${n}</b><small class="muted">/${d.max}</small><br><small class="muted">${esc(d.per)}</small></span>
           <button data-act="ember" data-k="${k}" ${canInvest(e, k) ? '' : 'disabled'}>+1</button></div>`;
       }).join('');
-      ember = `<h4 class="ember-h">✦ 잔불 각인 <small class="muted">레벨 40 이후 경험치로 계속 성장</small></h4>
+      ember = `<h4 class="ember-h">✦ 잔불 각인 <small class="muted">레벨 ${MAX_LEVEL} 이후 경험치로 계속 성장</small></h4>
         <div class="sub small">남은 포인트 <b>${left}</b> · 다음 포인트 ${e.exp.toLocaleString('ko-KR')} / ${need.toLocaleString('ko-KR')}<br>
         돌파 ${emberBreaks(e)}회 (주는 피해 +${Math.round(emberBreaks(e) * EMBER_BREAK_DMG * 100)}%) · <b>다음 돌파까지 ${toBreak}점</b></div>
         <div class="list">${rows}</div>`;

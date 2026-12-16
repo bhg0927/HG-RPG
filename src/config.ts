@@ -116,19 +116,6 @@ export const ENEMY_AI = {
   wanderSpeed: 0.35, // 기본 속도 대비
 };
 
-/** 지도 단계별 몬스터 강함 (지도의 tier 번호로 고른다) */
-export const TIER_SCALE = [
-  { hp: 1, atk: 1, exp: 1 },
-  { hp: 1, atk: 1, exp: 1 },
-  { hp: 1.45, atk: 1.45, exp: 1.4 },
-  { hp: 2, atk: 1.8, exp: 1.8 },
-  // 4단계부터: 숙련 해금·보석·세트·핵심 특성으로 강해지는 만큼 (그 60% 정도) 적도 세진다
-  { hp: 3.4, atk: 2.9, exp: 3.1 },
-  { hp: 4.4, atk: 3.55, exp: 4 },
-  { hp: 6.3, atk: 4.45, exp: 5.6 },
-  { hp: 9.3, atk: 7.2, exp: 7.7 },
-  { hp: 13, atk: 8.6, exp: 10 },
-];
 
 export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
 
@@ -148,7 +135,7 @@ export const DROPS: Record<DropKind, DropTable> = {
     ],
   },
   chief: {
-    exp: 160,
+    exp: 75,
     gold: [90, 130],
     itemChance: 1,
     potionChance: 0,
@@ -174,7 +161,7 @@ export const DROPS: Record<DropKind, DropTable> = {
     ],
   },
   bigwolf: {
-    exp: 420,
+    exp: 180,
     gold: [220, 300],
     itemChance: 1,
     potionChance: 0,
@@ -189,7 +176,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   skeleton: { exp: 16, gold: [6, 12], itemChance: 0.12, potionChance: 0.06, materials: [{ id: 'bone', chance: 0.5, min: 1, max: 2 }] },
   kobold: { exp: 15, gold: [8, 15], itemChance: 0.1, potionChance: 0.08, materials: [{ id: 'ore', chance: 0.35, min: 1, max: 1 }] },
   golem: {
-    exp: 900,
+    exp: 380,
     gold: [400, 520],
     itemChance: 1,
     potionChance: 0,
@@ -204,7 +191,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   toad: { exp: 20, gold: [8, 15], itemChance: 0.12, potionChance: 0.07, materials: [{ id: 'venom', chance: 0.45, min: 1, max: 1 }] },
   witch: { exp: 28, gold: [12, 22], itemChance: 0.18, potionChance: 0.08, materials: [{ id: 'venom', chance: 0.6, min: 1, max: 2 }] },
   hydra: {
-    exp: 1600,
+    exp: 550,
     gold: [600, 760],
     itemChance: 1,
     potionChance: 0,
@@ -219,7 +206,7 @@ export const DROPS: Record<DropKind, DropTable> = {
   spirit: { exp: 26, gold: [12, 20], itemChance: 0.13, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.2, min: 1, max: 1 }] },
   drake: { exp: 34, gold: [15, 26], itemChance: 0.16, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.55, min: 1, max: 2 }] },
   dragon: {
-    exp: 4000,
+    exp: 800,
     gold: [1500, 1800],
     itemChance: 1,
     potionChance: 0,
@@ -294,18 +281,13 @@ export const CHAMPION = {
 /** 고블린 정예: 고블린 수치에 곱한다 */
 export const ELITE = { name: '고블린 정예', hp: 3, atk: 1.4, def: 2 };
 
-/** 시련의 굴 층별 강함 */
-export function deepScale(depth: number) {
-  const d = Math.max(1, depth) - 1;
-  return { hp: 1.45 * (1 + 0.2 * d), atk: 1.25 * (1 + 0.11 * d), exp: 1.4 * (1 + 0.16 * d) };
-}
 /** 시련의 굴 전리품 단계 */
 export function deepDropTier(depth: number) {
   return Math.min(6, 2 + Math.floor((Math.max(1, depth) - 1) / 2));
 }
 
 export const CHIEF = {
-  stats: { name: '고블린 족장', hp: 560, atk: 24, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '고블린 족장', hp: 690, atk: 18, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
   cleave: { range: 36, reach: 40, halfAngle: deg(75), windup: 700, windup2: 520 },
   slam: { radius: 30, windup: 850, jump: 420, mult: 1.3 },
   charge: { length: 140, width: 18, windup: 800, speed: 270, mult: 1.2, stun: 950 },
@@ -398,9 +380,9 @@ export const DRAKE = {
 /** 분화구: 바닥이 붉게 달아오른 뒤 불기둥 */
 export const VENT = { cycleMs: 3200, warnMs: 800, upMs: 550, atk: 22 };
 
-/** 흑요 드래곤 (최종 보스) */
+/** 흑요 드래곤 (최종 보스). 보스 체력 · 공격은 1배 기준: 실제 수치 = 이 값 × 지역 배율 (systems/levels.ts) */
 export const DRAGON = {
-  stats: { name: '흑요 드래곤', hp: 8400, atk: 176, def: 30, speed: 34, radius: 14, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '흑요 드래곤', hp: 1750, atk: 71, def: 30, speed: 34, radius: 14, knockbackTaken: 0 } as EnemyStats,
   claw: { range: 46, reach: 54, halfAngle: deg(70), windup: 750 },
   /** 화염 숨결: 긴 부채꼴. 끝나면 목의 열기 배출구가 드러난다 (무방비) */
   breath: { reach: 110, halfAngle: deg(28), windup: 1100, sweep: deg(50), ms: 900, tickMs: 150 },
@@ -416,7 +398,7 @@ export const DRAGON = {
 
 /** 늪의 히드라 (안개 늪 보스) */
 export const HYDRA = {
-  stats: { name: '늪의 히드라 「세 머리」', hp: 4900, atk: 118, def: 22, speed: 30, radius: 12, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '늪의 히드라 「세 머리」', hp: 1020, atk: 45, def: 22, speed: 30, radius: 12, knockbackTaken: 0 } as EnemyStats,
   bite: { range: 44, reach: 50, halfAngle: deg(55), windup: 700, gap: 330 },
   spit: { windup: 750, count: 3, countP2: 5, spread: deg(22), speed: 135, radius: 7, poolMs: 2600 },
   dive: { sinkMs: 600, hiddenMs: 900, emergeMs: 950, radius: 30, mult: 1.3, stuckMs: 1600 },
@@ -428,7 +410,7 @@ export const HYDRA = {
 };
 
 export const GOLEM = {
-  stats: { name: '광산의 골렘 「무쇠심장」', hp: 2900, atk: 74, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '광산의 골렘 「무쇠심장」', hp: 880, atk: 35, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
   slam: { range: 40, reach: 46, halfAngle: deg(70), windup: 950 },
   rockfall: { count: 4, radius: 15, delay: 1150, spread: 64 },
   shockwave: { radius: 62, windup: 1300, safe: 0 },
@@ -441,7 +423,7 @@ export const GOLEM = {
 
 /** 거대 늑대 (검은 숲 보스) */
 export const BIGWOLF = {
-  stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 1600, atk: 44, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 760, atk: 24, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
   bite: { range: 34, reach: 38, halfAngle: deg(60), windup: 520, gap: 260 },
   pounce: { radius: 28, windup: 760, jump: 380, mult: 1.35 },
   dash: { length: 170, width: 20, windup: 650, speed: 330, mult: 1.25 },
