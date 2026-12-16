@@ -4,6 +4,11 @@ import { BAT, ENEMY_AI, FEEL, MONSTER_BUFF, PLAYER, RAGE, GOBLIN, GOLD_SLIME, DR
 import { inSector } from '../systems/combat';
 import { cycleScale, rageFor } from '../systems/cycle';
 import { run } from '../state/game';
+import { fxOf, KIND_COLOR } from '../fx/fx';
+import { settings } from '../input/controls';
+
+/** 걸을 때 통통 튀는 몬스터 (원래 뛰거나 나는 몬스터는 제외) */
+const WALKERS = new Set(['goblin', 'wolf', 'slinger', 'skeleton', 'kobold', 'witch', 'drake']);
 import type { Player } from './Player';
 
 /** 적이 전투 장면에 알리는 것들 */
@@ -75,6 +80,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   private nextWaveAt = 0;
   private wave: { x: number; y: number; r: number; at: number } | null = null;
   private rageGfx?: Phaser.GameObjects.Graphics;
+  private rageSparkAt = 0;
+  /** 걷기 통통 (발 달린 몬스터만) */
+  private walkPhase = Math.random() * Math.PI * 2;
+  private walking = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -129,6 +138,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.think(time, delta, player);
       if (this.enrageEnabled && this.alive) this.updateRage(time, player);
     }
+    this.walkBob(time, delta);
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.title?.setPosition(this.x, this.y - this.displayHeight * 0.8 - 6);
@@ -184,6 +194,21 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected abstract think(time: number, delta: number, player: Player): void;
 
   /** 플레이어를 알아챔: 머리 위에 '!' */
+  /** 발 달린 몬스터가 걸을 때 통통 튄다 (모습만, 몸통 위치는 그대로) */
+  private walkBob(time: number, delta: number) {
+    if (!WALKERS.has(this.kind) || !this.alive) return;
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const moving = time >= this.knockUntil && body.velocity.lengthSq() > 64;
+    if (moving) {
+      this.walkPhase += delta * 0.024;
+      this.setOrigin(0.5, 0.8 + Math.abs(Math.sin(this.walkPhase)) * 0.1);
+      this.walking = true;
+    } else if (this.walking) {
+      this.setOrigin(0.5, 0.8);
+      this.walking = false;
+    }
+  }
+
   /** 광폭화 중 행동 속도 배율 (보스의 pace 에 곱한다) */
   protected get ragePace() {
     return this.enraged ? RAGE.pace : 1;
@@ -203,7 +228,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.rageGfx = this.scene.add.graphics();
       this.host.onBossEnrage?.(this, longFight && !lowHp);
     }
-    // 붉은 기운 (발밑에서 맥박치듯)
+    // 붉은 기운 (발밑에서 맥박치듯) + 솟아오르는 붉은 불씨
+    if (time - this.rageSparkAt > (settings.lowFx ? 260 : 70)) {
+      this.rageSparkAt = time;
+      const p = this.scene.add
+        .image(this.x + Phaser.Math.Between(-this.radius * 1.4, this.radius * 1.4), this.y - Phaser.Math.Between(0, this.displayHeight * 0.6), 'px')
+        .setTint(Math.random() < 0.5 ? 0xff3a20 : 0xff8a40)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(this.y + 2);
+      this.scene.tweens.add({ targets: p, y: p.y - Phaser.Math.Between(10, 20), alpha: 0, scale: 0.4, duration: 600, onComplete: () => p.destroy() });
+    }
     const g = this.rageGfx!;
     g.clear();
     const pulse = 0.5 + 0.5 * Math.sin(time * 0.012);
@@ -291,6 +325,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.knockUntil = this.scene.time.now + (heavy ? 220 : 140);
     }
     this.setTintFill(0xffffff);
+    fxOf(this.scene).hit(this.x, this.y - this.displayHeight * 0.35, fromAngle, crit, heavy);
     this.scene.time.delayedCall(70, () => {
       if (!this.alive) return;
       if (this.baseTint === null) this.clearTint();
@@ -329,20 +364,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.wave = null;
     (this.body as Phaser.Physics.Arcade.Body).enable = false;
     const scene = this.scene;
-    // 연기처럼 흩어짐
-    for (let i = 0; i < 8; i++) {
-      const p = scene.add.image(this.x, this.y - 4, 'px').setTint(i % 2 ? 0xdedede : 0x9a9a9a).setDepth(this.y + 1);
-      const a = (Math.PI * 2 * i) / 8;
-      scene.tweens.add({
-        targets: p,
-        x: p.x + Math.cos(a) * 12,
-        y: p.y + Math.sin(a) * 8 - 4,
-        alpha: 0,
-        scale: 0.5,
-        duration: 380,
-        onComplete: () => p.destroy(),
-      });
-    }
+    // 몸 색 조각이 튀고 연기처럼 흩어짐 (보스는 크게 터진다)
+    fxOf(scene).death(this.x, this.y - 4, this.baseTint ?? KIND_COLOR[this.kind] ?? 0xbdbdbd, this.enrageEnabled);
     scene.tweens.add({
       targets: this,
       alpha: 0,

@@ -74,7 +74,7 @@ export interface SaveData {
   /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
   journalSeen: string;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean; lowFx: boolean };
   savedAt: number;
 }
 
@@ -107,7 +107,7 @@ export function newSave(): SaveData {
     pity: 0,
     journalSeen: '',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false, lowFx: false },
     savedAt: 0,
   };
 }
@@ -228,7 +228,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false) };
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }

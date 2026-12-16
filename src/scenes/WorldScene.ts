@@ -14,9 +14,10 @@ import { Hydra } from '../entities/Hydra';
 import { Golem } from '../entities/Golem';
 import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
-import { EV } from '../events';
-import { controls, resetControls, vibrate } from '../input/controls';
+import { EV, type FloatKind } from '../events';
+import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { cycleScale, recordCycleBoss } from '../systems/cycle';
+import { newFx, type Fx } from '../fx/fx';
 import { addItem, addMasteryKill, build, codexKill, gainExp, INVENTORY_MAX, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AXE, SWORD_CAP_CRIT } from '../config';
 import { POWER_BY_ID, POWER_FX } from '../data/powers';
@@ -144,6 +145,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private blocked: { to: MapId; requires: BossFlag; cells: { x: number; y: number }[]; cx: number; top: number; near: boolean; bubble: Phaser.GameObjects.Text | null }[] = [];
   private lockWarnedAt = 0;
   private hitStopUntil = 0;
+  fx!: Fx;
   /** 지속 피해 (불씨·맹독) */
   private dots: { e: Enemy; kind: 'fire' | 'poison'; until: number; next: number; perTick: number }[] = [];
   /** 불꽃 발자국 */
@@ -218,6 +220,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.markExits();
     this.spawnCompanion();
     if (this.map.fog) this.fog = this.add.image(arrival.x, arrival.y, 'fog').setDepth(9500).setScale(8).setAlpha(FOG.alpha);
+    this.fx = newFx(this);
+    this.fx.ambient(this.map.depth ? 'deep' : this.map.id);
 
     this.physics.add.collider(this.player, this.solids);
     this.physics.add.collider(this.enemies, this.solids);
@@ -233,7 +237,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.fitCamera();
     this.scale.on('resize', this.fitCamera, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.fitCamera, this));
-    cam.fadeIn(250, 0, 0, 0);
+    cam.fadeIn(320, 0, 0, 0);
+    // 효과 줄이기: 화면 흔들림을 약하게 (한 번만 감싼다)
+    const c = cam as Phaser.Cameras.Scene2D.Camera & { softShake?: boolean };
+    if (!c.softShake) {
+      c.softShake = true;
+      const orig = cam.shake.bind(cam);
+      cam.shake = ((ms: number, intensity?: number | Phaser.Math.Vector2, ...rest: unknown[]) =>
+        settings.lowFx ? orig(ms * 0.6, typeof intensity === 'number' ? intensity * 0.3 : intensity, ...(rest as [])) : orig(ms, intensity, ...(rest as []))) as typeof cam.shake;
+    }
 
     this.setupKeyboard();
     if (!this.scene.isActive('hud')) this.scene.launch('hud');
@@ -730,6 +742,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updateDots(time);
     this.updateFires(time);
     this.fog?.setPosition(this.player.x, this.player.y - 4);
+    this.fx.follow(this.cameras.main);
     this.updatePickups(time, delta);
     if (this.leaving || this.player.dead) return;
     this.updateInteract();
@@ -917,6 +930,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.leaving = true;
     this.recall?.fx.destroy();
     this.recall = null;
+    ui.clearToasts();
     sfx('travel');
     resetControls();
     // 바닥에 남은 전리품은 떠나기 전에 모두 줍는다 (보스 문으로 바로 들어가도 잃지 않게)
@@ -1056,9 +1070,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
-  private floatAt(x: number, y: number, text: string, color: string, size: number) {
+  private floatAt(x: number, y: number, text: string, color: string, size: number, kind: FloatKind = 'text') {
     const cam = this.cameras.main;
-    this.game.events.emit(EV.float, (x - cam.worldView.x) * cam.zoom, (y - cam.worldView.y) * cam.zoom, text, color, size);
+    this.game.events.emit(EV.float, (x - cam.worldView.x) * cam.zoom, (y - cam.worldView.y) * cam.zoom, text, color, size, kind);
   }
 
   // ---------------------------------------------------------------------------
@@ -1257,7 +1271,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   onPlayerHurt(amount: number) {
-    this.floatAt(this.player.x, this.player.y - 16, `-${amount}`, '#ff6b5a', 15);
+    this.floatAt(this.player.x, this.player.y - 16, `-${amount}`, '#ff6b5a', 15, 'hurt');
+    this.fx.burst(this.player.x, this.player.y - 5, 0xff5a4a, 7, 90);
+    this.game.events.emit(EV.hurt, amount / stats().maxHp);
   }
 
   onPlayerHealed(amount: number) {
@@ -1285,7 +1301,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // ---------------------------------------------------------------------------
 
   onEnemyDamaged(enemy: Enemy, amount: number, crit: boolean) {
-    this.floatAt(enemy.x, enemy.y - enemy.displayHeight - 2, crit ? `${amount}!` : String(amount), crit ? '#ffd54a' : '#ffffff', crit ? 22 : 16);
+    this.floatAt(enemy.x, enemy.y - enemy.displayHeight - 2, crit ? `${amount}!` : String(amount), crit ? '#ffd54a' : '#ffffff', crit ? 24 : 15, crit ? 'crit' : 'dmg');
   }
 
   onEnemyKilled(enemy: Enemy) {

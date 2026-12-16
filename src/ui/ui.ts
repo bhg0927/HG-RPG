@@ -344,6 +344,31 @@ function costHtml(r: Recipe): string {
   mats.push(`<span class="${s.gold >= r.gold ? '' : 'lack'}">${r.gold} G</span>`);
   return mats.join(' · ');
 }
+/** 알림 줄 (한 번에 하나) */
+const TOAST_QUEUE_MAX = 5;
+const toastQueue: { text: string; kind: string; color?: string }[] = [];
+let toastNow: string | null = null;
+function pumpToast() {
+  if (toastNow !== null || !toastQueue.length) return;
+  const t = toastQueue.shift()!;
+  toastNow = t.text;
+  const el = document.createElement('div');
+  el.className = `ui-toast ${t.kind}`;
+  el.textContent = t.text;
+  if (t.color) el.style.borderColor = t.color;
+  if (t.color && t.kind === 'item') el.style.color = t.color;
+  toasts.appendChild(el);
+  // 글이 길수록 오래, 뒤에 기다리는 알림이 있으면 짧게
+  let ms = Math.min(4800, Math.max(2000, 1400 + t.text.length * 55));
+  if (toastQueue.length) ms = Math.min(ms, t.kind === 'danger' ? 3200 : 1700);
+  setTimeout(() => {
+    el.classList.add('out');
+    toastNow = null;
+    pumpToast();
+  }, ms);
+  setTimeout(() => el.remove(), ms + 450);
+}
+
 let selected: string | null = null;
 let bagFilter: 'all' | Slot = 'all';
 let confirmKey: string | null = null;
@@ -708,6 +733,8 @@ function renderMenu() {
         <button class="toggle ${settings.vibrate ? 'on' : ''}" data-act="vib">${settings.vibrate ? '켬' : '끔'}</button></div>`
           : '<p class="muted small">진동: 이 기기의 브라우저는 진동을 지원하지 않습니다 (아이폰은 크롬·사파리 모두 미지원).</p>'
       }
+      <div class="set-row"><span>효과 줄이기 <small class="muted">(폰이 버벅이면 켜기: 입자·화면 흔들림·공기 효과를 줄임)</small></span>
+        <button class="toggle ${settings.lowFx ? 'on' : ''}" data-act="lowfx">${settings.lowFx ? '켬' : '끔'}</button></div>
       <h4>저장</h4>
       <p class="muted small">게임은 이 브라우저에 자동 저장됩니다 (마지막 저장: ${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}).
       브라우저 데이터를 지우거나 다른 브라우저·홈 화면 앱으로 옮기면 저장이 따로 놀 수 있으니, 가끔 <b>저장 코드</b>를 복사해 메모장에 보관하세요.</p>
@@ -738,6 +765,11 @@ function renderMenu() {
     };
     acts.vib = () => {
       settings.vibrate = !settings.vibrate;
+      renderMenu();
+    };
+    acts.lowfx = () => {
+      settings.lowFx = !settings.lowFx;
+      persist();
       renderMenu();
     };
     acts.copy = () => copyText(code);
@@ -1211,17 +1243,33 @@ export const ui = {
     ui.onModalChange(false);
   },
 
+  /**
+   * 짧은 알림. 한 번에 하나씩 차례로 띄워 화면을 덮지 않는다.
+   * 위험(danger)은 줄 앞으로, 같은 문장은 한 번만, 밀리면 짧게 보여 준다.
+   */
+  /** 알림을 화면 위쪽에 띄울지 (캐릭터가 화면 아래쪽에 있으면 위로 피한다) */
+  toastSide(top: boolean) {
+    init();
+    toasts.classList.toggle('top', top);
+  },
+
+  /** 지역을 옮길 때: 기다리던 알림은 버린다 (지난 지역 안내가 남지 않게) */
+  clearToasts() {
+    toastQueue.length = 0;
+  },
+
   toast(text: string, kind: 'info' | 'good' | 'warn' | 'danger' | 'item' = 'info', color?: string) {
     init();
-    const el = document.createElement('div');
-    el.className = `ui-toast ${kind}`;
-    el.textContent = text;
-    if (color) el.style.borderColor = color;
-    if (color && kind === 'item') el.style.color = color;
-    toasts.appendChild(el);
-    while (toasts.children.length > 3) toasts.firstElementChild?.remove();
-    setTimeout(() => el.classList.add('out'), 2600);
-    setTimeout(() => el.remove(), 3100);
+    if (toastNow === text || toastQueue.some((t) => t.text === text)) return;
+    const t = { text, kind, color };
+    if (kind === 'danger') toastQueue.unshift(t);
+    else toastQueue.push(t);
+    // 너무 밀리면 오래된 가벼운 알림부터 버린다
+    while (toastQueue.length > TOAST_QUEUE_MAX) {
+      const i = toastQueue.findIndex((q) => q.kind !== 'danger');
+      toastQueue.splice(i < 0 ? 0 : i, 1);
+    }
+    pumpToast();
   },
 
   /** 큰 성장 순간 알림 (화면 가운데 위, 잠깐) */
@@ -1359,6 +1407,14 @@ export const ui = {
   showTitle(onStart: (start: StartInfo) => void) {
     init();
     const saved = hasSave() ? parseSave(localStorageGet()) : null;
+    const bg = titleBackdrop(saved?.settings.lowFx ?? false);
+    const go = (start: StartInfo) => {
+      bg.classList.add('out');
+      modal.classList.remove('on-title');
+      setTimeout(() => bg.remove(), 600);
+      onStart(start);
+    };
+    modal.classList.add('on-title');
     let armed = false;
     const render = () => {
       const cont = saved
@@ -1377,7 +1433,7 @@ export const ui = {
           cont: () => {
             loadGame();
             ui.close();
-            onStart({ map: 'town', arrive: 'a', intro: !run.save.flags.introSeen });
+            go({ map: 'town', arrive: 'a', intro: !run.save.flags.introSeen });
           },
           new: () => {
             if (saved && !armed) {
@@ -1387,7 +1443,7 @@ export const ui = {
             }
             startNewGame();
             ui.close();
-            onStart({ map: 'town', arrive: 'a', intro: true });
+            go({ map: 'town', arrive: 'a', intro: true });
           },
         },
         { cls: 'title' },
@@ -1396,6 +1452,33 @@ export const ui = {
     render();
   },
 };
+
+/** 타이틀 뒤 풍경: 밤하늘, 산맥과 붉게 빛나는 화산, 날아가는 용 그림자, 솟아오르는 불씨 */
+function titleBackdrop(low: boolean): HTMLDivElement {
+  root.querySelector('.title-bg')?.remove();
+  const bg = document.createElement('div');
+  bg.className = 'title-bg';
+  const embers = Array.from({ length: low ? 8 : 26 }, () => {
+    const left = Math.random() * 100;
+    const dur = 5 + Math.random() * 6;
+    const delay = -Math.random() * dur;
+    const size = 2 + Math.random() * 3;
+    const drift = (Math.random() - 0.5) * 60;
+    return `<i style="left:${left.toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;animation-duration:${dur.toFixed(1)}s;animation-delay:${delay.toFixed(1)}s;--dx:${drift.toFixed(0)}px"></i>`;
+  }).join('');
+  bg.innerHTML = `
+    <div class="tb-glow"></div>
+    <svg class="tb-wyrm" viewBox="0 0 120 50" aria-hidden="true"><path d="M60 26 C52 14 40 6 22 4 C30 10 34 14 36 20 C28 16 16 16 4 20 C18 22 30 26 40 30 C46 31 52 31 56 30 L50 40 L58 34 L62 44 L64 32 C70 33 78 33 84 30 C94 26 106 22 116 20 C104 16 92 16 84 20 C86 14 90 10 98 4 C80 6 68 14 60 26 Z"/></svg>
+    <svg class="tb-hills" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+      <path class="far" d="M0 110 L40 80 L70 95 L110 60 L150 90 L190 70 L230 96 L270 64 L310 88 L350 72 L400 92 L400 160 L0 160 Z"/>
+      <path class="volcano" d="M150 160 L205 52 L218 48 L232 54 L290 160 Z"/>
+      <path class="lava" d="M210 50 L216 70 L212 92 L220 120 L224 160 L218 160 L214 122 L206 94 L211 70 Z"/>
+      <path class="near" d="M0 130 L50 112 L90 126 L140 108 L180 130 L240 118 L300 134 L350 116 L400 128 L400 160 L0 160 Z"/>
+    </svg>
+    <div class="tb-embers">${embers}</div>`;
+  root.prepend(bg);
+  return bg;
+}
 
 function localStorageGet(): string | null {
   try {
