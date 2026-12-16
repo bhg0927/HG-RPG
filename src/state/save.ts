@@ -15,6 +15,7 @@ import { newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { rollPower } from '../systems/loot';
+import { CYCLE_MAX, cycleBossesFromFlags, sanitizeCycleBosses, type CycleBoss } from '../systems/cycle';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -50,6 +51,10 @@ export interface SaveData {
   materials: Materials;
   /** 시련의 굴 최고 층 */
   deepest: number;
+  /** 회차 (1부터) */
+  cycle: number;
+  /** 이번 회차에 쓰러뜨린 보스 */
+  cycleBosses: CycleBoss[];
   /** 무기별 처치 수 (숙련도) */
   mastery: Mastery;
   /** 용병 */
@@ -90,6 +95,8 @@ export function newSave(): SaveData {
     skills: {},
     materials: {},
     deepest: 0,
+    cycle: 1,
+    cycleBosses: [],
     mastery: {},
     mercs: newMercState(),
     codex: { kills: {}, items: ['rusty_sword', 'padded_armor'] },
@@ -192,6 +199,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.visited = r.visited === undefined ? visitedFromFlags(d.flags) : sanitizeVisited(r.visited);
   d.portal = sanitizePortal(r.portal);
   d.shards = num(r.shards, 0, 0, 99);
+  d.cycle = num(r.cycle, 1, 1, CYCLE_MAX);
+  d.cycleBosses = r.cycleBosses === undefined ? cycleBossesFromFlags(d.flags) : sanitizeCycleBosses(r.cycleBosses);
   d.skills = fitRanks(d.level, sanitizeRanks(r.skills));
   d.gems = sanitizeGemBag(r.gems);
   d.ember = sanitizeEmber(r.ember);

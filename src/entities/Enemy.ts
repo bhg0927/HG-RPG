@@ -1,7 +1,9 @@
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, MONSTER_BUFF, PLAYER, RAGE, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
+import { cycleScale, rageFor } from '../systems/cycle';
+import { run } from '../state/game';
 import type { Player } from './Player';
 
 /** 적이 전투 장면에 알리는 것들 */
@@ -14,6 +16,8 @@ export interface EnemyHost {
   poisonPool?(x: number, y: number, radius: number, ms: number, atk: number): void;
   /** 지속 피해 숫자 */
   onEnemyDot?(enemy: Enemy, amount: number, color: string): void;
+  /** 보스 광폭화 시작 (안내용) */
+  onBossEnrage?(enemy: Enemy, byTime: boolean): void;
 }
 
 /**
@@ -63,6 +67,15 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   private hpBarUntil = 0;
   alive = true;
 
+  /** 보스 광폭화를 쓰는가 (보스 클래스가 켠다) */
+  protected enrageEnabled = false;
+  /** 광폭화 중 */
+  enraged = false;
+  private fightStartAt = 0;
+  private nextWaveAt = 0;
+  private wave: { x: number; y: number; r: number; at: number } | null = null;
+  private rageGfx?: Phaser.GameObjects.Graphics;
+
   constructor(
     scene: Phaser.Scene,
     x: number,
@@ -72,9 +85,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     protected readonly host: EnemyHost,
   ) {
     super(scene, x, y, texture);
-    this.stats = stats;
-    this.hp = stats.hp;
-    this.maxHp = stats.hp;
+    // 몬스터 전체 강화 + 회차 배율 (원본 데이터는 건드리지 않게 복사)
+    const cy = cycleScale(run.save.cycle);
+    this.stats = {
+      ...stats,
+      hp: Math.round(stats.hp * MONSTER_BUFF.hp * cy.hp),
+      atk: Math.round(stats.atk * cy.atk),
+      def: Math.round(stats.def * MONSTER_BUFF.def + MONSTER_BUFF.defAdd + cy.def),
+    };
+    this.hp = this.stats.hp;
+    this.maxHp = this.stats.hp;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     const body = this.body as Phaser.Physics.Arcade.Body;
@@ -107,6 +127,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.wander(time);
     } else {
       this.think(time, delta, player);
+      if (this.enrageEnabled && this.alive) this.updateRage(time, player);
     }
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
@@ -163,6 +184,63 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected abstract think(time: number, delta: number, player: Player): void;
 
   /** 플레이어를 알아챔: 머리 위에 '!' */
+  /** 광폭화 중 행동 속도 배율 (보스의 pace 에 곱한다) */
+  protected get ragePace() {
+    return this.enraged ? RAGE.pace : 1;
+  }
+
+  /** 보스 광폭화: 켜기 판단 + 광폭 파동 */
+  private updateRage(time: number, player: Player) {
+    if (!this.fightStartAt) this.fightStartAt = time;
+    if (!this.enraged) {
+      const rule = rageFor(run.save.cycle, this.kind);
+      const lowHp = this.hp / this.maxHp <= rule.hpBelow;
+      const longFight = time - this.fightStartAt >= rule.afterMs;
+      if (!lowHp && !longFight) return;
+      this.enraged = true;
+      (this.stats as { atk: number }).atk = Math.round(this.stats.atk * RAGE.atk);
+      this.nextWaveAt = time + RAGE.firstWaveMs;
+      this.rageGfx = this.scene.add.graphics();
+      this.host.onBossEnrage?.(this, longFight && !lowHp);
+    }
+    // 붉은 기운 (발밑에서 맥박치듯)
+    const g = this.rageGfx!;
+    g.clear();
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.012);
+    g.setDepth(this.y - 1);
+    g.fillStyle(0xff2020, 0.12 + 0.12 * pulse).fillEllipse(this.x, this.y + 1, this.radius * 3.2, this.radius * 1.6);
+
+    if (this.wave) {
+      const w = this.wave;
+      const progress = Phaser.Math.Clamp(1 - (w.at - time) / RAGE.windupMs, 0, 1);
+      g.setDepth(2);
+      g.fillStyle(0xff3030, 0.14).fillCircle(w.x, w.y, w.r);
+      g.lineStyle(2, 0xff4040, 0.5 + 0.5 * pulse).strokeCircle(w.x, w.y, w.r * progress);
+      g.lineStyle(1, 0xff6060, 0.9).strokeCircle(w.x, w.y, w.r);
+      if (time >= w.at) {
+        this.wave = null;
+        this.rageBurst(w.x, w.y, w.r, player);
+        this.nextWaveAt = time + RAGE.waveEveryMs / this.ragePace;
+      }
+      return;
+    }
+    // 숨었거나(히드라 잠수) 약점이 드러난 동안엔 파동을 쉬어 반격 기회를 지킨다
+    if (time >= this.nextWaveAt && !player.dead && !this.untargetable && !this.exposed) {
+      this.wave = { x: this.x, y: this.y, r: this.radius + RAGE.waveRange, at: time + RAGE.windupMs };
+      sfx('roar');
+    }
+  }
+
+  private rageBurst(x: number, y: number, r: number, player: Player) {
+    sfx('slam');
+    this.scene.cameras.main.shake(160, 0.006);
+    const ring = this.scene.add.circle(x, y, r * 0.6).setStrokeStyle(3, 0xff5030, 1).setDepth(y + 2);
+    this.scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+    if (Phaser.Math.Distance.Between(x, y, player.x, player.y) <= r + PLAYER.radius) {
+      player.hurt(Math.round(this.stats.atk * RAGE.waveMult), x, y);
+    }
+  }
+
   notice() {
     if (this.aggro || !this.alive) return;
     this.aggro = true;
@@ -247,6 +325,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.hpBar.clear();
     this.title?.destroy();
     this.stunStars?.destroy();
+    this.rageGfx?.destroy();
+    this.wave = null;
     (this.body as Phaser.Physics.Arcade.Body).enable = false;
     const scene = this.scene;
     // 연기처럼 흩어짐

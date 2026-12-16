@@ -50,6 +50,7 @@ import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS,
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
+import { canAdvanceCycle, CYCLE_BOSSES, cycleScale } from '../systems/cycle';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
 
 export interface StartInfo {
@@ -628,7 +629,39 @@ function renderMenu() {
       ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
       ${s.level >= MAX_LEVEL ? goal('잔불 각인', `${s.ember.earned}점 · 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}
     </div>`;
-    body = `<div class="ui-scroll">${growth}<table class="stats">
+    const cy = cycleScale(s.cycle);
+    const cyNext = cycleScale(s.cycle + 1);
+    const bossName: Record<string, string> = { chief: '족장', bigwolf: '늑대', golem: '골렘', hydra: '히드라', dragon: '드래곤' };
+    const bossList = CYCLE_BOSSES.map((b) => (s.cycleBosses.includes(b) ? `✔${bossName[b]}` : `·${bossName[b]}`)).join(' ');
+    const canNext = canAdvanceCycle(s.cycle, s.cycleBosses);
+    const cyArmed = confirmKey === 'cycle';
+    const pct = (v: number) => `+${Math.round((v - 1) * 100)}%`;
+    const cycleBox = `<h4>회차</h4><div class="goals">
+      ${goal(`${s.cycle}회차`, s.cycle > 1 ? `적 체력 ${pct(cy.hp)} · 공격 ${pct(cy.atk)} · 방어 +${cy.def} · 보상 ${pct(cy.reward)}` : '기본 난이도', `이번 회차 보스 ${s.cycleBosses.length}/5: ${bossList}`)}
+    </div>
+    ${
+      canNext
+        ? `${cyArmed ? `<p class="small lack">${s.cycle + 1}회차: 적 체력 ${pct(cyNext.hp)} · 공격 ${pct(cyNext.atk)} · 방어 +${cyNext.def}, 보상 ${pct(cyNext.reward)}. 보스는 더 빨리 광폭해집니다.<br>레벨·장비·스킬·열린 지역은 그대로이고, 되돌릴 수 없습니다.</p>` : ''}
+      <div class="btns"><button class="${cyArmed ? 'danger' : 'primary'}" data-act="cycle">${cyArmed ? `정말 ${s.cycle + 1}회차 시작` : `${s.cycle + 1}회차 시작하기`}</button></div>`
+        : `<p class="muted small">이번 회차의 보스 다섯을 모두 쓰러뜨리면 다음 회차가 열립니다. 회차가 오를수록 몬스터가 세지고 보상이 커집니다.</p>`
+    }`;
+    acts.cycle = () => {
+      if (!canAdvanceCycle(s.cycle, s.cycleBosses)) return;
+      if (confirmKey !== 'cycle') {
+        confirmKey = 'cycle';
+        renderMenu();
+        return;
+      }
+      confirmKey = null;
+      s.cycle++;
+      s.cycleBosses = [];
+      persist();
+      ui.close();
+      sfx('phase');
+      ui.toast(`${s.cycle}회차가 시작되었습니다. 몬스터가 한층 강해졌습니다!`, 'danger');
+      ui.hooks.restartWorld({ map: 'town', arrive: 'a' });
+    };
+    body = `<div class="ui-scroll">${growth}${cycleBox}<table class="stats">
       ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
       ${bfx.dmgMult > 1 ? row('주는 피해', `+${Math.round((bfx.dmgMult - 1) * 100)}%`) : ''}
       ${bfx.takenMult < 1 ? row('받는 피해', `-${Math.round((1 - bfx.takenMult) * 100)}%`) : ''}
@@ -1301,7 +1334,8 @@ export const ui = {
       show(
         `<h3>용의 잔불 — 끝</h3>
          <div class="ui-scroll"><table class="stats">${rows}</table>
-         <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p></div>
+         <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p>
+         ${canAdvanceCycle(s.cycle, s.cycleBosses) ? `<p class="small"><b>${s.cycle + 1}회차</b>가 열렸습니다. 메뉴 → 능력에서 시작하면, 캐릭터는 그대로 두고 더 강한 몬스터와 더 큰 보상으로 다시 다섯 보스에 도전합니다.</p>` : ''}</div>
          <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
         { done: () => { ui.close(); onDone(); } },
         { cls: 'dialog' },
@@ -1328,7 +1362,7 @@ export const ui = {
     let armed = false;
     const render = () => {
       const cont = saved
-        ? `<button class="primary big" data-act="cont">이어하기 <small>Lv ${saved.level} · ${saved.gold} G${saved.flags.chiefDefeated ? ' · 족장 처치' : ''}</small></button>`
+        ? `<button class="primary big" data-act="cont">이어하기 <small>${saved.cycle > 1 ? `${saved.cycle}회차 · ` : ''}Lv ${saved.level} · ${saved.gold} G${saved.flags.chiefDefeated ? ' · 족장 처치' : ''}</small></button>`
         : '';
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
       show(

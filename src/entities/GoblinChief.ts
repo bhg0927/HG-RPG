@@ -35,13 +35,14 @@ export class GoblinChief extends Enemy {
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly chiefHost: ChiefHost, stats: EnemyStats = CHIEF.stats) {
     super(scene, x, y, 'chief', stats, chiefHost);
     this.staggerable = false;
+    this.enrageEnabled = true;
     this.showHpBar = false;
     this.aggroRange = 120;
     this.nextAttackAt = scene.time.now + 1200;
   }
 
   private get pace() {
-    return this.phase === 2 ? 1.25 : 1;
+    return (this.phase === 2 ? 1.25 : 1) * this.ragePace;
   }
 
   private body2() {

@@ -381,7 +381,7 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x000000, 0.65).fillRoundedRect(bx - 3, by - 3, bw + 6, 14, 4);
       g.fillStyle(0x8a1c14, 1).fillRect(bx, by, bw, 8);
       g.fillStyle(0xe74c3c, 1).fillRect(bx, by, bw * Phaser.Math.Clamp(boss.hp / boss.maxHp, 0, 1), 8);
-      this.bossText.setText(boss.stats.name).setVisible(true);
+      this.bossText.setText(boss.enraged ? `🔥 ${boss.stats.name} · 광폭` : boss.stats.name).setColor(boss.enraged ? '#ff6a5a' : '#ffd0c8').setVisible(true);
     } else {
       this.bossText.setVisible(false);
     }

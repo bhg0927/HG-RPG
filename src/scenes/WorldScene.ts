@@ -16,6 +16,7 @@ import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
 import { EV } from '../events';
 import { controls, resetControls, vibrate } from '../input/controls';
+import { cycleScale, recordCycleBoss } from '../systems/cycle';
 import { addItem, addMasteryKill, build, codexKill, gainExp, INVENTORY_MAX, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AXE, SWORD_CAP_CRIT } from '../config';
 import { POWER_BY_ID, POWER_FX } from '../data/powers';
@@ -1326,7 +1327,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const x = enemy.x;
     const y = enemy.y;
     if (kind === 'goldslime') drop.gold = Math.round(drop.gold * sc.exp);
-    drop.gold = Math.round(drop.gold * b.goldMult);
+    const cyc = cycleScale(run.save.cycle);
+    drop.gold = Math.round(drop.gold * b.goldMult * cyc.reward);
     // 보석
     const gemSrc: GemSource = bossTier ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
@@ -1370,7 +1372,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
 
     const bonus = comboExpBonus(this.combo);
-    const exp = Math.round(drop.exp * sc.exp * (1 + bonus));
+    const exp = Math.round(drop.exp * sc.exp * (1 + bonus) * cyc.reward);
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
     const gained = gainExp(exp);
     if (gained > 0) this.levelUp();
@@ -1395,7 +1397,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (enemy.kind === 'bigwolf') this.onWolfDefeated(x, y);
     if (enemy.kind === 'golem') this.onGolemDefeated(x, y);
     if (enemy.kind === 'hydra') this.onHydraDefeated(x, y);
+    const endingNow = enemy.kind === 'dragon' && !run.save.flags.dragonDefeated; // 엔딩 화면이 대신 안내한다
     if (enemy.kind === 'dragon') this.onDragonDefeated(x, y);
+    if (bossTier && recordCycleBoss(run.save.cycleBosses, enemy.kind) && !endingNow) {
+      persist();
+      const c = run.save.cycle;
+      this.time.delayedCall(4200, () => ui.toast(`${c}회차의 보스를 모두 쓰러뜨렸습니다! 메뉴 → 능력에서 ${c + 1}회차를 시작할 수 있습니다`, 'good'));
+    }
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) this.onFirstStaff(x, y);
   }
 
@@ -1569,6 +1577,18 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       'danger',
     );
     this.cameras.main.shake(250, 0.006);
+  }
+
+  onBossEnrage(enemy: Enemy, byTime: boolean) {
+    sfx('roar');
+    this.cameras.main.shake(400, 0.01);
+    this.floatAt(enemy.x, enemy.y - 40, '광폭화!', '#ff4a3a', 18);
+    ui.toast(
+      byTime
+        ? '싸움이 길어지자 보스가 광폭해졌습니다! 더 빨라지고, 주위로 붉은 파동을 터뜨립니다'
+        : '보스가 광폭해졌습니다! 더 빨라지고, 주위로 붉은 파동을 터뜨립니다. 고리가 차오르면 굴러서 빠져나오세요',
+      'danger',
+    );
   }
 
   onSkeletonDown(enemy: Enemy) {
