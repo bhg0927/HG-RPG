@@ -3,8 +3,8 @@ import Phaser from 'phaser';
 import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TIER_SCALE, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
-import { canRecall, entryArrive, lockedExitHint, type PortalSave } from '../systems/travel';
-import { UNLOCK_NEWS, type BossFlag } from '../systems/journal';
+import { blockedLook, canRecall, entryArrive, type PortalSave } from '../systems/travel';
+import { blockedAdvice, UNLOCK_NEWS, type BossFlag } from '../systems/journal';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -139,6 +139,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 귀환 주문 시전 중 */
   private recall: { until: number; hp: number; fx: Phaser.GameObjects.Ellipse } | null = null;
   private chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean }[] = [];
+  /** 막힌 출구 (가까이 가면 말풍선) */
+  private blocked: { to: MapId; requires: BossFlag; cells: { x: number; y: number }[]; cx: number; top: number; near: boolean; bubble: Phaser.GameObjects.Text | null }[] = [];
   private lockWarnedAt = 0;
   private hitStopUntil = 0;
   /** 지속 피해 (불씨·맹독) */
@@ -170,6 +172,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.companion = null;
     this.pickups = [];
     this.chests = [];
+    this.blocked = [];
     this.portal = null;
     this.returnGate = null;
     this.recall = null;
@@ -464,13 +467,23 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             stack.push([nx, ny]);
           }
         }
-        if (exit.requires && !run.save.flags[exit.requires]) this.blockExit(exit.to, cells);
+        if (exit.requires && !run.save.flags[exit.requires]) this.blockExit(exit.to, exit.requires, cells);
         else if (m.floor === '.') this.signExit(exit.to, exit.depth, cells, W, H);
       }
     }
   }
 
-  private blockExit(to: MapId, cells: [number, number][]) {
+  private blockExit(to: MapId, requires: BossFlag, cells: [number, number][]) {
+    // 자물쇠: 지나가는 길이 아니라 "나중에 올 곳"이라는 표시
+    const cx = (Math.min(...cells.map((c) => c[0])) + Math.max(...cells.map((c) => c[0])) + 1) * TILE / 2;
+    const top = Math.min(...cells.map((c) => c[1])) * TILE;
+    const lock = this.add
+      .text(cx, top - 2, '🔒', { fontFamily: 'system-ui, sans-serif', fontSize: '12px' })
+      .setOrigin(0.5, 1)
+      .setResolution(6)
+      .setDepth(9000);
+    this.tweens.add({ targets: lock, y: lock.y - 3, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
+    this.blocked.push({ to, requires, cells: cells.map(([x, y]) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 })), cx, top, near: false, bubble: null });
     for (const [x, y] of cells) {
       const px = x * TILE;
       const py = y * TILE;
@@ -719,6 +732,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updatePickups(time, delta);
     if (this.leaving || this.player.dead) return;
     this.updateInteract();
+    this.updateBlocked();
     this.updateRecall(time);
     this.updateChests();
     this.checkExits();
@@ -808,6 +822,43 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
+  /** 막힌 출구 가까이 가면: 무엇이 막았나 → 무엇을 잡아야 열리나 → 그럼 지금은 무엇부터 */
+  private updateBlocked() {
+    const p = this.player;
+    for (const b of this.blocked) {
+      const d = Math.min(...b.cells.map((c) => Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y)));
+      if (!b.near && d < 64) {
+        b.near = true;
+        const adv = blockedAdvice(b.requires, run.save.flags, run.save.deepest);
+        const t = this.add
+          .text(b.cx, b.top - 12, `${blockedLook(b.to)}.\n${adv.later}\n${adv.next}\n(메뉴 → 수첩)`, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: '6px',
+            color: adv.isNow ? '#c8ffb0' : '#ffe9b0',
+            backgroundColor: adv.isNow ? 'rgba(18,36,16,0.9)' : 'rgba(24,16,10,0.9)',
+            padding: { x: 4, y: 3 },
+            lineSpacing: 1,
+            wordWrap: { width: 120, useAdvancedWrap: true },
+          })
+          .setOrigin(0.5, 1)
+          .setResolution(6)
+          .setDepth(9200)
+          .setAlpha(0);
+        // 지도 밖으로 나가지 않게
+        const W = this.map.rows[0].length * TILE;
+        t.x = Phaser.Math.Clamp(b.cx, t.width / 2 + 2, W - t.width / 2 - 2);
+        if (t.y - t.height < 2) t.setOrigin(0.5, 0).setY(b.top + TILE + 4);
+        this.tweens.add({ targets: t, alpha: 1, duration: 200 });
+        b.bubble = t;
+      } else if (b.near && d > 90) {
+        b.near = false;
+        const t = b.bubble;
+        b.bubble = null;
+        if (t) this.tweens.add({ targets: t, alpha: 0, duration: 250, onComplete: () => t.destroy() });
+      }
+    }
+  }
+
   private updateChests() {
     const p = this.player;
     for (const c of this.chests) {
@@ -852,7 +903,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       else p.y += cy < TILE * 3 ? 6 : -6;
       if (this.time.now - this.lockWarnedAt > 2500) {
         this.lockWarnedAt = this.time.now;
-        ui.toast(lockedExitHint(exit), 'warn');
+        const adv = blockedAdvice(exit.requires, run.save.flags, run.save.deepest);
+        ui.toast(`${blockedLook(exit.to)}. ${adv.later.replace('🔒 ', '')} ${adv.next}`, 'warn');
       }
       return;
     }

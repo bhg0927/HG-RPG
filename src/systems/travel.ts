@@ -73,6 +73,12 @@ export function canRecall(map: MapId, safe?: boolean): boolean {
   return map !== 'town' && !safe;
 }
 
+/** 받침에 맞는 목적격 조사 (족장을 · 늑대를) */
+export function eulReul(word: string): string {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return word + (c >= 0 && c < 11172 && c % 28 !== 0 ? '을' : '를');
+}
+
 const BOSS_OF_FLAG: Record<NonNullable<ExitDef['requires']>, string> = {
   chiefDefeated: '고블린 족장',
   wolfDefeated: '거대 늑대',
@@ -81,17 +87,21 @@ const BOSS_OF_FLAG: Record<NonNullable<ExitDef['requires']>, string> = {
   dragonDefeated: '흑요 드래곤',
 };
 
-/** 아직 막힌 출구에 닿았을 때 안내 문구 (어느 보스를 잡아야 열리는지) */
-export function lockedExitHint(exit: ExitDef): string {
-  const what =
-    exit.to === 'forest'
+/** 막힌 출구가 어떻게 막혀 있나 */
+export function blockedLook(to: MapId): string {
+  return to === 'forest'
       ? '가시덤불이 길을 막고 있습니다'
-      : exit.to === 'swamp'
+      : to === 'swamp'
         ? '불어난 물에 길이 잠겨 있습니다'
-        : exit.to === 'volcano'
+        : to === 'volcano'
           ? '들끓는 용암이 길을 막고 있습니다'
-          : exit.to === 'mine'
+          : to === 'mine'
             ? '무너진 갱도 입구가 막혀 있습니다'
             : '무너진 돌무더기가 길을 막고 있습니다';
-  return exit.requires ? `${what}. (${BOSS_OF_FLAG[exit.requires]}을(를) 쓰러뜨리면 열립니다 · 메뉴 → 수첩)` : `${what}.`;
+}
+
+/** 아직 막힌 출구에 닿았을 때 안내 문구 (어느 보스를 잡아야 열리는지) */
+export function lockedExitHint(exit: ExitDef): string {
+  const what = blockedLook(exit.to);
+  return exit.requires ? `${what}. (${eulReul(BOSS_OF_FLAG[exit.requires])} 쓰러뜨리면 열립니다 · 메뉴 → 수첩)` : `${what}.`;
 }

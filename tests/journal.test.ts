@@ -46,3 +46,25 @@ describe('모험 수첩', () => {
     expect(normalizeSave({ ...JSON.parse(JSON.stringify(s)), journalSeen: '<b>' })!.journalSeen).toBe('');
   });
 });
+
+describe('막힌 길 앞 말풍선', () => {
+  it('막힌 길이 바로 지금 목표면 "지금 목표", 아니면 먼저 할 일을 알려 준다', async () => {
+    const { blockedAdvice } = await import('../src/systems/journal');
+    // 족장은 잡았고 늑대는 아직: 늪(골렘 필요)은 아직 이르다 → 먼저 늑대
+    const f = { chiefDefeated: true };
+    const swamp = blockedAdvice('golemDefeated', f);
+    expect(swamp.isNow).toBe(false);
+    expect(swamp.later).toContain('골렘');
+    expect(swamp.next).toContain('늑대');
+    expect(swamp.next).toContain('검은 숲');
+    // 늑대까지 잡음: 광산 갱도(늑대 필요)는 이미 열렸고, 늪은 골렘이 지금 목표
+    const now = blockedAdvice('golemDefeated', { chiefDefeated: true, wolfDefeated: true });
+    expect(now.isNow).toBe(true);
+    expect(now.next).toContain('지금 목표');
+  });
+});
+
+it('조사: 족장을 · 늑대를 · 골렘을 · 히드라를', async () => {
+  const { eulReul } = await import('../src/systems/travel');
+  expect(['고블린 족장', '거대 늑대', '광산의 골렘', '늪의 히드라', '흑요 드래곤'].map(eulReul)).toEqual(['고블린 족장을', '거대 늑대를', '광산의 골렘을', '늪의 히드라를', '흑요 드래곤을']);
+});
