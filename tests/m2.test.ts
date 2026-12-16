@@ -22,6 +22,8 @@ describe('스킬 트리', () => {
     expect(c.ok).toBe(false);
     let r = learn(10, {}, 'sharp');
     r = learn(10, r, 'sharp');
+    expect(canLearn(10, r, 'precision').ok).toBe(false);
+    r = learn(10, r, 'sharp');
     expect(canLearn(10, r, 'precision').ok).toBe(true);
   });
 
@@ -30,8 +32,8 @@ describe('스킬 트리', () => {
     for (let i = 0; i < 10; i++) r = learn(30, r, 'spin_wide' as const);
     expect(r).toEqual({}); // 선행 조건 때문에 하나도 못 배움
     let v = {};
-    for (let i = 0; i < 10; i++) v = learn(30, v, 'vigor');
-    expect(v).toEqual({ vigor: 5 });
+    for (let i = 0; i < 15; i++) v = learn(30, v, 'vigor');
+    expect(v).toEqual({ vigor: 10 });
     expect(learn(1, {}, 'vigor')).toEqual({});
   });
 
@@ -48,14 +50,14 @@ describe('스킬 트리', () => {
   it('스킬 효과가 능력치에 반영된다', () => {
     const base = computeStats(5, []);
     const boosted = computeStats(5, [], { sharp: 2, vigor: 1, guard: 1 });
-    expect(boosted.atk).toBe(Math.round(base.atk * 1.1));
-    expect(boosted.maxHp).toBe(Math.round(base.maxHp * 1.06));
+    expect(boosted.atk).toBe(Math.round(base.atk * 1.08));
+    expect(boosted.maxHp).toBe(Math.round(base.maxHp * 1.05));
     expect(boosted.def).toBe(base.def + 2);
     expect(skillEffects({ spin_fast: 2 }).spinCdMs).toBe(1000);
   });
 
   it('저장된 스킬 값 검증', () => {
-    expect(sanitizeRanks({ sharp: 99, nope: 3, vigor: -2, guard: 'x' })).toEqual({ sharp: 5, vigor: 0 });
+    expect(sanitizeRanks({ sharp: 99, nope: 3, vigor: -2, guard: 'x' })).toEqual({ sharp: 10 });
   });
 });
 
@@ -103,6 +105,7 @@ describe('제작', () => {
 
   it('스킬·재료·최고 층이 저장 코드에 남는다', () => {
     const s = newSave();
+    s.level = 5;
     s.skills = { sharp: 2 };
     s.materials = { ore: 5, jelly: 1 };
     s.deepest = 7;

@@ -49,3 +49,50 @@ export const COMBO_MILESTONES = [10, 25, 50, 100, 200];
 export function comboMilestoneGold(combo: number, tier: number): number {
   return Math.round(combo * (2 + tier));
 }
+
+// ---- 숙련 해금: 한 무기를 오래 쓰면 새 동작이 열린다 ----
+export interface MasteryUnlock {
+  lv: number;
+  name: string;
+  desc: string;
+}
+export const MASTERY_UNLOCKS: Record<WeaponType, MasteryUnlock[]> = {
+  sword: [
+    { lv: 5, name: '4연격', desc: '3번째 베기 뒤 강한 찌르기가 이어집니다' },
+    { lv: 15, name: '검기', desc: '회전 베기가 사방으로 검기를 날립니다' },
+    { lv: 30, name: '일섬', desc: '치명타 피해 1.5배 → 2.1배' },
+  ],
+  axe: [
+    { lv: 5, name: '회전 내려찍기', desc: '2번째 공격 뒤 360도 내려찍기가 이어집니다' },
+    { lv: 15, name: '여진', desc: '대지 강타 뒤 더 넓은 두 번째 충격이 옵니다' },
+    { lv: 30, name: '분쇄', desc: '기절한 적에게 주는 피해 +70%' },
+  ],
+  staff: [
+    { lv: 5, name: '관통탄', desc: '마법탄이 적 하나를 뚫고 더 날아갑니다' },
+    { lv: 15, name: '서리 폭발', desc: '서리 장판이 끝날 때 폭발합니다 (공격력 250%)' },
+    { lv: 30, name: '삼중탄', desc: '3번째 큰 마법탄이 세 갈래로 날아갑니다' },
+  ],
+};
+
+export interface MasteryPerks {
+  /** 1단계: 새 연속 공격 */
+  combo: boolean;
+  /** 2단계: 기술 강화 */
+  skill: boolean;
+  /** 3단계: 궁극 */
+  cap: boolean;
+}
+
+export function masteryPerks(level: number): MasteryPerks {
+  return { combo: level >= 5, skill: level >= 15, cap: level >= 30 };
+}
+
+/** 방금 오른 숙련 레벨에서 열린 해금 (없으면 null) */
+export function unlockAt(weapon: WeaponType, level: number): MasteryUnlock | null {
+  return MASTERY_UNLOCKS[weapon].find((u) => u.lv === level) ?? null;
+}
+
+/** 다음 해금 */
+export function nextUnlock(weapon: WeaponType, level: number): MasteryUnlock | null {
+  return MASTERY_UNLOCKS[weapon].find((u) => u.lv > level) ?? null;
+}

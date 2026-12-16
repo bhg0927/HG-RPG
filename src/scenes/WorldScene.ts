@@ -15,14 +15,20 @@ import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
 import { EV } from '../events';
 import { controls, resetControls, vibrate } from '../input/controls';
-import { addItem, addMasteryKill, codexKill, gainExp, persist, POTION_MAX, run, skillFx, stats, weaponType } from '../state/game';
+import { addItem, addMasteryKill, build, codexKill, gainExp, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stats, weaponType } from '../state/game';
+import { AXE, SWORD_CAP_CRIT } from '../config';
+import { POWER_BY_ID, POWER_FX } from '../data/powers';
+import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS } from '../data/sets';
+import { gemColor, gemName, rollGem, type GemSource } from '../systems/gems';
+import { unlockAt } from '../systems/growth';
+import { emberLeft } from '../systems/ember';
 import { addMaterials } from '../systems/crafting';
 import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
 import { itemName } from '../systems/items';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
 import { mercDamage, mercInterval } from '../systems/mercs';
-import { makeItem, rollDrop, seededRng, type Drop, type DropTable } from '../systems/loot';
+import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
 import { ui } from '../ui/ui';
 
 export interface WorldStart {
@@ -38,10 +44,11 @@ export interface WorldStart {
 interface Pickup {
   img: Phaser.GameObjects.Image;
   glow?: Phaser.GameObjects.Image;
-  kind: 'gold' | 'potion' | 'item' | 'mat';
+  kind: 'gold' | 'potion' | 'item' | 'mat' | 'gem';
   amount: number;
   item?: Item;
   mat?: MaterialId;
+  gem?: string;
   readyAt: number;
   warned?: boolean;
   /** 희귀 이상 아이템의 빛기둥 */
@@ -133,6 +140,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean }[] = [];
   private lockWarnedAt = 0;
   private hitStopUntil = 0;
+  /** 지속 피해 (불씨·맹독) */
+  private dots: { e: Enemy; kind: 'fire' | 'poison'; until: number; next: number; perTick: number }[] = [];
+  /** 불꽃 발자국 */
+  private fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
+  private leechAcc = 0;
   private kbOwnsMove = false;
   private leaving = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -165,6 +177,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.comboUntil = 0;
     this.leaving = false;
     this.hitStopUntil = 0;
+    this.dots = [];
+    this.fires = [];
+    this.leechAcc = 0;
     resetControls();
     controls.interact = null;
 
@@ -510,7 +525,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   private championChance() {
-    if (this.map.depth) return Math.min(0.2, 0.04 + 0.01 * this.map.depth);
+    if (this.map.depth) return Math.min(0.25, 0.04 + 0.01 * this.map.depth);
     return CHAMPION.chanceByTier[this.map.tier] ?? 0;
   }
 
@@ -614,6 +629,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.companion?.tick(time, delta, this.player);
     this.updateTraps(time);
     this.updatePoison(time);
+    this.updateDots(time);
+    this.updateFires(time);
     this.fog?.setPosition(this.player.x, this.player.y - 4);
     this.updatePickups(time, delta);
     if (this.leaving || this.player.dead) return;
@@ -715,8 +732,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       c.img.setTexture('chest-open');
       this.tweens.add({ targets: c.img, scaleY: 1.15, yoyo: true, duration: 120 });
       vibrate(20);
-      const drop = rollDrop(DROPS.chest, Math.max(2, this.map.tier), Math.random);
-      drop.gold = Math.round(drop.gold * this.tierScale().exp);
+      const b = build();
+      const drop = rollDrop(DROPS.chest, Math.max(2, this.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });
+      this.trackPity(drop);
+      drop.gold = Math.round(drop.gold * this.tierScale().exp * b.goldMult);
       this.spawnDrop(drop, c.x, c.y + 6);
       ui.toast('보물 상자를 열었습니다!', 'good');
       sfx('chest');
@@ -764,6 +783,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.recall = null;
     sfx('travel');
     resetControls();
+    // 바닥에 남은 전리품은 떠나기 전에 모두 줍는다 (보스 문으로 바로 들어가도 잃지 않게)
+    for (const pk of this.pickups) {
+      const full = (pk.kind === 'item' && run.save.inventory.length >= 30) || (pk.kind === 'potion' && run.save.potions >= POTION_MAX);
+      if (!full && !this.player.dead) this.collect(pk);
+    }
+    this.pickups = [];
     persist();
     const cam = this.cameras.main;
     cam.fadeOut(220, 0, 0, 0);
@@ -774,10 +799,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // 줍는 것들
   // ---------------------------------------------------------------------------
 
-  private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item, mat?: MaterialId) {
-    const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : kind === 'mat' ? `mat-${mat}` : 'bag';
+  private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item, mat?: MaterialId, gem?: string) {
+    const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : kind === 'mat' ? `mat-${mat}` : kind === 'gem' ? 'gem' : 'bag';
     const img = this.add.image(x, y, key).setDepth(y);
     let glow: Phaser.GameObjects.Image | undefined;
+    if (gem) {
+      const color = Phaser.Display.Color.HexStringToColor(gemColor(gem)).color;
+      img.setTint(color);
+      glow = this.add.image(x, y, 'glow').setTint(color).setAlpha(0.6).setScale(0.6).setDepth(y - 0.1).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: glow, alpha: 0.2, yoyo: true, repeat: -1, duration: 500 });
+    }
     if (item) {
       const color = Phaser.Display.Color.HexStringToColor(RARITIES[item.rarity].color).color;
       img.setTint(color);
@@ -807,7 +838,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         sfx('rare');
       }
     }
-    this.pickups.push({ img, glow, kind, amount, item, mat, readyAt: this.time.now + 450, beam });
+    this.pickups.push({ img, glow, kind, amount, item, mat, gem, readyAt: this.time.now + 450, beam });
   }
 
   private updatePickups(time: number, delta: number) {
@@ -854,6 +885,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       addMaterials(run.save, { [pk.mat]: pk.amount });
       sfx('item');
       this.floatAt(p.x, p.y - 16, `${MATERIALS[pk.mat].name} +${pk.amount}`, MATERIALS[pk.mat].color, 12);
+    } else if (pk.kind === 'gem' && pk.gem) {
+      run.save.gems[pk.gem] = (run.save.gems[pk.gem] ?? 0) + 1;
+      sfx('rare');
+      this.floatAt(p.x, p.y - 16, `${gemName(pk.gem)} +1`, gemColor(pk.gem), 13);
     } else if (pk.kind === 'potion') {
       run.save.potions++;
       sfx('item');
@@ -862,7 +897,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const r = RARITIES[pk.item.rarity];
       sfx(pk.item.rarity >= 2 ? 'rare' : 'item');
       if (pk.item.rarity >= 3) run.save.stats.legendaries++;
-      ui.toast(`[${r.name}] ${itemName(pk.item)} 획득`, 'item', r.color);
+      const setId = SET_OF_BASE[pk.item.base];
+      ui.toast(`[${r.name}] ${itemName(pk.item)} 획득${setId ? ` · 세트 「${SET_BY_ID[setId].name}」 조각` : ''}`, 'item', setId ? '#6fffd2' : r.color);
+      if (pk.item.power) ui.banner(`★ ${itemName(pk.item)}`, `고유 효과 「${POWER_BY_ID[pk.item.power].name}」 — ${POWER_BY_ID[pk.item.power].desc}`, '#ffb43a');
       persist();
     }
   }
@@ -890,19 +927,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return SOLID.has(tileAt(this.map, Math.floor(x / TILE), Math.floor(y / TILE)) ?? '#');
   }
 
-  /** 마법탄 폭발 · 서리 장판 */
+  /** 마법탄 폭발 · 서리 장판 · 충격파 */
   playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number {
-    const st = stats();
     let hits = 0;
     const targets = only ? [only] : this.livingEnemies();
     for (const e of targets) {
       if (!e.alive || e.untargetable) continue;
+      if (spec.skip?.has(e)) continue;
       if (!only && Phaser.Math.Distance.Between(x, y, e.x, e.y) > radius + e.radius) continue;
-      const crit = Math.random() < st.crit;
-      const dmg = computeDamage(st.atk, spec.mult * (e.exposed ? e.exposeMult : 1), e.exposed ? 0 : e.stats.def, crit, Math.random());
-      e.knockMult = spec.knock ?? 1;
-      e.takeHit(dmg, crit, Math.atan2(e.y - y, e.x - x), spec.heavy);
-      if (spec.stunMs && e.alive) e.stun(spec.stunMs);
+      spec.skip?.add(e);
+      this.hitEnemy(e, spec.mult, { ...spec, fromX: x, fromY: y });
       hits++;
     }
     if (hits > 0) {
@@ -914,17 +948,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   playerStrike(spec: StrikeSpec): number {
     const p = this.player;
-    const st = stats();
     let hits = 0;
     for (const obj of [...this.enemies.getChildren()]) {
       const e = obj as Enemy;
       if (!e.alive || e.untargetable) continue;
       if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) continue;
-      const crit = Math.random() < st.crit;
-      const dmg = computeDamage(st.atk, spec.mult * (e.exposed ? e.exposeMult : 1), e.exposed ? 0 : e.stats.def, crit, Math.random());
-      e.knockMult = spec.knock ?? 1;
-      e.takeHit(dmg, crit, Math.atan2(e.y - p.y, e.x - p.x), spec.heavy);
-      if (spec.stunMs && e.alive) e.stun(spec.stunMs);
+      this.hitEnemy(e, spec.mult, { ...spec, fromX: p.x, fromY: p.y });
       hits++;
     }
     if (hits > 0) {
@@ -933,6 +962,141 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (spec.heavy) this.cameras.main.shake(FEEL.shakeHeavy.ms, FEEL.shakeHeavy.intensity);
     }
     return hits;
+  }
+
+  /** 플레이어가 적 하나를 때림: 모든 피해 보정이 여기서 합쳐진다 */
+  private hitEnemy(
+    e: Enemy,
+    mult: number,
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number },
+  ): number {
+    const st = stats();
+    const b = build();
+    const pk = perks();
+    const w = weaponType();
+    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult;
+    if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
+    if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
+    if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
+    const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
+    if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
+    const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
+    e.knockMult = o.knock ?? 1;
+    e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
+    if (o.stunMs && e.alive) e.stun(o.stunMs);
+    if (o.proc !== false) this.procs(e, dmg, crit);
+    return dmg;
+  }
+
+  /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
+  private procs(e: Enemy, dmg: number, crit: boolean) {
+    const b = build();
+    if (b.powers.size === 0 && !b.poison) return;
+    const st = stats();
+    if (b.powers.has('leech') && !this.player.dead) {
+      this.leechAcc += dmg * POWER_FX.leech.ratio;
+      if (this.leechAcc >= 1) {
+        const h = Math.floor(this.leechAcc);
+        this.leechAcc -= h;
+        this.player.hp += h;
+      }
+    }
+    if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
+    if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
+    if (crit && b.powers.has('chain')) this.chainLightning(e);
+  }
+
+  private addDot(e: Enemy, kind: 'fire' | 'poison', perTick: number, ms: number) {
+    const now = this.time.now;
+    const d = this.dots.find((x) => x.e === e && x.kind === kind);
+    if (d) {
+      d.until = now + ms;
+      d.perTick = Math.max(d.perTick, perTick);
+    } else {
+      this.dots.push({ e, kind, until: now + ms, next: now + 500, perTick });
+    }
+  }
+
+  private updateDots(time: number) {
+    if (this.dots.length === 0) return;
+    const mult = build().dmgMult;
+    for (let i = this.dots.length - 1; i >= 0; i--) {
+      const d = this.dots[i];
+      if (!d.e.alive || time > d.until) {
+        this.dots.splice(i, 1);
+        continue;
+      }
+      if (time < d.next) continue;
+      d.next = time + 500;
+      const amount = Math.max(1, Math.round(d.perTick * mult * (100 / (100 + d.e.stats.def))));
+      const color = d.kind === 'fire' ? 0xff8a3a : 0x8ee05a;
+      const p = this.add.image(d.e.x + Phaser.Math.Between(-3, 3), d.e.y - 4, 'px').setTint(color).setDepth(d.e.y + 2);
+      this.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 380, onComplete: () => p.destroy() });
+      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : '#9eea6a');
+    }
+  }
+
+  /** 연쇄 번개: 근처 다른 적에게 튄다 */
+  private chainLightning(from: Enemy) {
+    const c = POWER_FX.chain;
+    const others = this.livingEnemies()
+      .filter((e) => e !== from && Phaser.Math.Distance.Between(e.x, e.y, from.x, from.y) <= c.range)
+      .sort((a, b) => Phaser.Math.Distance.Between(a.x, a.y, from.x, from.y) - Phaser.Math.Distance.Between(b.x, b.y, from.x, from.y))
+      .slice(0, c.count);
+    let px = from.x;
+    let py = from.y - 4;
+    for (const e of others) {
+      const g = this.add.graphics().setDepth(9600);
+      g.lineStyle(1.5, 0xbfe6ff, 1);
+      g.beginPath();
+      g.moveTo(px, py);
+      const tx = e.x;
+      const ty = e.y - 4;
+      for (let k = 1; k < 4; k++) g.lineTo(px + ((tx - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((ty - py) * k) / 4 + Phaser.Math.Between(-4, 4));
+      g.lineTo(tx, ty);
+      g.strokePath();
+      this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+      this.hitEnemy(e, c.mult, { heavy: false, knock: 0.3, proc: false, fromX: px, fromY: py });
+      px = tx;
+      py = ty;
+    }
+    if (others.length) sfx('bolt');
+  }
+
+  /** 불꽃 발자국: 구른 자리에 잠깐 남는 불 */
+  spawnFire(x: number, y: number) {
+    const f = POWER_FX.flametrail;
+    const img = this.add.image(x, y, 'glow').setTint(0xff6a20).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55).setAlpha(0.85).setDepth(1.8);
+    this.fires.push({ x, y, until: this.time.now + f.lifeMs, next: this.time.now, img });
+  }
+
+  private updateFires(time: number) {
+    if (this.fires.length === 0) return;
+    const f = POWER_FX.flametrail;
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const fire = this.fires[i];
+      if (time > fire.until) {
+        fire.img.destroy();
+        this.fires.splice(i, 1);
+        continue;
+      }
+      fire.img.setAlpha(0.3 + 0.55 * ((fire.until - time) / f.lifeMs));
+      if (time < fire.next) continue;
+      fire.next = time + f.tickMs;
+      for (const e of this.livingEnemies()) {
+        if (Phaser.Math.Distance.Between(e.x, e.y, fire.x, fire.y) > f.radius + e.radius) continue;
+        const amount = Math.max(1, Math.round(stats().atk * f.mult * build().dmgMult * (100 / (100 + e.stats.def))));
+        e.takeDot(amount, '#ff9a50');
+      }
+    }
+  }
+
+  floatText(x: number, y: number, text: string, color: string, size: number) {
+    this.floatAt(x, y, text, color, size);
+  }
+
+  onEnemyDot(enemy: Enemy, amount: number, color: string) {
+    this.floatAt(enemy.x + Phaser.Math.Between(-4, 4), enemy.y - enemy.displayHeight, String(amount), color, 11);
   }
 
   private hitStop(ms: number) {
@@ -1000,10 +1164,42 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const k = CHAMPION.rewardMult;
       table = { ...table, exp: table.exp * k, gold: [table.gold[0] * k, table.gold[1] * k], itemChance: 1, minRarity: Math.max(1, table.minRarity ?? 0) as 1 };
     }
-    const drop = rollDrop(table, tier, Math.random);
+    const b = build();
+    const hunter = b.powers.has('hunter');
+    const drop = rollDrop(table, tier, Math.random, {
+      itemChance: (hunter ? POWER_FX.hunter.itemChance : 1) * b.fortune,
+      luck: (hunter ? POWER_FX.hunter.luck : 1) * b.fortune,
+      pity: run.save.pity,
+    });
+    this.trackPity(drop);
     const x = enemy.x;
     const y = enemy.y;
     if (kind === 'goldslime') drop.gold = Math.round(drop.gold * sc.exp);
+    drop.gold = Math.round(drop.gold * b.goldMult);
+    // 보석
+    const gemSrc: GemSource = bossTier ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
+    const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
+    for (let i = 0; i < (bossTier ? 2 : 1); i++) {
+      const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
+      if (g) this.spawnPickup('gem', x, y, 1, undefined, undefined, g);
+    }
+    // 보스 세트 조각
+    const setId = SET_OF_BOSS[enemy.kind];
+    if (setId) {
+      const firstKill = (run.save.codex.kills[enemy.kind] ?? 0) <= 1;
+      if (firstKill || Math.random() < SET_DROP_CHANCE) {
+        const set = SET_BY_ID[setId];
+        const slots = (Object.keys(set.pieces) as (keyof typeof set.pieces)[]).filter((sl) => set.pieces[sl]?.length);
+        const owned = new Set([...run.save.inventory, ...Object.values(run.save.equip)].map((it) => it?.base));
+        // 아직 없는 조각을 먼저
+        const missing = slots.filter((sl) => !set.pieces[sl]!.some((id) => owned.has(id)));
+        const pool = missing.length ? missing : slots;
+        const slot = pool[Math.floor(Math.random() * pool.length)];
+        const ids = set.pieces[slot]!;
+        const item = makeItem(bossTier, Math.random, { baseId: ids[Math.floor(Math.random() * ids.length)], minRarity: 2, luck: b.fortune });
+        drop.items.push(item);
+      }
+    }
     this.spawnDrop(drop, x, y, bossTier || kind === 'goldslime' ? 10 : enemy.champion ? 5 : 3);
     if (kind === 'goldslime') {
       this.cameras.main.flash(200, 255, 220, 90);
@@ -1011,6 +1207,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     } else if (enemy.champion) {
       this.floatAt(x, y - 14, '강화 몬스터 처치!', '#ffd27a', 14);
     }
+
+    this.player.onKill(now);
+    if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
 
     const heal = skillFx().healOnKillPct;
     if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {
@@ -1024,12 +1223,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
     const gained = gainExp(exp);
     if (gained > 0) this.levelUp();
+    if (lastEmberGain > 0) this.emberPoint();
 
     const mastery = addMasteryKill();
     if (mastery !== null) {
       const name = WEAPON_LABEL[weaponType()];
       this.floatAt(this.player.x, this.player.y - 30, `${name} 숙련 ${mastery}`, '#ffb070', 16);
-      ui.toast(`${name} 숙련도 ${mastery} 달성! 공격력 +1%${mastery % 5 === 0 ? ', 치명타 +1%' : ''}`, 'good');
+      const un = unlockAt(weaponType(), mastery);
+      if (un) {
+        this.bigMoment(0xffb070);
+        ui.banner(`${name} 숙련 ${mastery} · 「${un.name}」 해금!`, un.desc, '#ffb070');
+      } else {
+        ui.toast(`${name} 숙련도 ${mastery} 달성! 공격력 +1%${mastery % 5 === 0 ? ', 치명타 +1%' : ''}`, 'good');
+      }
     }
 
     if (COMBO_MILESTONES.includes(this.combo)) this.comboMilestone();
@@ -1040,6 +1246,55 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (enemy.kind === 'hydra') this.onHydraDefeated(x, y);
     if (enemy.kind === 'dragon') this.onDragonDefeated(x, y);
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) this.onFirstStaff(x, y);
+  }
+
+  /** 잔불 폭발 (장신구 고유 효과 · 흑요 용 세트): 쓰러진 적이 터진다 */
+  private corpseBlast(x: number, y: number, big: boolean) {
+    const c = POWER_FX.corpseblast;
+    this.time.delayedCall(110, () => {
+      if (this.player.dead || this.leaving) return;
+      const r = c.radius * (big ? 1.3 : 1);
+      sfx('explode');
+      const boom = this.add.image(x, y - 2, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.4).setDepth(9500);
+      this.tweens.add({ targets: boom, scale: r / 12, alpha: 0, duration: 260, onComplete: () => boom.destroy() });
+      this.playerBlast(x, y, r, { mult: c.mult * (big ? 1.4 : 1), heavy: false, knock: 1, proc: false });
+    });
+  }
+
+  /** 전설 확정 카운트: 전설이 나오면 0, 아니면 장비 수만큼 + */
+  private trackPity(drop: Drop) {
+    for (const it of drop.items) {
+      if (it.rarity >= 3) run.save.pity = 0;
+      else run.save.pity = Math.min(PITY_MAX, run.save.pity + 1);
+    }
+  }
+
+  /** 잔불 각인 포인트 획득 */
+  private emberPoint() {
+    const p = this.player;
+    this.floatAt(p.x, p.y - 28, '✦ 잔불 각인 +1', '#ffb050', 16);
+    sfx('levelup');
+    const left = emberLeft(run.save.ember);
+    ui.toast(`잔불 각인 포인트를 얻었습니다 (남은 ${left}점 · 메뉴 → 스킬)`, 'good');
+  }
+
+  /** 큰 성장 순간 연출: 번쩍 + 흔들림 + 불꽃 고리 */
+  bigMoment(color: number) {
+    const p = this.player;
+    const c = Phaser.Display.Color.IntegerToColor(color);
+    this.cameras.main.flash(320, c.red, c.green, c.blue);
+    this.cameras.main.shake(220, 0.006);
+    sfx('legend');
+    vibrate(100);
+    for (let k = 0; k < 2; k++) {
+      const ring = this.add.circle(p.x, p.y - 4, 4).setStrokeStyle(3, color, 1).setDepth(p.y + 5);
+      this.tweens.add({ targets: ring, radius: 40, alpha: 0, duration: 700, delay: k * 180, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+    }
+    for (let i = 0; i < 20; i++) {
+      const a = (Math.PI * 2 * i) / 20;
+      const px = this.add.image(p.x, p.y - 6, 'px').setTint(color).setDepth(p.y + 6).setScale(1.5);
+      this.tweens.add({ targets: px, x: p.x + Math.cos(a) * 34, y: p.y - 6 + Math.sin(a) * 26, alpha: 0, duration: 800, ease: 'Cubic.easeOut', onComplete: () => px.destroy() });
+    }
   }
 
   /** 연속 처치 고비: 금화 보너스 */

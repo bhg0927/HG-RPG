@@ -39,7 +39,17 @@ import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex
 import { MERC_IDS, MERC_TRAIN_MAX, MERCS, type MercId } from '../data/mercs';
 import { mercDamage, mercInterval, trainCost } from '../systems/mercs';
 import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
-import { computeStats, expToNext, type DerivedStats } from '../systems/progression';
+import { computeStats, expToNext, MAX_LEVEL, type DerivedStats } from '../systems/progression';
+import { POWER_BY_ID } from '../data/powers';
+import { SET_OF_BASE, SETS } from '../data/sets';
+import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data/gems';
+import { gemColor, gemKey, gemName, gemStat, merge, parseGem, socketCount } from '../systems/gems';
+import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
+import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
+import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
+import { keystoneOf, skillEffects } from '../systems/skills';
+import { PITY_MAX } from '../systems/loot';
+import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
 
 export interface StartInfo {
   map: MapId;
@@ -74,7 +84,7 @@ function init() {
   if (root) return;
   root = document.createElement('div');
   root.id = 'ui';
-  root.innerHTML = '<div class="ui-toasts"></div><div class="ui-modal hidden"><div class="ui-panel"></div></div>';
+  root.innerHTML = '<div class="ui-toasts"></div><div class="ui-banners"></div><div class="ui-modal hidden"><div class="ui-panel"></div></div>';
   document.body.appendChild(root);
   toasts = root.querySelector('.ui-toasts')!;
   modal = root.querySelector('.ui-modal')!;
@@ -138,7 +148,8 @@ function statsWith(item: Item): { cur: DerivedStats; next: DerivedStats } {
   const others = equippedItems().filter((i) => getBase(i).slot !== slot && i.uid !== item.uid);
   const newWeapon = slot === 'weapon' ? item : run.save.equip.weapon;
   const mLv = masteryLevel(run.save.mastery[weaponTypeOf(newWeapon)] ?? 0);
-  const next = computeStats(run.save.level, [...others, item], run.save.skills, mLv, codexBonus(run.save.codex));
+  const eq = [...others, item];
+  const next = computeStats(run.save.level, eq, run.save.skills, mLv, statBonus(codexBonus(run.save.codex), eq, run.save.ember));
   return { cur, next };
 }
 
@@ -176,18 +187,127 @@ function deltaHtml(item: Item): string {
   return powerHtml + (out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>') + style;
 }
 
+/** 보석 하나 그림 */
+function gemDot(key: string, cls = '') {
+  return `<span class="gem ${cls}" style="--g:${gemColor(key)}"></span>`;
+}
+
+/** 보석 홈 고르기 중 (어느 장비의 몇 번째 홈) */
+let sockPick: { uid: string; i: number } | null = null;
+
 /** 아이템 정보 팝업 (창 위에 겹침). 바깥을 누르면 닫힌다 */
 function itemPopup(item: Item, equipped: boolean, buttons: string): string {
   const lines = statLines(item);
   const slot = getBase(item).slot;
   const cur = run.save.equip[slot];
   const vs = !equipped && cur ? `<div class="small muted">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span> · ${esc(itemMini(cur))}</div>` : '';
+  const power = item.power ? `<div class="power">★ ${esc(POWER_BY_ID[item.power].name)} <span>${esc(POWER_BY_ID[item.power].desc)}</span></div>` : '';
+  // 보석 홈
+  const n = socketCount(item);
+  let sockets = '';
+  if (n > 0) {
+    const cells: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const g = item.gems?.[i];
+      if (g) {
+        const gs = gemStat(g)!;
+        const grade = parseGem(g)!.grade;
+        cells.push(`<button class="sock full" data-act="unsock" data-uid="${esc(item.uid)}" data-i="${i}">${gemDot(g)}<span>${esc(gemName(g))}<br><small>${esc(formatStatShort(gs.stat, gs.value))} · 빼기 ${unsocketGold(grade)} G</small></span></button>`);
+      } else {
+        cells.push(`<button class="sock" data-act="sockpick" data-uid="${esc(item.uid)}" data-i="${i}"><span class="gem empty"></span><span>빈 홈<br><small>눌러서 보석 박기</small></span></button>`);
+      }
+    }
+    sockets = `<div class="socks">${cells.join('')}</div>`;
+    if (sockPick && sockPick.uid === item.uid) {
+      const owned = Object.entries(run.save.gems).filter(([, c]) => c > 0).sort((a, b) => parseGem(b[0])!.grade - parseGem(a[0])!.grade);
+      sockets += owned.length
+        ? `<div class="gempick">${owned.map(([k, c]) => `<button data-act="sock" data-g="${k}">${gemDot(k)} ${esc(gemName(k))} ×${c}<br><small>${esc(formatStatShort(gemStat(k)!.stat, gemStat(k)!.value))}</small></button>`).join('')}</div>`
+        : '<div class="muted small">가진 보석이 없습니다. 몬스터·보스가 가끔 떨어뜨립니다.</div>';
+    }
+  }
+  // 세트
+  const setId = SET_OF_BASE[item.base];
+  let setHtml = '';
+  if (setId) {
+    const eq = equippedItems();
+    const withThis = equipped ? eq : [...eq.filter((i) => getBase(i).slot !== slot), item];
+    const info = setInfo(setId, withThis);
+    setHtml = `<div class="setbox"><b>세트: ${esc(info.name)}</b> <small>(${equipped ? '' : '끼면 '}${info.count}/3)</small>
+      ${info.lines.map((l) => `<div class="${l.on ? 'on' : 'off'}">${l.need}세트: ${esc(l.desc)}</div>`).join('')}</div>`;
+  }
   return `<div class="pop-bg" data-act="unsel"><div class="pop r${item.rarity}" data-act="noop">
     <div class="pop-head">${itemIcon(item, 'big')}<div class="detail-title">${itemTitle(item)}</div></div>
     <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
+    ${power}${sockets}${setHtml}
     ${equipped ? '<div class="muted small">장착 중</div>' : `<div class="delta">${deltaHtml(item)}</div>${vs}`}
     <div class="btns">${buttons}</div>
   </div></div>`;
+}
+
+const STAT_NAMES: Record<string, string> = { atk: '공격력', def: '방어력', hp: '최대 체력', crit: '치명타' };
+
+function formatStatShort(stat: string, v: number) {
+  const label: Record<string, string> = { atk: '공격력', def: '방어력', hp: '체력', crit: '치명타', moveSpeed: '이속', attackSpeed: '공속' };
+  return `${label[stat] ?? stat} +${v}${stat === 'crit' || stat === 'moveSpeed' || stat === 'attackSpeed' ? '%' : ''}`;
+}
+
+/** 보석 박기·빼기 동작 (가방·장착 장비 모두) */
+function socketActs(acts: Actions, rerender: () => void) {
+  const s = run.save;
+  const find = (uid: string) => s.inventory.find((i) => i.uid === uid) ?? SLOTS.map((sl) => s.equip[sl]).find((i) => i?.uid === uid);
+  acts.sockpick = (el) => {
+    sockPick = { uid: el.dataset.uid!, i: Number(el.dataset.i) };
+    rerender();
+  };
+  acts.sock = (el) => {
+    if (!sockPick) return;
+    const it = find(sockPick.uid);
+    const g = el.dataset.g!;
+    if (!it || (s.gems[g] ?? 0) <= 0) return;
+    const gems = [...(it.gems ?? [])];
+    while (gems.length < sockPick.i) gems.push('');
+    gems[sockPick.i] = g;
+    it.gems = gems.filter(Boolean).slice(0, socketCount(it));
+    s.gems[g]--;
+    if (s.gems[g] <= 0) delete s.gems[g];
+    sockPick = null;
+    changed();
+    persist();
+    sfx('success');
+    ui.toast(`${gemName(g)}을(를) 박았습니다`, 'good');
+    rerender();
+  };
+  acts.unsock = (el) => {
+    const it = find(el.dataset.uid!);
+    const i = Number(el.dataset.i);
+    const g = it?.gems?.[i];
+    if (!it || !g) return;
+    const cost = unsocketGold(parseGem(g)!.grade);
+    if (s.gold < cost) {
+      ui.toast(`골드가 부족합니다 (${cost} G)`, 'warn');
+      return;
+    }
+    s.gold -= cost;
+    it.gems = it.gems!.filter((_, k) => k !== i);
+    if (!it.gems.length) delete it.gems;
+    s.gems[g] = (s.gems[g] ?? 0) + 1;
+    changed();
+    persist();
+    rerender();
+  };
+}
+
+/** 세트 효과가 새로 켜졌으면 큰 알림 */
+function announceSets(before: Partial<Record<string, number>>) {
+  const after = setCounts(equippedItems());
+  for (const set of SETS) {
+    const a = after[set.id] ?? 0;
+    const b = before[set.id] ?? 0;
+    if (a > b && (a === 2 || a === 3)) {
+      sfx('legend');
+      ui.banner(`세트 효과 「${set.name}」 ${a}세트!`, a === 3 ? set.three.desc : set.two.desc, '#6fffd2');
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +335,7 @@ let confirmKey: string | null = null;
 
 function renderMenu() {
   const s = run.save;
-  const pts = pointsLeft(s.level, s.skills);
+  const pts = pointsLeft(s.level, s.skills) + emberLeft(s.ember);
   const tabs = (['bag', 'skills', 'stats', 'codex', 'settings'] as const)
     .map(
       (t) =>
@@ -238,7 +358,7 @@ function renderMenu() {
       return it
         ? `<button class="eq r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}">
             ${itemIcon(it)}<span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}${it.plus ? ` · +${it.plus}` : ''}</span>
-            <span class="eq-name r${it.rarity}">${esc(getBase(it).name)}</span><span class="mini">${esc(itemMini(it))}</span></span>
+            <span class="eq-name r${it.rarity}">${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
           </button>`
         : `<button class="eq empty" disabled><span class="ico"></span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
     }).join('');
@@ -255,7 +375,7 @@ function renderMenu() {
     const tiles = shown
       .map(
         ({ it, gain }) => `<button class="tile r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}" aria-label="${esc(itemName(it))}">
-          ${itemIcon(it)}${it.plus ? `<span class="plus">+${it.plus}</span>` : ''}${gain > 0 ? '<span class="gain">▲</span>' : ''}
+          ${itemIcon(it)}${it.plus ? `<span class="plus">+${it.plus}</span>` : ''}${gain > 0 ? '<span class="gain">▲</span>' : ''}${SET_OF_BASE[it.base] ? '<span class="setmark">세트</span>' : ''}${it.gems?.length ? `<span class="gems">${it.gems.map((g) => gemDot(g, 'sm')).join('')}</span>` : ''}
         </button>`,
       )
       .join('');
@@ -287,11 +407,13 @@ function renderMenu() {
     acts.sel = (el) => {
       selected = el.dataset.uid || null;
       confirmKey = null;
+      sockPick = null;
       renderMenu();
     };
     acts.unsel = () => {
       selected = null;
       confirmKey = null;
+      sockPick = null;
       renderMenu();
     };
     acts.noop = () => {};
@@ -300,10 +422,14 @@ function renderMenu() {
       renderMenu();
     };
     acts.equip = (el) => {
+      const before = setCounts(equippedItems());
       equip(el.dataset.uid!);
       selected = null;
+      sockPick = null;
+      announceSets(before);
       renderMenu();
     };
+    socketActs(acts, renderMenu);
     acts.unequip = (el) => {
       if (!unequip(el.dataset.slot as Slot)) ui.toast('가방이 가득 찼습니다', 'warn');
       selected = null;
@@ -321,32 +447,74 @@ function renderMenu() {
       renderMenu();
     };
   } else if (menuTab === 'skills') {
+    const skPts = pointsLeft(s.level, s.skills);
+    const card = (k: (typeof SKILLS)[number]) => {
+      const r = rankOf(s.skills, k.id);
+      const chk = canLearn(s.level, s.skills, k.id);
+      const locked = !chk.ok && chk.reason !== '포인트 부족' && chk.reason !== '최대 단계';
+      const ks = k.keystone ? ' ks' : '';
+      const rank = k.keystone ? (r > 0 ? '<b class="ks-on">선택함</b>' : '') : `${'●'.repeat(r)}${'○'.repeat(k.max - r)}`;
+      return `<div class="skill${ks} ${r > 0 ? 'has' : ''} ${locked ? 'locked' : ''}">
+        <div class="sk-name">${esc(k.name)}</div>
+        <div class="sk-rank">${rank}</div>
+        <div class="sk-per">${esc(k.per)}</div>
+        ${chk.ok ? `<button class="primary" data-act="learn" data-id="${k.id}">${k.keystone ? '선택' : '배우기'}</button>` : `<div class="sk-why">${esc(r >= k.max ? (k.keystone ? '' : '완성') : chk.reason)}</div>`}
+      </div>`;
+    };
     const cols = SKILL_COLUMNS.map((title, col) => {
-      const cards = SKILLS.filter((k) => k.col === col)
-        .sort((a, b) => a.row - b.row)
-        .map((k) => {
-          const r = rankOf(s.skills, k.id);
-          const chk = canLearn(s.level, s.skills, k.id);
-          const locked = !chk.ok && chk.reason !== '포인트 부족' && chk.reason !== '최대 단계';
-          return `<div class="skill ${r > 0 ? 'has' : ''} ${locked ? 'locked' : ''}">
-            <div class="sk-name">${esc(k.name)}</div>
-            <div class="sk-rank">${'●'.repeat(r)}${'○'.repeat(k.max - r)}</div>
-            <div class="sk-per">${esc(k.per)}</div>
-            ${chk.ok ? `<button class="primary" data-act="learn" data-id="${k.id}">배우기</button>` : `<div class="sk-why">${esc(r >= k.max ? '완성' : chk.reason)}</div>`}
-          </div>`;
-        })
-        .join('');
-      return `<div class="sk-col"><h4>${title}</h4>${cards}</div>`;
+      const normal = SKILLS.filter((k) => k.col === col && !k.keystone).sort((a, b) => a.row - b.row).map(card).join('');
+      return `<div class="sk-col"><h4>${title}</h4>${normal}</div>`;
     }).join('');
+    const ksRows = SKILL_COLUMNS.map((title, col) => `<div class="ks-row"><div class="ks-col">${title}</div>${SKILLS.filter((k) => k.col === col && k.keystone).map(card).join('')}</div>`).join('');
     const cost = resetCost(s.level);
     const armed = confirmKey === 'skreset';
-    body = `<div class="sub">남은 포인트 <b>${pts}</b> <span class="muted">· 레벨이 오를 때마다 1점</span></div>
+    // 잔불 각인
+    let ember = '';
+    if (s.level >= MAX_LEVEL || s.ember.earned > 0) {
+      const e = s.ember;
+      const left = emberLeft(e);
+      const need = emberExpFor(e.earned);
+      const spent = emberSpent(e);
+      const toBreak = EMBER_BREAK_EVERY - (spent % EMBER_BREAK_EVERY);
+      const rows = EMBER_STATS.map((k) => {
+        const d = EMBER_DEFS[k];
+        const n = e.spent[k] ?? 0;
+        return `<div class="row static"><span>${esc(d.name)} <b>${n}</b><small class="muted">/${d.max}</small><br><small class="muted">${esc(d.per)}</small></span>
+          <button data-act="ember" data-k="${k}" ${canInvest(e, k) ? '' : 'disabled'}>+1</button></div>`;
+      }).join('');
+      ember = `<h4 class="ember-h">✦ 잔불 각인 <small class="muted">레벨 40 이후 경험치로 계속 성장</small></h4>
+        <div class="sub small">남은 포인트 <b>${left}</b> · 다음 포인트 ${e.exp.toLocaleString('ko-KR')} / ${need.toLocaleString('ko-KR')}<br>
+        돌파 ${emberBreaks(e)}회 (주는 피해 +${Math.round(emberBreaks(e) * EMBER_BREAK_DMG * 100)}%) · <b>다음 돌파까지 ${toBreak}점</b></div>
+        <div class="list">${rows}</div>`;
+    } else {
+      ember = `<p class="muted small">✦ 레벨 ${MAX_LEVEL}이 되면 「잔불 각인」이 열려 끝없이 강해질 수 있습니다.</p>`;
+    }
+    body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
       <div class="ui-scroll"><div class="sk-grid">${cols}</div>
-      <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div></div>`;
+      <div class="ks-wrap"><h4>◆ 핵심 특성</h4><p class="muted small">레벨 ${KEYSTONE_LEVEL}부터 · 갈래마다 둘 중 하나만 · 싸우는 방식이 바뀝니다 (초기화로 다시 고를 수 있음)</p>${ksRows}</div>
+      <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div>
+      ${ember}</div>`;
     acts.learn = (el) => {
-      s.skills = learn(s.level, s.skills, el.dataset.id as SkillId);
+      const id = el.dataset.id as SkillId;
+      s.skills = learn(s.level, s.skills, id);
       changed();
       persist();
+      const def = SKILL_BY_ID[id];
+      if (def.keystone && keystoneOf(s.skills, def.col) === id) {
+        sfx('legend');
+        ui.banner(`핵심 특성 「${def.name}」`, def.per, '#ffd27a');
+      }
+      renderMenu();
+    };
+    acts.ember = (el) => {
+      const r = invest(s.ember, el.dataset.k as EmberStat);
+      if (!r.ok) return;
+      changed();
+      persist();
+      if (r.broke) {
+        sfx('legend');
+        ui.banner(`잔불 돌파 ${emberBreaks(s.ember)}회!`, `주는 피해 +${Math.round(EMBER_BREAK_DMG * 100)}% (누적 +${Math.round(emberBreaks(s.ember) * EMBER_BREAK_DMG * 100)}%)`, '#ffb050');
+      }
       renderMenu();
     };
     acts.skreset = () => {
@@ -392,8 +560,34 @@ function renderMenu() {
       const next = lv >= MASTERY_MAX ? '최대' : `다음까지 ${masteryKillsFor(lv + 1) - kills}마리`;
       return row(`${WEAPON_LABEL[w]} 숙련`, `${lv}  (공격력 +${lv}% · ${next})`);
     };
-    body = `<div class="ui-scroll"><table class="stats">
+    const w = weaponTypeOf(s.equip.weapon);
+    const mlv = masteryLevel(s.mastery[w] ?? 0);
+    const nu = nextUnlock(w, mlv);
+    const got = MASTERY_UNLOCKS[w].filter((u) => u.lv <= mlv).map((u) => u.name);
+    const eqs = equippedItems();
+    const bfx = buildFx(eqs, s.ember, skillEffects(s.skills).dmgTaken);
+    const counts = setCounts([...eqs]);
+    const ownedBases = new Set([...s.inventory, ...eqs].map((i) => i.base));
+    const setRows = SETS.filter((set) => Object.values(set.pieces).some((ids) => ids?.some((id) => ownedBases.has(id))))
+      .map((set) => {
+        const have = Object.values(set.pieces).filter((ids) => ids?.some((id) => ownedBases.has(id))).length;
+        return `${esc(set.name)} ${have}/3${(counts[set.id] ?? 0) >= 2 ? ` (착용 ${counts[set.id]})` : ''}`;
+      });
+    const keys = [0, 1, 2].map((c) => keystoneOf(s.skills, c)).filter(Boolean).map((id) => SKILL_BY_ID[id!].name);
+    const gemBest = Object.keys(s.gems).sort((a, b) => parseGem(b)!.grade - parseGem(a)!.grade)[0];
+    const goal = (title: string, now: string, next: string) => `<div class="goal"><b>${esc(title)}</b><span>${now}</span><small class="muted">${next}</small></div>`;
+    const growth = `<h4>성장 단계</h4><div class="goals">
+      ${goal(`${WEAPON_LABEL[w]} 숙련 ${mlv}`, got.length ? esc(got.join(' · ')) : '해금 없음', nu ? `숙련 ${nu.lv}에 「${esc(nu.name)}」 · ${masteryKillsFor(nu.lv) - (s.mastery[w] ?? 0)}마리 남음` : '모두 해금')}
+      ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 맨 아래에서 선택' : '세 갈래 모두 선택')}
+      ${goal('보스 세트', setRows.length ? setRows.join('<br>') : '없음', '보스를 쓰러뜨리면 세트 조각 (처음엔 반드시)')}
+      ${goal('전설 장비', `고유 효과 ${bfx.powers.size}개 착용`, `${PITY_MAX - s.pity}개 안에 전설 확정`)}
+      ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
+      ${s.level >= MAX_LEVEL ? goal('잔불 각인', `${s.ember.earned}점 · 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}
+    </div>`;
+    body = `<div class="ui-scroll">${growth}<table class="stats">
       ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
+      ${bfx.dmgMult > 1 ? row('주는 피해', `+${Math.round((bfx.dmgMult - 1) * 100)}%`) : ''}
+      ${bfx.takenMult < 1 ? row('받는 피해', `-${Math.round((1 - bfx.takenMult) * 100)}%`) : ''}
       ${row('레벨', `${s.level}  (경험치 ${s.exp} / ${expToNext(s.level)})`)}
       ${mRow('sword')}
       ${s.flags.wolfDefeated || s.mastery.axe || weaponTypeOf(s.equip.weapon) === 'axe' ? mRow('axe') : ''}
@@ -658,12 +852,12 @@ function renderWaypoints() {
 
 // ---------------------------------------------------------------------------
 
-let smithTab: 'enhance' | 'craft' | 'reroll' = 'enhance';
+let smithTab: 'enhance' | 'craft' | 'reroll' | 'gem' = 'enhance';
 
 function renderSmith() {
   const s = run.save;
-  const tabs = (['enhance', 'craft', 'reroll'] as const)
-    .map((t) => `<button class="tab ${smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', craft: '제작', reroll: '재련' }[t]}</button>`)
+  const tabs = (['enhance', 'craft', 'reroll', 'gem'] as const)
+    .map((t) => `<button class="tab ${smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', craft: '제작', reroll: '재련', gem: '보석' }[t]}</button>`)
     .join('');
   const acts: Actions = {
     tab: (el) => {
@@ -727,6 +921,38 @@ function renderSmith() {
         ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
       }
       persist();
+      renderSmith();
+    };
+  } else if (smithTab === 'gem') {
+    const rows = GEM_TYPES.map((t) => {
+      const cells = [];
+      for (let g = 1; g <= GEM_MAX_GRADE; g++) {
+        const k = gemKey(t, g);
+        const n = s.gems[k] ?? 0;
+        const can = g < GEM_MAX_GRADE && n >= 3;
+        cells.push(`<div class="gemcell ${n ? '' : 'none'}">${gemDot(k, g >= 4 ? 'big' : '')}<small>${g}등급</small><b>${n}</b>
+          <small class="muted">+${GEMS[t].values[g - 1]}${GEMS[t].stat === 'crit' ? '%' : ''}</small>
+          ${g < GEM_MAX_GRADE ? `<button data-act="merge" data-k="${k}" ${can && s.gold >= mergeGold(g) ? '' : 'disabled'}>합치기<br><small>${mergeGold(g)} G</small></button>` : ''}</div>`);
+      }
+      return `<div class="gemrow"><div class="gemrow-h" style="color:${GEMS[t].color}">${GEMS[t].name} <small class="muted">${STAT_NAMES[GEMS[t].stat]}</small></div><div class="gemcells">${cells.join('')}</div></div>`;
+    }).join('');
+    body = `<p class="muted small">같은 보석 3개를 합쳐 한 등급 위 보석 1개를 만듭니다. 등급이 오를수록 수치가 크게 뜁니다 (5등급 = 왕실의 보석). 박는 곳: 장비 창에서 희귀·전설 장비를 눌러 빈 홈.</p>
+      <div class="ui-scroll">${rows}</div>`;
+    acts.merge = (el) => {
+      const k = el.dataset.k!;
+      const g = parseGem(k)!.grade;
+      if (s.gold < mergeGold(g)) return;
+      const up = merge(s.gems, k);
+      if (!up) return;
+      s.gold -= mergeGold(g);
+      persist();
+      if (g + 1 >= 4) {
+        sfx('legend');
+        ui.banner(`${gemName(up)} 완성!`, `${formatStatShort(gemStat(up)!.stat, gemStat(up)!.value)} — 장비 홈에 박으세요`, gemColor(up));
+      } else {
+        sfx('success');
+        ui.toast(`${gemName(up)}을(를) 만들었습니다`, 'good');
+      }
       renderSmith();
     };
   } else {
@@ -897,6 +1123,20 @@ export const ui = {
     while (toasts.children.length > 4) toasts.firstElementChild?.remove();
     setTimeout(() => el.classList.add('out'), 2600);
     setTimeout(() => el.remove(), 3100);
+  },
+
+  /** 큰 성장 순간 알림 (화면 가운데 위, 잠깐) */
+  banner(title: string, sub: string, color = '#ffb43a') {
+    init();
+    const box = root.querySelector('.ui-banners')!;
+    const el = document.createElement('div');
+    el.className = 'ui-banner';
+    el.style.setProperty('--c', color);
+    el.innerHTML = `<div class="b-title">${esc(title)}</div><div class="b-sub">${esc(sub)}</div>`;
+    box.appendChild(el);
+    while (box.children.length > 2) box.firstElementChild?.remove();
+    setTimeout(() => el.classList.add('out'), 3600);
+    setTimeout(() => el.remove(), 4200);
   },
 
   dialog(d: { title?: string; speaker?: string; text: string; choices: Choice[] }) {

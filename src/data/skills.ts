@@ -1,6 +1,7 @@
 /**
- * 스킬 트리 (검과 방패). 레벨이 오를 때마다 스킬 포인트 1.
- * 세 갈래: 공격 / 기술 / 생존. 위 칸을 일정 단계 배워야 아래 칸이 열린다.
+ * 스킬 트리. 레벨이 오를 때마다 스킬 포인트 1 (최대 39점).
+ * 세 갈래: 공격 / 기술 / 생존. 전부 찍으려면 59점이 필요해서 고르는 재미가 있다.
+ * 맨 아래 「핵심 특성」은 갈래마다 둘 중 하나만 고를 수 있고, 싸우는 방식을 바꾼다.
  */
 export type SkillId =
   | 'sharp'
@@ -11,7 +12,13 @@ export type SkillId =
   | 'spin_wide'
   | 'vigor'
   | 'guard'
-  | 'lifesteal';
+  | 'lifesteal'
+  | 'ks_executioner'
+  | 'ks_tempest'
+  | 'ks_vortex'
+  | 'ks_flow'
+  | 'ks_bulwark'
+  | 'ks_dancer';
 
 export interface SkillDef {
   id: SkillId;
@@ -23,18 +30,31 @@ export interface SkillDef {
   col: number;
   row: number;
   requires?: { id: SkillId; rank: number };
+  /** 핵심 특성: 같은 갈래에서 하나만 */
+  keystone?: boolean;
+  /** 필요 레벨 */
+  minLevel?: number;
 }
 
+export const KEYSTONE_LEVEL = 20;
+
 export const SKILLS: SkillDef[] = [
-  { id: 'sharp', name: '날카로운 검', per: '공격력 +5%', max: 5, col: 0, row: 0 },
-  { id: 'precision', name: '급소 찌르기', per: '치명타 확률 +3%', max: 5, col: 0, row: 1, requires: { id: 'sharp', rank: 2 } },
-  { id: 'finisher', name: '마무리 일격', per: '3번째 베기 피해 +25%', max: 3, col: 0, row: 2, requires: { id: 'precision', rank: 2 } },
-  { id: 'spin_power', name: '기술 강화', per: '무기 기술 피해 +35%', max: 3, col: 1, row: 0 },
-  { id: 'spin_fast', name: '숨 고르기', per: '무기 기술 대기 -0.5초', max: 3, col: 1, row: 1, requires: { id: 'spin_power', rank: 1 } },
-  { id: 'spin_wide', name: '큰 동작', per: '무기 기술 범위 +15%', max: 2, col: 1, row: 2, requires: { id: 'spin_fast', rank: 2 } },
-  { id: 'vigor', name: '단련된 몸', per: '최대 체력 +6%', max: 5, col: 2, row: 0 },
-  { id: 'guard', name: '철벽', per: '방어력 +2', max: 5, col: 2, row: 1, requires: { id: 'vigor', rank: 2 } },
+  { id: 'sharp', name: '날카로운 날', per: '공격력 +4%', max: 10, col: 0, row: 0 },
+  { id: 'precision', name: '급소 찌르기', per: '치명타 확률 +2%', max: 8, col: 0, row: 1, requires: { id: 'sharp', rank: 3 } },
+  { id: 'finisher', name: '마무리 일격', per: '막타 피해 +25%', max: 5, col: 0, row: 2, requires: { id: 'precision', rank: 2 } },
+  { id: 'spin_power', name: '기술 강화', per: '무기 기술 피해 +30%', max: 5, col: 1, row: 0 },
+  { id: 'spin_fast', name: '숨 고르기', per: '무기 기술 대기 -0.5초', max: 4, col: 1, row: 1, requires: { id: 'spin_power', rank: 1 } },
+  { id: 'spin_wide', name: '큰 동작', per: '무기 기술 범위 +15%', max: 3, col: 1, row: 2, requires: { id: 'spin_fast', rank: 2 } },
+  { id: 'vigor', name: '단련된 몸', per: '최대 체력 +5%', max: 10, col: 2, row: 0 },
+  { id: 'guard', name: '철벽', per: '방어력 +2', max: 8, col: 2, row: 1, requires: { id: 'vigor', rank: 3 } },
   { id: 'lifesteal', name: '전투의 숨결', per: '적을 쓰러뜨리면 최대 체력의 2% 회복', max: 3, col: 2, row: 2, requires: { id: 'guard', rank: 2 } },
+  // 핵심 특성
+  { id: 'ks_executioner', name: '처형자', per: '막타 피해 +60%, 막타 치명타 확률 +25%', max: 1, col: 0, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'finisher', rank: 2 } },
+  { id: 'ks_tempest', name: '질풍', per: '공격 속도 +20%, 이동 속도 +10%', max: 1, col: 0, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'finisher', rank: 2 } },
+  { id: 'ks_vortex', name: '소용돌이', per: '무기 기술 범위 +30%, 맞은 적을 끌어당김', max: 1, col: 1, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'spin_wide', rank: 1 } },
+  { id: 'ks_flow', name: '기술 순환', per: '적을 쓰러뜨릴 때마다 무기 기술 대기 -0.7초', max: 1, col: 1, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'spin_wide', rank: 1 } },
+  { id: 'ks_bulwark', name: '불굴', per: '최대 체력 +20%, 받는 피해 -12%', max: 1, col: 2, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'lifesteal', rank: 1 } },
+  { id: 'ks_dancer', name: '바람걸음', per: '구르기 대기 -45%, 구르며 지나친 적에게 공격력 80% 피해', max: 1, col: 2, row: 3, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'lifesteal', rank: 1 } },
 ];
 
 export const SKILL_BY_ID: Record<SkillId, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;

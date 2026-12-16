@@ -161,6 +161,8 @@ function materials(scene: Phaser.Scene) {
   pixelTexture(scene, 'mat-fang', ['........', '..OOOO..', '..OwwO..', '..OwwO..', '...OwO..', '...OwO..', '....O...', '........'], { O, w: 0xf0e6c8 });
   pixelTexture(scene, 'mat-wing', ['........', 'O......O', 'OpO..OpO', 'OppOOppO', '.OppppO.', '..OppO..', '...OO...', '........'], { O, p: 0xc58ab0 });
   pixelTexture(scene, 'mat-ore', ['........', '..OOOO..', '.OsswsO.', 'OssssswO', 'OswsssO.', '.OssssO.', '..OOOO..', '........'], { O, s: 0x8a97ab, w: 0xdde6f2 });
+  // 보석 (색은 tint 로 입힌다)
+  pixelTexture(scene, 'gem', ['........', '..OOOO..', '.OwwggO.', 'OwggggdO', '.OggddO.', '..OgdO..', '...OO...', '........'], { O: 0x3a3a4a, w: 0xffffff, g: 0xd8d8e0, d: 0x9a9aa8 });
 }
 
 /** Kenney 픽셀아트 시트 (CC0, public/assets/kenney) */

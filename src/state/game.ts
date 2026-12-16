@@ -4,10 +4,12 @@
 import { audio, setIgnoreSilent, setSfxLevel } from '../audio/sfx';
 import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
-import { masteryLevel } from '../systems/growth';
+import { masteryLevel, masteryPerks, type MasteryPerks } from '../systems/growth';
 import { codexBonus, recordItem, recordKill } from '../systems/codex';
 import { weaponTypeOf } from '../systems/items';
-import { addExp, computeStats, type DerivedStats } from '../systems/progression';
+import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/progression';
+import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
+import { addEmberExp, emberBreaks } from '../systems/ember';
 import { skillEffects, type SkillEffects } from '../systems/skills';
 import { newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
@@ -32,6 +34,8 @@ export const run = {
 let cachedVersion = -1;
 let cachedStats: DerivedStats = computeStats(1, []);
 let cachedFx: SkillEffects = skillEffects({});
+let cachedBuild: BuildFx | null = null;
+let cachedPerks: MasteryPerks = masteryPerks(0);
 
 export function equippedItems(save: SaveData = run.save): Item[] {
   return SLOTS.map((s) => save.equip[s]).filter((i): i is Item => !!i);
@@ -39,8 +43,11 @@ export function equippedItems(save: SaveData = run.save): Item[] {
 
 export function stats(): DerivedStats {
   if (cachedVersion !== run.version) {
-    cachedStats = computeStats(run.save.level, equippedItems(), run.save.skills, currentMasteryLevel(), codexBonus(run.save.codex));
+    const eq = equippedItems();
+    cachedStats = computeStats(run.save.level, eq, run.save.skills, currentMasteryLevel(), statBonus(codexBonus(run.save.codex), eq, run.save.ember));
     cachedFx = skillEffects(run.save.skills);
+    cachedBuild = buildFx(eq, run.save.ember, cachedFx.dmgTaken);
+    cachedPerks = masteryPerks(currentMasteryLevel());
     cachedVersion = run.version;
   }
   return cachedStats;
@@ -73,6 +80,28 @@ export function addMasteryKill(): number | null {
 export function skillFx(): SkillEffects {
   stats();
   return cachedFx;
+}
+
+/** 전설 고유 효과·세트·각인 (장비가 바뀔 때만 다시 계산) */
+export function build(): BuildFx {
+  stats();
+  return cachedBuild!;
+}
+
+/** 잔불 각인 돌파 횟수 */
+export function emberBreaksNow(): number {
+  return emberBreaks(run.save.ember);
+}
+
+/** 끼고 있는 세트 조각 수 */
+export function setCountsOf() {
+  return setCounts(equippedItems());
+}
+
+/** 지금 든 무기의 숙련 해금 */
+export function perks(): MasteryPerks {
+  stats();
+  return cachedPerks;
 }
 
 /** 도감에 처치 기록. 처음 잡은 종류면 true (능력치 다시 계산) */
@@ -173,8 +202,16 @@ export function unequip(slot: Slot): boolean {
   return true;
 }
 
-/** 경험치 획득. 오른 레벨 수를 돌려준다 */
+/** 만렙 뒤 경험치 → 잔불 각인 포인트. 새로 얻은 포인트 수 */
+export let lastEmberGain = 0;
+
+/** 경험치 획득. 오른 레벨 수를 돌려준다 (만렙이면 각인 경험치로) */
 export function gainExp(amount: number): number {
+  lastEmberGain = 0;
+  if (run.save.level >= MAX_LEVEL) {
+    lastEmberGain = addEmberExp(run.save.ember, amount);
+    return 0;
+  }
   const r = addExp(run.save.level, run.save.exp, amount);
   run.save.level = r.level;
   run.save.exp = r.exp;

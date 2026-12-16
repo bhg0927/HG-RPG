@@ -10,7 +10,11 @@ import { recordItem, sanitizeCodex, type Codex } from '../systems/codex';
 import { MAX_LEVEL } from '../systems/progression';
 import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } from '../systems/travel';
 import type { FixedMapId } from '../data/maps';
-import { sanitizeRanks } from '../systems/skills';
+import { fitRanks, sanitizeRanks } from '../systems/skills';
+import { newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
+import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
+import { POWER_BY_ID, type PowerId } from '../data/powers';
+import { rollPower } from '../systems/loot';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -54,6 +58,12 @@ export interface SaveData {
   visited: FixedMapId[];
   /** 귀환 문: 요새로 돌아오기 전 자리 */
   portal: PortalSave | null;
+  /** 보석 주머니 */
+  gems: GemBag;
+  /** 잔불 각인 (만렙 이후 성장) */
+  ember: EmberState;
+  /** 전설 없이 떨어진 장비 수 */
+  pity: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean };
   savedAt: number;
@@ -81,6 +91,9 @@ export function newSave(): SaveData {
     codex: { kills: {}, items: ['rusty_sword', 'padded_armor'] },
     visited: [],
     portal: null,
+    gems: {},
+    ember: newEmber(),
+    pity: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
     savedAt: 0,
@@ -104,13 +117,34 @@ export function sanitizeItem(raw: unknown): Item | null {
         .slice(0, 3)
         .map((a) => ({ stat: a.stat, value: num(a.value, 0, 0, 999) }))
     : [];
-  return {
+  const item: Item = {
     uid,
     base: r.base,
     rarity: num(r.rarity, 0, 0, 3) as Item['rarity'],
     tier: num(r.tier, 0, 0, 10),
     affixes,
     plus: num(r.plus, 0, 0, MAX_PLUS),
+  };
+  const slot = BASE_BY_ID[r.base].slot;
+  if (item.rarity >= 3) {
+    // 고유 효과가 생기기 전 전설: 부위에 맞는 효과를 하나 붙여 준다 (uid 로 정해서 매번 같게)
+    const p = typeof r.power === 'string' && r.power in POWER_BY_ID && POWER_BY_ID[r.power as PowerId].slot === slot ? (r.power as PowerId) : null;
+    item.power = p ?? rollPower(slot, uidRng(uid));
+  }
+  if (Array.isArray(r.gems)) {
+    const gems = r.gems.filter((g): g is string => typeof g === 'string' && /^(ruby|sapphire|emerald|topaz)[1-5]$/.test(g)).slice(0, socketCount(item));
+    if (gems.length) item.gems = gems;
+  }
+  return item;
+}
+
+function uidRng(uid: string) {
+  let h = 2166136261;
+  for (let i = 0; i < uid.length; i++) h = Math.imul(h ^ uid.charCodeAt(i), 16777619);
+  let s = h >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
   };
 }
 
@@ -153,7 +187,10 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.visited = r.visited === undefined ? visitedFromFlags(d.flags) : sanitizeVisited(r.visited);
   d.portal = sanitizePortal(r.portal);
   d.shards = num(r.shards, 0, 0, 99);
-  d.skills = sanitizeRanks(r.skills);
+  d.skills = fitRanks(d.level, sanitizeRanks(r.skills));
+  d.gems = sanitizeGemBag(r.gems);
+  d.ember = sanitizeEmber(r.ember);
+  d.pity = num(r.pity, 0, 0, 999);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
   for (const m of MATERIAL_IDS) {

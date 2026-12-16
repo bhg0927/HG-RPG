@@ -2,6 +2,8 @@
  * 장비 데이터: 기본 아이템, 등급, 랜덤 옵션.
  * 수치 조정은 이 파일에서 한다.
  */
+import type { PowerId } from './powers';
+
 export type Slot = 'weapon' | 'armor' | 'accessory';
 export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed';
 export type Rarity = 0 | 1 | 2 | 3;
@@ -77,6 +79,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'cinder_amulet', name: '잿불 부적', slot: 'accessory', tier: 8, stats: { atk: 8, crit: 8, hp: 60 }, price: 900 },
   { id: 'wyrm_heart', name: '용의 심장', slot: 'accessory', tier: 8, stats: { atk: 12, crit: 10, hp: 100 }, bossOnly: true, price: 1400 },
   { id: 'mist_charm', name: '안개 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 7, hp: 40 }, price: 720 },
+  // 보스 세트 조각 (각 보스만 떨어뜨림)
+  { id: 'chief_hide', name: '족장의 털가죽', slot: 'armor', tier: 3, stats: { def: 10, hp: 45 }, bossOnly: true, price: 260 },
+  { id: 'chief_totem', name: '족장의 토템', slot: 'accessory', tier: 3, stats: { atk: 3, hp: 25 }, bossOnly: true, price: 260 },
+  { id: 'alpha_fang', name: '늑대왕의 송곳니', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 6 }, bossOnly: true, price: 540 },
+  { id: 'golem_plate', name: '무쇠심장 판금', slot: 'armor', tier: 6, stats: { def: 23, hp: 115 }, bossOnly: true, price: 800 },
+  { id: 'hydra_eye', name: '히드라의 눈', slot: 'accessory', tier: 7, stats: { atk: 7, crit: 8, hp: 30 }, bossOnly: true, price: 1000 },
   { id: 'golem_heart', name: '무쇠 심장', slot: 'accessory', tier: 6, stats: { hp: 90, def: 6, atk: 4 }, bossOnly: true, price: 780 },
 ];
 
@@ -139,6 +147,10 @@ export interface Item {
   affixes: Affix[];
   /** 강화 수치 +0 ~ +10 */
   plus: number;
+  /** 전설 고유 효과 */
+  power?: PowerId;
+  /** 박은 보석 (예: 'ruby3'). 홈 수는 등급으로 정해진다 */
+  gems?: string[];
 }
 
 export const MAX_PLUS = 10;

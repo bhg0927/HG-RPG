@@ -135,14 +135,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .tab .badge {
   display: inline-block;
   vertical-align: 1px;
-  margin-left: 3px;
-  min-width: 16px;
-  padding: 0 4px;
+  margin-left: 2px;
+  min-width: 15px;
+  padding: 0 3px;
   box-sizing: border-box;
   border-radius: 8px;
   background: #d0402a;
   color: #fff;
-  font-size: 10.5px;
+  font-size: 9.5px;
+  letter-spacing: -0.3px;
   line-height: 16px;
   font-weight: 700;
 }
@@ -312,14 +313,93 @@ textarea.code {
 .title-sub { color: #c9a874; margin: 4px 0 22px; font-size: 13px; }
 
 /* 스킬 */
-.sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .sk-col h4 { margin: 4px 0 6px; text-align: center; }
 .skill { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 6px; margin-bottom: 6px; font-size: 12px; text-align: center; }
 .skill.has { border-color: #e0b04f; }
 .skill.locked { opacity: 0.45; }
 .sk-name { font-weight: bold; }
-.sk-rank { color: #e0b04f; letter-spacing: 1px; margin: 2px 0; }
+.sk-rank { color: #e0b04f; letter-spacing: 0; margin: 2px 0; font-size: 9px; line-height: 1.3; word-break: break-all; }
+.skill { min-width: 0; }
 .sk-per { color: #c9bfae; min-height: 2.4em; }
 .sk-why { color: #8f8577; font-size: 11px; margin-top: 4px; }
 .skill button { margin-top: 4px; width: 100%; padding: 4px 0; }
 .lack { color: #ff7a6a; }
+
+/* ---- 큰 성장 알림 ---- */
+.ui-banners {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 18%);
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 30;
+}
+.ui-banner {
+  --c: #ffb43a;
+  background: linear-gradient(180deg, rgba(30, 20, 10, 0.94), rgba(14, 10, 8, 0.94));
+  border: 2px solid var(--c);
+  border-radius: 10px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) 55%, transparent);
+  padding: 10px 14px;
+  text-align: center;
+  animation: banner-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  transition: opacity 0.5s, transform 0.5s;
+}
+.ui-banner .b-title { color: var(--c); font-weight: 800; font-size: 17px; letter-spacing: 0.02em; }
+.ui-banner .b-sub { color: #eee6d4; font-size: 13px; margin-top: 4px; line-height: 1.35; }
+.ui-banner.out { opacity: 0; transform: translateY(-10px) scale(0.96); }
+@keyframes banner-in { from { opacity: 0; transform: scale(0.7); } }
+
+/* ---- 고유 효과 · 보석 · 세트 ---- */
+.pop .power { background: rgba(255, 180, 58, 0.12); border: 1px solid rgba(255, 180, 58, 0.5); border-radius: 6px; padding: 6px 8px; color: #ffcf6a; font-weight: 700; font-size: 13px; margin: 6px 0; }
+.pop .power span { display: block; color: #f3e6cc; font-weight: 400; font-size: 12px; margin-top: 2px; }
+.socks { display: flex; gap: 6px; margin: 6px 0; }
+.sock { flex: 1 1 0; display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px; font-size: 12px; line-height: 1.25; min-width: 0; }
+.sock small { color: #b8ad9a; }
+.gem { --g: #fff; display: inline-block; width: 12px; height: 12px; flex: none; transform: rotate(45deg); background: linear-gradient(135deg, #fff 0%, var(--g) 35%, color-mix(in srgb, var(--g) 55%, #000) 100%); border: 1px solid rgba(0, 0, 0, 0.6); box-shadow: 0 0 6px color-mix(in srgb, var(--g) 60%, transparent); vertical-align: middle; margin: 0 3px; }
+.gem.empty { background: rgba(255, 255, 255, 0.06); border: 1px dashed rgba(255, 255, 255, 0.4); box-shadow: none; }
+.gem.sm { width: 6px; height: 6px; margin: 0 1px; }
+.gem.big { width: 15px; height: 15px; }
+.gempick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 6px; }
+.gempick button { font-size: 12px; padding: 5px; text-align: left; line-height: 1.3; }
+.gempick small { color: #b8ad9a; }
+.setbox { background: rgba(111, 255, 210, 0.07); border: 1px solid rgba(111, 255, 210, 0.35); border-radius: 6px; padding: 6px 8px; font-size: 12px; margin: 6px 0; }
+.setbox b { color: #8fffd9; }
+.setbox .on { color: #8fffd9; }
+.setbox .off { color: #8a8478; }
+.tile .setmark { position: absolute; left: 2px; top: 1px; font-size: 9px; color: #8fffd9; text-shadow: 0 1px 0 #000; }
+.tile .gems { position: absolute; right: 2px; bottom: 2px; line-height: 0; }
+.eq-name .pw { color: #ffcf6a; font-weight: 400; font-size: 11px; }
+
+/* ---- 핵심 특성 · 잔불 각인 ---- */
+.ks-head { font-size: 11px; color: #ffd27a; text-align: center; margin: 4px 0; border-top: 1px dashed rgba(255, 210, 122, 0.4); padding-top: 4px; }
+.skill.ks { border-color: rgba(255, 210, 122, 0.35); background: rgba(255, 210, 122, 0.05); }
+.skill.ks.has { border-color: #ffd27a; box-shadow: 0 0 10px rgba(255, 210, 122, 0.35); }
+.ks-on { color: #ffd27a; }
+.ember-h { margin: 14px 0 4px; color: #ffb050; }
+
+/* ---- 성장 단계 ---- */
+.goals { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.goal { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.goal b { color: #ffd98a; }
+.goal small { font-size: 11px; }
+
+/* ---- 대장간 보석 ---- */
+.gemrow { margin-bottom: 8px; }
+.gemrow-h { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.gemcells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.gemcell { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; text-align: center; min-width: 0; }
+.gemcell.none { opacity: 0.5; }
+.gemcell button { font-size: 10px; padding: 3px 2px; width: 100%; line-height: 1.15; }
+
+/* 핵심 특성: 갈래별 한 줄에 둘 중 하나 */
+.ks-wrap { margin: 8px 0 4px; }
+.ks-wrap > h4 { margin: 4px 0; color: #ffd27a; text-align: center; }
+.ks-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: stretch; margin-bottom: 6px; }
+.ks-row > .ks-col { font-size: 12px; color: #c9bfae; display: flex; align-items: center; justify-content: center; text-align: center; }
+.ks-row .skill { margin-bottom: 0; }

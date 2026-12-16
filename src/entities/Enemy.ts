@@ -12,6 +12,8 @@ export interface EnemyHost {
   onSkeletonDown?(enemy: Enemy): void;
   /** 바닥에 독 웅덩이 (ms 동안, atk = 한 번 맞을 때 공격력) */
   poisonPool?(x: number, y: number, radius: number, ms: number, atk: number): void;
+  /** 지속 피해 숫자 */
+  onEnemyDot?(enemy: Enemy, amount: number, color: string): void;
 }
 
 /**
@@ -223,6 +225,21 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   /** 맞았을 때 하위 클래스가 반응할 곳 (예: 예고 중이었으면 유지) */
   protected onHurt() {}
+
+  /** 기절 중인가 */
+  get stunned() {
+    return !!this.stunStars;
+  }
+
+  /** 지속 피해 (불·독): 밀려나거나 행동이 끊기지 않는다 */
+  takeDot(amount: number, color: string) {
+    if (!this.alive || this.downed || this.untargetable) return;
+    this.hp -= amount;
+    this.hpBarUntil = this.scene.time.now + 2000;
+    this.notice();
+    this.host.onEnemyDot?.(this, amount, color);
+    if (this.hp <= 0) this.die();
+  }
 
   protected die() {
     this.alive = false;

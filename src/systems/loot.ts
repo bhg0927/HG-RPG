@@ -3,6 +3,7 @@
  */
 import type { MaterialId, Materials } from '../data/crafting';
 import { AFFIXES, ITEM_BASES, RARITIES, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
+import { POWERS, type PowerId } from '../data/powers';
 
 export type Rng = () => number;
 
@@ -20,9 +21,23 @@ export function pickWeighted<T>(list: readonly T[], weight: (t: T) => number, rn
   return list[list.length - 1];
 }
 
-export function rollRarity(rng: Rng, minRarity: Rarity = 0): Rarity {
-  const options = RARITIES.map((r, i) => ({ i: i as Rarity, w: r.weight })).filter((o) => o.i >= minRarity);
+/** luck: 희귀·전설 가중치 배율 */
+export function rollRarity(rng: Rng, minRarity: Rarity = 0, luck = 1): Rarity {
+  const options = RARITIES.map((r, i) => ({ i: i as Rarity, w: r.weight * (i >= 2 ? luck : 1) })).filter((o) => o.i >= minRarity);
   return pickWeighted(options, (o) => o.w, rng).i;
+}
+
+/** 전설이 안 나온 채 장비가 이만큼 떨어지면 다음 장비는 반드시 전설 */
+export const PITY_MAX = 90;
+/** 전설 없이 떨어진 장비 수에 따른 행운 (점점 잘 나온다) */
+export function pityLuck(pity: number): number {
+  return 1 + Math.max(0, pity) / 40;
+}
+
+/** 전설 고유 효과 고르기 (부위에 맞는 것) */
+export function rollPower(slot: Slot, rng: Rng): PowerId {
+  const list = POWERS.filter((p) => p.slot === slot);
+  return list[Math.floor(rng() * list.length)].id;
 }
 
 let uidCounter = 0;
@@ -39,6 +54,8 @@ export interface MakeItemOptions {
   slot?: Slot;
   /** 무기 종류 고정 */
   weapon?: WeaponType;
+  /** 희귀·전설 가중치 배율 */
+  luck?: number;
 }
 
 /** 기본 아이템은 6단계까지. 그보다 깊으면 6단계 아이템에 더 센 옵션이 붙는다 */
@@ -64,7 +81,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
     // 보스 전용은 잘 안 나오게, 높은 단계가 조금 더 잘 나오게
     base = pickWeighted(candidates, (b) => (b.bossOnly ? 1.5 : b.tier === top ? 2 : 1), rng);
   }
-  const rarity = opts.rarity ?? rollRarity(rng, opts.minRarity ?? 0);
+  const rarity = opts.rarity ?? rollRarity(rng, opts.minRarity ?? 0, opts.luck ?? 1);
   const affixTier = Math.max(0, tier);
   const pool = Object.keys(AFFIXES) as StatKey[];
   const affixes = [];
@@ -73,7 +90,9 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
     const def = AFFIXES[stat];
     affixes.push({ stat, value: randInt(rng, def.min, def.max) + def.perTier * affixTier });
   }
-  return { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
+  const item: Item = { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
+  if (rarity >= 3) item.power = rollPower(base.slot, rng);
+  return item;
 }
 
 export interface DropTable {
@@ -96,10 +115,27 @@ export interface Drop {
   materials: Materials;
 }
 
-export function rollDrop(table: DropTable, tier: number, rng: Rng): Drop {
+export interface DropLuck {
+  /** 장비가 떨어질 확률 배율 */
+  itemChance?: number;
+  /** 희귀·전설 가중치 배율 */
+  luck?: number;
+  /** 전설 없이 떨어진 장비 수 (PITY_MAX 이상이면 전설 확정) */
+  pity?: number;
+}
+
+export function rollDrop(table: DropTable, tier: number, rng: Rng, dl: DropLuck = {}): Drop {
   const items: Item[] = [];
-  if (rng() < table.itemChance) {
-    items.push(makeItem(tier, rng, { minRarity: table.minRarity, allowBoss: table.allowBoss }));
+  if (rng() < table.itemChance * (dl.itemChance ?? 1)) {
+    const pity = dl.pity ?? 0;
+    items.push(
+      makeItem(tier, rng, {
+        minRarity: table.minRarity,
+        allowBoss: table.allowBoss,
+        luck: (dl.luck ?? 1) * pityLuck(pity),
+        rarity: pity >= PITY_MAX ? 3 : undefined,
+      }),
+    );
   }
   const potions = (table.potions ?? 0) + (rng() < table.potionChance ? 1 : 0);
   const materials: Materials = {};

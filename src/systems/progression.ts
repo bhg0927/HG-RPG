@@ -48,9 +48,19 @@ export function baseStats(level: number) {
 
 export const CRIT_BASE = 0.1;
 export const CRIT_CAP = 0.6;
-export const SPEED_CAP = 1.4;
+export const SPEED_CAP = 1.5;
 
-export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}, masteryLv = 0, bonus: { atkPct: number; hpPct: number } = { atkPct: 0, hpPct: 0 }): DerivedStats {
+/** 장비·스킬 밖에서 오는 능력치 보너스 (도감·세트·잔불 각인) */
+export interface StatBonus {
+  atkPct?: number;
+  hpPct?: number;
+  defAdd?: number;
+  critAdd?: number;
+  movePct?: number;
+  aspdPct?: number;
+}
+
+export function computeStats(level: number, equipped: Item[], skills: SkillRanks = {}, masteryLv = 0, bonus: StatBonus = {}): DerivedStats {
   const fx = skillEffects(skills);
   const mb = masteryBonus(masteryLv);
   const b = baseStats(level);
@@ -70,11 +80,11 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     aspd += s.attackSpeed ?? 0;
   }
   return {
-    maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct + bonus.hpPct)),
-    atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct + bonus.atkPct)),
-    def: b.def + def + fx.defAdd,
-    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd),
-    moveSpeed: Math.min(SPEED_CAP, 1 + move / 100),
-    attackSpeed: Math.min(SPEED_CAP, 1 + aspd / 100),
+    maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct + (bonus.hpPct ?? 0))),
+    atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct + (bonus.atkPct ?? 0))),
+    def: b.def + def + fx.defAdd + (bonus.defAdd ?? 0),
+    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd + (bonus.critAdd ?? 0)),
+    moveSpeed: Math.min(SPEED_CAP, 1 + move / 100 + fx.movePct + (bonus.movePct ?? 0)),
+    attackSpeed: Math.min(SPEED_CAP, 1 + aspd / 100 + fx.aspdPct + (bonus.aspdPct ?? 0)),
   };
 }

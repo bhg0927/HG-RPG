@@ -13,6 +13,8 @@ import {
   type WeaponType,
 } from '../data/items';
 
+import { gemStat } from './gems';
+
 export type StatMap = Partial<Record<StatKey, number>>;
 
 export function getBase(item: Item): ItemBase {
@@ -33,6 +35,10 @@ export function itemStats(item: Item): StatMap {
     out[k] = Math.round(v * mult);
   }
   for (const a of item.affixes) out[a.stat] = (out[a.stat] ?? 0) + a.value;
+  for (const g of item.gems ?? []) {
+    const gs = gemStat(g);
+    if (gs) out[gs.stat as StatKey] = (out[gs.stat as StatKey] ?? 0) + gs.value;
+  }
   return out;
 }
 
@@ -62,7 +68,7 @@ export function statLines(item: Item): { base: string[]; affix: string[] } {
 
 export function sellPrice(item: Item): number {
   const base = getBase(item);
-  return Math.max(1, Math.round(base.price * 0.3 * RARITIES[item.rarity].mult * (1 + item.plus * 0.25) + item.affixes.length * 5));
+  return Math.max(1, Math.round(base.price * 0.3 * RARITIES[item.rarity].mult * (1 + item.plus * 0.25) + item.affixes.length * 5 + (item.power ? 150 : 0)));
 }
 
 /** 강화 비용 (현재 +n → +n+1) */

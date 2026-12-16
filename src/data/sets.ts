@@ -1,0 +1,89 @@
+/**
+ * 보스 세트. 같은 보스의 조각을 여러 부위에 끼면 큰 효과가 켜진다.
+ * 조각은 그 보스만 떨어뜨린다 → 보스를 다시 잡을 이유.
+ */
+import type { Slot } from './items';
+
+export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm';
+
+export interface SetBonus {
+  atkPct?: number;
+  hpPct?: number;
+  defAdd?: number;
+  critAdd?: number;
+  movePct?: number;
+  /** 주는 피해 배율 (+0.2 = 20%) */
+  dmgPct?: number;
+  /** 받는 피해 감소 (0.15 = 15%) */
+  dmgTaken?: number;
+  goldPct?: number;
+  /** 특수 효과 */
+  hunt?: boolean;
+  poison?: boolean;
+  blast?: boolean;
+}
+
+export interface SetDef {
+  id: SetId;
+  name: string;
+  boss: string;
+  /** 부위별로 이 세트에 드는 기본 아이템 */
+  pieces: Partial<Record<Slot, string[]>>;
+  two: { desc: string; fx: SetBonus };
+  three: { desc: string; fx: SetBonus };
+}
+
+export const SETS: SetDef[] = [
+  {
+    id: 'chief',
+    name: '고블린 왕의 유산',
+    boss: 'chief',
+    pieces: { weapon: ['chief_greatblade'], armor: ['chief_hide'], accessory: ['chief_totem'] },
+    two: { desc: '최대 체력 +12%', fx: { hpPct: 0.12 } },
+    three: { desc: '공격력 +15%, 골드 +30%', fx: { atkPct: 0.15, goldPct: 0.3 } },
+  },
+  {
+    id: 'wolf',
+    name: '잿빛 송곳니',
+    boss: 'bigwolf',
+    pieces: { weapon: ['alpha_cleaver'], armor: ['alpha_mantle'], accessory: ['alpha_fang'] },
+    two: { desc: '치명타 +6%, 이동 속도 +8%', fx: { critAdd: 0.06, movePct: 0.08 } },
+    three: { desc: '사냥 본능: 적을 쓰러뜨리면 3초간 공격 속도 +30%·이동 속도 +15%', fx: { hunt: true, dmgPct: 0.1 } },
+  },
+  {
+    id: 'golem',
+    name: '무쇠심장',
+    boss: 'golem',
+    pieces: { weapon: ['golem_fist', 'heartstone_blade'], armor: ['golem_plate'], accessory: ['golem_heart'] },
+    two: { desc: '방어력 +15', fx: { defAdd: 15 } },
+    three: { desc: '받는 피해 -18%, 최대 체력 +20%', fx: { dmgTaken: 0.18, hpPct: 0.2 } },
+  },
+  {
+    id: 'hydra',
+    name: '세 머리 독',
+    boss: 'hydra',
+    pieces: { weapon: ['hydra_staff'], armor: ['hydra_scale'], accessory: ['hydra_eye'] },
+    two: { desc: '치명타 +8%', fx: { critAdd: 0.08 } },
+    three: { desc: '맹독: 맞힌 적이 중독됩니다 (초당 공격력 30%), 주는 피해 +15%', fx: { poison: true, dmgPct: 0.15 } },
+  },
+  {
+    id: 'wyrm',
+    name: '흑요 용',
+    boss: 'dragon',
+    pieces: { weapon: ['wyrm_fang', 'wyrm_cleaver', 'wyrm_staff'], armor: ['wyrm_plate'], accessory: ['wyrm_heart'] },
+    two: { desc: '공격력 +18%', fx: { atkPct: 0.18 } },
+    three: { desc: '용의 분노: 주는 피해 +25%, 쓰러뜨린 적이 화염 폭발', fx: { dmgPct: 0.25, blast: true } },
+  },
+];
+
+export const SET_BY_ID: Record<SetId, SetDef> = Object.fromEntries(SETS.map((s) => [s.id, s])) as Record<SetId, SetDef>;
+
+/** 기본 아이템 → 세트 */
+export const SET_OF_BASE: Record<string, SetId> = {};
+for (const s of SETS) for (const ids of Object.values(s.pieces)) for (const id of ids ?? []) SET_OF_BASE[id] = s.id;
+
+/** 보스 종류 → 세트 */
+export const SET_OF_BOSS: Record<string, SetId> = Object.fromEntries(SETS.map((s) => [s.boss, s.id]));
+
+/** 보스를 잡을 때 세트 조각이 떨어질 확률 (처음 잡을 땐 반드시) */
+export const SET_DROP_CHANCE = 0.45;
