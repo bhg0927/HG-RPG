@@ -68,6 +68,8 @@ export class HudScene extends Phaser.Scene {
   private shownCombo = 0;
   private skillLabel = '';
   private fpsText!: Phaser.GameObjects.Text;
+  /** 귀환 버튼 아래 이름표 */
+  private recallLabel!: Phaser.GameObjects.Text;
   private seenEntry = -1;
   private top = 10;
   private bottomInset = 0;
@@ -104,6 +106,7 @@ export class HudScene extends Phaser.Scene {
     this.potionBtn = this.makeButton('ico-potion', 0xc0392b);
     this.menuBtn = this.makeButton('ico-menu', 0x5a4630);
     this.recallBtn = this.makeButton('ico-recall', 0x1e4a7a);
+    this.recallLabel = this.txt(0, 0, '귀환', 10, '#bfe2ff').setOrigin(0.5, 0);
 
     this.barGfx = this.add.graphics();
     this.lvText = this.txt(0, 0, '', 13, '#ffe9b0');
@@ -155,6 +158,7 @@ export class HudScene extends Phaser.Scene {
     place(this.potionBtn, this.dodgeBtn.x - 14 * s, this.dodgeBtn.y - 31 * s - 44 * s, 25 * s, 25 * s * 0.42);
     place(this.menuBtn, w - 30, this.top + 20, 21, 12);
     place(this.recallBtn, w - 30, this.top + 68, 19, 11);
+    this.recallLabel.setPosition(this.recallBtn.x, this.recallBtn.y + this.recallBtn.r + 2);
 
     this.lvText.setPosition(14, this.top);
     this.bossText.setPosition(w / 2, this.top + 62);
@@ -290,6 +294,7 @@ export class HudScene extends Phaser.Scene {
     if (this.recallBtn.bg.visible !== showRecall) {
       this.recallBtn.bg.setVisible(showRecall);
       this.recallBtn.icon.setVisible(showRecall);
+      this.recallLabel.setVisible(showRecall);
     }
 
     const rp = world.recallProgress?.() ?? 0;

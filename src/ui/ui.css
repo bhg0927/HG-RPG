@@ -403,3 +403,24 @@ textarea.code {
 .ks-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: stretch; margin-bottom: 6px; }
 .ks-row > .ks-col { font-size: 12px; color: #c9bfae; display: flex; align-items: center; justify-content: center; text-align: center; }
 .ks-row .skill { margin-bottom: 0; }
+
+/* ---- 가로 화면 안내 (폰만) ---- */
+#rotate-note {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(14, 11, 9, 0.94);
+  color: #f0e6d0;
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+}
+#rotate-note .ico { font-size: 34px; }
+#rotate-note small { color: #a8987c; font-size: 13px; }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
+  #rotate-note { display: flex; }
+}

@@ -672,7 +672,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const moving = Math.hypot(controls.moveX, controls.moveY) > 0.2;
     if (moving || run.hp < r.hp) {
       r.fx.destroy();
-      p.clearTint();
+      p.restoreTint();
       this.recall = null;
       ui.toast('귀환이 끊겼습니다', 'warn');
       return;

@@ -135,6 +135,7 @@ export function useSave(s: SaveData) {
   setIgnoreSilent(s.settings.ignoreSilent);
   run.version++;
   run.hp = stats().maxHp;
+  resumeClock();
 }
 
 export function startNewGame() {
@@ -143,6 +144,11 @@ export function startNewGame() {
 }
 
 let lastPersist = performance.now();
+
+/** 플레이 시간 재기를 지금부터 다시 (앱을 내렸다 올렸을 때 · 저장을 새로 쓸 때). 그 사이 시간은 세지 않는다 */
+export function resumeClock() {
+  lastPersist = performance.now();
+}
 
 /** 저장. 실패해도 게임은 계속된다 (사생활 보호 모드 등) */
 export function persist(): boolean {

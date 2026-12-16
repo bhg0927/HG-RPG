@@ -687,6 +687,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /** 잠깐 바꾼 색(귀환 주문 등)을 갑옷 색으로 되돌린다 */
+  restoreTint() {
+    if (!this.dead) this.setTint(this.bodyTint);
+  }
+
   /** 회복 (레벨 업 등) */
   healFull() {
     this.hp = stats().maxHp;

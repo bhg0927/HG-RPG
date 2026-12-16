@@ -100,14 +100,19 @@ function init() {
   });
 }
 
-function show(html: string, acts: Actions, opts: { closable?: boolean; wide?: boolean; cls?: string } = {}) {
+/** 지금 그려진 화면 (같은 화면을 다시 그릴 때만 스크롤 위치를 유지) */
+let viewKey = '';
+
+function show(html: string, acts: Actions, opts: { closable?: boolean; wide?: boolean; cls?: string; view?: string } = {}) {
   init();
   panel.className = `ui-panel${opts.wide ? ' wide' : ''}${opts.cls ? ' ' + opts.cls : ''}`;
   const closeBtn = opts.closable ? '<button class="ui-x" data-act="close" aria-label="닫기">✕</button>' : '';
   const keepScroll = panel.querySelector('.ui-scroll')?.scrollTop ?? 0;
   panel.innerHTML = closeBtn + html;
   const sc = panel.querySelector('.ui-scroll');
-  if (sc && opts.cls === 'keep') sc.scrollTop = keepScroll;
+  const view = opts.view ?? '';
+  if (sc && opts.cls === 'keep' && open && view === viewKey) sc.scrollTop = keepScroll;
+  viewKey = view;
   actions = { close: () => ui.close(), ...acts };
   backdropCloses = !!opts.closable;
   modal.classList.remove('hidden');
@@ -712,7 +717,7 @@ function renderMenu() {
       ui.hooks.restartWorld({ map: 'town', arrive: 'a', intro: true });
     };
   }
-  show(`<div class="head">${tabs}</div>${body}`, acts, { closable: true, wide: true, cls: 'keep' });
+  show(`<div class="head">${tabs}</div>${body}`, acts, { closable: true, wide: true, cls: 'keep', view: `menu:${menuTab}` });
 }
 
 function copyText(text: string) {
@@ -838,7 +843,7 @@ function renderShop() {
   show(
     `<div class="head"><div class="speaker">상인 브람</div><div class="gold">${s.gold} G</div></div><div class="head">${tabs}</div>${body}`,
     acts,
-    { closable: true, wide: true, cls: 'keep' },
+    { closable: true, wide: true, cls: 'keep', view: `shop:${shopTab}` },
   );
 }
 
@@ -1010,7 +1015,7 @@ function renderSmith() {
     `<div class="head"><div class="speaker">대장장이 고른</div><div class="gold">${s.gold} G</div></div><div class="head">${tabs}</div>
      <div class="sub small">${matsHtml(s.materials)}</div>${body}`,
     acts,
-    { closable: true, wide: true, cls: 'keep' },
+    { closable: true, wide: true, cls: 'keep', view: `smith:${smithTab}` },
   );
 }
 
@@ -1080,7 +1085,7 @@ function renderCaptain() {
      <p class="muted small">용병은 한 명만 데려갈 수 있고, 맞지 않습니다. 피해는 내 공격력에 비례합니다.</p>
      <div class="ui-scroll list">${rows}</div>`,
     acts,
-    { closable: true, wide: true, cls: 'keep' },
+    { closable: true, wide: true, cls: 'keep', view: 'captain' },
   );
 }
 
@@ -1153,7 +1158,7 @@ export const ui = {
     if (color) el.style.borderColor = color;
     if (color && kind === 'item') el.style.color = color;
     toasts.appendChild(el);
-    while (toasts.children.length > 4) toasts.firstElementChild?.remove();
+    while (toasts.children.length > 3) toasts.firstElementChild?.remove();
     setTimeout(() => el.classList.add('out'), 2600);
     setTimeout(() => el.remove(), 3100);
   },
