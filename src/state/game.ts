@@ -11,7 +11,7 @@ import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/p
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
 import { addEmberExp, emberBreaks } from '../systems/ember';
 import { skillEffects, type SkillEffects } from '../systems/skills';
-import { newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
+import { INVENTORY_HARD_MAX, newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
 export const INVENTORY_MAX = 30;
 export const POTION_MAX = 10;
@@ -169,6 +169,17 @@ export function eraseSave() {
 
 export function addItem(item: Item): boolean {
   if (run.save.inventory.length >= INVENTORY_MAX) return false;
+  run.save.inventory.push(item);
+  if (recordItem(run.save.codex, item.base)) changed();
+  return true;
+}
+
+/**
+ * 가방이 가득 차도 넣는다 (지도를 떠날 때 바닥에 남은 장비를 잃지 않게).
+ * 넘친 동안은 새로 줍지 못하니 정리해야 한다. 한계(INVENTORY_HARD_MAX)를 넘으면 false
+ */
+export function stashItem(item: Item): boolean {
+  if (run.save.inventory.length >= INVENTORY_HARD_MAX) return false;
   run.save.inventory.push(item);
   if (recordItem(run.save.codex, item.base)) changed();
   return true;

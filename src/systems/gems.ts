@@ -81,3 +81,11 @@ export function gemColor(key: string): string {
   const g = parseGem(key);
   return g ? GEMS[g.type].color : '#ffffff';
 }
+
+/** 장비에 박힌 보석을 주머니로 돌려준다 (팔기·버리기 전에). 돌려준 개수 */
+export function returnGems(bag: GemBag, item: Item): number {
+  const gems = item.gems ?? [];
+  for (const g of gems) if (parseGem(g)) bag[g] = (bag[g] ?? 0) + 1;
+  delete item.gems;
+  return gems.length;
+}

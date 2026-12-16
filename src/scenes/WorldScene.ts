@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TIER_SCALE, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
-import { canRecall, entryArrive, type PortalSave } from '../systems/travel';
+import { canRecall, entryArrive, lockedExitHint, type PortalSave } from '../systems/travel';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -15,17 +15,17 @@ import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
 import { EV } from '../events';
 import { controls, resetControls, vibrate } from '../input/controls';
-import { addItem, addMasteryKill, build, codexKill, gainExp, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stats, weaponType } from '../state/game';
+import { addItem, addMasteryKill, build, codexKill, gainExp, INVENTORY_MAX, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AXE, SWORD_CAP_CRIT } from '../config';
 import { POWER_BY_ID, POWER_FX } from '../data/powers';
 import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS } from '../data/sets';
-import { gemColor, gemName, rollGem, type GemSource } from '../systems/gems';
+import { gemColor, gemName, returnGems, rollGem, type GemSource } from '../systems/gems';
 import { unlockAt } from '../systems/growth';
 import { emberLeft } from '../systems/ember';
 import { addMaterials } from '../systems/crafting';
 import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
-import { itemName } from '../systems/items';
+import { itemName, sellPrice } from '../systems/items';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
 import { mercDamage, mercInterval } from '../systems/mercs';
 import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
@@ -768,8 +768,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       else p.y += cy < TILE * 3 ? 6 : -6;
       if (this.time.now - this.lockWarnedAt > 2500) {
         this.lockWarnedAt = this.time.now;
-        const what = exit.to === 'forest' ? '가시덤불이 길을 막고 있습니다' : '무너진 돌무더기가 길을 막고 있습니다';
-        ui.toast(`${what}. (고블린 족장을 쓰러뜨리면 열립니다)`, 'warn');
+        ui.toast(lockedExitHint(exit), 'warn');
       }
       return;
     }
@@ -784,11 +783,27 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sfx('travel');
     resetControls();
     // 바닥에 남은 전리품은 떠나기 전에 모두 줍는다 (보스 문으로 바로 들어가도 잃지 않게)
-    for (const pk of this.pickups) {
-      const full = (pk.kind === 'item' && run.save.inventory.length >= 30) || (pk.kind === 'potion' && run.save.potions >= POTION_MAX);
-      if (!full && !this.player.dead) this.collect(pk);
+    // 가방이 가득 차 있으면 넘치게라도 담고, 그 한계마저 넘으면 팔아서 골드로 (보석은 주머니로)
+    let stashed = 0;
+    let soldGold = 0;
+    if (!this.player.dead) {
+      for (const pk of this.pickups) {
+        if (pk.kind === 'potion' && run.save.potions >= POTION_MAX) continue;
+        if (pk.kind !== 'item' || !pk.item || run.save.inventory.length < INVENTORY_MAX) {
+          this.collect(pk);
+        } else if (stashItem(pk.item)) {
+          stashed++;
+          if (pk.item.rarity >= 3) run.save.stats.legendaries++;
+        } else {
+          returnGems(run.save.gems, pk.item);
+          soldGold += sellPrice(pk.item);
+        }
+      }
     }
     this.pickups = [];
+    run.save.gold += soldGold;
+    if (stashed > 0) ui.toast(`가방이 넘쳐 장비 ${stashed}개를 더 담았습니다. 정리할 때까지 새 장비를 줍지 못합니다`, 'warn');
+    if (soldGold > 0) ui.toast(`가방에 더 담을 수 없어 남은 장비를 ${soldGold} G에 팔았습니다`, 'warn');
     persist();
     const cam = this.cameras.main;
     cam.fadeOut(220, 0, 0, 0);
@@ -848,7 +863,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const pk = this.pickups[i];
       if (time < pk.readyAt) continue;
       const full =
-        (pk.kind === 'item' && run.save.inventory.length >= 30) || (pk.kind === 'potion' && run.save.potions >= POTION_MAX);
+        (pk.kind === 'item' && run.save.inventory.length >= INVENTORY_MAX) || (pk.kind === 'potion' && run.save.potions >= POTION_MAX);
       const d = Phaser.Math.Distance.Between(pk.img.x, pk.img.y, p.x, p.y - 3);
       if (full) {
         if (d < 12 && !pk.warned) {

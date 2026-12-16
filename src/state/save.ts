@@ -18,6 +18,8 @@ import { rollPower } from '../systems/loot';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
+/** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
+export const INVENTORY_HARD_MAX = 60;
 
 export interface SaveData {
   v: number;
@@ -158,7 +160,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.exp = num(r.exp, 0, 0, 1e9);
   d.gold = num(r.gold, 0, 0, 1e9);
   d.potions = num(r.potions, 0, 0, 99);
-  d.inventory = Array.isArray(r.inventory) ? r.inventory.map(sanitizeItem).filter((i): i is Item => i !== null).slice(0, 60) : [];
+  d.inventory = Array.isArray(r.inventory) ? r.inventory.map(sanitizeItem).filter((i): i is Item => i !== null).slice(0, INVENTORY_HARD_MAX) : [];
   d.equip = {};
   const eq = (r.equip ?? {}) as Record<string, unknown>;
   for (const slot of SLOTS) {

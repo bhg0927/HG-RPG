@@ -43,7 +43,7 @@ import { computeStats, expToNext, MAX_LEVEL, type DerivedStats } from '../system
 import { POWER_BY_ID } from '../data/powers';
 import { SET_OF_BASE, SETS } from '../data/sets';
 import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data/gems';
-import { gemColor, gemKey, gemName, gemStat, merge, parseGem, socketCount } from '../systems/gems';
+import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socketCount } from '../systems/gems';
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
@@ -310,6 +310,12 @@ function announceSets(before: Partial<Record<string, number>>) {
   }
 }
 
+/** 팔거나 버린 장비의 보석을 주머니로 돌려주고 알린다 */
+function giveBackGems(it: Item) {
+  const n = returnGems(run.save.gems, it);
+  if (n > 0) ui.toast(`박혀 있던 보석 ${n}개를 주머니로 돌려받았습니다`, 'good');
+}
+
 // ---------------------------------------------------------------------------
 let menuTab: 'bag' | 'skills' | 'stats' | 'codex' | 'settings' = 'bag';
 
@@ -332,6 +338,9 @@ function costHtml(r: Recipe): string {
 let selected: string | null = null;
 let bagFilter: 'all' | Slot = 'all';
 let confirmKey: string | null = null;
+/** 불러오기 확인 중인 저장 코드 (다시 그려도 입력이 사라지지 않게) */
+let importDraft = '';
+let importPreview = '';
 
 function renderMenu() {
   const s = run.save;
@@ -348,6 +357,7 @@ function renderMenu() {
       menuTab = el.dataset.tab as typeof menuTab;
       selected = null;
       confirmKey = null;
+      importDraft = '';
       renderMenu();
     },
   };
@@ -393,13 +403,13 @@ function renderMenu() {
         selInv,
         false,
         `<button class="primary" data-act="equip" data-uid="${esc(selInv.uid)}">장착</button>
-         <button class="${armed ? 'danger' : ''}" data-act="drop" data-uid="${esc(selInv.uid)}">${armed ? '정말 버리기' : '버리기'}</button>
+         <button class="${armed ? 'danger' : ''}" data-act="drop" data-uid="${esc(selInv.uid)}">${armed ? (selInv.gems?.length ? '정말 버리기 (보석은 돌려받음)' : '정말 버리기') : '버리기'}</button>
          <button data-act="unsel">닫기</button>`,
       );
     }
     body = `
       <div class="eqs">${slotsHtml}</div>
-      <div class="sub">가방 <b>${s.inventory.length}</b> / ${INVENTORY_MAX} <span class="muted">· 물약 ${s.potions} · ${s.gold.toLocaleString('ko-KR')} G</span>
+      <div class="sub">가방 <b class="${s.inventory.length > INVENTORY_MAX ? 'lack' : ''}">${s.inventory.length}</b> / ${INVENTORY_MAX}${s.inventory.length >= INVENTORY_MAX ? ' <span class="lack small">가득 참 · 정리 필요</span>' : ''} <span class="muted">· 물약 ${s.potions} · ${s.gold.toLocaleString('ko-KR')} G</span>
         <span class="muted small hint">▲ = 지금보다 강해짐</span></div>
       <div class="chips">${chips}</div>
       <div class="ui-scroll"><div class="grid">${tiles}</div>${shown.length ? '' : empty}</div>
@@ -440,7 +450,8 @@ function renderMenu() {
       if (confirmKey !== key) {
         confirmKey = key;
       } else {
-        removeItem(el.dataset.uid!);
+        const it = removeItem(el.dataset.uid!);
+        if (it) giveBackGems(it);
         selected = null;
         confirmKey = null;
       }
@@ -637,8 +648,9 @@ function renderMenu() {
       <textarea class="code" readonly rows="3">${esc(code)}</textarea>
       <div class="btns"><button data-act="copy">저장 코드 복사</button></div>
       <h4>저장 코드로 불러오기</h4>
-      <textarea class="code" id="import-code" rows="3" placeholder="EMBER1: 로 시작하는 코드를 붙여넣기"></textarea>
-      <div class="btns"><button data-act="import">불러오기</button></div>
+      <textarea class="code" id="import-code" rows="3" placeholder="EMBER1: 로 시작하는 코드를 붙여넣기">${esc(importDraft)}</textarea>
+      ${confirmKey === 'import' ? `<p class="small lack">불러올 저장: ${esc(importPreview)}<br>지금 진행(Lv ${s.level} · ${s.gold.toLocaleString('ko-KR')} G)은 덮어써져 사라집니다. 먼저 위의 저장 코드를 복사해 두세요.</p>` : ''}
+      <div class="btns"><button class="${confirmKey === 'import' ? 'danger' : ''}" data-act="import">${confirmKey === 'import' ? '정말 덮어쓰고 불러오기' : '불러오기'}</button></div>
       <h4>처음부터</h4>
       <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="reset">${armed ? '정말 지우고 처음부터' : '모든 진행 지우기'}</button></div>
       <p class="muted small">조작: 왼쪽 화면 드래그 = 이동 · 공격 버튼 길게 = 연속 공격 · PC는 WASD / J 공격 / K 구르기 / L 기술 / Q 물약 / E 대화 / I 메뉴</p>
@@ -670,6 +682,17 @@ function renderMenu() {
         ui.toast('저장 코드가 올바르지 않습니다', 'danger');
         return;
       }
+      if (confirmKey !== 'import' || ta.value !== importDraft) {
+        // 한 번 더 눌러야 덮어쓴다
+        importDraft = ta.value;
+        importPreview = `Lv ${data.level} · ${data.gold.toLocaleString('ko-KR')} G · 봉인석 파편 ${data.shards}/5`;
+        confirmKey = 'import';
+        renderMenu();
+        return;
+      }
+      importDraft = '';
+      importPreview = '';
+      confirmKey = null;
       useSave(data);
       persist();
       ui.close();
@@ -770,7 +793,7 @@ function renderShop() {
     const rows = s.inventory
       .map((it) => {
         const armed = confirmKey === 'sell:' + it.uid;
-        return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span> <small class="muted">${esc(itemMini(it))}</small></span>
+        return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span> <small class="muted">${esc(itemMini(it))}</small>${it.gems?.length ? `<br><small class="muted">보석 ${it.gems.length}개는 주머니로 돌아옵니다</small>` : ''}</span>
           <button class="${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : `${sellPrice(it)} G`}</button></div>`;
       })
       .join('');
@@ -787,7 +810,11 @@ function renderShop() {
         renderShop();
         return;
       }
-      for (const it of commons) if (removeItem(it.uid)) s.gold += sellPrice(it);
+      for (const it of commons) {
+        if (!removeItem(it.uid)) continue;
+        s.gold += sellPrice(it);
+        returnGems(s.gems, it);
+      }
       confirmKey = null;
       ui.toast(`일반 장비 ${commons.length}개를 ${bulk} G에 팔았습니다`, 'good');
       renderShop();
@@ -800,7 +827,10 @@ function renderShop() {
         return;
       }
       const it = removeItem(el.dataset.uid!);
-      if (it) s.gold += sellPrice(it);
+      if (it) {
+        s.gold += sellPrice(it);
+        giveBackGems(it);
+      }
       confirmKey = null;
       renderShop();
     };
@@ -1063,7 +1093,9 @@ const HELP =
   '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
   '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
   '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +
-  '■ 오른쪽 위 가방: 메뉴 (장비 · 능력치 · 저장 코드). ★이 뜨면 스킬 포인트가 남은 것'
+  '■ 오른쪽 위 가방: 메뉴 (장비 · 스킬 · 능력 · 도감 · 설정). ★이 뜨면 스킬 포인트가 남은 것\n' +
+  '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열립니다 (움직이거나 맞으면 끊김)\n' +
+  '■ 길잡이 돌(요새의 푸른 룬 돌): 한 번 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동'
 
 function talkElder() {
   const f = run.save.flags;
@@ -1109,6 +1141,7 @@ export const ui = {
     actions = {};
     open = false;
     confirmKey = null;
+    importDraft = '';
     ui.onModalChange(false);
   },
 
@@ -1267,12 +1300,12 @@ export const ui = {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
       show(
         `<div class="title-logo">용의 잔불</div>
-         <div class="title-sub">Embers of the Wyrm · 가제 · M1 맛보기 판</div>
+         <div class="title-sub">Embers of the Wyrm · 가제</div>
          <div class="btns col">${cont}
            <button class="${saved ? (armed ? 'danger' : '') : 'primary big'}" data-act="new">${armed ? '기존 저장을 지우고 새로 시작' : '새로 시작'}</button>
          </div>
          ${ios ? '<p class="muted small">팁: Safari 공유 버튼 → “홈 화면에 추가”로 실행하면 전체 화면이 되고 저장도 더 오래 유지됩니다.</p>' : ''}
-         <p class="muted small">한 손 세로 화면 · 소리 없음 (추후 추가)</p>`,
+         <p class="muted small">한 손 세로 화면 · 효과음 크기는 메뉴 → 설정</p>`,
         {
           cont: () => {
             loadGame();

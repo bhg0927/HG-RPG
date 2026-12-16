@@ -77,3 +77,33 @@ describe('효과음 설정 저장', () => {
     expect(normalizeSave(legacy)!.settings.sfx).toBe(2);
   });
 });
+
+describe('막힌 길 안내 · 보석 돌려받기 · 넘친 가방', () => {
+  it('막힌 출구마다 실제로 잡아야 할 보스를 알려 준다', async () => {
+    const { lockedExitHint } = await import('../src/systems/travel');
+    const all = Object.values(MAPS).flatMap((m) => Object.values(m.exits)).filter((e) => e.requires);
+    expect(all.length).toBeGreaterThan(0);
+    const boss = { chiefDefeated: '고블린 족장', wolfDefeated: '거대 늑대', golemDefeated: '골렘', hydraDefeated: '히드라', dragonDefeated: '드래곤' } as const;
+    for (const e of all) expect(lockedExitHint(e), `${e.to}`).toContain(boss[e.requires!]);
+    expect(lockedExitHint({ to: 'swamp', arrive: 'a', requires: 'golemDefeated' })).not.toContain('족장');
+  });
+
+  it('팔거나 버린 장비의 보석은 주머니로 돌아온다', async () => {
+    const { returnGems } = await import('../src/systems/gems');
+    const bag: Record<string, number> = { ruby2: 1 };
+    const item = { uid: 'x1', base: 'rusty_sword', rarity: 3 as const, tier: 1, affixes: [], plus: 0, gems: ['ruby2', 'topaz4'] };
+    expect(returnGems(bag, item)).toBe(2);
+    expect(bag).toEqual({ ruby2: 2, topaz4: 1 });
+    expect(item.gems).toBeUndefined();
+    expect(returnGems(bag, item)).toBe(0);
+  });
+
+  it('가방이 넘쳐도 저장·불러오기에서 장비가 잘리지 않는다 (한계까지)', async () => {
+    const { INVENTORY_HARD_MAX } = await import('../src/state/save');
+    const { INVENTORY_MAX } = await import('../src/state/game');
+    expect(INVENTORY_HARD_MAX).toBeGreaterThan(INVENTORY_MAX);
+    const s = newSave();
+    for (let i = 0; i < INVENTORY_MAX + 5; i++) s.inventory.push({ uid: `it-${i}`, base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 });
+    expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.inventory.length).toBe(INVENTORY_MAX + 5);
+  });
+});

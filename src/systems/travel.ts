@@ -1,7 +1,7 @@
 /**
  * 이동 편의 (순수 함수): 요새의 길잡이 돌(가본 지역으로 바로 이동)과 귀환 문(요새 → 떠났던 자리).
  */
-import { MAPS, type FixedMapId, type MapId } from '../data/maps';
+import { MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
 
 /** 길잡이 돌에 나오는 지역 (이야기 순서) */
 export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'];
@@ -71,4 +71,27 @@ export function deepWaypoints(deepest: number): number[] {
 /** 이 지도에서 귀환할 수 있나 (요새 안에서는 안 됨) */
 export function canRecall(map: MapId, safe?: boolean): boolean {
   return map !== 'town' && !safe;
+}
+
+const BOSS_OF_FLAG: Record<NonNullable<ExitDef['requires']>, string> = {
+  chiefDefeated: '고블린 족장',
+  wolfDefeated: '거대 늑대',
+  golemDefeated: '광산의 골렘',
+  hydraDefeated: '늪의 히드라',
+  dragonDefeated: '흑요 드래곤',
+};
+
+/** 아직 막힌 출구에 닿았을 때 안내 문구 (어느 보스를 잡아야 열리는지) */
+export function lockedExitHint(exit: ExitDef): string {
+  const what =
+    exit.to === 'forest'
+      ? '가시덤불이 길을 막고 있습니다'
+      : exit.to === 'swamp'
+        ? '불어난 물에 길이 잠겨 있습니다'
+        : exit.to === 'volcano'
+          ? '들끓는 용암이 길을 막고 있습니다'
+          : exit.to === 'mine'
+            ? '무너진 갱도 입구가 막혀 있습니다'
+            : '무너진 돌무더기가 길을 막고 있습니다';
+  return exit.requires ? `${what}. (${BOSS_OF_FLAG[exit.requires]}을(를) 쓰러뜨리면 열립니다)` : `${what}.`;
 }
