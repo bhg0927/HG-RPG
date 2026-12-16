@@ -103,7 +103,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .muted { color: #a8987c; }
 .small { font-size: 12.5px; }
 .pad { padding: 16px 4px; }
-.head { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; padding-right: 36px; }
+.head { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; padding-right: 36px; padding-top: 4px; }
 .head .gold { margin-left: auto; color: #ffd54a; font-weight: 700; }
 
 /* ---- 버튼 ---- */
@@ -133,14 +133,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   padding: 8px 2px;
   white-space: nowrap;
   font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 배지가 모서리 밖으로 나오도록 잘라내지 않는다 (탭 이름은 두 글자라 넘치지 않음) */
+  overflow: visible;
   position: relative;
 }
+/* 알림 배지: 글자 옆이 아니라 탭 오른쪽 위 모서리에 떠 있게 (좁은 탭에서 글자가 잘리지 않게) */
 .tab .badge {
-  display: inline-block;
-  vertical-align: 1px;
-  margin-left: 2px;
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  z-index: 1;
+  box-shadow: 0 0 0 2px #241a12;
   min-width: 15px;
   padding: 0 3px;
   box-sizing: border-box;
