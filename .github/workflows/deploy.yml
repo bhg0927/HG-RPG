@@ -4,7 +4,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/peaceful-feynman-rpr6ho, claude/intelligent-faraday-a1dmpq]
+    branches: [main, claude/peaceful-feynman-rpr6ho, claude/intelligent-faraday-a1dmpq, claude/exciting-turing-ibcsva]
   workflow_dispatch:
 
 permissions:
