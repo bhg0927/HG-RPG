@@ -1123,6 +1123,43 @@ function hudIcons(scene: Phaser.Scene) {
     '................',
     '................',
   ], { O: 0x1a1414, k: 0x9a7048, w: 0xe8f0ff, r: 0xe8503a, d: 0xa02818 });
+  pixelTexture(scene, 'ico-recall', [
+    '................',
+    '......OOOO......',
+    '....OOccccOO....',
+    '...OccwwwwccO...',
+    '..OcwwOOOOwwcO..',
+    '..OcwO....OwcO..',
+    '.OcwO..cc..OwcO.',
+    '.OcwO.cwwc.OwcO.',
+    '.OcwO.cwwc.OwcO.',
+    '.OcwO..cc..OwcO.',
+    '..OcwO....OwcO..',
+    '..OcwwOOOOwwcO..',
+    '...OccwwwwccO...',
+    '....OOccccOO....',
+    '......OOOO......',
+    '................',
+  ], { O: 0x10203a, c: 0x3a8ae0, w: 0xbfe2ff });
+  // 길잡이 돌 (요새): 푸른 룬이 새겨진 선돌
+  pixelTexture(scene, 'npc-waypoint', [
+    '......OOOO......',
+    '.....OggggO.....',
+    '....OgllgggO....',
+    '....OglgggdO....',
+    '....OggccgdO....',
+    '....OgcwwcdO....',
+    '....OggccgdO....',
+    '....OgggggdO....',
+    '....OggcggdO....',
+    '....OgcwcgdO....',
+    '....OggcggdO....',
+    '....OgggggdO....',
+    '...OggggggddO...',
+    '..OOOOOOOOOOOO..',
+    '..OssssssssssO..',
+    '...OOOOOOOOOO...',
+  ], { O: 0x1a1a22, g: 0x8a8a98, l: 0xc8c8d4, d: 0x5a5a68, c: 0x5ab0ff, w: 0xe6f6ff, s: 0x6a6a74 });
   pixelTexture(scene, 'ico-menu', [
     '................',
     '.....OOOOOO.....',

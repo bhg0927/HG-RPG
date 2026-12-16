@@ -7,6 +7,7 @@ import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { pointsLeft } from '../systems/skills';
+import { canRecall } from '../systems/travel';
 import { ui } from '../ui/ui';
 import type { WorldScene } from './WorldScene';
 
@@ -51,6 +52,7 @@ export class HudScene extends Phaser.Scene {
   private skillBtn!: Button;
   private potionBtn!: Button;
   private menuBtn!: Button;
+  private recallBtn!: Button;
   private buttons: Button[] = [];
   private barGfx!: Phaser.GameObjects.Graphics;
   private lvText!: Phaser.GameObjects.Text;
@@ -101,6 +103,7 @@ export class HudScene extends Phaser.Scene {
     this.skillBtn = this.makeButton('ico-spin', 0x9b59b6);
     this.potionBtn = this.makeButton('ico-potion', 0xc0392b);
     this.menuBtn = this.makeButton('ico-menu', 0x5a4630);
+    this.recallBtn = this.makeButton('ico-recall', 0x1e4a7a);
 
     this.barGfx = this.add.graphics();
     this.lvText = this.txt(0, 0, '', 13, '#ffe9b0');
@@ -151,6 +154,7 @@ export class HudScene extends Phaser.Scene {
     place(this.skillBtn, this.attackBtn.x - 12 * s, this.attackBtn.y - ar - 50 * s, 31 * s, 31 * s * 0.34);
     place(this.potionBtn, this.dodgeBtn.x - 14 * s, this.dodgeBtn.y - 31 * s - 44 * s, 25 * s, 25 * s * 0.42);
     place(this.menuBtn, w - 30, this.top + 20, 21, 12);
+    place(this.recallBtn, w - 30, this.top + 68, 19, 11);
 
     this.lvText.setPosition(14, this.top);
     this.bossText.setPosition(w / 2, this.top + 62);
@@ -165,6 +169,7 @@ export class HudScene extends Phaser.Scene {
   // ---------- 터치 ----------
   private hitButton(p: Phaser.Input.Pointer): Button | null {
     for (const b of this.buttons) {
+      if (!b.bg.visible) continue;
       if (Phaser.Math.Distance.Between(p.x, p.y, b.x, b.y) <= b.r * 1.25) return b;
     }
     return null;
@@ -176,6 +181,10 @@ export class HudScene extends Phaser.Scene {
     if (btn) {
       if (btn === this.menuBtn) {
         ui.openMenu();
+        return;
+      }
+      if (btn === this.recallBtn) {
+        controls.recallQueued = true;
         return;
       }
       btn.pointerId = p.id;
@@ -275,6 +284,23 @@ export class HudScene extends Phaser.Scene {
     // 스킬 포인트가 남으면 메뉴 버튼에 별
     const star = pointsLeft(s.level, s.skills) > 0 ? '★' : '';
     if (this.menuBtn.text.text !== star) this.menuBtn.text.setText(star).setColor('#ffe08a');
+
+    // 귀환 버튼은 요새 밖에서만
+    const showRecall = !!world.map && canRecall(world.map.id, world.map.safe);
+    if (this.recallBtn.bg.visible !== showRecall) {
+      this.recallBtn.bg.setVisible(showRecall);
+      this.recallBtn.icon.setVisible(showRecall);
+    }
+
+    const rp = world.recallProgress?.() ?? 0;
+    const rb = this.recallBtn;
+    rb.cd.clear();
+    if (showRecall && rp > 0) {
+      rb.cd.lineStyle(4, 0xbfe2ff, 1);
+      rb.cd.beginPath();
+      rb.cd.arc(rb.x, rb.y, rb.r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * rp, false);
+      rb.cd.strokePath();
+    }
 
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TIER_SCALE, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
+import { canRecall, entryArrive, type PortalSave } from '../systems/travel';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -29,6 +30,8 @@ export interface WorldStart {
   intro?: boolean;
   /** 시련의 굴 층 */
   depth?: number;
+  /** 귀환 문으로 돌아올 때 설 자리 */
+  pos?: { x: number; y: number };
 }
 
 interface Pickup {
@@ -91,7 +94,11 @@ interface Trap {
   hitCycle: number;
 }
 
-const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크' };
+/** 귀환 주문 시간 */
+const RECALL_MS = 1500;
+const entryArriveOf = (id: MapId) => (id === 'deep' ? 'a' : entryArrive(id));
+
+const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -118,6 +125,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private companion: Companion | null = null;
   private pickups: Pickup[] = [];
   private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
+  /** 요새의 귀환 문 (떠났던 자리로) */
+  private returnGate: { x: number; y: number; dest: PortalSave } | null = null;
+  /** 귀환 주문 시전 중 */
+  private recall: { until: number; hp: number; fx: Phaser.GameObjects.Ellipse } | null = null;
   private chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean }[] = [];
   private lockWarnedAt = 0;
   private hitStopUntil = 0;
@@ -130,7 +141,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   init(data: Partial<WorldStart>) {
-    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth };
+    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos };
   }
 
   create() {
@@ -146,6 +157,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.pickups = [];
     this.chests = [];
     this.portal = null;
+    this.returnGate = null;
+    this.recall = null;
     this.boss = null;
     this.combo = 0;
     this.comboUntil = 0;
@@ -159,7 +172,26 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.solids = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
 
-    const arrival = this.buildMap();
+    let arrival = this.buildMap();
+    const pos = this.startInfo.pos;
+    if (pos && !this.map.depth) {
+      // 떠났던 칸의 가운데에 선다 (막힌 칸이면 가까운 빈 칸)
+      const tx = Math.floor(pos.x / TILE);
+      const ty = Math.floor(pos.y / TILE);
+      const ok = (cx: number, cy: number) => {
+        const ch = tileAt(this.map, cx, cy);
+        return !!ch && !SOLID.has(ch) && !this.map.exits[ch];
+      };
+      search: for (let r = 0; r <= 3; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !ok(tx + dx, ty + dy)) continue;
+            arrival = { x: (tx + dx) * TILE + TILE / 2, y: (ty + dy) * TILE + TILE / 2 };
+            break search;
+          }
+        }
+      }
+    }
     this.player = new Player(this, arrival.x, arrival.y, this);
     this.spawnMarkers();
     this.spawnCompanion();
@@ -190,6 +222,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.hp = stats().maxHp;
       if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 쉬어 체력을 회복했습니다');
     }
+    ui.onTravel = (to, arrive, depth) => this.travel(to, arrive, depth);
+    if (this.map.id !== 'town' && this.map.id !== 'deep' && !run.save.visited.includes(this.map.id)) {
+      run.save.visited.push(this.map.id);
+      if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역이 새겨졌습니다: ${this.map.name}`, 'good'));
+    }
+    if (pos && run.save.portal) run.save.portal = null;
+    if (this.map.id === 'town') this.spawnReturnGate();
     if (this.map.id === 'forest' && !run.save.flags.forestVisited) {
       run.save.flags.forestVisited = true;
       this.time.delayedCall(800, () => ui.toast('늑대는 무리 지어 둘러쌉니다. 한 마리씩 달려드는 순간(직선 예고)을 노려 구르세요', 'warn'));
@@ -522,11 +561,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   private setupKeyboard() {
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,E,Q,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,E,Q,R,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.keys.K.on('down', () => (controls.dodgeQueued = true));
     this.keys.SHIFT.on('down', () => (controls.dodgeQueued = true));
     this.keys.L.on('down', () => (controls.skillQueued = true));
     this.keys.Q.on('down', () => (controls.potionQueued = true));
+    this.keys.R.on('down', () => (controls.recallQueued = true));
     this.keys.I.on('down', () => ui.openMenu());
     this.keys.ESC.on('down', () => ui.openMenu());
     const talk = () => {
@@ -574,8 +614,72 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updatePickups(time, delta);
     if (this.leaving || this.player.dead) return;
     this.updateInteract();
+    this.updateRecall(time);
     this.updateChests();
     this.checkExits();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 귀환 (요새로) · 귀환 문 (떠났던 자리로)
+  // ---------------------------------------------------------------------------
+
+  /** 귀환 주문 진행도 (0~1, 시전 중이 아니면 0) — HUD 가 버튼에 그린다 */
+  recallProgress(): number {
+    if (!this.recall) return 0;
+    return Phaser.Math.Clamp(1 - (this.recall.until - this.time.now) / RECALL_MS, 0, 1);
+  }
+
+  private updateRecall(time: number) {
+    if (controls.recallQueued) {
+      controls.recallQueued = false;
+      if (!canRecall(this.map.id, this.map.safe)) {
+        ui.toast('이미 요새 안입니다');
+      } else if (!this.recall) {
+        const p = this.player;
+        const fx = this.add.ellipse(p.x, p.y + 2, 10, 5, 0x5ab0ff, 0.55).setDepth(p.y + 50).setStrokeStyle(1, 0xbfe2ff, 0.9);
+        this.tweens.add({ targets: fx, width: 30, height: 15, duration: RECALL_MS, ease: 'Sine.easeIn' });
+        p.setTint(0xbfe2ff);
+        this.recall = { until: time + RECALL_MS, hp: run.hp, fx };
+        ui.toast('귀환 주문을 외웁니다… (움직이거나 맞으면 끊김)');
+      }
+    }
+    const r = this.recall;
+    if (!r) return;
+    const p = this.player;
+    r.fx.setPosition(p.x, p.y + 2);
+    const moving = Math.hypot(controls.moveX, controls.moveY) > 0.2;
+    if (moving || run.hp < r.hp) {
+      r.fx.destroy();
+      p.clearTint();
+      this.recall = null;
+      ui.toast('귀환이 끊겼습니다', 'warn');
+      return;
+    }
+    if (time < r.until) return;
+    r.fx.destroy();
+    this.recall = null;
+    run.save.portal = { map: this.map.id, depth: this.map.depth, x: Math.round(p.x), y: Math.round(p.y) };
+    if (!this.map.depth) delete run.save.portal.depth;
+    this.cameras.main.flash(200, 120, 180, 255);
+    this.travel('town', 'a');
+  }
+
+  /** 요새: 귀환한 적이 있으면 떠났던 자리로 가는 푸른 문 */
+  private spawnReturnGate() {
+    const dest = run.save.portal;
+    if (!dest) return;
+    const a = this.player;
+    const x = a.x - TILE * 1.5;
+    const y = a.y + TILE * 2;
+    const gfx = this.add.ellipse(x, y, 20, 10, 0x5ab0ff, 0.75).setDepth(1.5);
+    this.tweens.add({ targets: gfx, alpha: 0.4, scaleX: 1.15, yoyo: true, repeat: -1, duration: 700 });
+    const name = dest.map === 'deep' ? `시련의 굴 지하 ${dest.depth}층` : MAPS[dest.map].name;
+    this.add
+      .text(x, y - 10, `↩ ${name}`, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#bfe2ff', stroke: '#000000', strokeThickness: 2 })
+      .setOrigin(0.5, 1)
+      .setResolution(6)
+      .setDepth(9000);
+    this.returnGate = { x, y, dest };
   }
 
   private updateInteract() {
@@ -615,6 +719,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   private checkExits() {
     const p = this.player;
+    const g = this.returnGate;
+    if (g && Phaser.Math.Distance.Between(p.x, p.y, g.x, g.y) < 10) {
+      const d = g.dest;
+      this.returnGate = null;
+      this.travel(d.map, d.map === 'deep' ? 'a' : entryArriveOf(d.map), d.depth, d.map === 'deep' ? undefined : { x: d.x, y: d.y });
+      return;
+    }
     if (this.portal && Phaser.Math.Distance.Between(p.x, p.y, this.portal.x, this.portal.y) < 10) {
       this.travel('town', 'a');
       return;
@@ -640,14 +751,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.travel(exit.to, exit.arrive, exit.depth);
   }
 
-  travel(to: MapId, arrive: string, depth?: number) {
+  travel(to: MapId, arrive: string, depth?: number, pos?: { x: number; y: number }) {
     if (this.leaving) return;
     this.leaving = true;
+    this.recall?.fx.destroy();
+    this.recall = null;
     resetControls();
     persist();
     const cam = this.cameras.main;
     cam.fadeOut(220, 0, 0, 0);
-    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: to, arrive, depth }));
+    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: to, arrive, depth, pos }));
   }
 
   // ---------------------------------------------------------------------------

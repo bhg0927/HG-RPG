@@ -8,6 +8,8 @@ import type { Mastery } from '../systems/growth';
 import { newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
 import { recordItem, sanitizeCodex, type Codex } from '../systems/codex';
 import { MAX_LEVEL } from '../systems/progression';
+import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } from '../systems/travel';
+import type { FixedMapId } from '../data/maps';
 import { sanitizeRanks } from '../systems/skills';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
@@ -48,6 +50,10 @@ export interface SaveData {
   mercs: MercState;
   /** 도감 */
   codex: Codex;
+  /** 가본 지역 (길잡이 돌) */
+  visited: FixedMapId[];
+  /** 귀환 문: 요새로 돌아오기 전 자리 */
+  portal: PortalSave | null;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean };
   savedAt: number;
@@ -73,6 +79,8 @@ export function newSave(): SaveData {
     mastery: {},
     mercs: newMercState(),
     codex: { kills: {}, items: ['rusty_sword', 'padded_armor'] },
+    visited: [],
+    portal: null,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true },
     savedAt: 0,
@@ -142,6 +150,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.codex = sanitizeCodex(r.codex);
   // 도감이 생기기 전 저장: 지금 가진 장비로 채운다
   if (!r.codex) for (const it of [...d.inventory, ...Object.values(d.equip)]) if (it) recordItem(d.codex, it.base);
+  d.visited = r.visited === undefined ? visitedFromFlags(d.flags) : sanitizeVisited(r.visited);
+  d.portal = sanitizePortal(r.portal);
   d.shards = num(r.shards, 0, 0, 99);
   d.skills = sanitizeRanks(r.skills);
   const mats = (r.materials ?? {}) as Record<string, unknown>;

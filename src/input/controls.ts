@@ -14,6 +14,8 @@ export const controls = {
   dodgeQueued: false,
   skillQueued: false,
   potionQueued: false,
+  /** 귀환 버튼 */
+  recallQueued: false,
   /** 가까이 있는 NPC (있으면 공격 버튼이 '대화'가 된다) */
   interact: null as string | null,
   /** 대화하기 신호 */
@@ -29,6 +31,7 @@ export function resetControls() {
     dodgeQueued: false,
     skillQueued: false,
     potionQueued: false,
+    recallQueued: false,
     interactQueued: false,
   });
 }

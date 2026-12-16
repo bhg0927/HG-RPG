@@ -72,7 +72,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       '#.HHH..M...::......HHH.#',
       '#...:......::....K.HHH.#',
       '#...:::::::::::::...:..#',
-      '#..........a:.......:..#',
+      '#.......@..a:.......:..#',
       '#FFF.......::..E....FFF#',
       '#,...BB....::.....BB..,#',
       '#TT.......,::,.......TT#',
@@ -556,8 +556,8 @@ export const GATES = ['1', '2', '3'];
 export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n'];
 /** 밟을 수 있는 장식 (선로, 함정) */
 export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
-export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain' };
-export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain';
+export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint' };
+export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint';
 /** 바닥으로 그리는 표시 글자 */
 export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);
