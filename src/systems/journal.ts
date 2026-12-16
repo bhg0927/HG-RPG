@@ -1,0 +1,84 @@
+/**
+ * 모험 수첩 (순수 함수): 지금 목표를 "소문"으로 흘리고, 원하면 더 자세한 "단서"를 보여 준다.
+ * 보스를 처음 쓰러뜨렸을 때 열린 길의 대략적 방향(새 소식)도 여기서 정한다.
+ */
+import type { ExitDef } from '../data/maps';
+
+type Flags = Record<string, boolean>;
+export type BossFlag = NonNullable<ExitDef['requires']>;
+
+export interface Goal {
+  /** 목표가 바뀌었는지 알아보는 데 쓴다 */
+  id: string;
+  title: string;
+  /** 소문: 어디쯤인지만 (탐험 느낌을 남긴다) */
+  rumor: string;
+  /** 단서: 누르면 보이는 자세한 길 */
+  clue: string;
+}
+
+export function currentGoal(f: Flags, deepest = 0): Goal {
+  if (!f.chiefDefeated) {
+    return {
+      id: 'chief',
+      title: '고블린 족장 (봉인석 파편 1 / 5)',
+      rumor: '초원 북쪽 끝 바위 동굴이 옛 기사단 초소의 지하로 이어진다. 고블린 족장이 거기 눌러앉았다고 한다.',
+      clue: '요새 북쪽 문 → 변경 초원 → 가운데 흙길을 따라 강의 다리를 건너 맨 위까지. 바위 사이 동굴이 「무너진 초소 지하」. 방의 몬스터를 모두 쓰러뜨리면 다음 철창이 열린다.',
+    };
+  }
+  if (!f.wolfDefeated) {
+    return {
+      id: 'wolf',
+      title: '늑대 우두머리 (봉인석 파편 2 / 5)',
+      rumor: '초원 서쪽을 막던 가시덤불이 걷혔다. 그 너머 검은 숲, 늑대 무리의 우두머리가 두 번째 파편을 삼켰다고 한다.',
+      clue: '변경 초원 왼쪽 끝(강 북쪽) → 「검은 숲」. 숲을 가로질러 맨 위로 가면 동굴 「늑대 굴」.',
+    };
+  }
+  if (!f.golemDefeated) {
+    return {
+      id: 'golem',
+      title: '광산의 골렘 (봉인석 파편 3 / 5)',
+      rumor: '늑대가 사라진 뒤로, 검은 숲 서쪽 끝 무너졌던 갱도에서 쇠 부딪는 소리가 들린다고 한다.',
+      clue: '검은 숲 왼쪽 끝 가운데쯤의 갱도 → 「버려진 광산」. 갱도는 미로처럼 이어지니 선로를 따라가다 맨 아래쪽 계단(▼)을 내려가면 채석장, 거기 골렘이 있다.',
+    };
+  }
+  if (!f.hydraDefeated) {
+    return {
+      id: 'hydra',
+      title: '늪의 히드라 (봉인석 파편 4 / 5)',
+      rumor: '초원 남동쪽, 강 아래쪽에서 물이 빠지며 안개 낀 늪으로 가는 길이 드러났다고 한다. 히드라가 파편을 삼켰다는 이야기다.',
+      clue: '변경 초원에서 강을 건너 남쪽 → 오른쪽 끝 → 「안개 늪」. 다리를 건너며 계속 위로 올라가면 맨 위 동굴이 「히드라의 둥지」.',
+    };
+  }
+  if (!f.dragonDefeated) {
+    return {
+      id: 'dragon',
+      title: '흑요 드래곤 (봉인석 파편 5 / 5)',
+      rumor: '초원 북동쪽 끝, 용암이 식으며 화산으로 오르는 길이 열렸다. 꼭대기에서 드래곤이 깨어나려 한다.',
+      clue: '변경 초원 강 북쪽 오른쪽 끝 → 「잿불 화산」. 화산 맨 위 계단을 오르면 「용의 둥지」.',
+    };
+  }
+  return {
+    id: 'deep',
+    title: '시련의 굴 · 도감 채우기',
+    rumor: '드래곤은 다시 잠들었다. 하지만 초원 북동쪽의 「시련의 굴」은 여전히 끝을 알 수 없다.',
+    clue: `변경 초원 위쪽 오른편 바위 굴이 「시련의 굴」. 들어갈 때마다 모양이 바뀐다. 최고 기록: ${deepest ? `지하 ${deepest}층` : '없음'} (길잡이 돌로 5층마다 바로 이동).`,
+  };
+}
+
+/** 곁가지 소문 (지금 해 볼 만한 것) */
+export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): string[] {
+  const out: string[] = [];
+  if (f.wolfDefeated && !o.mercOwned) out.push('용병대장 하르크가 요새에 와 있다. 돈을 내면 사냥터까지 함께 간다.');
+  if (f.golemDefeated && !f.staffFound) out.push('안개 늪의 마녀들이 묘한 지팡이를 쓴다고 한다. 하나 빼앗아 볼까?');
+  if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
+  return out;
+}
+
+/** 보스를 처음 쓰러뜨렸을 때: 어디에 새 길이 열렸는지 (대략적인 방향만) */
+export const UNLOCK_NEWS: Partial<Record<BossFlag, string>> = {
+  chiefDefeated: '초원 서쪽의 가시덤불이 걷히고, 북동쪽 바위 굴도 다시 열렸다는 소식이 들립니다.',
+  wolfDefeated: '검은 숲 서쪽 끝, 무너졌던 갱도 입구가 드러났다고 합니다.',
+  golemDefeated: '초원 남동쪽 강 아래에서 물이 빠지는 소리가 들린다고 합니다.',
+  hydraDefeated: '초원 북동쪽 끝의 용암이 식어 화산으로 오를 수 있게 되었다고 합니다.',
+};

@@ -8,6 +8,7 @@ import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { pointsLeft } from '../systems/skills';
 import { canRecall } from '../systems/travel';
+import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
 import type { WorldScene } from './WorldScene';
 
@@ -286,7 +287,8 @@ export class HudScene extends Phaser.Scene {
     const st = stats();
 
     // 스킬 포인트가 남으면 메뉴 버튼에 별
-    const star = pointsLeft(s.level, s.skills) > 0 ? '★' : '';
+    // 수첩에 새 목표가 생기면 !
+    const star = pointsLeft(s.level, s.skills) > 0 ? '★' : s.journalSeen !== currentGoal(s.flags, s.deepest).id ? '!' : '';
     if (this.menuBtn.text.text !== star) this.menuBtn.text.setText(star).setColor('#ffe08a');
 
     // 귀환 버튼은 요새 밖에서만

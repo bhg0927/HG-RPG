@@ -424,3 +424,10 @@ textarea.code {
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
   #rotate-note { display: flex; }
 }
+
+/* ---- 모험 수첩 ---- */
+.journal-rumor { font-style: italic; color: #f0dcae; background: rgba(0, 0, 0, 0.25); border-left: 3px solid #8a6a3a; padding: 8px 10px; border-radius: 4px; }
+.journal-clue { margin-top: 8px; font-size: 13.5px; background: rgba(60, 90, 120, 0.25); border: 1px solid #4a6a8a; padding: 8px 10px; border-radius: 6px; }
+.journal-clue b { color: #9fe0ff; margin-right: 4px; }
+.journal-notes { margin: 0; padding-left: 18px; font-size: 13.5px; }
+.journal-notes li { margin: 3px 0; }

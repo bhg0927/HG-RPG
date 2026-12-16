@@ -93,5 +93,5 @@ export function lockedExitHint(exit: ExitDef): string {
           : exit.to === 'mine'
             ? '무너진 갱도 입구가 막혀 있습니다'
             : '무너진 돌무더기가 길을 막고 있습니다';
-  return exit.requires ? `${what}. (${BOSS_OF_FLAG[exit.requires]}을(를) 쓰러뜨리면 열립니다)` : `${what}.`;
+  return exit.requires ? `${what}. (${BOSS_OF_FLAG[exit.requires]}을(를) 쓰러뜨리면 열립니다 · 메뉴 → 수첩)` : `${what}.`;
 }

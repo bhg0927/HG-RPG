@@ -66,6 +66,8 @@ export interface SaveData {
   ember: EmberState;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
+  /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
+  journalSeen: string;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean };
   savedAt: number;
@@ -96,6 +98,7 @@ export function newSave(): SaveData {
     gems: {},
     ember: newEmber(),
     pity: 0,
+    journalSeen: '',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
     savedAt: 0,
@@ -193,6 +196,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.gems = sanitizeGemBag(r.gems);
   d.ember = sanitizeEmber(r.ember);
   d.pity = num(r.pity, 0, 0, 999);
+  d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
   for (const m of MATERIAL_IDS) {

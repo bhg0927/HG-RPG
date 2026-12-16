@@ -4,6 +4,7 @@ import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA,
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
 import { canRecall, entryArrive, lockedExitHint, type PortalSave } from '../systems/travel';
+import { UNLOCK_NEWS, type BossFlag } from '../systems/journal';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -210,6 +211,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     this.player = new Player(this, arrival.x, arrival.y, this);
     this.spawnMarkers();
+    this.markExits();
     this.spawnCompanion();
     if (this.map.fog) this.fog = this.add.image(arrival.x, arrival.y, 'fog').setDepth(9500).setScale(8).setAlpha(FOG.alpha);
 
@@ -433,6 +435,88 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.physics.add.existing(z, true);
     this.solids.add(z);
     return z;
+  }
+
+  /**
+   * 출구를 눈에 보이게: 막힌 출구엔 장애물(가시덤불 · 잔해 · 불어난 물 · 용암),
+   * 열린 바깥 출구엔 이정표 (가본 곳이면 지역 이름, 아니면 ???)
+   */
+  private markExits() {
+    const m = this.map;
+    const H = m.rows.length;
+    const W = m.rows[0].length;
+    const seen = new Set<string>();
+    for (let ty = 0; ty < H; ty++) {
+      for (let tx = 0; tx < W; tx++) {
+        const ch = m.rows[ty][tx];
+        const exit = m.exits[ch];
+        if (!exit || seen.has(`${tx},${ty}`)) continue;
+        // 같은 글자로 이어진 출구 칸을 한 묶음으로
+        const cells: [number, number][] = [];
+        const stack: [number, number][] = [[tx, ty]];
+        seen.add(`${tx},${ty}`);
+        while (stack.length) {
+          const [x, y] = stack.pop()!;
+          cells.push([x, y]);
+          for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+            if (tileAt(m, nx, ny) !== ch || seen.has(`${nx},${ny}`)) continue;
+            seen.add(`${nx},${ny}`);
+            stack.push([nx, ny]);
+          }
+        }
+        if (exit.requires && !run.save.flags[exit.requires]) this.blockExit(exit.to, cells);
+        else if (m.floor === '.') this.signExit(exit.to, exit.depth, cells, W, H);
+      }
+    }
+  }
+
+  private blockExit(to: MapId, cells: [number, number][]) {
+    for (const [x, y] of cells) {
+      const px = x * TILE;
+      const py = y * TILE;
+      if (to === 'swamp' || to === 'volcano') {
+        // 바닥을 덮는 물 · 용암
+        const key = to === 'swamp' ? `water${(x + y) % 2}` : `lava${(x * 3 + y) % 2}`;
+        const img = this.add.image(px, py, key).setOrigin(0, 0).setDepth(1.1);
+        if (this.map.tint) img.setTint(this.map.tint);
+      } else {
+        const img = this.add.image(px + TILE / 2, py + TILE, to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
+        if (this.map.tint) img.setTint(this.map.tint);
+      }
+    }
+  }
+
+  private signExit(to: MapId, depth: number | undefined, cells: [number, number][], W: number, H: number) {
+    const xs = cells.map((c) => c[0]);
+    const ys = cells.map((c) => c[1]);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    const side = x0 === 0 ? 'left' : x1 === W - 1 ? 'right' : y0 === 0 ? 'top' : y1 === H - 1 ? 'bottom' : null;
+    if (!side) return; // 동굴 · 계단은 그림만으로도 보인다
+    const tries: [number, number][] =
+      side === 'left' ? [[x1 + 1, y0 - 1], [x1 + 1, y1 + 1], [x1 + 1, y0]]
+        : side === 'right' ? [[x0 - 1, y0 - 1], [x0 - 1, y1 + 1], [x0 - 1, y0]]
+          : side === 'top' ? [[x0 - 1, y1 + 1], [x1 + 1, y1 + 1], [x0, y1 + 1]]
+            : [[x0 - 1, y0 - 1], [x1 + 1, y0 - 1], [x0, y0 - 1]];
+    const free = (cx: number, cy: number) => {
+      const c = tileAt(this.map, cx, cy);
+      return !SOLID.has(c) && !this.map.exits[c] && !GATES.includes(c) && !NPC_CHARS[c];
+    };
+    const spot = tries.find(([cx, cy]) => free(cx, cy));
+    if (!spot) return;
+    const known = to === 'town' || (to !== 'deep' && run.save.visited.includes(to));
+    const name = to === 'deep' ? `시련의 굴 ${depth ?? 1}층` : known ? MAPS[to].name : '???';
+    const arrow = { left: '←', right: '→', top: '↑', bottom: '↓' }[side];
+    const sx = spot[0] * TILE + TILE / 2;
+    const sy = spot[1] * TILE + TILE;
+    this.add.image(sx, sy, 'signpost').setOrigin(0.5, 1).setDepth(sy);
+    this.add
+      .text(sx, sy - 16, `${arrow} ${name}`, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: known ? '#ffe9b0' : '#c9b48a', stroke: '#000000', strokeThickness: 2 })
+      .setOrigin(0.5, 1)
+      .setResolution(6)
+      .setDepth(9000);
   }
 
   private spawnMarkers() {
@@ -1556,7 +1640,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             '[봉인석 파편]을 얻었습니다.\n\n' +
             '파편에서 희미한 열기가 느껴집니다. 아주 먼 곳, 화산 쪽에서 무언가가 뒤척이는 것 같습니다…\n\n' +
             '푸른 빛의 문을 지나면 요새로 돌아갑니다.',
-          choices: [{ label: '확인', action: () => {} }],
+          choices: [{ label: '확인', action: () => this.unlockNews('chiefDefeated') }],
         });
       } else {
         ui.toast('족장을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
@@ -1585,7 +1669,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             '■ 양손 도끼: 느리지만 넓고 강하게 베고, 적을 멀리 밀어냅니다.\n' +
             '■ 기술 「대지 강타」: 내려찍어 주변 적을 기절시킵니다.\n' +
             '메뉴 → 장비에서 도끼를 장착하면 싸우는 방식이 바뀝니다. 숙련도는 무기마다 따로 쌓입니다.',
-          choices: [{ label: '확인', action: () => {} }],
+          choices: [{ label: '확인', action: () => this.unlockNews('wolfDefeated') }],
         });
       } else {
         ui.toast('거대 늑대를 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
@@ -1612,7 +1696,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             '광산 입구에 갇혀 있던 방패병 브론이 풀려났습니다. 요새의 용병대장에게 가면 고용할 수 있습니다.\n\n' +
             '■ 대장장이가 더 높은 단계의 장비를 만들 수 있게 되었습니다.\n' +
             '■ 상점에 새 물건이 들어옵니다.',
-          choices: [{ label: '확인', action: () => {} }],
+          choices: [{ label: '확인', action: () => this.unlockNews('golemDefeated') }],
         });
       } else {
         ui.toast('골렘을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
@@ -1673,12 +1757,20 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             '마지막 머리가 진흙 속으로 무너지자 안개가 조금 걷힙니다. 히드라의 목구멍에서 네 번째 [봉인석 파편]이 나왔습니다. (4 / 5)\n\n' +
             '파편 넷이 서로 끌어당기며 뜨겁게 달아오릅니다. 남은 하나는… 화산, 드래곤이 잠든 곳에 있습니다.\n\n' +
             '■ 대장장이가 더 높은 단계의 장비를 만들 수 있게 되었습니다.',
-          choices: [{ label: '확인', action: () => {} }],
+          choices: [{ label: '확인', action: () => this.unlockNews('hydraDefeated') }],
         });
       } else {
         ui.toast('히드라를 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
       }
     });
+  }
+
+  /** 보스를 처음 잡은 뒤: 어디에 새 길이 열렸는지 대략 알려 준다 */
+  private unlockNews(flag: BossFlag) {
+    const news = UNLOCK_NEWS[flag];
+    if (!news) return;
+    sfx('success');
+    ui.banner('🗺 새 길이 열렸다', `${news} (메뉴 → 수첩)`, '#9fe0ff');
   }
 
   /** 보스를 잡으면 요새로 돌아가는 푸른 문 */

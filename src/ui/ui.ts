@@ -7,6 +7,7 @@ import './ui.css';
 import { BASE_BY_ID, ITEM_BASES, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
 import { MAPS, type MapId, type NpcId } from '../data/maps';
 import { deepWaypoints, entryArrive, WAYPOINT_IDS } from '../systems/travel';
+import { currentGoal, sideNotes } from '../systems/journal';
 import { POTION } from '../config';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
 import { SKILL_COLUMNS, SKILLS, type SkillId } from '../data/skills';
@@ -322,7 +323,9 @@ function giveBackGems(it: Item) {
 }
 
 // ---------------------------------------------------------------------------
-let menuTab: 'bag' | 'skills' | 'stats' | 'codex' | 'settings' = 'bag';
+let menuTab: 'bag' | 'skills' | 'journal' | 'stats' | 'codex' | 'settings' = 'bag';
+/** 수첩에서 단서를 펼친 목표 */
+const cluesShown = new Set<string>();
 
 function matsHtml(m: Materials): string {
   const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${MATERIALS[id].name} ${m[id]}</span>`);
@@ -350,10 +353,16 @@ let importPreview = '';
 function renderMenu() {
   const s = run.save;
   const pts = pointsLeft(s.level, s.skills) + emberLeft(s.ember);
-  const tabs = (['bag', 'skills', 'stats', 'codex', 'settings'] as const)
+  const goal = currentGoal(s.flags, s.deepest);
+  if (menuTab === 'journal' && s.journalSeen !== goal.id) {
+    s.journalSeen = goal.id;
+    persist();
+  }
+  const newGoal = s.journalSeen !== goal.id;
+  const tabs = (['bag', 'skills', 'journal', 'stats', 'codex', 'settings'] as const)
     .map(
       (t) =>
-        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬<span class="badge">${pts}</span>` : '스킬', stats: '능력', codex: '도감', settings: '설정' }[t]}</button>`,
+        `<button class="tab ${menuTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ bag: '장비', skills: pts > 0 ? `스킬<span class="badge">${pts}</span>` : '스킬', journal: newGoal ? '수첩<span class="badge">!</span>' : '수첩', stats: '능력', codex: '도감', settings: '설정' }[t]}</button>`,
     )
     .join('');
   let body = '';
@@ -544,6 +553,25 @@ function renderMenu() {
         confirmKey = null;
         ui.toast('스킬 포인트를 돌려받았습니다', 'good');
       }
+      renderMenu();
+    };
+  } else if (menuTab === 'journal') {
+    const shown = cluesShown.has(goal.id);
+    const notes = sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level });
+    const places = WAYPOINT_IDS.filter((id) => s.visited.includes(id)).map((id) => esc(MAPS[id].name));
+    body = `<div class="ui-scroll">
+      <h4>📜 지금 목표 · ${esc(goal.title)}</h4>
+      <div class="journal-rumor">“${esc(goal.rumor)}”</div>
+      ${shown
+        ? `<div class="journal-clue"><b>단서</b> ${esc(goal.clue)}</div>`
+        : '<div class="btns"><button data-act="clue">단서 더 보기 <small>헤맬 때만 펼쳐 보세요</small></button></div>'}
+      ${notes.length ? `<h4>곁가지 소문</h4><ul class="journal-notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <h4>가 본 곳 <small class="muted">${places.length} / ${WAYPOINT_IDS.length}</small></h4>
+      <p class="small">${places.length ? places.join(' · ') : '<span class="muted">아직 없음</span>'}</p>
+      <p class="muted small">지도 가장자리의 이정표가 어디로 이어지는지 알려 줍니다 (가 본 곳만 이름이 보임). 가시덤불 · 잔해 · 물 · 용암으로 막힌 길은 보스를 쓰러뜨리면 열립니다.</p>
+    </div>`;
+    acts.clue = () => {
+      cluesShown.add(goal.id);
       renderMenu();
     };
   } else if (menuTab === 'codex') {

@@ -60,6 +60,7 @@ export function makeTextures(scene: Phaser.Scene) {
   swampFolk(scene);
   volcanoFolk(scene);
   hudIcons(scene);
+  wayMarks(scene);
 }
 
 /** 글자 지도를 n배로 키운다 */
@@ -1252,4 +1253,47 @@ function hudIcons(scene: Phaser.Scene) {
     '.......wO.......',
     '.......OO.......',
   ], { O: 0x1a3050, w: 0xe6f6ff, c: 0x8fd0ff });
+}
+
+/** 길 표시: 이정표, 막힌 출구의 장애물 (가시덤불 · 잔해) */
+function wayMarks(scene: Phaser.Scene) {
+  pixelTexture(scene, 'signpost', [
+    '................',
+    '.oooooooooooooo.',
+    'oWWWWWWWWWWWWWWo',
+    'oWwwwwwwwwwwwwWo',
+    'oWWWWWWWWWWWWWWo',
+    'oWwwwwwwwwwwwwWo',
+    'oWWWWWWWWWWWWWWo',
+    '.oooooootoooooo.',
+    '.......tT.......',
+    '.......tT.......',
+    '.......tT.......',
+    '.......tT.......',
+    '.......tT.......',
+    '......ttTT......',
+    '.....s.ssss.....',
+    '................',
+  ], { o: 0x3a2412, W: 0x9a6a3a, w: 0x7a5028, t: 0x5a3a1f, T: 0x7a5230, s: 0x000000 });
+
+  drawTexture(scene, 'thorns', 16, 16, (g) => {
+    g.fillStyle(0x000000, 0.3).fillEllipse(8, 14, 16, 4);
+    g.fillStyle(0x2a1a22, 1).fillCircle(4, 10, 5).fillCircle(12, 10, 5).fillCircle(8, 6, 6);
+    g.fillStyle(0x4a2e3a, 1).fillCircle(5, 9, 3).fillCircle(11, 8, 3).fillCircle(8, 5, 3);
+    g.lineStyle(1, 0x8a6a5a, 1);
+    for (const [x, y, dx, dy] of [[2, 7, -2, -2], [14, 7, 2, -2], [8, 1, 0, -1], [4, 13, -2, 1], [12, 13, 2, 1], [6, 3, -1, -2], [10, 3, 1, -2]]) {
+      g.lineBetween(x, y, x + dx, y + dy);
+    }
+    g.fillStyle(0xb04050, 1).fillRect(6, 8, 1, 1).fillRect(10, 11, 1, 1);
+  });
+
+  drawTexture(scene, 'rubble', 16, 16, (g) => {
+    g.fillStyle(0x000000, 0.3).fillEllipse(8, 14, 16, 4);
+    const stones: [number, number, number, number][] = [[4, 11, 8, 6], [11, 11, 8, 7], [8, 7, 9, 7], [3, 6, 5, 4], [13, 6, 5, 4]];
+    for (const [x, y, w, h] of stones) {
+      g.fillStyle(0x3a3036, 1).fillEllipse(x, y + 1, w, h);
+      g.fillStyle(0x8a8290, 1).fillEllipse(x, y, w - 1, h - 1);
+      g.fillStyle(0xb8b2c0, 1).fillRect(x - 2, y - 2, 2, 1);
+    }
+  });
 }
