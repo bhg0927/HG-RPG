@@ -1,0 +1,41 @@
+/** 요새 소품: 왼쪽 아래 칸(x, y)과 차지하는 칸 수. frames 가 여럿이면 깜빡이며 움직인다 */
+export interface TownProp {
+  x: number;
+  y: number;
+  w?: number;
+  tex: string;
+  frames?: number;
+  fps?: number;
+  /** 빛 색 */
+  glow?: number;
+  /** 빛 높이 (게임 단위) */
+  glowY?: number;
+}
+
+const lamp = (x: number, y: number): TownProp => ({ x, y, tex: 'lamp', frames: 3, fps: 5, glow: 0xffd070, glowY: 26 });
+
+export const TOWN_PROPS: TownProp[] = [
+  // 상인의 노점
+  { x: 6, y: 9, w: 2, tex: 'stall' },
+  { x: 8, y: 9, tex: 'barrels' },
+  // 대장간
+  { x: 15, y: 10, w: 2, tex: 'forge', frames: 3, fps: 7, glow: 0xff8030, glowY: 12 },
+  { x: 16, y: 11, tex: 'anvil' },
+  // 용병대장의 훈련터 (모닥불 옆)
+  { x: 20, y: 19, tex: 'target' },
+  { x: 18, y: 20, tex: 'rack' },
+  // 큰길 등불
+  lamp(10, 4),
+  lamp(13, 4),
+  lamp(10, 9),
+  lamp(13, 9),
+  lamp(10, 18),
+  lamp(13, 18),
+  // 남쪽 마당
+  { x: 3, y: 19, w: 2, tex: 'hay' },
+  { x: 5, y: 20, w: 2, tex: 'haycart' },
+  { x: 18, y: 17, w: 2, tex: 'cart' },
+  { x: 16, y: 20, tex: 'fire', frames: 5, fps: 9, glow: 0xff9040, glowY: 8 },
+  { x: 17, y: 19, tex: 'logs' },
+  { x: 5, y: 17, tex: 'haypile' },
+];

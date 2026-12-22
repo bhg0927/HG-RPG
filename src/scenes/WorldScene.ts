@@ -253,7 +253,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 카메라
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
-    cam.setBounds(0, -CAM_PAD.top, this.map.rows[0].length * TILE, this.map.rows.length * TILE + CAM_PAD.top + CAM_PAD.bottom);
+    // 요새는 성문이 상태창에 가리지 않게 위쪽을 더 보여 준다
+    const padTop = this.map.id === 'town' && lpcReady(this) ? 46 : CAM_PAD.top;
+    cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.setRoundPixels(true);
@@ -727,9 +729,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   private addNpc(id: NpcId, x: number, y: number) {
     const sprite = this.add.sprite(x, y, `npc-${id}`).setOrigin(0.5, 0.75).setDepth(y);
-    this.add.image(x, y + 1, 'shadow').setDepth(1);
+    const fresh = this.lpc?.town?.person(id, x, y) ?? false; // 새 그림이면 예전 모습은 숨긴다
+    sprite.setVisible(!fresh);
+    if (!fresh) this.add.image(x, y + 1, 'shadow').setDepth(1);
     this.add
-      .text(x, y - 14, NPC_NAMES[id], {
+      .text(x, y - (fresh ? (id === 'waypoint' ? 33 : 25) : 14), NPC_NAMES[id], {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '6px',
         color: '#ffe9b0',

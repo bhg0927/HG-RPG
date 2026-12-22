@@ -3,6 +3,7 @@ import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
+import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
  * 새 그림 (LPC, 32×32). 지도에 art: 'lpc' 가 있으면 쓴다.
@@ -24,11 +25,12 @@ export function preloadLpc(scene: Phaser.Scene) {
   scene.load.spritesheet('lpc-knight-bare', url('knight-bare'), { frameWidth: 128, frameHeight: 128 });
   scene.load.spritesheet('lpc-goblin', url('goblin'), { frameWidth: 64, frameHeight: 64 });
   scene.load.spritesheet('lpc-slime', url('slime'), { frameWidth: 64, frameHeight: 64 });
+  preloadTown(scene);
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime'].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -349,7 +351,10 @@ function autoTile(g: CanvasRenderingContext2D, img: HTMLImageElement, inside: Ma
 
 /** 지도 한 장 + 살아 움직이는 배경 (나무 비침 · 물결 · 구름 그림자). 꽃가루는 fx.ts */
 export class LpcWorld {
-  private readonly trees: Phaser.GameObjects.Image[] = [];
+  /** 플레이어를 가리면 비치는 것들 (half = 가리는 폭 절반, tall = 높이) */
+  private readonly trees: { img: Phaser.GameObjects.Image; cx: number; half: number; tall: number }[] = [];
+  /** 요새의 집 · 소품 · 주민 (요새에서만) */
+  readonly town: TownDecor | null = null;
   private readonly clouds: Phaser.GameObjects.Image[] = [];
   private readonly W: number;
   private readonly H: number;
@@ -359,11 +364,15 @@ export class LpcWorld {
     this.W = map.rows[0].length;
     this.ground();
     this.props();
+    if (map.id === 'town') this.town = new TownDecor(scene, map, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }));
     this.ambience();
   }
 
   /** 지도 밖은 가장자리 칸이 이어진 것으로 본다 */
   private at(x: number, y: number): string {
+    // 요새의 성벽 바깥: 북쪽은 길과 풀밭, 남쪽은 숲
+    if (this.map.id === 'town' && y < 0) return this.map.exits[tileAt(this.map, x, 0)] ? ':' : '.';
+    if (this.map.id === 'town' && y >= this.H) return y >= this.H + 4 ? 'T' : '.';
     return tileAt(this.map, Phaser.Math.Clamp(x, 0, this.W - 1), Phaser.Math.Clamp(y, 0, this.H - 1));
   }
 
@@ -480,6 +489,7 @@ export class LpcWorld {
       });
       this.flowers(g, rnd, isDirt);
       this.drawCliffs(g);
+      if (map.id === 'town') drawTownWalls(g, scene, map, PAD.top);
     });
     scene.add.image(0, -PAD.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
   }
@@ -629,7 +639,7 @@ export class LpcWorld {
             .setScale(rnd() < 0.5 ? K : -K, K)
             .setDepth(by + jy)
             .setTint([0xffffff, 0xeaf2e0, 0xdfe9d6, 0xfff2d2][Math.floor(rnd() * 4)]);
-          this.trees.push(t);
+          this.trees.push({ img: t, cx: t.x, half: 24, tall: 58 });
         } else if (y < 0 || y >= H) {
           continue;
         } else if (c === 'R' && !inCliff(x, y)) {
@@ -668,15 +678,17 @@ export class LpcWorld {
 
   /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
   update(delta: number, px: number, py: number) {
+    this.town?.update(this.scene.time.now, px, py);
     const width = this.W * TILE;
     for (const c of this.clouds) {
       c.x += delta * 0.006;
       if (c.x - c.displayWidth / 2 > width) c.x = -c.displayWidth / 2;
     }
     for (const t of this.trees) {
-      const hides = t.depth > py && t.depth - py < 58 && Math.abs(t.x - px) < 24;
+      const { img } = t;
+      const hides = img.depth > py && img.depth - py < t.tall && Math.abs(t.cx - px) < t.half;
       const to = hides ? 0.38 : 1;
-      if (t.alpha !== to) t.setAlpha(Math.abs(t.alpha - to) < 0.03 ? to : Phaser.Math.Linear(t.alpha, to, Math.min(1, delta * 0.012)));
+      if (img.alpha !== to) img.setAlpha(Math.abs(img.alpha - to) < 0.03 ? to : Phaser.Math.Linear(img.alpha, to, Math.min(1, delta * 0.012)));
     }
   }
 }

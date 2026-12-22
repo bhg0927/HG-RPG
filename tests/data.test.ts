@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BY_ID, ITEM_BASES, type Item } from '../src/data/items';
 import { FLOORS, GATES, MAPS, MARKERS, SOLID, findChar, roomIndex } from '../src/data/maps';
+import { TOWN_PROPS } from '../src/data/town';
 import { enhanceChance, enhanceCost, itemStats, sellPrice } from '../src/systems/items';
 import { makeItem, rollDrop, rollRarity, seededRng } from '../src/systems/loot';
 import { addExp, computeStats, expToNext, MAX_LEVEL } from '../src/systems/progression';
 import { exportCode, importCode, newSave, normalizeSave, parseSave } from '../src/state/save';
 
 describe('지도', () => {
+  it('요새 소품은 Y 칸과 정확히 짝이 맞는다', () => {
+    const cells = TOWN_PROPS.flatMap((p) => Array.from({ length: p.w ?? 1 }, (_, i) => `${p.x + i},${p.y}`)).sort();
+    const marks = MAPS.town.rows.flatMap((r, y) => [...r].flatMap((c, x) => (c === 'Y' ? [`${x},${y}`] : []))).sort();
+    expect(cells).toEqual(marks);
+  });
+
   for (const map of Object.values(MAPS)) {
     it(`${map.name}: 모든 줄 길이가 같고 아는 글자만 쓴다`, () => {
       const w = map.rows[0].length;
