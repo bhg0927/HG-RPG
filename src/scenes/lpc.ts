@@ -3,6 +3,7 @@ import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
+import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -26,11 +27,12 @@ export function preloadLpc(scene: Phaser.Scene) {
   scene.load.spritesheet('lpc-goblin', url('goblin'), { frameWidth: 64, frameHeight: 64 });
   scene.load.spritesheet('lpc-slime', url('slime'), { frameWidth: 64, frameHeight: 64 });
   preloadTown(scene);
+  preloadDungeon(scene);
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -139,6 +141,15 @@ export function makeLpcTextures(scene: Phaser.Scene) {
     g.fillRect(0, 0, 180, 180);
     g.restore();
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  // 지하: 햇볕 없이 가장자리만 더 어둡게
+  canvasTex(scene, 'hud-mood-dark', 180, 320, (g) => {
+    g.scale(1, 320 / 180);
+    const edge = g.createRadialGradient(90, 88, 48, 90, 90, 128);
+    edge.addColorStop(0, 'rgba(6,4,18,0)');
+    edge.addColorStop(1, 'rgba(6,4,18,0.66)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, 180, 180);
+  }).setFilter(Phaser.Textures.FilterMode.LINEAR);
   goldSlimeSheet(scene);
 }
 
@@ -193,6 +204,7 @@ interface SkinDef {
 const SKINS = {
   knight: { tex: 'lpc-knight-sword', cols: 9, foot: 94, mid: 72, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 13 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 1, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 10 } },
   goblin: { tex: 'lpc-goblin', cols: 7, foot: 60, mid: 38, head: 23, shadow: 0.95, walk: { row: 0, from: 0, n: 7, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
+  chief: { tex: 'lpc-chief', cols: 9, foot: 141, mid: 108, head: 46, shadow: 1.9, walk: { row: 0, from: 1, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 8 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
 } satisfies Record<string, SkinDef>;
@@ -243,6 +255,11 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     this.atkFrom = this.scene.time.now;
     this.atkMs = ms;
     this.spinning = false;
+  }
+
+  /** 그 자리에서 돌아본다 */
+  face(angle: number) {
+    this.dir = dirOf(angle);
   }
 
   /** 한 바퀴 돌며 베기 */
@@ -355,6 +372,8 @@ export class LpcWorld {
   private readonly trees: { img: Phaser.GameObjects.Image; cx: number; half: number; tall: number }[] = [];
   /** 요새의 집 · 소품 · 주민 (요새에서만) */
   readonly town: TownDecor | null = null;
+  /** 돌벽 던전 (바닥이 돌인 지도) */
+  readonly dungeon: DungeonDecor | null = null;
   private readonly clouds: Phaser.GameObjects.Image[] = [];
   private readonly W: number;
   private readonly H: number;
@@ -362,6 +381,10 @@ export class LpcWorld {
   constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
+    if (map.floor === 'w') {
+      this.dungeon = new DungeonDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      return;
+    }
     this.ground();
     this.props();
     if (map.id === 'town') this.town = new TownDecor(scene, map, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }));
@@ -678,6 +701,7 @@ export class LpcWorld {
 
   /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
   update(delta: number, px: number, py: number) {
+    this.dungeon?.update(this.scene.time.now);
     this.town?.update(this.scene.time.now, px, py);
     const width = this.W * TILE;
     for (const c of this.clouds) {

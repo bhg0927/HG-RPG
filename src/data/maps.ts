@@ -3,7 +3,7 @@
  *
  * 바닥   .  풀(던전에선 돌바닥)   ,  꽃   :  흙길   =  다리   w  돌바닥
  * 막힘   #  성벽   X  던전 벽   T  나무   ~  물   H  집   F  울타리
- *        R  바위   B  덤불   W  우물   P  돌기둥   Y  요새 소품 (모습은 scenes/lpcTown.ts)
+ *        R  바위   B  덤불   W  우물   P  돌기둥   Y  소품 (자리와 모습은 data/town.ts)
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
  * 표시   a c d e  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
  *        f 늑대   k 고블린 투석병   A 거대 늑대
@@ -145,27 +145,29 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: 'w',
     tier: 2,
     level: `보스 · 권장 Lv ${ZONE_LEVEL.dungeon}+`,
+    art: 'lpc',
+    bg: 0x120f19,
     exits: { '^': { to: 'field', arrive: 'd' } },
     rows: [
       'XXXXXXX^^^XXXXXXX',
-      'XXwwwwwwawwwwwwXX',
+      'XXYwwwwwawwwYYYXX',
       'XwwwwwwwwwwwwwwwX',
       'XwwPwwwwwwwwwPwwX',
       'XwwwwswwwwwswwwwX',
       'XwwwwwwwgwwwwwwwX',
       'XwwwwwwwwwwwwwwwX',
       'XwwPwwswwwswwPwwX',
-      'XwwwwwwwwwwwwwwwX',
+      'XYYwwwwwwwwwwwwwX',
       'XXXXXXX111XXXXXXX',
-      'XwwwwwwwwwwwwwwwX',
+      'XwwwwwwwwwwwwwYwX',
       'XwwgwwwwwwwwwgwwX',
       'XwwwwwwPwPwwwwwwX',
       'XwwwwswwwwwswwwwX',
       'XwwwwwwPwPwwwwwwX',
       'XwwgwwwwwwwwwgwwX',
-      'XwwwwwwwwwwwwwwwX',
+      'XYwwwwwwwwwwwwYYX',
       'XXXXXXX222XXXXXXX',
-      'XwwwwwwwwwwwwwwwX',
+      'XYwwwwwwwwwwwwwYX',
       'XwPwwwgwwwgwwwPwX',
       'XwwwwwwwwwwwwwwwX',
       'XwwswwwwgwwwwswwX',
@@ -173,7 +175,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'XwPwwwgwwwgwwwPwX',
       'XwwwwwwwwwwwwwwwX',
       'XXXXXXX333XXXXXXX',
-      'XwwwwwwwwwwwwwwwX',
+      'XYwwwwwwwwwwwwwYX',
       'XwwPwwwwwwwwwPwwX',
       'XwwwwwwwwwwwwwwwX',
       'XwwwwwwwwwwwwwwwX',
@@ -181,7 +183,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'XwwwwwwwwwwwwwwwX',
       'XwwwwwwwwwwwwwwwX',
       'XwwPwwwwwwwwwPwwX',
-      'XwwwwwwwwwwwwwwwX',
+      'XYwwwwwwwwwwwwwYX',
       'XXXXXXXXXXXXXXXXX',
     ],
   },

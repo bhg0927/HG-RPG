@@ -45,6 +45,10 @@ export class GoblinChief extends Enemy {
     return (this.phase === 2 ? 1.25 : 1) * this.ragePace;
   }
 
+  private get starY() {
+    return this.skin ? this.headRoom + 3 : 22;
+  }
+
   private body2() {
     return this.body as Phaser.Physics.Arcade.Body;
   }
@@ -95,6 +99,7 @@ export class GoblinChief extends Enemy {
             this.aim = Math.atan2(player.y - this.y, player.x - this.x);
             this.setFlipX(Math.cos(this.aim) < 0);
             this.enter('cleave2', time, CHIEF.cleave.windup2 / this.pace);
+            this.skin?.attack((CHIEF.cleave.windup2 / this.pace) * 1.5, this.aim);
           } else {
             this.enter('recover', time, CHIEF.recover / this.pace);
           }
@@ -110,6 +115,7 @@ export class GoblinChief extends Enemy {
         if (time >= this.stateUntil) {
           this.from = { x: this.x, y: this.y };
           this.enter('slamJump', time, CHIEF.slam.jump);
+          this.skin?.attack(CHIEF.slam.jump * 1.45, this.aim);
           const vx = ((this.target.x - this.x) * 1000) / CHIEF.slam.jump;
           const vy = ((this.target.y - this.y) * 1000) / CHIEF.slam.jump;
           this.body2().setVelocity(vx, vy);
@@ -161,7 +167,7 @@ export class GoblinChief extends Enemy {
 
       case 'stunned':
         this.halt();
-        this.stars?.setPosition(this.x, this.y - 22);
+        this.stars?.setPosition(this.x, this.y - this.starY);
         if (time >= this.stateUntil) {
           this.stars?.destroy();
           this.stars = undefined;
@@ -208,7 +214,10 @@ export class GoblinChief extends Enemy {
     this.lastAttack = pick;
     this.halt();
 
+    this.skin?.face(this.aim);
     if (pick === 'cleave') {
+      // 도끼를 뒤로 뺐다가, 예고가 끝나는 순간 휘두른다
+      this.skin?.attack((CHIEF.cleave.windup / this.pace) * 1.5, this.aim);
       this.enter('cleave', time, CHIEF.cleave.windup / this.pace);
     } else if (pick === 'slam') {
       this.target = { x: player.x, y: player.y };
@@ -252,7 +261,7 @@ export class GoblinChief extends Enemy {
   private stunSelf(time: number, ms: number) {
     this.enter('stunned', time, ms);
     this.stars = this.scene.add
-      .text(this.x, this.y - 22, '✦ ✦', { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680', stroke: '#000', strokeThickness: 2 })
+      .text(this.x, this.y - this.starY, '✦ ✦', { fontFamily: 'monospace', fontSize: '8px', color: '#ffe680', stroke: '#000', strokeThickness: 2 })
       .setOrigin(0.5)
       .setResolution(4)
       .setDepth(9999);

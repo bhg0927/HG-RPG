@@ -39,3 +39,19 @@ export const TOWN_PROPS: TownProp[] = [
   { x: 17, y: 19, tex: 'logs' },
   { x: 5, y: 17, tex: 'haypile' },
 ];
+
+/** 무너진 초소 지하의 소품 (벽 가까이에만: 싸울 자리를 막지 않게) */
+export const DUNGEON_PROPS: TownProp[] = [
+  { x: 2, y: 1, tex: 'barrels' },
+  { x: 12, y: 1, w: 3, tex: 'bench' },
+  { x: 1, y: 8, w: 2, tex: 'bed' },
+  { x: 14, y: 10, tex: 'barrel' },
+  { x: 1, y: 16, tex: 'boil', frames: 4, fps: 7, glow: 0xff8030, glowY: 3 },
+  { x: 14, y: 16, w: 2, tex: 'bed' },
+  { x: 1, y: 18, tex: 'bonepile' },
+  { x: 15, y: 18, tex: 'barrels' },
+  { x: 1, y: 26, tex: 'skulls' },
+  { x: 15, y: 26, tex: 'bonepile' },
+  { x: 1, y: 34, tex: 'bonepile' },
+  { x: 15, y: 34, tex: 'skulls' },
+];

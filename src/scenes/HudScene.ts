@@ -207,7 +207,8 @@ export class HudScene extends Phaser.Scene {
 
     this.mood.setDisplaySize(w, h);
     this.lvText.setOrigin(0.5).setPosition(33, this.top + 17);
-    this.bossText.setPosition(w / 2, this.top + 62);
+    const bar = this.bossBar();
+    this.bossText.setPosition(bar.x + bar.w / 2, bar.y - 4);
     this.bannerText.setPosition(w / 2, h * 0.3);
     this.bannerSub.setPosition(w / 2, h * 0.3 + 24);
     this.vignette.setDisplaySize(w, h);
@@ -217,6 +218,13 @@ export class HudScene extends Phaser.Scene {
     this.comboText.setPosition(w - 16, h * 0.42);
     this.comboSub.setPosition(w - 16, h * 0.42 + 20);
     this.fpsText.setPosition(w - 60, this.top + 6);
+  }
+
+  /** 보스 체력 막대 자리: 상태창 아래, 오른쪽 귀환 버튼과 겹치지 않게 */
+  private bossBar() {
+    const w = this.scale.width;
+    const bw = Math.min(300, w * 0.8, w - 76);
+    return { x: Math.min(w / 2 - bw / 2, w - 62 - bw), y: this.top + 73, w: bw };
   }
 
   // ---------- 터치 ----------
@@ -455,6 +463,8 @@ export class HudScene extends Phaser.Scene {
     const g = this.barGfx;
     g.clear();
     this.mood.setVisible(world.map?.art === 'lpc');
+    const mood = world.map?.floor === 'w' ? 'hud-mood-dark' : 'hud-mood';
+    if (this.mood.visible && this.mood.texture.key !== mood) this.mood.setTexture(mood).setDisplaySize(this.scale.width, this.scale.height);
     // 상태창: 어두운 판 + 금테 + 레벨 문장
     g.fillStyle(0x000000, 0.28).fillRoundedRect(10, y0 - 3, w + 60, 57, 10);
     g.fillStyle(0x1c1511, 0.82).fillRoundedRect(8, y0 - 6, w + 60, 57, 10);
@@ -528,9 +538,7 @@ export class HudScene extends Phaser.Scene {
     // 보스 체력
     const boss = world.boss;
     if (boss && boss.alive && boss.aggro) {
-      const bw = Math.min(300, this.scale.width * 0.8);
-      const bx = this.scale.width / 2 - bw / 2;
-      const by = this.top + 66;
+      const { x: bx, y: by, w: bw } = this.bossBar();
       g.fillStyle(0x000000, 0.65).fillRoundedRect(bx - 3, by - 3, bw + 6, 14, 4);
       g.fillStyle(0x8a1c14, 1).fillRect(bx, by, bw, 8);
       g.fillStyle(0xe74c3c, 1).fillRect(bx, by, bw * Phaser.Math.Clamp(boss.hp / boss.maxHp, 0, 1), 8);

@@ -253,8 +253,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 카메라
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
-    // 요새는 성문이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = this.map.id === 'town' && lpcReady(this) ? 46 : CAM_PAD.top;
+    // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
+    const padTop = (this.map.id === 'town' || this.map.id === 'dungeon') && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -469,7 +469,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         for (let tx = 0; tx < W; tx++) {
           if (m.rows[ty][tx] !== g) continue;
           gate.zones.push(this.addSolid(tx * TILE, ty * TILE, TILE, TILE));
-          gate.images.push(this.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0).setDepth(ty * TILE + TILE));
+          const bars = this.lpc?.dungeon ? this.add.image(tx * TILE, (ty + 1) * TILE, 'lpc-dungeon', 'bars').setOrigin(0, 1).setScale(0.5) : this.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0);
+          gate.images.push(bars.setDepth(ty * TILE + TILE));
         }
       }
       if (gate.zones.length) this.gates.set(g, gate);
@@ -1691,7 +1692,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     gate.open = true;
     for (const z of gate.zones) z.destroy();
     for (const img of gate.images) {
-      this.tweens.add({ targets: img, y: img.y - 10, alpha: 0, duration: 500, onComplete: () => img.destroy() });
+      this.tweens.add({ targets: img, y: img.y - (this.lpc ? 26 : 10), alpha: 0, duration: 500, onComplete: () => img.destroy() });
     }
     this.cameras.main.shake(200, 0.004);
     if (ch === '3') {
