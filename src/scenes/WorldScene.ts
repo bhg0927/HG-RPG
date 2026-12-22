@@ -5,6 +5,7 @@ import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
 import { blockedLook, canRecall, entryArrive, type PortalSave } from '../systems/travel';
 import { blockedAdvice, UNLOCK_NEWS, type BossFlag } from '../systems/journal';
+import { shopNews } from '../data/shop';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -2011,6 +2012,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (!news) return;
     sfx('success');
     ui.banner('🗺 새 길이 열렸다', `${news} (메뉴 → 수첩)`, '#9fe0ff');
+    this.shopArrival(flag, 1500);
+  }
+
+  /** 상인에게 새 장비가 들어왔다는 알림 */
+  private shopArrival(flag: BossFlag, delay: number) {
+    const g = shopNews(flag);
+    if (g) this.time.delayedCall(delay, () => ui.toast(`🛒 상인 브람에게 「${MAPS[g.zone].name}」 장비가 들어왔습니다`, 'good'));
   }
 
   /** 보스를 잡으면 요새로 돌아가는 푸른 문 */

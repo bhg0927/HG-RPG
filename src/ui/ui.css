@@ -133,9 +133,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   position: relative;
 }
 .tab .badge {
-  display: inline-block;
-  vertical-align: 1px;
-  margin-left: 2px;
+  /* 좁은 화면에서 탭 이름을 밀어내지 않도록 모서리에 띄운다 */
+  position: absolute;
+  top: 1px;
+  right: 1px;
   min-width: 15px;
   padding: 0 3px;
   box-sizing: border-box;

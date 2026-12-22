@@ -49,7 +49,7 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'bog_cleaver', name: '늪지 도끼', slot: 'weapon', tier: 7, stats: { atk: 37, def: 3 }, price: 740, weapon: 'axe' },
   // 마법 지팡이: 멀리서 싸우는 대신 공격력이 낮다
   { id: 'apprentice_staff', name: '견습 마법사의 지팡이', slot: 'weapon', tier: 5, stats: { atk: 20, crit: 4 }, price: 420, weapon: 'staff' },
-  { id: 'reed_staff', name: '갈대 지팡이', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5 }, price: 560, weapon: 'staff' },
+  { id: 'reed_staff', name: '룬석 지팡이', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5 }, price: 560, weapon: 'staff' },
   { id: 'swampwood_staff', name: '늪나무 지팡이', slot: 'weapon', tier: 7, stats: { atk: 28, crit: 7 }, price: 720, weapon: 'staff' },
   { id: 'obsidian_sword', name: '흑요석 검', slot: 'weapon', tier: 8, stats: { atk: 35, crit: 8 }, price: 900 },
   { id: 'magma_axe', name: '용암 도끼', slot: 'weapon', tier: 8, stats: { atk: 44, def: 4 }, price: 920, weapon: 'axe' },
@@ -83,7 +83,7 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'seal_charm', name: '봉인의 부적', slot: 'accessory', tier: 3, stats: { hp: 25, def: 2 }, price: 190 },
   { id: 'moon_pendant', name: '달빛 펜던트', slot: 'accessory', tier: 4, stats: { crit: 5, hp: 20 }, price: 280 },
   { id: 'hunter_signet', name: '사냥꾼의 인장', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 5 }, price: 400 },
-  { id: 'ember_ring', name: '잉걸불 반지', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
+  { id: 'ember_ring', name: '광부의 등불 반지', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
   { id: 'cinder_amulet', name: '잿불 부적', slot: 'accessory', tier: 8, stats: { atk: 8, crit: 8, hp: 60 }, price: 900 },
   { id: 'wyrm_heart', name: '용의 심장', slot: 'accessory', tier: 8, stats: { atk: 12, crit: 10, hp: 100 }, bossOnly: true, price: 1400 },
   { id: 'mist_charm', name: '안개 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 7, hp: 40 }, price: 720 },

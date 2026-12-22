@@ -9,6 +9,7 @@ import { MAPS, type MapId, type NpcId } from '../data/maps';
 import { deepWaypoints, entryArrive, WAYPOINT_IDS } from '../systems/travel';
 import { currentGoal, sideNotes } from '../systems/journal';
 import { POTION } from '../config';
+import { SHOP_GROUPS, shopGroups } from '../data/shop';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
 import { SKILL_COLUMNS, SKILLS, type SkillId } from '../data/skills';
 import { settings } from '../input/controls';
@@ -48,7 +49,7 @@ import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socketCount } from '../systems/gems';
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
-import { AWAKEN_MAX, awakenedBoss, awakenScale, BOSS_INFO, BOSSES, clearedStage, isRift, maxPick, sealedChance, type BossId } from '../systems/awaken';
+import { AWAKEN_MAX, awakenedBoss, awakenScale, BOSS_INFO, BOSSES, clearedStage, isRift, maxPick, RIFT_EVERY, RIFT_FROM, sealedChance, type BossId } from '../systems/awaken';
 import { earnedTitles, titleName, TITLES } from '../systems/titles';
 import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../data/techs';
 import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../systems/techs';
@@ -715,7 +716,7 @@ function renderMenu() {
     const goal = (title: string, now: string, next: string) => `<div class="goal"><b>${esc(title)}</b><span>${now}</span><small class="muted">${next}</small></div>`;
     const growth = `<h4>성장 단계</h4><div class="goals">
       ${goal(`${WEAPON_LABEL[w]} 숙련 ${mlv}`, got.length ? esc(got.join(' · ')) : '해금 없음', nu ? `숙련 ${nu.lv}에 「${esc(nu.name)}」 · ${masteryKillsFor(nu.lv) - (s.mastery[w] ?? 0)}마리 남음` : '모두 해금')}
-      ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 맨 아래에서 선택' : '세 갈래 모두 선택')}
+      ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 아래쪽에서 선택' : '세 갈래 모두 선택')}
       ${goal('보스 세트', setRows.length ? setRows.join('<br>') : '없음', '보스를 쓰러뜨리면 세트 조각 (처음엔 반드시)')}
       ${goal('전설 장비', `고유 효과 ${bfx.powers.size}개 착용`, `${PITY_MAX - s.pity}개 안에 전설 확정`)}
       ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
@@ -874,16 +875,6 @@ function copyText(text: string) {
 // ---------------------------------------------------------------------------
 let shopTab: 'buy' | 'sell' = 'buy';
 
-function shopStock(): string[] {
-  const list = ['iron_sword', 'leather_armor', 'copper_ring'];
-  if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
-  if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
-  if (run.save.flags.golemDefeated) list.push('moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet');
-  if (run.save.flags.dragonDefeated) list.push('mistsilver_sword', 'bog_cleaver', 'swampwood_staff', 'scaled_mail', 'mist_charm');
-  if (run.save.flags.hydraDefeated) list.push('runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring');
-  return list;
-}
-
 function renderShop() {
   const s = run.save;
   const tabs = `<button class="tab ${shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
@@ -899,16 +890,18 @@ function renderShop() {
   if (shopTab === 'buy') {
     const potionRow = `<div class="row static"><span>물약 <small class="muted">최대 체력의 ${Math.round(POTION.healRatio * 100)}% 회복 · ${s.potions}/${POTION_MAX}</small></span>
       <button data-act="buyPotion" ${s.gold < POTION.price || s.potions >= POTION_MAX ? 'disabled' : ''}>${POTION.price} G</button></div>`;
-    const rows = shopStock()
-      .map((id) => {
-        const b = BASE_BY_ID[id];
-        const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
-        return `<div class="row static">${iconHtml(id)}<span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
-          <br><small>${deltaHtml(preview)}</small></span>
-          <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
-      })
+    const itemRow = (id: string) => {
+      const b = BASE_BY_ID[id];
+      const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
+      return `<div class="row static">${iconHtml(id)}<span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
+        <br><small>${deltaHtml(preview)}</small></span>
+        <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
+    };
+    const rows = shopGroups(s.flags)
+      .map((g) => `<h4>${esc(MAPS[g.zone].name)} <small class="muted">${BASE_BY_ID[g.items[0]].tier}단계 장비</small></h4>${g.items.map(itemRow).join('')}`)
       .join('');
-    body = `<div class="ui-scroll list">${potionRow}${rows}</div>`;
+    const more = SHOP_GROUPS.some((g) => g.flag && !s.flags[g.flag]) ? '<p class="muted small">🔒 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다.</p>' : '';
+    body = `<div class="ui-scroll list">${potionRow}${more}${rows}</div>`;
     acts.buyPotion = () => {
       if (s.gold < POTION.price || s.potions >= POTION_MAX) return;
       s.gold -= POTION.price;
@@ -1074,7 +1067,7 @@ function renderSmith() {
         <small>${costHtml(r)}</small></span>
         <button data-act="craft" data-id="${r.id}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div>`;
     }).join('');
-    body = `<p class="muted small">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 시련의 굴을 깊이 갈수록 오릅니다.</p>
+    body = `<p class="muted small">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 오릅니다.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.craft = (el) => {
       const r = RECIPES.find((x) => x.id === el.dataset.id);
@@ -1289,30 +1282,46 @@ function renderMercGearPick(id: MercId) {
 }
 
 // ---------------------------------------------------------------------------
-const HELP =
-  '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
-  '■ 공격(큰 주황 버튼, 무기 그림): 길게 누르면 연속 공격 (가까운 적 자동 조준). 사람 옆에선 말풍선으로 바뀌어 대화\n' +
-  '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
-  '■ 기술(보라 버튼): 검 「회전 베기」 · 도끼 「대지 강타」(기절) · 지팡이 「서리 장판」(얼림)\n' +
-  '■ 레벨 25 · 45에 무기마다 기술이 하나씩 더 열립니다 (메뉴 → 스킬 → 무기 기술). 레벨 30 · 50엔 기술 룬 칸\n' +
-  '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
-  '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
-  '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다. 훈련 5단계에 고유 기술, 레벨 30부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과\n' +
-  '■ 오른쪽 위 가방: 메뉴 (장비 · 스킬 · 능력 · 도감 · 설정). ★이 뜨면 스킬 포인트가 남은 것\n' +
-  '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열립니다 (움직이거나 맞으면 끊김)\n' +
-  '■ 길잡이 돌(요새의 푸른 룬 돌): 한 번 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동\n' +
-  '■ 엔딩 뒤: 보스 다섯이 드래곤 급으로 각성합니다 (촌장에게서 단계 고르기). 시련의 굴 30층부터 5층마다 보스가 지키는 「봉인의 균열」';
+/** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
+function helpText(): string {
+  return (
+    '【조작】\n' +
+    '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
+    '■ 공격(큰 주황 버튼): 길게 누르면 연속 공격, 가까운 적 자동 조준. 사람 옆에선 말풍선으로 바뀌어 대화\n' +
+    '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
+    '■ 기술(보라 버튼): 무기마다 다른 강한 공격. 그림이 지금 고른 기술\n' +
+    '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
+    '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새의 푸른 문으로 떠났던 자리에 돌아갑니다\n\n' +
+    '【길 찾기】\n' +
+    '■ 가방 → 수첩: 지금 목표와 소문. 단서를 누르면 자세한 길\n' +
+    '■ 길잡이 돌(요새의 푸른 룬 돌): 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동\n' +
+    '■ 지역 이름 옆 Lv가 나보다 높으면 주는 피해는 줄고 받는 피해는 늘어납니다. 너무 낮은 곳은 경험치가 줄어듭니다\n\n' +
+    '【강해지기】\n' +
+    '■ 가방 → 스킬: 스킬 포인트(★ 표시), 무기 기술 고르기(레벨 25 · 45에 하나씩 추가), 기술 룬(레벨 30 · 50에 한 칸씩)\n' +
+    '■ 상인: 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다\n' +
+    '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기\n' +
+    `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과` +
+    (run.save.flags.dragonDefeated
+      ? '\n\n【엔딩 뒤】\n' +
+        '■ 각성: 우두머리 다섯이 드래곤 급으로 강해집니다. 단계는 촌장에게서 고르기\n' +
+        `■ 각성 ${SIG_STAGE}단계를 잡으면 그 보스 무기의 고유 기술이 열리고, 「봉인 수호자」 세트 조각이 나옵니다\n` +
+        `■ 시련의 굴 ${RIFT_FROM}층부터 ${RIFT_EVERY}층마다 보스가 지키는 「봉인의 균열」\n` +
+        `■ 레벨 ${MAX_LEVEL} 뒤의 경험치는 「잔불 각인」으로\n` +
+        '■ 칭호: 가방 → 능력에서 달기'
+      : '')
+  );
+}
 
 function talkElder() {
   const f = run.save.flags;
   const text = f.dragonDefeated
-    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.\n\n화산에서 내려온 마법사 오르반이 용병대장 하르크 밑에 들어갔다네.'
+    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.\n\n화산에서 내려온 마법사 오르반이 용병대장 하르크 밑에 들어갔다네. 상인 브람도 안개 늪에서 구한 장비를 들여왔더군.'
     : f.hydraDefeated
     ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n초원 북동쪽 끝, 용암이 식으며 「잿불 화산」으로 오르는 길이 열렸다네. 꼭대기 「용의 둥지」에 흑요 드래곤이 깨어나려 하고 있어.\n\n화산엔 불덩이를 쏘는 화염 정령과 불을 뿜는 드레이크가 있다네. 분화구가 붉게 달아오르면 피하게.\n\n드래곤은 불을 뿜고 나면 목의 열기 배출구가 드러난다고 하네. 그때를 노리게. 준비가 되면 가게, 기사여.\n\n늪에서 구해 낸 치유사 세린이 하르크에게 갔다더군. 다치면 치료해 줄 게야.'
     : f.golemDefeated
-    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
+    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 남동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
     : f.wolfDefeated
-    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 남서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
+    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
     : f.chiefDefeated
     ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
@@ -1322,7 +1331,7 @@ function talkElder() {
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
       ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => pickAwakenBoss() }] : []),
-      { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: HELP, choices: [{ label: '확인', action: () => {} }] }) },
+      { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
     ],
   });
 }

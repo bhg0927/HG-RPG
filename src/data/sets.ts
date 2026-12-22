@@ -98,7 +98,8 @@ for (const s of SETS) for (const ids of Object.values(s.pieces)) for (const id o
 /** 보스 종류 → 세트 */
 export const SET_OF_BOSS: Record<string, SetId> = Object.fromEntries(SETS.filter((s) => s.boss).map((s) => [s.boss, s.id]));
 
-/** 보스를 잡을 때 세트 조각이 떨어질 확률 (처음 잡을 땐 반드시) */
 /** 봉인의 파동 수치 */
 export const SEAL_FX = { radius: 48, mult: 1.5, shieldMs: 4000, shieldCdMs: 10000 };
+
+/** 보스를 잡을 때 세트 조각이 떨어질 확률 (처음 잡을 땐 반드시) */
 export const SET_DROP_CHANCE = 0.45;
