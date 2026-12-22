@@ -48,7 +48,15 @@ export const audio = {
   level: 2,
   /** 아이폰 무음 모드에서도 소리 내기 (지원하는 기기만) */
   ignoreSilent: false,
+  /** 배경음악을 켜 두었나 (효과음을 꺼도 소리 장치는 필요하다) */
+  music: true,
 };
+
+const wakers: (() => void)[] = [];
+/** 첫 터치 · 키 입력마다, 사용자 동작 안에서 부를 일 */
+export const onAudioWake = (fn: () => void) => wakers.push(fn);
+/** 배경음악과 함께 쓰는 소리 장치 */
+export const audioContext = () => create();
 
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
@@ -84,27 +92,30 @@ function create(): Ctx | null {
 function applySession() {
   const nav = navigator as unknown as { audioSession?: { type: string } };
   if (!nav.audioSession) return;
+  // ambient: 무음 스위치를 따르고, 듣던 다른 앱의 음악을 끊지 않는다
   try {
-    nav.audioSession.type = audio.ignoreSilent ? 'playback' : 'auto';
+    nav.audioSession.type = audio.ignoreSilent ? 'playback' : 'ambient';
   } catch {
     /* 지원하지 않으면 그냥 둔다 */
   }
 }
 
-/** 첫 터치·키 입력 때 소리를 깨운다 (아이폰은 사용자 동작 안에서만 가능) */
+/** 소리를 깨운다. 아이폰은 사용자 동작(터치 · 키) 안에서 불러야 한다 */
+export function wakeAudio() {
+  if (audio.level === 0 && !audio.music) return;
+  const c = create();
+  if (!c) return;
+  applySession();
+  if (c.state !== 'running') void c.resume().catch(() => {});
+  for (const fn of wakers) fn();
+}
+
 export function initAudio() {
-  const wake = () => {
-    if (audio.level === 0) return;
-    const c = create();
-    if (!c) return;
-    applySession();
-    if (c.state !== 'running') void c.resume().catch(() => {});
-  };
-  for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, wake, { capture: true, passive: true });
+  for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, wakeAudio, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.visibilityState === 'hidden') void ctx.suspend().catch(() => {});
-    else if (audio.level > 0) void ctx.resume().catch(() => {});
+    else if (audio.level > 0 || audio.music) void ctx.resume().catch(() => {});
   });
 }
 

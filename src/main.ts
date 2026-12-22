@@ -1,3 +1,4 @@
+import { initMusic } from './audio/music';
 import { initAudio } from './audio/sfx';
 import Phaser from 'phaser';
 import { EV } from './events';
@@ -72,6 +73,7 @@ ui.hooks.restartWorld = (start) => {
 };
 
 initAudio();
+initMusic();
 
 // 앱을 내리거나 탭을 닫을 때 저장
 document.addEventListener('visibilitychange', () => {

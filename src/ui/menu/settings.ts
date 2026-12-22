@@ -2,7 +2,9 @@
  * 메뉴 「설정」 탭
  */
 import { view, esc, panel, type Actions } from '../panel';
-import { audio, setIgnoreSilent, setSfxLevel, sfx } from '../../audio/sfx';
+import { music, setMusicLevel } from '../../audio/music';
+import { audio, setIgnoreSilent, setSfxLevel, sfx, wakeAudio } from '../../audio/sfx';
+import { TRACKS } from '../../data/music';
 import { settings } from '../../input/controls';
 import { eraseSave, persist, run, startNewGame, useSave } from '../../state/game';
 import { exportCode, importCode } from '../../state/save';
@@ -27,10 +29,11 @@ export function settingsTab(acts: Actions): string {
     )}
     ${block(
       '소리',
-      `<div class="opt"><span>효과음</span><span class="seg">${['끔', '작게', '보통', '크게'].map((l, i) => `<button class="${audio.level === i ? 'on' : ''}" data-act="sfx" data-v="${i}">${l}</button>`).join('')}</span></div>` +
+      `<div class="opt"><span>배경음악</span><span class="seg">${['끔', '작게', '보통', '크게'].map((l, i) => `<button class="${music.level === i ? 'on' : ''}" data-act="bgm" data-v="${i}">${l}</button>`).join('')}</span></div>` +
+        `<div class="opt"><span>효과음</span><span class="seg">${['끔', '작게', '보통', '크게'].map((l, i) => `<button class="${audio.level === i ? 'on' : ''}" data-act="sfx" data-v="${i}">${l}</button>`).join('')}</span></div>` +
         (HAS_AUDIO_SESSION
           ? switchRow('silent', audio.ignoreSilent, '무음 모드에서도 소리', '아이폰 옆 무음 스위치를 켜 둬도 재생')
-          : '<p class="note">아이폰은 무음 모드(옆 스위치)를 켜면 효과음이 들리지 않습니다.</p>'),
+          : '<p class="note">아이폰은 무음 모드(옆 스위치)를 켜면 소리가 들리지 않습니다.</p>'),
     )}
     ${block(
       '저장',
@@ -46,7 +49,8 @@ export function settingsTab(acts: Actions): string {
       <details><summary>그림 출처</summary><p>Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
     장비 · 재료 · 보석 아이콘 — 7Soul1 (CC0)<br>
     Liberated Pixel Cup (LPC) — Lanea Zimmerman (Sharm), Stephen Challener (Redshrike), William.Thompsonj, Charles Sanchez (CharlesGabriel), bluecarrot16, Johannes Sjölund (wulax), Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), JaidynReiman, ElizaWy, Benjamin K. Smith (BenCreating), Reemax (Tuomo Untinen), Casper Nilsson, Daniel Armstrong (HughSpectrum), Xenodora, Hyptosis, Guido Bos, Daniel Eddeland (daneeklu), DarkwallLKE, Nila122, Sander Frenken (castelonia), Jetrel, Zabin, Surt, Buch, Johann Charlot, Gaurav Munjal, Ivan Voirol (Silver IV), Yar, Paulina Riva (PauR), ansimuz, Leonard Pabin, Chris Phillips, Barbara Rivera, Pierre Vigier (pvigier), Joe White, Luke Mehl, Manuel Riecke (MrBeast), Napsio (Vitruvian Studio), TheraHedwig, Evert, MuffinElZangano, Durrani, Dr. Jamgo, Ahmad3366, kheftel, Puffolotti, Buko Studios, bagzie 외<br>
-    라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener">그림별 작가·라이선스·원본 주소</a></p></details>`)}
+    라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener">그림별 작가·라이선스·원본 주소</a></p></details>
+      <details><summary>음악 출처</summary><p>${Object.values(TRACKS).map((t) => `${esc(t.title)} — ${esc(t.by)}`).join('<br>')}<br>라이선스: CC0 (OpenGameArt). <a href="assets/music/CREDITS.md" target="_blank" rel="noopener">곡별 원본 주소</a></p></details>`)}
   </div>`;
   acts.auto = () => {
     settings.autoAttack = !settings.autoAttack;
@@ -58,6 +62,12 @@ export function settingsTab(acts: Actions): string {
     persist();
     renderMenu();
     sfx('coin');
+  };
+  acts.bgm = (el) => {
+    setMusicLevel(Number(el.dataset.v));
+    wakeAudio();
+    persist();
+    renderMenu();
   };
   acts.silent = () => {
     setIgnoreSilent(!audio.ignoreSilent);

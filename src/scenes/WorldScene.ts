@@ -30,6 +30,8 @@ import { enterFloor, picksDue } from '../systems/deepRun';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { emberLeft } from '../systems/ember';
 import { type GemSource, returnGems, rollGem } from '../systems/gems';
+import { playMusic } from '../audio/music';
+import { trackFor } from '../data/music';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, unlockAt } from '../systems/growth';
 import { sellPrice } from '../systems/items';
 import { type BossFlag } from '../systems/journal';
@@ -522,6 +524,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     if (this.physics.world.isPaused && time >= this.combat.hitStopUntil) this.physics.world.resume();
 
+    playMusic(trackFor(this.map.id, this.boss?.alive && this.boss.aggro ? this.boss.kind : null));
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);
     for (const obj of this.enemies.getChildren()) (obj as Enemy).tick(time, delta, this.player);

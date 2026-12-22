@@ -1,6 +1,6 @@
 # v0.7: 살아 있는 세계 (음악 · 밤낮 · 날씨 · 보스 등장)
 
-> 상태: **설계안, 승인 전** (2026-12-22)
+> 상태: **M1(음악) 구현 완료, 폰 확인 대기** (2026-12-22). M2~M4 는 승인 전. 결과는 8장
 
 ## 한눈에 보기
 - 지역과 보스마다 배경음악을 넣는다. 들어간 지역의 곡만 받는다.
@@ -10,20 +10,8 @@
 
 ## 1. 배경음악
 
-| 곳 | 1순위 후보 | 다른 후보 |
-|---|---|---|
-| 변경 요새 | Exploring Town (Spring Spring) | Merchants and Sea Salt (NBJDLukasAbsolute) |
-| 변경 초원 | The Field Of Dreams (pauliuw) | GrassLands Theme (DST), Sunset Plains (Yoiyami) |
-| 검은 숲 | Dark Forest Theme (cynicmusic) | Forest Whisper Theme (CleytonKauffman), Beautiful Forest (nene) |
-| 버려진 광산 | Crystal Cave (cynicmusic) | Cave Theme (HaelDB), Dark Cavern Ambient (Paul Wortmann) |
-| 안개 늪 | Swamp Theme Loop (beardalaxy) | Mysterious Ambience (cynicmusic) |
-| 잿불 화산 | Ambience of a Fallen Age (Umplix) | Fire Level (Spring Spring) |
-| 시련의 굴 | Evil Temple Ambiance (HaelDB) | Dark Cavern Ambient |
-| 보스 | Boss Battle Music (SubspaceAudio) | Battle Theme A · B (cynicmusic) |
-| 마지막 보스 (드래곤) | Determined Pursuit (Emma_MA) | Boss Battle #2 (nene) |
-| 비 · 숲 소리 | Heavy Rain (Pro Sensory) | Rain and Thunders (kindland), Forest Ambience (TinyWorlds) |
+곡 선정은 사용자가 맡겼다. 곡 · 작가 · 나오는 곳은 `public/assets/music/CREDITS.md`, 연결은 `src/data/music.ts`.
 
-- 모두 OpenGameArt 에서 CC0 로 쓸 수 있음을 곡 페이지에서 확인했다 (2026-12-22). 제목과 분류로만 골랐으므로 **분위기는 사람이 들어 보고 정한다**.
 - 원본 용량이 곡마다 0.3~60MB 로 달라서, 96kbps 로 줄이고 2분 안팎으로 자른다. 한 곡 1.5MB 안팎, 전체 10~15MB (추정). 처음 켤 때는 받지 않는다.
 - 화면이 바뀌면 1.5초에 걸쳐 섞어 넘긴다. 보스가 깨어나면 보스 곡, 쓰러지면 다시 지역 곡.
 - 설정에 「배경음악」 끔 · 작게 · 보통 · 크게를 효과음과 따로 둔다. 처음 값은 작게.
@@ -88,3 +76,12 @@
 ## 7. 하지 않는 것
 - 새 지역, 새 장비, 보스 공격 바꾸기, 날씨에 따른 전투 효과
 - 보스 난이도와 늪 · 화산의 레벨 속도 맞추기는 v0.7 다음에 따로 한다. 거대 필드 보스(v0.8) 전에는 끝낸다.
+
+## 8. M1 결과 (음악)
+- 10곡, 모두 CC0. 전체 12MB, 한 곡 0.5~2.1MB. 첫 터치 전에는 받지 않고, 들어간 곳의 곡만 받는다.
+- 소리를 직접 들을 수 없어 곡 설명 · 태그와 측정값(길이, 크기, 빠르기, 장조/단조)으로 골랐다. **어울리는지는 폰에서 들어 봐야 안다.**
+- 처음 후보에서 바꾼 것: Exploring Town(옛 게임기 전자음) → The Old Tower Inn, The Field Of Dreams(밤 곡을 고친 것) → Exploration, Evil Temple(실제 종교 성가풍) → Dark Cavern Ambient.
+- 음량은 -18 LUFS 에 맞췄다 (큰 소리가 튀는 곡은 조금 더 작을 수 있음). 되풀이할 때는 3초 겹친다.
+- 보스 방은 싸우기 전에 음산한 소리만 깔리고, 보스가 알아채면 보스 곡, 쓰러지면 돌아온다.
+- 아이폰: 무음 스위치를 따르고 다른 앱의 음악을 끊지 않게 했다. **실물 확인 전.**
+- 비 · 숲 소리는 M3(날씨)에서 넣는다. 곡 하나를 바꾸려면 mp3 파일과 `src/data/music.ts`, `CREDITS.md` 만 고치면 된다.

@@ -25,8 +25,8 @@ const TABS = ['bag', 'skills', 'journal', 'stats', 'codex', 'settings'];
 const problems = [];
 const browser = await chromium.launch();
 
-async function open(label) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+async function open(label, ctx) {
+  const page = await (ctx ? ctx.newPage() : browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }));
   page.on('pageerror', (e) => problems.push(`[${label}] ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && !/favicon|404|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(m.text()) && problems.push(`[${label}] console: ${m.text()}`));
   await page.goto(URL_);
@@ -630,11 +630,66 @@ async function exits(list) {
   console.log(`  출구 ${n}곳 걸어서 확인`);
   await page.close();
 }
+/** 배경음악: 첫 터치에 켜지고, 지도 · 보스에 맞춰 바뀌고, 끝에서 이어지고, 실제로 소리가 나는지 */
+async function music() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // 스피커로 나가는 소리의 크기를 옆에서 잰다
+  await ctx.addInitScript(() => {
+    const orig = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...a) {
+      if (to instanceof AudioDestinationNode) {
+        // 게임 엔진도 소리 장치를 따로 만들어 두므로 장치마다 하나씩 잰다
+        window.__an ??= [];
+        let an = window.__an.find((x) => x.context === this.context);
+        if (!an) window.__an.push((an = this.context.createAnalyser()));
+        orig.call(this, an);
+      }
+      return orig.call(this, to, ...a);
+    };
+  });
+  const page = await open('음악', ctx);
+  const state = () => page.evaluate(async () => {
+    const { musicState } = await import('/src/audio/music.ts');
+    const b = new Float32Array(2048); let peak = 0;
+    for (let i = 0; i < 12; i++) { for (const an of window.__an ?? []) { an.getFloatTimeDomainData(b); for (const v of b) peak = Math.max(peak, Math.abs(v)); } await new Promise((r) => setTimeout(r, 40)); }
+    const m = musicState(); return { want: m.want, track: m.track, playing: m.playing, time: m.time, active: m.active, peak };
+  });
+  const expectTrack = async (id, what) => {
+    await page.waitForTimeout(3000);
+    const s = await state();
+    if (s.track !== id || !s.playing || s.time < 0.5 || s.peak < 0.002 || s.active !== 1) problems.push(`[음악] ${what}: ${JSON.stringify(s)}`);
+    return s;
+  };
+  await page.evaluate(async () => (await import('/src/audio/sfx.ts')).setSfxLevel(0));
+  if ((await state()).track) problems.push('[음악] 터치 전에 켜짐');
+  await go(page, 'town');
+  await page.touchscreen.tap(195, 300);
+  await expectTrack('town', '요새');
+  for (const [m, t] of [['field', 'field'], ['forest', 'forest'], ['mine', 'mine'], ['swamp', 'swamp'], ['volcano', 'volcano']]) { await go(page, m); await expectTrack(t, m); }
+  await page.evaluate(async () => (await import('/src/audio/music.ts')).musicState().seek(3.2));
+  await page.waitForTimeout(1500);
+  const loop = await expectTrack('volcano', '되풀이');
+  if (loop.time > 20) problems.push(`[음악] 되풀이하지 않음 ${JSON.stringify(loop)}`);
+  await go(page, 'peak');
+  await expectTrack('depths', '용의 둥지');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.boss.notice(); });
+  await expectTrack('dragon', '드래곤과 싸움');
+  await page.evaluate(() => { window.game.scene.getScene('world').boss.alive = false; });
+  await expectTrack('depths', '드래곤을 쓰러뜨림');
+  await page.evaluate(async () => (await import('/src/audio/music.ts')).setMusicLevel(0));
+  await page.waitForTimeout(500);
+  const off = await state();
+  if (off.active || off.peak > 0.001) problems.push(`[음악] 꺼도 소리가 남 ${JSON.stringify(off)}`);
+  await page.evaluate(async () => (await import('/src/audio/music.ts')).setMusicLevel(2));
+  await expectTrack('depths', '다시 켬');
+  await ctx.close();
+  console.log('  배경음악 곡 바뀜 · 되풀이 · 끄기 확인');
+}
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, menus, horde, openField, regionArt, powers, deep, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
+  ult, menus, horde, openField, regionArt, powers, deep, music, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke
 const only = process.env.SMOKE_ONLY?.split(',');
