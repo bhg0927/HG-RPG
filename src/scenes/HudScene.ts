@@ -71,6 +71,7 @@ export class HudScene extends Phaser.Scene {
   private fpsText!: Phaser.GameObjects.Text;
   /** 귀환 버튼 아래 이름표 */
   private recallLabel!: Phaser.GameObjects.Text;
+  private mood!: Phaser.GameObjects.Image;
   private seenEntry = -1;
   private top = 10;
   private bottomInset = 0;
@@ -100,6 +101,8 @@ export class HudScene extends Phaser.Scene {
     this.input.addPointer(3);
     this.buttons = [];
 
+    // 화면 가장자리를 살짝 어둡게, 왼쪽 위에서 햇볕 (새 그림 지도에서만)
+    this.mood = this.add.image(0, 0, 'hud-mood').setOrigin(0, 0).setDepth(-10).setVisible(false);
     this.joyGfx = this.add.graphics();
     this.attackBtn = this.makeButton('ico-sword', 0xe67e22);
     this.dodgeBtn = this.makeButton('ico-dodge', 0x3498db);
@@ -161,7 +164,8 @@ export class HudScene extends Phaser.Scene {
     place(this.recallBtn, w - 30, this.top + 68, 19, 11);
     this.recallLabel.setPosition(this.recallBtn.x, this.recallBtn.y + this.recallBtn.r + 2);
 
-    this.lvText.setPosition(14, this.top);
+    this.mood.setDisplaySize(w, h);
+    this.lvText.setOrigin(0.5).setPosition(33, this.top + 17);
     this.bossText.setPosition(w / 2, this.top + 62);
     this.bannerText.setPosition(w / 2, h * 0.3);
     this.bannerSub.setPosition(w / 2, h * 0.3 + 22);
@@ -320,18 +324,38 @@ export class HudScene extends Phaser.Scene {
 
     // 체력·경험치
     const w = Math.min(170, this.scale.width * 0.42);
-    const x0 = 14 + 46;
+    const x0 = 58;
+    const y0 = this.top;
     const g = this.barGfx;
     g.clear();
-    const hpRatio = Phaser.Math.Clamp(run.hp / st.maxHp, 0, 1);
-    g.fillStyle(0x000000, 0.55).fillRoundedRect(x0 - 2, this.top + 1, w + 4, 14, 4);
-    g.fillStyle(hpRatio > 0.3 ? 0x2ecc71 : 0xe74c3c, 1).fillRoundedRect(x0, this.top + 3, Math.max(0, w * hpRatio), 10, 3);
+    this.mood.setVisible(world.map?.art === 'lpc');
+    // 상태창: 어두운 판 + 금테 + 레벨 문장
+    g.fillStyle(0x000000, 0.28).fillRoundedRect(10, y0 - 3, w + 60, 57, 10);
+    g.fillStyle(0x1c1511, 0.82).fillRoundedRect(8, y0 - 6, w + 60, 57, 10);
+    g.lineStyle(1.5, 0xb98a45, 0.95).strokeRoundedRect(8, y0 - 6, w + 60, 57, 10);
+    g.fillStyle(0x3a2817, 1).fillCircle(33, y0 + 17, 18);
+    g.lineStyle(2, 0xe0b264, 1).strokeCircle(33, y0 + 17, 18);
+    // 레벨 문장 둘레를 따라 차오르는 경험치
     const expRatio = Phaser.Math.Clamp(s.exp / expToNext(s.level), 0, 1);
-    g.fillStyle(0x000000, 0.55).fillRect(x0 - 2, this.top + 17, w + 4, 6);
-    g.fillStyle(0x9b7dff, 1).fillRect(x0, this.top + 18, w * expRatio, 4);
-    this.lvText.setText(`Lv ${s.level}`);
-    this.hpText.setPosition(x0 + 4, this.top + 1).setText(`${run.hp} / ${st.maxHp}`);
-    this.goldText.setPosition(14, this.top + 28).setText(`${s.gold} G`);
+    if (expRatio > 0) {
+      g.lineStyle(3, 0xb79bff, 1).beginPath();
+      g.arc(33, y0 + 17, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * expRatio, false);
+      g.strokePath();
+    }
+    const hpRatio = Phaser.Math.Clamp(run.hp / st.maxHp, 0, 1);
+    const hpW = Math.max(0, w * hpRatio);
+    const [hi, lo] = hpRatio > 0.3 ? [0x59d977, 0x23994c] : [0xff7a62, 0xb52a22];
+    g.fillStyle(0x0b0806, 1).fillRoundedRect(x0 - 2, y0, w + 4, 16, 5);
+    if (hpW > 6) {
+      g.fillStyle(lo, 1).fillRoundedRect(x0, y0 + 2, hpW, 12, 4);
+      g.fillStyle(hi, 1).fillRoundedRect(x0, y0 + 2, hpW, 7, 3);
+      g.fillStyle(0xffffff, 0.35).fillRect(x0 + 3, y0 + 3, hpW - 6, 1);
+    }
+    g.fillStyle(0x0b0806, 1).fillRect(x0 - 2, y0 + 19, w + 4, 6);
+    g.fillStyle(0x9b7dff, 1).fillRect(x0, y0 + 20, w * expRatio, 4);
+    this.lvText.setText(String(s.level)).setFontSize(17);
+    this.hpText.setOrigin(0.5, 0.5).setPosition(x0 + w / 2, y0 + 8).setText(`${run.hp} / ${st.maxHp}`);
+    this.goldText.setPosition(x0, y0 + 29).setText(`${s.gold} G`);
 
     // 전투력: 오르면 바로 보이게
     const power = powerOf(st);
@@ -341,7 +365,7 @@ export class HudScene extends Phaser.Scene {
       this.shownPower = power;
       this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}`);
     }
-    this.powerText.setPosition(14, this.top + 44);
+    this.powerText.setOrigin(1, 0).setPosition(x0 + w, this.top + 29);
 
     // 연속 처치
     const combo = world.combo;

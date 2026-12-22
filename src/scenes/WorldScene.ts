@@ -30,6 +30,7 @@ import { itemName, sellPrice } from '../systems/items';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
 import { mercDamage, mercInterval } from '../systems/mercs';
 import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
+import { hitBurst, lpcReady, LpcWorld } from './lpc';
 import { ui } from '../ui/ui';
 
 export interface WorldStart {
@@ -131,6 +132,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private pools: Pool[] = [];
   private poisonTickAt = 0;
   private fog: Phaser.GameObjects.Image | null = null;
+  /** 새 그림 지도의 배경 (예전 그림 지도면 null) */
+  private lpc: LpcWorld | null = null;
   private companion: Companion | null = null;
   private pickups: Pickup[] = [];
   private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
@@ -169,6 +172,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.pools = [];
     this.poisonTickAt = 0;
     this.fog = null;
+    this.lpc = null;
     this.companion = null;
     this.pickups = [];
     this.chests = [];
@@ -295,7 +299,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 지도가 화면보다 작으면 조금 더 확대해서 빈 곳이 안 보이게
     const mapH = this.map.rows.length * TILE + CAM_PAD.top + CAM_PAD.bottom;
     const mapW = this.map.rows[0].length * TILE;
-    cam.setZoom(Math.max(this.scale.width / (TILE * VIEW_TILES_WIDE), this.scale.height / mapH, this.scale.width / mapW));
+    const cover = Math.max(this.scale.height / mapH, this.scale.width / mapW);
+    const zoom = Math.max(this.scale.width / (TILE * VIEW_TILES_WIDE), cover);
+    // 새 그림은 정수 배로 맞춰야 점이 고르게 보인다
+    const whole = Math.round(zoom) >= cover ? Math.round(zoom) : Math.ceil(zoom);
+    cam.setZoom(this.lpc ? Math.max(1, whole) : zoom);
   }
 
   // ---------------------------------------------------------------------------
@@ -356,6 +364,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     rt.endDraw();
     if (m.tint) rt.setTint(m.tint);
+    if (m.art === 'lpc' && lpcReady(this)) {
+      rt.setVisible(false);
+      this.lpc = new LpcWorld(this, m);
+    }
 
     // 가시 함정 (칸마다 박자를 조금씩 어긋나게)
     for (let ty = 0; ty < H; ty++) {
@@ -381,7 +393,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 나무: 위로 솟아 있어서 따로 (플레이어가 뒤로 가려질 수 있게)
     for (let ty = 0; ty < H; ty++) {
       for (let tx = 0; tx < W; tx++) {
-        if (m.rows[ty][tx] !== 'T') continue;
+        if (this.lpc || m.rows[ty][tx] !== 'T') continue;
         const bottom = ty * TILE + TILE;
         const key = (tx * 7 + ty * 13) % 5 === 0 ? 'tree2' : 'tree';
         const tree = this.add.image(tx * TILE + TILE / 2, bottom, key).setOrigin(0.5, 1).setDepth(bottom);
@@ -490,10 +502,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (to === 'swamp' || to === 'volcano') {
         // 바닥을 덮는 물 · 용암
         const key = to === 'swamp' ? `water${(x + y) % 2}` : `lava${(x * 3 + y) % 2}`;
-        const img = this.add.image(px, py, key).setOrigin(0, 0).setDepth(1.1);
+        const img = this.add.image(px, py, this.lpc ? (to === 'swamp' ? 'lpc-water' : 'lpc-lava') : key).setOrigin(0, 0).setDepth(1.1);
+        img.setDisplaySize(TILE, TILE);
         if (this.map.tint) img.setTint(this.map.tint);
       } else {
-        const img = this.add.image(px + TILE / 2, py + TILE, to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
+        const img = this.add.image(px + TILE / 2, py + TILE, this.lpc ? 'lpc-boulder' : to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
+        img.setDisplaySize(TILE, TILE);
         if (this.map.tint) img.setTint(this.map.tint);
       }
     }
@@ -524,7 +538,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const arrow = { left: '←', right: '→', top: '↑', bottom: '↓' }[side];
     const sx = spot[0] * TILE + TILE / 2;
     const sy = spot[1] * TILE + TILE;
-    this.add.image(sx, sy, 'signpost').setOrigin(0.5, 1).setDepth(sy);
+    this.add.image(sx, sy, this.lpc ? 'lpc-sign' : 'signpost').setOrigin(0.5, 1).setDepth(sy).setScale(this.lpc ? 0.5 : 1);
     this.add
       .text(sx, sy - 16, `${arrow} ${name}`, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: known ? '#ffe9b0' : '#c9b48a', stroke: '#000000', strokeThickness: 2 })
       .setOrigin(0.5, 1)
@@ -725,6 +739,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     for (const obj of this.enemies.getChildren()) (obj as Enemy).tick(time, delta, this.player);
     this.companion?.tick(time, delta, this.player);
     this.updateTraps(time);
+    this.lpc?.update(delta, this.player.x, this.player.y);
     this.updatePoison(time);
     this.updateDots(time);
     this.updateFires(time);
@@ -1284,7 +1299,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // ---------------------------------------------------------------------------
 
   onEnemyDamaged(enemy: Enemy, amount: number, crit: boolean) {
-    this.floatAt(enemy.x, enemy.y - enemy.displayHeight - 2, crit ? `${amount}!` : String(amount), crit ? '#ffd54a' : '#ffffff', crit ? 22 : 16);
+    if (this.lpc) hitBurst(this, enemy.x, enemy.y - enemy.headRoom / 2, enemy.kind === 'slime' ? 0x4fe08a : enemy.kind === 'goldslime' ? 0xffd95a : 0xd8433a, crit);
+    this.floatAt(enemy.x, enemy.y - (this.lpc ? enemy.headRoom : enemy.displayHeight) - 2, crit ? `${amount}!` : String(amount), crit ? '#ffd54a' : '#ffffff', crit ? 22 : 16);
   }
 
   onEnemyKilled(enemy: Enemy) {

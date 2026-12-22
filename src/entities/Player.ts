@@ -6,6 +6,7 @@ import { BASE_BY_ID } from '../data/items';
 import { controls, settings, vibrate } from '../input/controls';
 import { build, emberBreaksNow, perks, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
+import { LpcSkin } from '../scenes/lpc';
 import type { Enemy } from './Enemy';
 
 export interface StrikeSpec {
@@ -98,6 +99,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly shadowImg: Phaser.GameObjects.Image;
   private readonly aura: Phaser.GameObjects.Image;
   private readonly shield: Phaser.GameObjects.Arc;
+  /** 새 그림 지도에서의 겉모습 (없으면 예전 그림) */
+  private readonly skin: LpcSkin | null;
   private bobPhase = 0;
   // 고유 효과·세트·특성 상태
   private frenzyUntil = 0;
@@ -125,6 +128,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.aura = scene.add.image(x, y, 'glow').setDepth(1.5).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.shield = scene.add.circle(x, y, 10).setStrokeStyle(1, 0x9fe0ff, 0.8).setFillStyle(0x9fe0ff, 0.08).setVisible(false);
     this.sword = scene.add.image(x, y, 'sword').setOrigin(0.1, 0.5).setVisible(false);
+    this.skin = LpcSkin.for(this, 'knight');
+    if (this.skin) this.shadowImg.setTexture('lpc-shadow').setScale(this.skin.shadowScale * 0.5);
   }
 
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
@@ -275,6 +280,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.aura.setPosition(this.x, this.y + 1);
     this.sword.setPosition(this.x, this.y - 5).setDepth(this.y + 0.5);
+    if (this.skin) {
+      // 검은 그림에 들어 있으므로 따로 띄우던 검은 숨긴다 (도끼·지팡이는 그대로)
+      const sword = weaponType() === 'sword';
+      this.skin.useTexture(sword ? 'lpc-knight-sword' : 'lpc-knight-bare');
+      this.sword.setAlpha(sword ? 0 : 1);
+      this.setScale(1, 1);
+      this.skin.sync(time, moving && this.pstate !== 'knock', this.facing, true);
+    }
     const shieldOn = this.aegisReady;
     this.shield.setVisible(shieldOn).setPosition(this.x, this.y - 5).setDepth(this.y + 0.6);
     // 광란·사냥 본능 중엔 붉은 기운, 잔불 돌파가 쌓이면 불씨가 떠오른다
@@ -363,6 +376,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private swingVisual(heavy: boolean, hit: boolean, axe = false) {
     const scene = this.scene;
+    this.skin?.attack(heavy ? 300 : 240, this.facing);
     const arc = (heavy ? 1.6 : 1.1) * (axe ? 1.15 : 1);
     this.swingFlip = !this.swingFlip;
     const from = this.facing + (this.swingFlip ? -arc : arc);
@@ -378,10 +392,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     });
 
     const off = 10;
+    const fine = this.skin ? 0.5 : 1;
     const slash = scene.add
-      .image(this.x + Math.cos(this.facing) * off, this.y - 4 + Math.sin(this.facing) * off, 'slash')
+      .image(this.x + Math.cos(this.facing) * off, this.y - 4 + Math.sin(this.facing) * off, this.skin ? 'lpc-slash' : 'slash')
       .setRotation(this.facing)
-      .setScale((heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1), (heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * (this.swingFlip ? 1 : -1))
+      .setScale((heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * fine, (heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * fine * (this.swingFlip ? 1 : -1))
       .setDepth(this.y + 1)
       .setAlpha(hit ? 1 : 0.7);
     scene.tweens.add({
@@ -511,6 +526,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const radius = PLAYER.skill.radius * (1 + fx.spinRadiusPct);
     this.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: (PLAYER.skill.mult + fx.spinMult) * power, angle: this.facing, heavy: true, knock: this.skillKnock(1) });
     this.attackLockUntil = time + 280;
+    this.skin?.spin(340);
     this.nextAttackAt = time + 300;
 
     const scene = this.scene;
@@ -754,12 +770,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTint(0x777777).setAngle(90);
       this.sword.setVisible(false);
       this.aura.setVisible(false);
+      this.skin?.collapse(false);
       this.arena.onPlayerDead();
     }
     return true;
   }
 
   destroy(fromScene?: boolean) {
+    this.skin?.destroy();
     this.sword?.destroy();
     this.shadowImg?.destroy();
     this.aura?.destroy();

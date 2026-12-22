@@ -48,6 +48,8 @@ export interface MapDef {
   bg?: number;
   /** 안개: 플레이어 둘레만 보인다 */
   fog?: boolean;
+  /** 새 그림(LPC 32×32)으로 그리는 지도 */
+  art?: 'lpc';
 }
 
 export const MAPS: Record<FixedMapId, MapDef> = {
@@ -91,6 +93,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: '.',
     tier: 1,
     level: '권장 Lv 1~5',
+    art: 'lpc',
     exits: {
       v: { to: 'town', arrive: 'a' },
       O: { to: 'dungeon', arrive: 'a' },

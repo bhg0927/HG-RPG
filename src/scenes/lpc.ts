@@ -1,0 +1,705 @@
+import Phaser from 'phaser';
+import { TILE } from '../config';
+import { SOLID, tileAt, type MapDef } from '../data/maps';
+import { seededRng } from '../systems/loot';
+
+/**
+ * 새 그림 (LPC, 32×32). 지도에 art: 'lpc' 가 있으면 쓴다.
+ * 게임 규칙(충돌·속도·판정)은 16px 칸 그대로이고, 그림만 0.5배로 얹는다.
+ * 출처와 라이선스는 public/assets/lpc/CREDITS.md
+ */
+const SHEET_NAMES = ['grass', 'watergrass', 'dirt', 'treetop', 'trunk', 'rock', 'bridges', 'mountains', 'lava'] as const;
+type SheetName = (typeof SHEET_NAMES)[number];
+/** 그림 한 칸 (화면에는 절반 크기로) */
+const PX = 32;
+const K = TILE / PX;
+/** 지도 밖으로 이어 그리는 칸 수 (버튼 뒤 여백에도 숲이 보이게) */
+const PAD = { top: 3, bottom: 6 };
+
+export function preloadLpc(scene: Phaser.Scene) {
+  const url = (n: string) => `assets/lpc/${n}.png`;
+  for (const n of SHEET_NAMES) scene.load.image(`lpc-src-${n}`, url(n));
+  scene.load.spritesheet('lpc-knight-sword', url('knight-sword'), { frameWidth: 128, frameHeight: 128 });
+  scene.load.spritesheet('lpc-knight-bare', url('knight-bare'), { frameWidth: 128, frameHeight: 128 });
+  scene.load.spritesheet('lpc-goblin', url('goblin'), { frameWidth: 64, frameHeight: 64 });
+  scene.load.spritesheet('lpc-slime', url('slime'), { frameWidth: 64, frameHeight: 64 });
+}
+
+/** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
+export function lpcReady(scene: Phaser.Scene): boolean {
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime'].every((k) => scene.textures.exists(k));
+}
+
+const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
+
+function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const t = scene.textures.createCanvas(key, w, h)!;
+  t.context.imageSmoothingEnabled = false;
+  draw(t.context);
+  t.refresh();
+  return t;
+}
+
+/** 처음 한 번: 조각을 합쳐 나무·덤불·이정표 등을 만든다 */
+export function makeLpcTextures(scene: Phaser.Scene) {
+  if (!lpcReady(scene)) return;
+  const top = src(scene, 'treetop');
+  const trunk = src(scene, 'trunk');
+  // 활엽수 2종, 침엽수 2종 (줄기 위에 잎을 얹음)
+  const tree = (key: string, sx: number, sy: number, tx: number, trunkY: number, h = 112) =>
+    canvasTex(scene, key, 96, 136, (g) => {
+      g.drawImage(trunk, tx, 0, 96, 80, 0, trunkY, 96, 80);
+      g.drawImage(top, sx, sy, 96, h, 0, 0, 96, h);
+    });
+  tree('lpc-tree0', 0, 0, 0, 54, 82);
+  tree('lpc-tree1', 96, 0, 96, 54, 98);
+  tree('lpc-tree2', 0, 98, 0, 56);
+  tree('lpc-tree3', 96, 112, 96, 56);
+  for (const berries of [true, false]) canvasTex(scene, berries ? 'lpc-bush' : 'lpc-shrub', 48, 46, (g) => {
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.beginPath();
+    g.ellipse(24, 38, 21, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.drawImage(top, 0, 0, 96, 82, 2, 2, 44, 38);
+    if (berries) for (const [x, y] of [[13, 24], [22, 30], [31, 22], [35, 30], [18, 16]]) {
+      g.fillStyle = '#7d1522';
+      g.fillRect(x, y, 3, 3);
+      g.fillStyle = '#ff5d5d';
+      g.fillRect(x, y, 2, 2);
+    }
+  });
+  canvasTex(scene, 'lpc-rock', 32, 32, (g) => g.drawImage(src(scene, 'rock'), 0, 0, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-boulder', 32, 32, (g) => g.drawImage(src(scene, 'mountains'), 320, 224, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-water', 32, 32, (g) => g.drawImage(src(scene, 'watergrass'), 0, 160, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-wave', 32, 32, (g) => g.drawImage(src(scene, 'watergrass'), 64, 160, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-lava', 32, 32, (g) => g.drawImage(src(scene, 'lava'), 0, 160, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-sign', 32, 36, (g) => {
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.fillRect(9, 32, 15, 3);
+    const box = (x: number, y: number, w: number, h: number, c: string) => {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    };
+    box(13, 12, 6, 22, '#2b180d');
+    box(14, 13, 4, 20, '#8a5a2e');
+    box(14, 13, 1, 20, '#b9824a');
+    box(2, 4, 28, 15, '#2b180d');
+    box(3, 5, 26, 13, '#a06a36');
+    box(3, 5, 26, 2, '#c99355');
+    box(3, 11, 26, 1, '#7b4d26');
+    box(3, 17, 26, 1, '#6a3f1e');
+    box(7, 8, 14, 1, '#4d2d14');
+    box(7, 14, 18, 1, '#4d2d14');
+    box(5, 6, 1, 1, '#e8d2a8');
+    box(26, 6, 1, 1, '#e8d2a8');
+  });
+  canvasTex(scene, 'lpc-shadow', 32, 14, (g) => {
+    g.fillStyle = 'rgba(8,20,10,0.38)';
+    g.beginPath();
+    g.ellipse(16, 7, 15, 6, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+  canvasTex(scene, 'lpc-cloud', 256, 160, (g) => {
+    for (const [x, y, r] of [[80, 85, 70], [150, 75, 72], [185, 95, 58], [120, 100, 56]]) {
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(6,20,36,0.55)');
+      grad.addColorStop(1, 'rgba(6,20,36,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 160);
+    }
+  });
+  // 휘두른 자국: 끝이 가늘어지는 초승달
+  canvasTex(scene, 'lpc-slash', 80, 80, (g) => {
+    for (let i = 0; i <= 60; i++) {
+      const a = -1.2 + (2.4 * i) / 60;
+      const w = Math.sin((Math.PI * i) / 60) * 9;
+      for (let r = 0; r < w; r++) {
+        g.fillStyle = r < w * 0.35 ? 'rgba(255,255,255,0.95)' : r < w * 0.7 ? 'rgba(214,236,255,0.6)' : 'rgba(150,200,255,0.25)';
+        g.fillRect(Math.round(40 + Math.cos(a) * (33 - r)), Math.round(40 + Math.sin(a) * (33 - r)), 2, 2);
+      }
+    }
+  });
+  // 화면 전체에 얹는 빛: 왼쪽 위는 따뜻하게, 가장자리는 어둡게
+  canvasTex(scene, 'hud-mood', 180, 320, (g) => {
+    const sun = g.createRadialGradient(20, 10, 0, 20, 10, 260);
+    sun.addColorStop(0, 'rgba(255,226,140,0.2)');
+    sun.addColorStop(1, 'rgba(255,226,140,0)');
+    g.fillStyle = sun;
+    g.fillRect(0, 0, 180, 320);
+    g.save();
+    g.scale(1, 320 / 180);
+    const edge = g.createRadialGradient(90, 86, 62, 90, 90, 132);
+    edge.addColorStop(0, 'rgba(8,16,30,0)');
+    edge.addColorStop(1, 'rgba(8,16,30,0.4)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, 180, 180);
+    g.restore();
+  }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  goldSlimeSheet(scene);
+}
+
+/** 초록 슬라임 시트를 금빛으로 */
+function goldSlimeSheet(scene: Phaser.Scene) {
+  const img = scene.textures.get('lpc-slime').getSourceImage() as HTMLImageElement;
+  const t = canvasTex(scene, 'lpc-slime-gold', img.width, img.height, (g) => {
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      if (!d.data[i + 3]) continue;
+      const l = Math.min(1, (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) / 255) * 1.35);
+      d.data[i] = Math.round(255 * Math.min(1, l * 1.15));
+      d.data[i + 1] = Math.round(225 * l * l + 20 * l);
+      d.data[i + 2] = Math.round(120 * l * l * l);
+    }
+    g.putImageData(d, 0, 0);
+  });
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) t.add(r * 8 + c, 0, c * 64, r * 64, 64, 64);
+}
+
+// ---------------------------------------------------------------------------
+// 움직이는 겉모습
+// ---------------------------------------------------------------------------
+
+/** 방향 줄 순서: 위 · 왼쪽 · 아래 · 오른쪽 */
+type Dir = 0 | 1 | 2 | 3;
+
+interface Clip {
+  /** 첫 줄 (방향이 있으면 + 방향) */
+  row: number;
+  from: number;
+  n: number;
+  fps: number;
+}
+
+interface SkinDef {
+  tex: string;
+  cols: number;
+  /** 한 칸에서 발끝·몸 가운데 높이 (px) */
+  foot: number;
+  mid: number;
+  /** 머리 위까지 높이 (게임 단위) */
+  head: number;
+  shadow: number;
+  walk: Clip;
+  idle: Clip;
+  attack: Clip;
+  die?: Clip;
+}
+
+const SKINS = {
+  knight: { tex: 'lpc-knight-sword', cols: 9, foot: 94, mid: 72, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 13 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 1, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 10 } },
+  goblin: { tex: 'lpc-goblin', cols: 7, foot: 60, mid: 38, head: 23, shadow: 0.95, walk: { row: 0, from: 0, n: 7, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
+  slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
+  goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
+} satisfies Record<string, SkinDef>;
+
+export function dirOf(angle: number): Dir {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  if (Math.abs(c) >= Math.abs(s) * 0.95) return c < 0 ? 1 : 3;
+  return s < 0 ? 0 : 2;
+}
+
+/**
+ * 판정용 스프라이트(host)는 숨기고, 그 위치·색·크기를 따라가는 그림.
+ * 그래서 이동·공격 코드는 그대로 두고 겉모습만 바꿀 수 있다.
+ */
+export class LpcSkin extends Phaser.GameObjects.Sprite {
+  private readonly def: SkinDef;
+  private dir: Dir = 2;
+  private atkFrom = 0;
+  private atkMs = 0;
+  private spinning = false;
+  private phase = Math.random() * 1000;
+  private down = false;
+
+  constructor(private readonly host: Phaser.GameObjects.Sprite, name: keyof typeof SKINS) {
+    super(host.scene, host.x, host.y, SKINS[name].tex);
+    this.def = SKINS[name];
+    host.scene.add.existing(this);
+    host.setVisible(false);
+  }
+
+  static for(host: Phaser.GameObjects.Sprite, texture: string): LpcSkin | null {
+    const map = (host.scene as unknown as { map?: MapDef }).map;
+    if (map?.art !== 'lpc' || !(texture in SKINS) || !lpcReady(host.scene)) return null;
+    return new LpcSkin(host, texture as keyof typeof SKINS);
+  }
+
+  get headRoom() {
+    return this.def.head * this.host.scaleY;
+  }
+  get shadowScale() {
+    return this.def.shadow;
+  }
+
+  /** 공격 동작을 ms 동안 한 번 */
+  attack(ms: number, angle: number) {
+    this.dir = dirOf(angle);
+    this.atkFrom = this.scene.time.now;
+    this.atkMs = ms;
+    this.spinning = false;
+  }
+
+  /** 한 바퀴 돌며 베기 */
+  spin(ms: number) {
+    this.atkFrom = this.scene.time.now;
+    this.atkMs = ms;
+    this.spinning = true;
+  }
+
+  cancel() {
+    this.atkMs = 0;
+  }
+
+  useTexture(tex: string) {
+    if (this.texture.key !== tex) this.setTexture(tex, this.frame.name);
+  }
+
+  private show(c: Clip, i: number, dir = this.dir as number) {
+    this.setFrame((c.row + dir) * this.def.cols + c.from + i);
+  }
+
+  /** 매 프레임. angle = 바라볼 방향 (null 이면 그대로) */
+  sync(time: number, moving: boolean, angle: number | null, tilt = false) {
+    if (this.down) return;
+    const h = this.host;
+    const d = this.def;
+    const t = time - this.atkFrom;
+    if (this.atkMs > 0 && t < this.atkMs) {
+      const p = t / this.atkMs;
+      if (this.spinning) {
+        const order: Dir[] = [2, 1, 0, 3];
+        this.dir = order[Math.floor(p * 8) % 4];
+        this.show(d.attack, 2 + (Math.floor(p * 16) % 2));
+      } else {
+        this.show(d.attack, Math.min(d.attack.n - 1, Math.floor(p * d.attack.n)));
+      }
+    } else {
+      if (angle !== null) this.dir = dirOf(angle);
+      const c = moving ? d.walk : d.idle;
+      this.show(c, Math.floor(((time + this.phase) * c.fps) / 1000) % c.n);
+    }
+    this.place(tilt ? h.angle : 0);
+    this.setAlpha(h.alpha).setDepth(h.depth);
+    if (h.isTinted) {
+      if (h.tintFill) this.setTintFill(h.tintTopLeft);
+      else this.setTint(h.tintTopLeft);
+    } else this.clearTint();
+  }
+
+  private place(angle: number) {
+    const h = this.host;
+    const d = this.def;
+    const fh = this.frame.realHeight;
+    // 몸 가운데를 축으로 (구르기 회전이 자연스럽게). 뛰어오르면 host 의 원점이 내려가므로 그만큼 위로
+    const lift = (h.originY - (h.originY < 0.79 ? 0.75 : 0.8)) * h.height;
+    this.setOrigin(0.5, d.mid / fh);
+    this.setPosition(h.x, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid) * K * h.scaleY);
+    this.setScale(K * h.scaleX, K * h.scaleY).setAngle(angle);
+  }
+
+  /** 쓰러짐. 끝나면 fade 가 참일 때 사라진다 */
+  collapse(fade: boolean) {
+    if (this.down) return;
+    this.down = true;
+    const c = this.def.die;
+    this.place(0);
+    const end = () => {
+      if (fade && this.active) this.scene.tweens.add({ targets: this, alpha: 0, duration: 260, onComplete: () => this.destroy() });
+    };
+    if (!c) {
+      this.scene.tweens.add({ targets: this, scaleY: 0.12, scaleX: 0.75, alpha: 0, y: this.y + 3, duration: 240, onComplete: () => this.destroy() });
+      return;
+    }
+    this.clearTint().setAlpha(1);
+    for (let i = 0; i < c.n; i++) this.scene.time.delayedCall((i * 1000) / c.fps, () => this.active && this.show(c, i, 0));
+    this.scene.time.delayedCall((c.n * 1000) / c.fps + 250, end);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 지도
+// ---------------------------------------------------------------------------
+
+type Mask = (x: number, y: number) => boolean;
+
+/** 이웃을 보고 가장자리·모서리를 고른다 (한 칸을 네 조각으로 나눠 맞춤) */
+function autoTile(g: CanvasRenderingContext2D, img: HTMLImageElement, inside: Mask, x: number, y: number, dx: number, dy: number) {
+  const H = PX / 2;
+  for (const qy of [0, 1]) {
+    for (const qx of [0, 1]) {
+      const h = inside(x + (qx ? 1 : -1), y);
+      const v = inside(x, y + (qy ? 1 : -1));
+      const d = inside(x + (qx ? 1 : -1), y + (qy ? 1 : -1));
+      let c = 1;
+      let r = 3;
+      if (h && v) {
+        if (!d) [c, r] = [qx ? 1 : 2, qy ? 0 : 1];
+      } else {
+        if (!h) c = qx ? 2 : 0;
+        if (!v) r = qy ? 4 : 2;
+      }
+      g.drawImage(img, c * PX + qx * H, r * PX + qy * H, H, H, dx + qx * H, dy + qy * H, H, H);
+    }
+  }
+}
+
+/** 지도 한 장 + 살아 움직이는 배경 (나무 비침 · 물결 · 구름 그림자 · 꽃가루) */
+export class LpcWorld {
+  private readonly trees: Phaser.GameObjects.Image[] = [];
+  private readonly clouds: Phaser.GameObjects.Image[] = [];
+  private readonly W: number;
+  private readonly H: number;
+
+  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef) {
+    this.H = map.rows.length;
+    this.W = map.rows[0].length;
+    this.ground();
+    this.props();
+    this.ambience();
+  }
+
+  /** 지도 밖은 가장자리 칸이 이어진 것으로 본다 */
+  private at(x: number, y: number): string {
+    return tileAt(this.map, Phaser.Math.Clamp(x, 0, this.W - 1), Phaser.Math.Clamp(y, 0, this.H - 1));
+  }
+
+  /** 강은 양옆 숲 밑으로도 이어져 보이게 */
+  private isWater = (x: number, y: number): boolean => {
+    const c = this.at(x, y);
+    if (c === '~' || c === '=') return true;
+    if (c !== 'T') return false;
+    const step = x < this.W / 2 ? 1 : -1;
+    for (let i = 1; i <= 3; i++) {
+      const n = this.at(x + step * i, y);
+      if (n === '~') return true;
+      if (n !== 'T') return false;
+    }
+    return false;
+  };
+
+  /** 동굴이 뚫린 바위 무리의 네모 범위 */
+  private cliffs(): { x0: number; x1: number; y0: number; y1: number; caves: number[] }[] {
+    const out: { x0: number; x1: number; y0: number; y1: number; caves: number[] }[] = [];
+    for (let y = 0; y < this.H; y++) {
+      for (let x = 0; x < this.W; x++) {
+        const isCave = (cx: number) => 'OQ'.includes(this.at(cx, y));
+        if (!isCave(x) || isCave(x - 1)) continue;
+        const caves = [x];
+        while (isCave(caves[caves.length - 1] + 1)) caves.push(caves[caves.length - 1] + 1);
+        let x0 = x;
+        let x1 = caves[caves.length - 1];
+        while (this.at(x0 - 1, y) === 'R') x0--;
+        while (this.at(x1 + 1, y) === 'R') x1++;
+        let y0 = y;
+        while (y0 > 0 && this.at(x, y0 - 1) === 'R') y0--;
+        out.push({ x0, x1, y0, y1: y, caves });
+      }
+    }
+    return out;
+  }
+
+  private ground() {
+    const { scene, map, W, H } = this;
+    const rnd = seededRng(map.id.length * 131 + W * 7 + H);
+    const rows = H + PAD.top + PAD.bottom;
+    // 흙길: 가장자리를 들쭉날쭉하게 넓혀 자로 그은 느낌을 없앤다 (보이는 모습만)
+    const dirt = new Set<string>();
+    const isDirt: Mask = (x, y) => dirt.has(`${x},${y}`);
+    for (let y = -PAD.top; y < H + PAD.bottom; y++) {
+      for (let x = -1; x <= W; x++) {
+        const c = this.at(x, y);
+        const nearPath = c === 'a' && [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':');
+        const atCave = y > 0 && c !== 'O' && c !== 'Q' && 'OQ'.includes(this.at(x, y - 1));
+        if (c === ':' || c === '=' || nearPath || atCave || (map.exits[c] && !'OQ'.includes(c))) dirt.add(`${x},${y}`);
+      }
+    }
+    for (const cell of [...dirt]) {
+      const [x, y] = cell.split(',').map(Number);
+      if (y < 0 || y >= H || this.at(x, y) !== ':') continue;
+      for (const s of [-1, 1]) if ('.,'.includes(this.at(x + s, y)) && rnd() < 0.38) dirt.add(`${x + s},${y}`);
+    }
+
+    const key = `lpc-ground-${map.id}`;
+    // 모양이 늘 같으므로 한 번 만든 그림을 다시 쓴다 (다시 들어올 때 빨라짐)
+    if (!scene.textures.exists(key)) canvasTex(scene, key, W * PX, rows * PX, (g) => {
+      const grass = src(scene, 'grass');
+      const water = src(scene, 'watergrass');
+      const path = src(scene, 'dirt');
+      const each = (fn: (x: number, y: number, dx: number, dy: number) => void) => {
+        for (let y = -PAD.top; y < H + PAD.bottom; y++) for (let x = 0; x < W; x++) fn(x, y, x * PX, (y + PAD.top) * PX);
+      };
+      each((_x, _y, dx, dy) => {
+        const r = rnd();
+        if (r < 0.3) g.drawImage(grass, Math.floor(rnd() * 3) * PX, 5 * PX, PX, PX, dx, dy, PX, PX);
+        else g.drawImage(grass, PX, 3 * PX, PX, PX, dx, dy, PX, PX);
+      });
+      // 햇볕이 드는 곳과 그늘진 곳
+      for (let i = 0; i < 46; i++) {
+        const cx = rnd() * W * PX;
+        const cy = rnd() * rows * PX;
+        const r = 60 + rnd() * 130;
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        const light = rnd() < 0.7;
+        grad.addColorStop(0, light ? 'rgba(206,226,90,0.3)' : 'rgba(10,60,50,0.2)');
+        grad.addColorStop(1, light ? 'rgba(196,220,84,0)' : 'rgba(10,60,50,0)');
+        g.fillStyle = grad;
+        g.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+      this.dirtRoad(g, path, isDirt, rnd);
+      each((x, y, dx, dy) => {
+        if (this.isWater(x, y)) autoTile(g, water, this.isWater, x, y, dx, dy);
+      });
+      // 다리
+      const bridge = src(scene, 'bridges');
+      each((x, y, dx, dy) => {
+        if (this.at(x, y) !== '=') return;
+        const left = this.at(x - 1, y) !== '=';
+        const first = this.at(x, y - 1) !== '=';
+        const last = this.at(x, y + 1) !== '=';
+        const sx = left ? 128 : 160;
+        g.drawImage(bridge, sx, 134, PX, PX, dx, dy, PX, PX);
+        if (first) g.drawImage(bridge, sx, 134, PX, 14, dx, dy - 14, PX, 14);
+        if (last) {
+          g.fillStyle = 'rgba(0,0,0,0.3)';
+          g.fillRect(dx, dy + PX + 12, PX, 5);
+          g.drawImage(bridge, sx, 176, PX, 16, dx, dy + PX - 2, PX, 16);
+        }
+      });
+      // 숲 바닥 그늘
+      each((x, y, dx, dy) => {
+        if (this.at(x, y) !== 'T' || this.isWater(x, y)) return;
+        const grad = g.createRadialGradient(dx + 16, dy + 16, 4, dx + 16, dy + 16, 40);
+        grad.addColorStop(0, 'rgba(6,30,22,0.42)');
+        grad.addColorStop(1, 'rgba(6,30,22,0)');
+        g.fillStyle = grad;
+        g.fillRect(dx - 24, dy - 24, 80, 80);
+      });
+      this.flowers(g, rnd, isDirt);
+      this.drawCliffs(g);
+    });
+    scene.add.image(0, -PAD.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
+  }
+
+  /** 흙길: 칸 모양을 부드럽게 뭉갠 뒤 잡음을 섞어 구불구불한 가장자리를 만든다 */
+  private dirtRoad(g: CanvasRenderingContext2D, path: HTMLImageElement, isDirt: Mask, rnd: () => number) {
+    const w = this.W * PX;
+    const h = (this.H + PAD.top + PAD.bottom) * PX;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const q = c.getContext('2d', { willReadFrequently: true })!;
+    for (let y = 0; y < h; y += PX) {
+      for (let x = 0; x < w; x += PX) {
+        const v = rnd();
+        if (v < 0.35) q.drawImage(path, (1 + Math.floor(rnd() * 2)) * PX, 5 * PX, PX, PX, x, y, PX, PX);
+        else q.drawImage(path, PX, 3 * PX, PX, PX, x, y, PX, PX);
+      }
+    }
+    // 부드러운 잡음 (격자점 난수를 이어 붙임)
+    const N = 64;
+    const grid = Array.from({ length: N * N }, () => rnd());
+    const noise = (x: number, y: number) => {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const at = (a: number, b: number) => grid[(((b % N) + N) % N) * N + (((a % N) + N) % N)];
+      return (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+    };
+    const d = q.getImageData(0, 0, w, h);
+    const inside = (cx: number, cy: number) => (isDirt(cx, cy - PAD.top) ? 1 : 0);
+    for (let y = 0; y < h; y++) {
+      const gy = y / PX - 0.5;
+      const iy = Math.floor(gy);
+      const fy = gy - iy;
+      for (let x = 0; x < w; x++) {
+        const gx = x / PX - 0.5;
+        const ix = Math.floor(gx);
+        const near = inside(ix, iy) + inside(ix + 1, iy) + inside(ix, iy + 1) + inside(ix + 1, iy + 1);
+        const o = (y * w + x) * 4;
+        if (!near) {
+          d.data[o + 3] = 0;
+          continue;
+        }
+        const fx = gx - ix;
+        const base = (inside(ix, iy) * (1 - fx) + inside(ix + 1, iy) * fx) * (1 - fy) + (inside(ix, iy + 1) * (1 - fx) + inside(ix + 1, iy + 1) * fx) * fy;
+        const v = base - 0.44 + (noise(x / 15, y / 15) - 0.5) * 0.42 + (noise(x / 4, y / 4 + 9) - 0.5) * 0.26;
+        if (v < 0) {
+          d.data[o + 3] = v > -0.035 ? 110 : 0;
+          if (v > -0.035) [d.data[o], d.data[o + 1], d.data[o + 2]] = [44, 60, 26];
+        } else if (v < 0.16) {
+          // 가장자리로 갈수록 젖은 흙빛
+          const k = v < 0.045 ? 0.62 : v < 0.1 ? 0.78 : 0.9;
+          d.data[o] = Math.round(d.data[o] * k);
+          d.data[o + 1] = Math.round(d.data[o + 1] * (k - 0.04));
+          d.data[o + 2] = Math.round(d.data[o + 2] * (k - 0.05));
+        }
+      }
+    }
+    q.putImageData(d, 0, 0);
+    g.drawImage(c, 0, 0);
+  }
+
+  /** 작은 꽃과 풀포기 */
+  private flowers(g: CanvasRenderingContext2D, rnd: () => number, isDirt: Mask) {
+    const colors = [['#fff6d8', '#f2b632'], ['#ff9fb6', '#fff2b0'], ['#a9c8ff', '#fff7c8'], ['#ffd84f', '#c56a18']];
+    for (let y = 0; y < this.H; y++) {
+      for (let x = 0; x < this.W; x++) {
+        const c = this.at(x, y);
+        if (SOLID.has(c) || c === ':' || isDirt(x, y)) continue;
+        const n = c === ',' ? 7 : rnd() < 0.13 ? 2 + Math.floor(rnd() * 3) : 0;
+        const [petal, core] = colors[Math.floor(rnd() * colors.length)];
+        for (let i = 0; i < n; i++) {
+          const spread = c === ',' ? 44 : 26;
+          const px = Math.round(x * PX + 16 + (rnd() - 0.5) * spread);
+          const py = Math.round((y + PAD.top) * PX + 16 + (rnd() - 0.5) * spread);
+          g.fillStyle = '#1c5a26';
+          g.fillRect(px, py + 2, 1, 4);
+          g.fillStyle = 'rgba(10,40,20,0.4)';
+          g.fillRect(px - 2, py + 5, 5, 1);
+          g.fillStyle = petal;
+          g.fillRect(px - 1, py - 1, 3, 3);
+          g.fillRect(px, py - 2, 1, 5);
+          g.fillRect(px - 2, py, 5, 1);
+          g.fillStyle = core;
+          g.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
+
+  private drawCliffs(g: CanvasRenderingContext2D) {
+    const m = src(this.scene, 'mountains');
+    const put = (c: number, r: number, x: number, y: number, h = PX) => g.drawImage(m, c * PX, r * PX, PX, h, x * PX, (y + PAD.top) * PX, PX, h);
+    for (const cl of this.cliffs()) {
+      const lip = cl.y1 - 1;
+      for (let x = cl.x0; x <= cl.x1; x++) {
+        const c = x === cl.x0 ? 5 : x === cl.x1 ? 7 : 6;
+        put(c, 0, x, lip - 1);
+        put(c, 2, x, lip);
+        put(c, 3, x, cl.y1);
+        put(c, 4, x, cl.y1 + 1, 12);
+      }
+      const y = cl.y1 - 1;
+      cl.caves.forEach((x, i) => {
+        const wide = cl.caves.length > 1;
+        const c = wide ? 1 + Math.min(i, 1) : 0;
+        if (wide) {
+          put(c, 5, x, y);
+          put(c, 6, x, y + 1);
+          put(c, 7, x, y + 2, 12);
+        } else {
+          g.drawImage(m, 0, 5 * PX, PX, PX + 12, x * PX, (y + 1 + PAD.top) * PX, PX, PX + 12);
+        }
+      });
+    }
+  }
+
+  private props() {
+    const { scene, W, H } = this;
+    const rnd = seededRng(W * 31 + H * 17);
+    const cliffs = this.cliffs();
+    const inCliff = (x: number, y: number) => cliffs.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
+    const nearCliff = (x: number, y: number) => cliffs.some((c) => x >= c.x0 - 1 && x <= c.x1 + 1 && y >= c.y0 && y <= c.y1 + 4);
+    const isTree = (x: number, y: number) => this.at(x, y) === 'T';
+    for (let y = -PAD.top + 1; y < H + PAD.bottom + 1; y++) {
+      for (let x = 0; x < W; x++) {
+        const c = this.at(x, y);
+        const cx = x * TILE + TILE / 2;
+        const by = y * TILE + TILE;
+        if (c === 'T' && !this.isWater(x, y) && !nearCliff(x, y)) {
+          const lone = !isTree(x - 1, y) && !isTree(x + 1, y) && !isTree(x, y - 1) && !isTree(x, y + 1);
+          if (!lone && (x + y) % 2 !== 0) continue;
+          // 숲 가장자리(위쪽이 트인 곳)는 낮은 덤불로: 큰 나무가 걸어 다니는 곳을 가리지 않게
+          const byExit = y >= H - 1 && [-2, -1, 1, 2].some((o) => !!this.map.exits[this.at(x + o, y)]);
+          if (!lone && y >= H - 1 && (y <= H || byExit)) {
+            scene.add.image(cx + (rnd() - 0.5) * 5, by, 'lpc-shrub').setOrigin(0.5, 0.86).setScale(K * 1.15).setDepth(by);
+            continue;
+          }
+          const pine = rnd() < (lone ? 0.25 : 0.42);
+          const jx = lone ? 0 : (rnd() - 0.5) * 6;
+          const jy = lone ? 0 : (rnd() - 0.5) * 3;
+          const t = scene.add
+            .image(cx + jx, by + jy, `lpc-tree${(pine ? 2 : 0) + (rnd() < 0.5 ? 0 : 1)}`)
+            .setOrigin(0.5, 126 / 136)
+            .setScale(rnd() < 0.5 ? K : -K, K)
+            .setDepth(by + jy)
+            .setTint([0xffffff, 0xeaf2e0, 0xdfe9d6, 0xfff2d2][Math.floor(rnd() * 4)]);
+          this.trees.push(t);
+        } else if (y < 0 || y >= H) {
+          continue;
+        } else if (c === 'R' && !inCliff(x, y)) {
+          scene.add.image(cx, by, nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by);
+        } else if (c === 'B') {
+          scene.add.image(cx, by, 'lpc-bush').setOrigin(0.5, 0.86).setScale(K).setDepth(by);
+        } else if (c === '~' && rnd() < 0.45) {
+          // 반짝이는 물결
+          const inner = this.isWater(x, y - 1) && this.isWater(x, y + 1);
+          if (!inner && this.isWater(x, y - 1) === this.isWater(x, y + 1)) continue;
+          const up = this.isWater(x, y - 1);
+          const wave = scene.add
+            .image(cx, by - TILE / 2 + (up ? -3 : 3), 'lpc-wave')
+            .setScale(K)
+            .setCrop(0, 10, 32, 12)
+            .setDepth(0.5)
+            .setAlpha(0);
+          scene.tweens.add({ targets: wave, alpha: 0.75, x: cx + 4, duration: 1100 + rnd() * 900, delay: rnd() * 2200, yoyo: true, repeat: -1, repeatDelay: 500 + rnd() * 1500, ease: 'Sine.easeInOut' });
+        }
+      }
+    }
+  }
+
+  private ambience() {
+    const { scene, W, H } = this;
+    for (let i = 0; i < 4; i++) {
+      const c = scene.add
+        .image((i * W * TILE) / 3.2, H * TILE * (0.1 + 0.26 * i), 'lpc-cloud')
+        .setScale(1.1 + (i % 2) * 0.4)
+        .setAlpha(0.42)
+        .setDepth(8500);
+      this.clouds.push(c);
+    }
+    // 햇빛에 떠다니는 꽃가루
+    scene.add
+      .particles(0, 0, 'px', {
+        x: { min: 0, max: W * TILE },
+        y: { min: 0, max: H * TILE },
+        lifespan: 5200,
+        frequency: 90,
+        speedX: { min: 3, max: 9 },
+        speedY: { min: -6, max: 2 },
+        scale: { start: 0.55, end: 0.2 },
+        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => Math.sin(Math.PI * t) * 0.75 },
+        tint: [0xfff3b0, 0xffffff, 0xe6ffb0],
+      })
+      .setDepth(8600);
+  }
+
+  /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
+  update(delta: number, px: number, py: number) {
+    const width = this.W * TILE;
+    for (const c of this.clouds) {
+      c.x += delta * 0.006;
+      if (c.x - c.displayWidth / 2 > width) c.x = -c.displayWidth / 2;
+    }
+    for (const t of this.trees) {
+      const hides = t.depth > py && t.depth - py < 58 && Math.abs(t.x - px) < 24;
+      const to = hides ? 0.38 : 1;
+      if (t.alpha !== to) t.setAlpha(Math.abs(t.alpha - to) < 0.03 ? to : Phaser.Math.Linear(t.alpha, to, Math.min(1, delta * 0.012)));
+    }
+  }
+}
+
+/** 맞은 자리에 튀는 조각 */
+export function hitBurst(scene: Phaser.Scene, x: number, y: number, color: number, crit: boolean) {
+  const n = crit ? 10 : 6;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = 8 + Math.random() * (crit ? 16 : 9);
+    const p = scene.add.image(x, y, 'px').setTint(i % 3 === 0 ? 0xffffff : color).setScale(0.6 + Math.random() * 0.7).setDepth(9100);
+    scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7 + 4, alpha: 0, duration: 260 + Math.random() * 160, ease: 'Cubic.easeOut', onComplete: () => p.destroy() });
+  }
+}

@@ -2,6 +2,7 @@ import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { BAT, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
+import { LpcSkin } from '../scenes/lpc';
 import type { Player } from './Player';
 
 /** 적이 전투 장면에 알리는 것들 */
@@ -58,6 +59,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   readonly stats: EnemyStats;
   protected readonly telegraph: Phaser.GameObjects.Graphics;
   protected readonly shadowImg: Phaser.GameObjects.Image;
+  /** 새 그림 지도에서 이 적의 겉모습 (없으면 예전 그림) */
+  protected readonly skin: LpcSkin | null;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   protected knockUntil = 0;
   private hpBarUntil = 0;
@@ -85,11 +88,18 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.telegraph = scene.add.graphics().setDepth(2);
     this.shadowImg = scene.add.image(x, y, 'shadow').setDepth(1);
     this.hpBar = scene.add.graphics();
+    this.skin = LpcSkin.for(this, texture);
+    if (this.skin) this.shadowImg.setTexture('lpc-shadow').setScale(this.skin.shadowScale * 0.5);
     this.home = { x, y };
   }
 
   get radius() {
     return this.stats.radius;
+  }
+
+  /** 발밑에서 머리 위까지 (이름표·체력 막대·피해 숫자 자리) */
+  get headRoom() {
+    return this.skin ? this.skin.headRoom : this.displayHeight * 0.8;
   }
 
   /** 매 프레임 */
@@ -110,16 +120,22 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
-    this.title?.setPosition(this.x, this.y - this.displayHeight * 0.8 - 6);
+    this.title?.setPosition(this.x, this.y - this.headRoom - 6);
     if (this.stunStars) {
       if (time >= this.knockUntil) {
         this.stunStars.destroy();
         this.stunStars = undefined;
       } else {
-        this.stunStars.setPosition(this.x, this.y - this.displayHeight * 0.8 - 4);
+        this.stunStars.setPosition(this.x, this.y - this.headRoom - 4);
       }
     }
     this.drawHpBar(time);
+    if (this.skin) {
+      // 밀려나는 중엔 방향을 바꾸지 않는다
+      const v = body.velocity;
+      const walking = time >= this.knockUntil && Math.hypot(v.x, v.y) > 4;
+      this.skin.sync(time, walking, walking ? Math.atan2(v.y, v.x) : null);
+    }
   }
 
   /** 기본 색 (정예·강화 몬스터 표시). 맞고 번쩍인 뒤 이 색으로 돌아간다 */
@@ -147,6 +163,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.knockUntil = until;
     this.telegraph.clear();
     this.setAngle(0);
+    this.skin?.cancel();
     this.interrupt();
     if (!this.stunStars) {
       this.stunStars = this.scene.add
@@ -167,7 +184,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.aggro || !this.alive) return;
     this.aggro = true;
     const mark = this.scene.add
-      .text(this.x, this.y - this.displayHeight - 2, '!', { fontFamily: 'monospace', fontSize: '10px', color: '#ffdd55', stroke: '#000', strokeThickness: 2 })
+      .text(this.x, this.y - (this.skin ? this.headRoom : this.displayHeight) - 2, '!', { fontFamily: 'monospace', fontSize: '10px', color: '#ffdd55', stroke: '#000', strokeThickness: 2 })
       .setOrigin(0.5, 1)
       .setResolution(4)
       .setDepth(9999);
@@ -249,6 +266,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.stunStars?.destroy();
     (this.body as Phaser.Physics.Arcade.Body).enable = false;
     const scene = this.scene;
+    this.skin?.collapse(true);
     // 연기처럼 흩어짐
     for (let i = 0; i < 8; i++) {
       const p = scene.add.image(this.x, this.y - 4, 'px').setTint(i % 2 ? 0xdedede : 0x9a9a9a).setDepth(this.y + 1);
@@ -278,7 +296,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (!this.showHpBar || time > this.hpBarUntil || this.hp >= this.maxHp) return;
     const w = 14;
     const x = this.x - w / 2;
-    const y = this.y - this.displayHeight * 0.8 - 4;
+    const y = this.y - this.headRoom - 4;
     this.hpBar.setDepth(this.y + 2);
     this.hpBar.fillStyle(0x000000, 0.6).fillRect(x - 1, y - 1, w + 2, 4);
     this.hpBar.fillStyle(0xe74c3c, 1).fillRect(x, y, w * Math.max(0, this.hp / this.maxHp), 2);
@@ -330,6 +348,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   destroy(fromScene?: boolean) {
     this.telegraph?.destroy();
     this.shadowImg?.destroy();
+    if (this.skin && this.alive) this.skin.destroy();
     this.hpBar?.destroy();
     this.title?.destroy();
     this.stunStars?.destroy();
@@ -365,6 +384,7 @@ export class Slime extends Enemy {
           this.stateUntil = time + SLIME.telegraphMs;
           this.target = { x: player.x, y: player.y };
           this.halt();
+          this.skin?.attack(SLIME.telegraphMs + SLIME.leapMs, Math.atan2(player.y - this.y, player.x - this.x));
           break;
         }
         if (time >= this.stateUntil) {
@@ -472,6 +492,8 @@ export class Goblin extends Enemy {
           this.stateUntil = time + GOBLIN.windupMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
           this.halt();
+          // 칼을 뒤로 뺐다가, 예고가 끝나는 순간 휘두른다
+          this.skin?.attack(GOBLIN.windupMs * 1.7, this.aim);
           break;
         }
         if (d > GOBLIN.attackRange - 4) {

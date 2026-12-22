@@ -6,6 +6,8 @@
 - 현재 단계: **M4b 잿불 화산 · 엔딩** — 요새 → 초원 → 초소 지하(고블린 족장) → 검은 숲 → 늑대 굴(거대 늑대) → 버려진 광산 → 채석장(골렘) → 안개 늪 → 히드라의 둥지 → 잿불 화산 → 용의 둥지(흑요 드래곤) → 엔딩 + 시련의 굴(랜덤 던전) + 용병 + 도감
 - 그림: [Kenney](https://kenney.nl) **Tiny Dungeon · Tiny Town** (CC0, `public/assets/kenney/`) + 코드로 그린 16×16 픽셀아트(고블린·족장·물·바위·재료 등)
 
+- 새 그림 시안(변경 초원): **LPC** 32×32, 출처 표기 필수 → [CREDITS](public/assets/lpc/CREDITS.md)
+
 ## 폰으로 해보기
 GitHub Pages 주소(`https://<아이디>.github.io/<리포지토리>/`)로 접속하세요.
 처음 한 번은 리포지토리 **Settings → Pages → Source**를 **GitHub Actions**로 바꿔야 자동 배포됩니다.
@@ -116,6 +118,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 장비 종류·등급·옵션 | `src/data/items.ts` |
 | 지도 (글자 그림) | `src/data/maps.ts` |
 | 그림 | `src/scenes/textures.ts` |
+| 새 그림(LPC 32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원만) |
 | 대사·상점·메뉴 | `src/ui/ui.ts` |
 
 > 이전 2인용 숫자 퍼즐 「풍선 숫자 대전」은 git 커밋 `3ed2794`에 남아 있습니다.
