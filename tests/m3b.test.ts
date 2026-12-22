@@ -122,7 +122,7 @@ describe('용병', () => {
     expect(sanitizeMercs(null)).toEqual(newMercState());
     const m = sanitizeMercs({ owned: ['archer', 'archer', 'dragon'], active: 'warden', train: { archer: 99.7, warden: 3 } });
     expect(m.owned).toEqual(['archer']);
-    expect(m.active).toBeNull();
+    expect(m.party).toEqual([]);
     expect(m.train).toEqual({ archer: MERC_TRAIN_MAX });
   });
 
@@ -130,7 +130,7 @@ describe('용병', () => {
     const s = newSave();
     s.flags.golemDefeated = true;
     s.flags.mineVisited = true;
-    s.mercs = { owned: ['archer', 'warden'], active: 'warden', train: { archer: 4, warden: 2 } };
+    s.mercs = { owned: ['archer', 'warden'], party: ['warden'], train: { archer: 4, warden: 2 }, gear: {} };
     s.materials.bone = 7;
     const back = importCode(exportCode(s))!;
     expect(back.flags.golemDefeated).toBe(true);

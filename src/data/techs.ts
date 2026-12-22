@@ -140,8 +140,9 @@ export function runeMergeGold(grade: number): number {
 export const LEVEL_REWARDS: { level: number; text: string }[] = [
   { level: 20, text: '핵심 특성 (스킬 트리 맨 아래)' },
   { level: 25, text: '기술 변형 ①: 무기마다 두 번째 기술' },
-  { level: 30, text: '기술 룬 첫째 칸' },
+  { level: 30, text: '기술 룬 첫째 칸 · 용병 2명 동행' },
   { level: 45, text: '기술 변형 ②: 무기마다 세 번째 기술' },
   { level: 50, text: '기술 룬 둘째 칸' },
+  { level: 55, text: '용병 고유 기술 대기 −30%' },
   { level: 60, text: '잔불 각인 (끝없는 성장)' },
 ];

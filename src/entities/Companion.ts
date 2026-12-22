@@ -6,8 +6,20 @@ import type { Player } from './Player';
 export interface CompanionHost {
   /** 살아 있는 적 목록 */
   livingEnemies(): Enemy[];
-  /** 용병이 적을 때림 (피해 계산은 장면이) */
-  mercHit(enemy: Enemy, fromX: number, fromY: number, stunMs?: number): void;
+  /** 용병이 적 하나를 때림 (피해 계산은 장면이). mult = 용병 피해 배율 */
+  mercHit(id: MercId, enemy: Enemy, fromX: number, fromY: number, stunMs?: number, mult?: number): void;
+  /** 용병이 (x, y) 둘레를 때림 */
+  mercBlast(id: MercId, x: number, y: number, radius: number, mult: number, stunMs?: number): number;
+  /** 치유의 빛 (실제로 회복한 양) */
+  healPlayer(id: MercId): number;
+}
+
+export interface CompanionOpts {
+  interval: number;
+  /** 고유 기술 대기 (0 = 아직 안 열림) */
+  skillCd: number;
+  /** 동행 자리 (0 = 왼쪽, 1 = 오른쪽) */
+  slot: number;
 }
 
 /**
@@ -17,6 +29,7 @@ export interface CompanionHost {
 export class Companion extends Phaser.GameObjects.Sprite {
   readonly def: MercDef;
   private nextAttackAt = 0;
+  private skillReadyAt = 0;
   private target: Enemy | null = null;
   private busyUntil = 0;
   private readonly label: Phaser.GameObjects.Text;
@@ -27,7 +40,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
     y: number,
     readonly id: MercId,
     private readonly host: CompanionHost,
-    private readonly interval: number,
+    private readonly o: CompanionOpts,
   ) {
     super(scene, x, y, `merc-${id}`);
     this.def = MERCS[id];
@@ -37,6 +50,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
       .text(x, y - 16, this.def.name.split(' ')[1] ?? this.def.name, { fontFamily: 'sans-serif', fontSize: '7px', color: '#9fd3ff', stroke: '#000', strokeThickness: 2, resolution: 3 })
       .setOrigin(0.5, 1);
     this.nextAttackAt = scene.time.now + 800;
+    this.skillReadyAt = scene.time.now + 3000;
   }
 
   tick(time: number, delta: number, player: Player) {
@@ -60,10 +74,10 @@ export class Companion extends Phaser.GameObjects.Sprite {
       gx = t.x + Math.cos(a) * (t.radius + 8);
       gy = t.y + Math.sin(a) * (t.radius + 6);
     } else {
-      // 궁수(또는 할 일 없음): 플레이어 뒤쪽
-      const side = player.flipX ? 1 : -1;
+      // 원거리(또는 할 일 없음): 플레이어 뒤쪽. 두 번째 자리는 반대편
+      const side = (player.flipX ? 1 : -1) * (this.o.slot === 1 ? -1 : 1);
       gx = player.x + side * 18;
-      gy = player.y - 6;
+      gy = player.y - 6 + (this.o.slot === 1 ? 8 : 0);
     }
     if (time >= this.busyUntil) {
       const d = Phaser.Math.Distance.Between(this.x, this.y, gx, gy);
@@ -78,12 +92,20 @@ export class Companion extends Phaser.GameObjects.Sprite {
       } else this.setAngle(0);
     }
 
+    // 고유 기술
+    if (this.o.skillCd > 0 && time >= this.skillReadyAt && time >= this.busyUntil) this.trySkill(time, player);
+
     if (t && time >= this.nextAttackAt) {
       const d = Phaser.Math.Distance.Between(this.x, this.y, t.x, t.y);
       if (this.def.ranged && d <= this.def.range) this.shoot(t, time);
       else if (!this.def.ranged && d <= this.def.range + t.radius + 4) this.bash(t, time);
     }
     this.sync();
+  }
+
+  /** 엄호 사격: 다음 화살을 바로 */
+  coverShot() {
+    if (this.id === 'archer') this.nextAttackAt = 0;
   }
 
   private pick(player: Player, leash: number): Enemy | null {
@@ -102,29 +124,106 @@ export class Companion extends Phaser.GameObjects.Sprite {
     return best;
   }
 
+  /** 적이 가장 많이 모인 곳 (range 안, 반경 r) */
+  private cluster(player: Player, range: number, r: number): { x: number; y: number; n: number } | null {
+    const es = this.host.livingEnemies().filter((e) => !e.downed && Phaser.Math.Distance.Between(e.x, e.y, player.x, player.y) <= range);
+    let best: { x: number; y: number; n: number } | null = null;
+    for (const e of es) {
+      const n = es.filter((o) => Phaser.Math.Distance.Between(o.x, o.y, e.x, e.y) <= r).length;
+      if (!best || n > best.n) best = { x: e.x, y: e.y, n };
+    }
+    return best;
+  }
+
+  private trySkill(time: number, player: Player) {
+    const scene = this.scene;
+    if (this.id === 'healer') {
+      const got = this.host.healPlayer(this.id);
+      if (got <= 0) return;
+      this.useSkill(time, '치유의 빛!', '#9effb0');
+      const ring = scene.add.circle(player.x, player.y - 4, 4).setStrokeStyle(3, 0x9effb0, 1).setDepth(player.y + 5);
+      scene.tweens.add({ targets: ring, radius: 22, alpha: 0, duration: 500, onComplete: () => ring.destroy() });
+      for (let i = 0; i < 8; i++) {
+        const p = scene.add.image(player.x + Phaser.Math.Between(-8, 8), player.y - Phaser.Math.Between(0, 10), 'px').setTint(0xcfffd8).setDepth(player.y + 6);
+        scene.tweens.add({ targets: p, y: p.y - 14, alpha: 0, duration: 600, delay: i * 40, onComplete: () => p.destroy() });
+      }
+      return;
+    }
+    if (this.id === 'warden') {
+      const near = this.host.livingEnemies().filter((e) => !e.downed && Phaser.Math.Distance.Between(e.x, e.y, this.x, this.y) <= 30);
+      if (near.length === 0) return;
+      this.useSkill(time, '방패 강타!', '#9fd3ff');
+      this.host.mercBlast(this.id, this.x, this.y, 30, 2, 1200);
+      scene.cameras.main.shake(120, 0.006);
+      const ring = scene.add.circle(this.x, this.y, 5).setStrokeStyle(3, 0x9fd3ff, 1).setDepth(this.y + 1);
+      scene.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
+      return;
+    }
+    const c = this.cluster(player, this.def.range, this.id === 'archer' ? 36 : 40);
+    if (!c) return;
+    if (this.id === 'archer') {
+      this.useSkill(time, '화살비!', '#ffe0a0');
+      for (let i = 0; i < 5; i++) {
+        scene.time.delayedCall(i * 200, () => {
+          if (!this.active) return;
+          for (let k = 0; k < 4; k++) {
+            const ax = c.x + Phaser.Math.Between(-30, 30);
+            const ay = c.y + Phaser.Math.Between(-24, 24);
+            const ar = scene.add.image(ax, ay - 40, 'arrow').setRotation(Math.PI / 2).setDepth(9000);
+            scene.tweens.add({ targets: ar, y: ay, duration: 150, onComplete: () => ar.destroy() });
+          }
+          this.host.mercBlast(this.id, c.x, c.y, 36, 0.8);
+        });
+      }
+    } else {
+      this.useSkill(time, '얼음 고리!', '#bfe6ff');
+      const ring = scene.add.circle(c.x, c.y, 6, 0xbfe6ff, 0.35).setStrokeStyle(4, 0xe6f6ff, 1).setDepth(1.8);
+      scene.tweens.add({ targets: ring, radius: 40, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
+      this.host.mercBlast(this.id, c.x, c.y, 40, 2.5, 900);
+    }
+  }
+
+  private useSkill(time: number, text: string, color: string) {
+    this.skillReadyAt = time + this.o.skillCd;
+    this.busyUntil = time + 300;
+    const t = this.scene.add
+      .text(this.x, this.y - 22, text, { fontFamily: 'sans-serif', fontSize: '8px', color, stroke: '#000', strokeThickness: 2, resolution: 3 })
+      .setOrigin(0.5, 1)
+      .setDepth(9500);
+    this.scene.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+  }
+
   private shoot(t: Enemy, time: number) {
-    this.nextAttackAt = time + this.interval;
+    this.nextAttackAt = time + this.o.interval;
     this.busyUntil = time + 200;
     this.setFlipX(t.x < this.x);
     const sx = this.x;
     const sy = this.y - 6;
     const ang = Math.atan2(t.y - 4 - sy, t.x - sx);
     const dist = Phaser.Math.Distance.Between(sx, sy, t.x, t.y - 4);
-    const arrow = this.scene.add.image(sx, sy, 'arrow').setRotation(ang).setDepth(9000);
+    const proj =
+      this.id === 'archer'
+        ? this.scene.add.image(sx, sy, 'arrow').setRotation(ang)
+        : this.scene.add.circle(sx, sy, 3, this.id === 'mage' ? 0xff8a3a : 0xfff0a0, 1).setStrokeStyle(1, 0xffffff, 0.8);
+    proj.setDepth(9000);
     this.scene.tweens.add({
-      targets: arrow,
+      targets: proj,
       x: t.x,
       y: t.y - 4,
-      duration: Math.max(80, dist * 3),
+      duration: Math.max(80, dist * (this.id === 'archer' ? 3 : 4.5)),
       onComplete: () => {
-        arrow.destroy();
-        if (t.alive && !t.downed) this.host.mercHit(t, sx, sy);
+        proj.destroy();
+        if (this.def.splash) {
+          this.host.mercBlast(this.id, t.x, t.y, this.def.splash, 1);
+          const ring = this.scene.add.circle(t.x, t.y - 2, 3).setStrokeStyle(2, 0xffb050, 1).setDepth(9001);
+          this.scene.tweens.add({ targets: ring, radius: this.def.splash, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+        } else if (t.alive && !t.downed) this.host.mercHit(this.id, t, sx, sy);
       },
     });
   }
 
   private bash(t: Enemy, time: number) {
-    this.nextAttackAt = time + this.interval;
+    this.nextAttackAt = time + this.o.interval;
     this.busyUntil = time + 180;
     const ang = Math.atan2(t.y - this.y, t.x - this.x);
     this.setFlipX(Math.cos(ang) < 0);
@@ -136,7 +235,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
       .setTint(0x9fd3ff)
       .setDepth(this.y + 1);
     this.scene.tweens.add({ targets: fx, alpha: 0, duration: 160, onComplete: () => fx.destroy() });
-    this.host.mercHit(t, this.x, this.y, this.def.stunMs);
+    this.host.mercHit(this.id, t, this.x, this.y, this.def.stunMs);
   }
 
   private sync() {

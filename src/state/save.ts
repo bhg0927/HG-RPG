@@ -5,7 +5,7 @@ import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKe
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
-import { newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
+import { fitParty, newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
 import { recordItem, sanitizeCodex, type Codex } from '../systems/codex';
 import { addExp, MAX_LEVEL } from '../systems/progression';
 import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } from '../systems/travel';
@@ -204,7 +204,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
     volcanoVisited: bool(f.volcanoVisited, false),
     dragonDefeated: bool(f.dragonDefeated, false),
   };
-  d.mercs = sanitizeMercs(r.mercs);
+  d.mercs = sanitizeMercs(r.mercs, sanitizeItem);
+  fitParty(d.mercs, d.level);
   d.codex = sanitizeCodex(r.codex);
   // 도감이 생기기 전 저장: 지금 가진 장비로 채운다
   if (!r.codex) for (const it of [...d.inventory, ...Object.values(d.equip)]) if (it) recordItem(d.codex, it.base);

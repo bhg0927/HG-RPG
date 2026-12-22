@@ -9,6 +9,7 @@ import { TECH_FX, TECHS, type TechId } from '../data/techs';
 import { activeTech, masteryTechFx, runeFx } from '../systems/techs';
 import { computeDamage } from '../systems/combat';
 import { levelGap } from '../systems/levels';
+import type { ComboId } from '../data/mercs';
 import type { Enemy } from './Enemy';
 
 export interface StrikeSpec {
@@ -89,6 +90,10 @@ export interface ArenaApi {
   enemiesNear(x: number, y: number, range: number): Enemy[];
   /** 지속 피해: 초당 공격력 × perSec */
   techDot(e: Enemy, kind: 'fire' | 'bleed', perSec: number, ms: number): void;
+  /** 지금 켜진 용병 조합 */
+  mercCombo(id: ComboId): boolean;
+  /** 내가 무기 기술을 썼다 (엄호 사격) */
+  onTechUsed(): void;
 }
 
 type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
@@ -512,8 +517,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const minCd = w === 'staff' ? 1500 : w === 'axe' ? 1200 : 1000;
     const rf = runeFx(run.save.techs, run.save.level);
     const mf = masteryTechFx(w, currentMasteryLevel());
-    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct));
+    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct - (this.arena.mercCombo('resonance') ? 0.1 : 0)));
     this.skillReadyAt = time + this.skillCooldown;
+    this.arena.onTechUsed();
     if (mf.empowerHits > 0) {
       this.empowerLeft = mf.empowerHits;
       this.empowerUntil = time + 4000;
@@ -1025,7 +1031,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return false;
     }
     const gap = levelGap(run.save.level, run.zoneLv || run.save.level).taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
       this.undyingReadyAt = time + POWER_FX.undying.cooldownMs;

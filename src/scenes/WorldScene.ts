@@ -33,7 +33,8 @@ import { generateDungeon } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
 import { itemName, sellPrice } from '../systems/items';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
-import { mercDamage, mercInterval } from '../systems/mercs';
+import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
+import type { ComboId, MercId } from '../data/mercs';
 import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
 import { ui } from '../ui/ui';
 
@@ -136,7 +137,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private pools: Pool[] = [];
   private poisonTickAt = 0;
   private fog: Phaser.GameObjects.Image | null = null;
-  private companion: Companion | null = null;
+  private companions: Companion[] = [];
+  private combos = new Set<ComboId>();
+  private comboWeapon = '';
   private pickups: Pickup[] = [];
   private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
   /** 요새의 귀환 문 (떠났던 자리로) */
@@ -174,7 +177,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.pools = [];
     this.poisonTickAt = 0;
     this.fog = null;
-    this.companion = null;
+    this.companions = [];
+    this.combos = new Set();
+    this.comboWeapon = '';
     this.pickups = [];
     this.chests = [];
     this.blocked = [];
@@ -749,7 +754,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);
     for (const obj of this.enemies.getChildren()) (obj as Enemy).tick(time, delta, this.player);
-    this.companion?.tick(time, delta, this.player);
+    if (this.companions.length) {
+      const w = weaponType();
+      if (w !== this.comboWeapon) {
+        this.comboWeapon = w;
+        this.combos = new Set(activeCombos(this.companions.map((c) => c.id), w));
+      }
+      for (const c of this.companions) c.tick(time, delta, this.player);
+    }
     this.updateTraps(time);
     this.updatePoison(time);
     this.updateDots(time);
@@ -1155,6 +1167,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
+    if (e.stunned && this.mercCombo('hammer')) m *= 1.2;
     const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
@@ -1648,20 +1661,57 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // ---------------------------------------------------------------------------
 
   private spawnCompanion() {
-    const id = run.save.mercs.active;
-    if (!id || this.map.safe) return;
-    const lv = run.save.mercs.train[id] ?? 0;
-    this.companion = new Companion(this, this.player.x - 14, this.player.y, id, this as CompanionHost, mercInterval(id, lv));
+    const m = run.save.mercs;
+    if (this.map.safe || m.party.length === 0) return;
+    m.party.forEach((id, slot) => {
+      const lv = m.train[id] ?? 0;
+      const skillCd = mercSkillReady(lv) ? mercSkillCooldown(id, run.save.level) : 0;
+      this.companions.push(new Companion(this, this.player.x - 14 + slot * 28, this.player.y, id, this as CompanionHost, { interval: mercInterval(id, lv), skillCd, slot }));
+    });
+    this.comboWeapon = '';
   }
 
-  mercHit(enemy: Enemy, fromX: number, fromY: number, stunMs?: number) {
-    const id = run.save.mercs.active;
-    if (!id || !enemy.alive) return;
-    const base = mercDamage(stats().atk, id, run.save.mercs.train[id] ?? 0);
-    const dmg = computeDamage(base, (enemy.exposed ? enemy.exposeMult : 1) * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, enemy.exposed ? 0 : enemy.stats.def, false, Math.random());
+  mercCombo(id: ComboId): boolean {
+    return this.companions.length > 0 && this.combos.has(id);
+  }
+
+  onTechUsed() {
+    if (!this.combos.has('cover')) return;
+    for (const c of this.companions) c.coverShot();
+  }
+
+  /** 용병 한 번의 피해 (방어력 · 레벨 차 반영 전) */
+  private mercBase(id: MercId): number {
+    const m = run.save.mercs;
+    return mercDamage(stats().atk, id, m.train[id] ?? 0, { partySize: m.party.length, gear: m.gear[id], vanguard: this.combos.has('vanguard') });
+  }
+
+  mercHit(id: MercId, enemy: Enemy, fromX: number, fromY: number, stunMs?: number, mult = 1) {
+    if (!enemy.alive) return;
+    let m = mult * (enemy.exposed ? enemy.exposeMult : 1) * levelGap(run.save.level, run.zoneLv || run.save.level).dealt;
+    if (id === 'archer' && this.combos.has('icearrow') && enemy.stunned) m *= 1.6;
+    const crit = Math.random() < gearBonus(run.save.mercs.gear[id]).crit;
+    const dmg = computeDamage(this.mercBase(id), m, enemy.exposed ? 0 : enemy.stats.def, crit, Math.random());
     enemy.knockMult = 0.5;
-    enemy.takeHit(dmg, false, Math.atan2(enemy.y - fromY, enemy.x - fromX), false);
+    enemy.takeHit(dmg, crit, Math.atan2(enemy.y - fromY, enemy.x - fromX), false);
     if (stunMs && enemy.alive) enemy.stun(stunMs);
+  }
+
+  mercBlast(id: MercId, x: number, y: number, radius: number, mult: number, stunMs?: number): number {
+    const hit = this.enemiesNear(x, y, radius).filter((e) => !e.downed);
+    for (const e of hit) this.mercHit(id, e, x, y, stunMs, mult);
+    return hit.length;
+  }
+
+  healPlayer(id: MercId): number {
+    const p = this.player;
+    const max = stats().maxHp;
+    if (p.dead || p.hp >= max * 0.5) return 0;
+    const before = p.hp;
+    p.hp = Math.min(max, p.hp + healAmount(max, run.save.mercs.train[id] ?? 0, run.save.mercs.gear[id]));
+    const got = Math.round(p.hp - before);
+    if (got > 0) this.floatAt(p.x, p.y - 20, `+${got}`, '#9effb0', 11);
+    return got;
   }
 
   /** 독 웅덩이 (두꺼비·마녀·히드라가 남김) */

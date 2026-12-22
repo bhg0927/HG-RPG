@@ -783,10 +783,14 @@ function mineFolk(scene: Phaser.Scene) {
   // 용병 (코드 그림 → Kenney 시트가 있으면 덮어씀)
   pixelTexture(scene, 'merc-archer', GOBLIN_ROWS, { O: 0x2a1e1a, g: 0xf0c8a0, R: 0x3a2a20, N: 0xd09878, T: 0xf0c8a0, v: 0x3e7a3a, L: 0x5d4037, c: 0x4e342e, s: 0x8a6a40 });
   pixelTexture(scene, 'merc-warden', GOBLIN_ROWS, { O: 0x1a1a22, g: 0xa8b0bc, R: 0x2a2a30, N: 0x8a92a0, T: 0x8a92a0, v: 0x5a6aa0, L: 0x3a3a48, c: 0x2e2e3a, s: 0xc0c8d4 });
+  pixelTexture(scene, 'merc-healer', GOBLIN_ROWS, { O: 0x1a1a22, g: 0xf0d8c0, R: 0x2a2a30, N: 0xd0b8a0, T: 0xe8e8f0, v: 0xe8e8f0, L: 0xb0b0c0, c: 0x8a8a9a, s: 0xfff0a0 });
+  pixelTexture(scene, 'merc-mage', GOBLIN_ROWS, { O: 0x1a1422, g: 0xe0b898, R: 0x2a2030, N: 0xb89070, T: 0x6a3aa0, v: 0x6a3aa0, L: 0x3a2050, c: 0x2a1840, s: 0xff8a3a });
   pixelTexture(scene, 'npc-captain', GOBLIN_ROWS, { O: 0x1a1414, g: 0xd8a888, R: 0x3a2020, N: 0xa86848, T: 0xd8a888, v: 0x8a2a2a, L: 0x3a2a20, c: 0x2e2420, s: 0xb0b8c4 });
   const D = (key: string, frame: number) => fromSheet(scene, key, SHEETS.dungeon.key, frame);
   D('merc-archer', 99);
   D('merc-warden', 87);
+  D('merc-healer', 100);
+  D('merc-mage', 111);
   D('npc-captain', 96);
 }
 
