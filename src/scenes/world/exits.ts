@@ -4,7 +4,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
-import { FIELD_REV } from '../../data/fieldMap';
 import { GATES, MAPS, type MapId, NPC_CHARS, SOLID, tileAt } from '../../data/maps';
 import { controls } from '../../input/controls';
 import { run } from '../../state/game';
@@ -227,7 +226,7 @@ export function updateRecall(world: WorldScene, time: number) {
   world.recall = null;
   run.save.portal = { map: world.map.id, depth: world.map.depth, x: Math.round(p.x), y: Math.round(p.y) };
   if (!world.map.depth) delete run.save.portal.depth;
-  if (world.map.id === 'field') run.save.portal.rev = FIELD_REV;
+  if (world.map.open) run.save.portal.rev = world.map.open.rev;
   world.cameras.main.flash(200, 120, 180, 255);
   world.travel('town', 'a');
 }

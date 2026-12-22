@@ -3,7 +3,7 @@
  * 보스를 처음 쓰러뜨렸을 때 열린 길의 대략적 방향(새 소식)도 여기서 정한다.
  */
 import { ZONE_LEVEL } from './levels';
-import type { ExitDef } from '../data/maps';
+import { type ExitDef, type MapId, MAPS } from '../data/maps';
 import { eulReul } from './travel';
 
 type Flags = Record<string, boolean>;
@@ -41,7 +41,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
       where: `초원 서쪽 → 검은 숲 맨 위 동굴 · 권장 Lv ${ZONE_LEVEL.den}`,
       title: '늑대 우두머리 (봉인석 파편 2 / 5)',
       rumor: '초원 서쪽을 막던 가시덤불이 걷혔다. 그 너머 검은 숲, 늑대 무리의 우두머리가 두 번째 파편을 삼켰다고 한다.',
-      clue: '변경 초원 왼쪽 끝(강 북쪽) → 「검은 숲」. 숲을 가로질러 맨 위로 가면 동굴 「늑대 굴」.',
+      clue: '변경 초원 왼쪽 끝(강 북쪽) → 「검은 숲」. 가운데 갈림길에서 위쪽 길로 개울을 건너 끝까지 가면 동굴 「늑대 굴」.',
     };
   }
   if (!f.golemDefeated) {
@@ -51,7 +51,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
       where: `검은 숲 서쪽 끝 갱도 → 광산 깊은 곳 · 권장 Lv ${ZONE_LEVEL.quarry}`,
       title: '광산의 골렘 (봉인석 파편 3 / 5)',
       rumor: '늑대가 사라진 뒤로, 검은 숲 서쪽 끝 무너졌던 갱도에서 쇠 부딪는 소리가 들린다고 한다.',
-      clue: '검은 숲 왼쪽 끝 가운데쯤의 갱도 → 「버려진 광산」. 갱도는 미로처럼 이어지니 선로를 따라가다 맨 아래쪽 계단(▼)을 내려가면 채석장, 거기 골렘이 있다.',
+      clue: '검은 숲 왼쪽 끝 가운데쯤의 갱도 → 「버려진 광산」. 큰 방들이 갱도로 이어지니 선로를 따라 오른쪽 아래 끝까지 가서 수직굴로 내려가면 채석장, 거기 골렘이 있다.',
     };
   }
   if (!f.hydraDefeated) {
@@ -83,8 +83,27 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
   };
 }
 
-/** 지금 목표로 가려면 초원에서 어느 출구로 나가나 (지도 표시용 글자) */
-export const GOAL_EXIT: Record<string, string> = { chief: 'O', wolf: '<', golem: '<', hydra: 'J', dragon: 'U', deep: 'Q' };
+/** 목표마다 가야 할 지도 */
+export const GOAL_MAP: Record<string, MapId> = { chief: 'dungeon', wolf: 'den', golem: 'quarry', hydra: 'lair', dragon: 'peak', deep: 'deep' };
+
+/** 이 지도에서 목표로 가려면 어느 출구로 나가나 (지도 표시용 글자). 길이 이어진 순서대로 찾아 첫 출구를 돌려준다 */
+export function goalExit(from: MapId, goalId: string): string | null {
+  const to = GOAL_MAP[goalId];
+  if (from === 'deep' || from === to) return null;
+  const seen = new Set<MapId>([from]);
+  let edge: { map: MapId; first: string }[] = Object.entries(MAPS[from].exits).map(([ch, ex]) => ({ map: ex.to, first: ch }));
+  while (edge.length) {
+    const next: typeof edge = [];
+    for (const e of edge) {
+      if (e.map === to) return e.first;
+      if (seen.has(e.map) || e.map === 'deep') continue;
+      seen.add(e.map);
+      for (const ex of Object.values(MAPS[e.map].exits)) next.push({ map: ex.to, first: e.first });
+    }
+    edge = next;
+  }
+  return null;
+}
 
 /** 곁가지 소문 (지금 해 볼 만한 것) */
 export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): string[] {

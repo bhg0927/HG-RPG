@@ -214,11 +214,13 @@ async function openField() {
     for (const s of o.stones) await put(s.x, s.y + 1);
     out.stones = run.save.explore.field.stones.length;
     await wait(200); out.talk = window.rpg.controls.interact;
-    ui.talk('waypoint'); out.rows = document.querySelectorAll('.stones button:not([disabled])').length;
+    ui.hereAt = { x: p.x / 16, y: p.y / 16 }; ui.talk('waypoint');
+    document.querySelector('.wnode[data-id=field]').click();
+    out.rows = document.querySelectorAll('.pin').length;
     return out;
   });
   await shot(page, 'open-stones');
-  await page.evaluate(() => document.querySelector('.stones button').click());
+  await page.evaluate(() => document.querySelector(`.pin[data-at="${window.game.scene.getScene('world').map.open.stones[0].arrive}"]`).click());
   const moved = await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); const s = w.map.open?.stones[0]; return s && !w.leaving && window.game.scene.isActive('world') && Math.hypot(w.player.x / 16 - s.x, w.player.y / 16 - s.y) < 5; }, null, { timeout: 8000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
   await page.touchscreen.tap(53, 136);
@@ -229,8 +231,84 @@ async function openField() {
   for (const k of ['locked', 'opened', 'stays', 'back', 'poison', 'split', 'king', 'horn']) if (!r[k]) bad(`${k} 안 됨`);
   if (r.crew !== 4) bad(`야영지 무리 ${r.crew}마리`);
   if (r.lancer < 200) bad(`돌격 안 함 ${r.lancer}`);
-  if (r.stones !== 3 || r.rows !== 3 || r.talk !== 'waypoint' || !moved || !big) bad('길잡이 돌 · 지도');
+  if (r.stones !== 3 || r.rows !== 4 || r.talk !== 'waypoint' || !moved || !big) bad('길잡이 돌 · 지도');
   if (r.places !== '18/18') bad(`명소 ${r.places}`);
+  await page.close();
+}
+
+/** 넓어진 네 지역: 명소를 모두 돌고, 야영지를 비워 상자를 열고, 강적을 잡고, 길잡이 돌 지도로 다른 지역의 돌까지 이동 */
+async function openRegion(map, next) {
+  const page = await open(`넓은 ${map}`);
+  const bad = (m) => problems.push(`[넓은 ${map}] ${m}`);
+  await go(page, map);
+  const r = await page.evaluate(async (map) => {
+    const w = window.game.scene.getScene('world');
+    const { run, ui } = window.rpg;
+    const p = w.player;
+    p.hurt = () => false;
+    const o = w.map.open;
+    const out = {};
+    // 처음 얻는 장비 · 도움말 창이 뜨면 닫는다 (창이 떠 있으면 게임이 멈춘다)
+    const closer = setInterval(() => window.game.scene.isPaused('world') && ui.close(), 200);
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const put = async (x, y) => { p.body.reset(x * 16 + 8, y * 16 + 8); w.cameras.main.centerOn(p.x, p.y); w.lpc.open.sync(p.x, p.y, true); await wait(400); };
+    const until = async (f, ms = 5000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return !!f(); };
+    const far = (t) => [t.x, t.y + (t.y + 24 < w.map.rows.length ? 22 : -22)];
+    let chunks = 0, objs = 0, foes = 0, traps = 0;
+    for (const pl of o.places) {
+      await put(pl.x, pl.y + 1);
+      chunks = Math.max(chunks, w.lpc.open.chunks.size); objs = Math.max(objs, w.children.list.length); foes = Math.max(foes, w.livingEnemies().length); traps = Math.max(traps, w.traps.length);
+    }
+    out.size = { chunks, objs, foes, traps };
+    out.missed = o.places.filter((x) => !w.open.log.places.includes(x.id)).map((x) => x.id);
+    out.camps = [];
+    for (const camp of o.places.filter((x) => x.kind === 'camp')) {
+      const c = o.chests.find((x) => x.camp === camp.id);
+      delete run.save.explore[map].chests[c.id];
+      const all = o.spawns.filter((s) => s.camp === camp.id).length;
+      const crew = () => w.open.posts.filter((s) => s.def.camp === camp.id && s.enemy?.alive);
+      // 이미 보이는 자리에는 나오지 않으므로 바깥에서 다가간다
+      await put(...far(camp));
+      await until(() => crew().length === all);
+      const got = crew().length;
+      for (const s of crew()) for (let i = 0; i < 4 && s.enemy?.alive; i++) s.enemy.takeHit(1e9, false, 0, true);
+      // 해골은 다시 일어나므로 뼈 무더기까지 부순다
+      await until(() => { for (const s of crew()) s.enemy.takeHit(1e9, false, 0, true); return crew().length === 0; });
+      p.body.reset(c.x * 16 + 8, c.y * 16 + 22);
+      const opened = await until(() => w.chests.find((x) => x.def.id === c.id)?.open);
+      out.camps.push(got === all && opened ? 'ok' : `${camp.id} ${got}/${all} 상자 ${opened}`);
+    }
+    // 강적
+    const kingAt = o.spawns.find((s) => s.elite === undefined && s.variant && ['silver', 'boneking', 'toadking', 'lavadrake'].includes(s.variant));
+    await put(kingAt.x, kingAt.y + 18);
+    const king = () => w.livingEnemies().find((e) => e.variant === kingAt.variant);
+    out.king = await until(king);
+    for (const s of o.stones) await put(s.x, s.y + 1);
+    out.stones = run.save.explore[map].stones.length;
+    out.talk = await until(() => window.rpg.controls.interact === 'waypoint');
+    ui.hereAt = { x: p.x / 16, y: p.y / 16 };
+    clearInterval(closer);
+    ui.close();
+    return out;
+  }, map);
+  await page.evaluate(() => window.rpg.ui.talk('waypoint'));
+  await shot(page, `way-${map}`);
+  await page.click(`.wnode[data-id=${map}]`);
+  const pins = await page.evaluate(() => [document.querySelectorAll('.pin').length, document.querySelectorAll('.pin[disabled]').length]);
+  await shot(page, `way-${map}-in`);
+  // 다른 지역의 돌로
+  await page.evaluate((next) => { const M = window.rpg.run.save; M.visited.push(next); M.explore[next] = { seen: [0, 1, 2], places: [], stones: ['zz'], chests: {} }; }, next);
+  await page.click('[data-act=back]');
+  await page.click(`.wnode[data-id=${next}]`);
+  await page.click('.pin');
+  const moved = await page.waitForFunction((next) => { const w = window.game.scene.getScene('world'); return w.map?.id === next && !w.leaving && w.player?.active && w.open; }, next, { timeout: 10000 }).then(() => true, () => false);
+  console.log(`  넓은 ${map}: ${JSON.stringify(r)} 돌 ${pins} 이동 ${moved}`);
+  if (r.size.chunks > 20 || r.size.foes > 48) bad(`구역 · 몬스터가 쌓임 ${JSON.stringify(r.size)}`);
+  if (r.missed.length) bad(`못 들른 명소 ${r.missed}`);
+  if (r.camps.some((c) => c !== 'ok')) bad(`야영지 ${r.camps}`);
+  if (!r.king) bad('강적 없음');
+  if (r.stones !== 3 || !r.talk || pins[0] !== 4 || pins[1] !== 1 || !moved) bad('길잡이 돌 · 지도 이동');
+  if (['mine', 'volcano'].includes(map) && !r.size.traps) bad('함정 없음');
   await page.close();
 }
 
@@ -546,6 +624,7 @@ async function exits(list) {
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
+  forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   ult, menus, horde, openField, regionArt, powers, deep, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke

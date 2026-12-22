@@ -41,8 +41,8 @@ describe('잿불 화산 · 용의 둥지', () => {
         if (!SOLID.has(ch)) expect(seen.has(`${x},${y}`), `${ch} ${x},${y}`).toBe(true);
       }),
     );
-    expect(count(rows, 'i')).toBeGreaterThanOrEqual(8);
-    expect(count(rows, 'y')).toBeGreaterThanOrEqual(5);
+    expect(MAPS.volcano.open!.spawns.filter((s) => s.kind === 'spirit').length).toBeGreaterThanOrEqual(8);
+    expect(MAPS.volcano.open!.spawns.filter((s) => s.kind === 'drake').length).toBeGreaterThanOrEqual(5);
     expect(count(rows, '*')).toBeGreaterThanOrEqual(10);
     expect(count(rows, '>')).toBeGreaterThanOrEqual(1);
     expect(SOLID.has('&')).toBe(true);

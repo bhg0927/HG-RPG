@@ -27,6 +27,9 @@ import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
 import { BOSS_CHARS, FOE_CHARS, type NormalKind } from '../../data/foes';
 
+/** 몬스터마다의 기본 수치 */
+export const FOE_STATS: Record<NormalKind, EnemyStats> = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats };
+
 export function spawnMarkers(world: WorldScene) {
   const m = world.map;
   for (let ty = 0; ty < m.rows.length; ty++) {
@@ -58,8 +61,17 @@ export function spawnMarkers(world: WorldScene) {
   }
 }
 
-/** 고블린 정예 */
-export function makeElite(world: WorldScene, x: number, y: number): Enemy {
+/** 정예: 고블린은 따로, 다른 몬스터는 강화 몬스터처럼 (야영지 우두머리) */
+export function makeElite(world: WorldScene, x: number, y: number, kind: NormalKind = 'goblin'): Enemy {
+  if (kind !== 'goblin') {
+    const e = makeEnemy(world, kind, x, y, false, { hp: ELITE.hp, atk: 1.25 });
+    e.champion = '정예';
+    e.size = 1.25;
+    e.setScale(1.25);
+    e.setBaseTint(0xff9a8a);
+    e.setTitle(`정예 ${e.stats.name}`, '#ffb0a0');
+    return e;
+  }
   const base = scaled(world, GOBLIN.stats, { x, y });
   const st = { ...base, name: ELITE.name, hp: Math.round(base.hp * ELITE.hp), atk: Math.round(base.atk * ELITE.atk), def: base.def + ELITE.def };
   const e = new Goblin(world, x, y, world, st);
@@ -125,7 +137,7 @@ export function announceBossRank(world: WorldScene) {
 export function tierScale(world: WorldScene, at: { x: number; y: number } | undefined = world.player) {
   const m = world.map;
   // 넓은 지도는 서 있는 곳마다 레벨이 다르다
-  if (m.open && at) return openScale(m.open.areaAt(at.x / TILE, at.y / TILE).level);
+  if (m.open && at) return openScale(m.open.areaAt(at.x / TILE, at.y / TILE).level, m.id);
   return zoneScale(world.map.id, world.map.depth ?? 0);
 }
 
@@ -137,11 +149,11 @@ export function scaled(world: WorldScene, base: EnemyStats, at?: { x: number; y:
 /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
 export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }, variant?: VariantId): Enemy {
   const body = world.map.depth ? DEEP_BODY[kind] : undefined;
-  const base = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind];
+  const base = FOE_STATS[kind];
   // 시련의 굴: 어느 지역 몬스터든 층에 맞는 몸집으로
   let st = scaled(world, body ? { ...base, hp: body.hp, atk: body.atk, def: Math.min(4, base.def) } : base, { x, y });
   const v = variant ? VARIANTS[variant] : null;
-  if (v) st = { ...st, name: v.name, hp: Math.round(st.hp * v.hp), atk: Math.round(st.atk * v.atk), speed: Math.round(st.speed * v.speed), knockbackTaken: variant === 'king' ? 0.1 : st.knockbackTaken };
+  if (v) st = { ...st, name: v.name, hp: Math.round(st.hp * v.hp), atk: Math.round(st.atk * v.atk), speed: Math.round(st.speed * v.speed), knockbackTaken: v.king ? 0.1 : st.knockbackTaken };
   if (boost) st = { ...st, hp: Math.round(st.hp * boost.hp), atk: Math.round(st.atk * boost.atk) };
   const trait = canChampion && !v && Math.random() < championChance(world) ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
   if (trait) {
@@ -159,7 +171,7 @@ export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: num
   if (v && variant) {
     e.setVariant(variant, v);
     if (v.title) e.setTitle(v.name, v.title);
-    if (variant === 'king') e.champion = '왕'; // 전리품은 강화 몬스터처럼
+    if (v.king) e.champion = '왕'; // 전리품은 강화 몬스터처럼
   }
   if (world.map.floor === 'w') e.aggroRange = ENEMY_AI.dungeonAggroRange;
   if (trait) {

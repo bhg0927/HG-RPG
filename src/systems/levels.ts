@@ -121,12 +121,18 @@ export interface ZoneScale {
   gold: number;
 }
 
-/** 넓은 지도 안의 구역 레벨: 초원(3)과 초소(7) 사이를 고르게 잇는다 */
-export function openScale(level: number): ZoneScale {
-  const a = ZONE_SCALE.field;
-  const b = ZONE_SCALE.dungeon;
-  const t = (level - ZONE_LEVEL.field) / (ZONE_LEVEL.dungeon - ZONE_LEVEL.field);
-  const mix = (x: number, y: number) => x * Math.pow(y / x, t);
+/** 넓은 지역과, 그 끝에 이어진 보스 지역 */
+const NEXT_ZONE: Partial<Record<ZoneId, ZoneId>> = { field: 'dungeon', forest: 'den', mine: 'quarry', swamp: 'lair', volcano: 'peak' };
+
+/** 넓은 지도 안의 구역 레벨: 그 지역(초원 3)과 다음 보스 지역(초소 7) 사이를 고르게 잇는다 */
+export function openScale(level: number, mapId: string = 'field'): ZoneScale {
+  const from = mapId as ZoneId;
+  const to = NEXT_ZONE[from] ?? from;
+  const a = ZONE_SCALE[from];
+  const b = ZONE_SCALE[to];
+  const t = from === to ? 0 : (level - ZONE_LEVEL[from]) / (ZONE_LEVEL[to] - ZONE_LEVEL[from]);
+  // 보스 지역의 배율이 더 낮은 곳(화산)도 안쪽이 바깥쪽보다 약해지지는 않게
+  const mix = (x: number, y: number) => x * Math.pow(Math.max(x, y) / x, t);
   return { level, hp: mix(a.hp, b.hp), atk: mix(a.atk, b.atk), ...rewardScale(level) };
 }
 

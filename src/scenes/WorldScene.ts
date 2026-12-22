@@ -44,13 +44,13 @@ import { type PortalSave } from '../systems/travel';
 import { ui } from '../ui/ui';
 import { buildMap } from './world/mapBuild';
 import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, openGate, newTitles } from './world/bossStory';
-import { spawnMarkers, announceBossRank, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
+import { spawnMarkers, FOE_STATS, announceBossRank, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
 import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RECALL_MS } from './world/exits';
 import { updateChests, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
 import { OpenField } from './world/open';
-import type { OpenChest } from '../data/fieldMap';
+import type { OpenChest } from '../data/openKit';
 import { VARIANTS } from '../data/variants';
 
 export interface WorldStart {
@@ -600,6 +600,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       controls.interactQueued = false;
       if (best) {
         controls.attackHeld = false;
+        ui.hereAt = { x: this.player.x / TILE, y: this.player.y / TILE };
         ui.talk(best);
       }
     }
@@ -722,9 +723,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return this.open?.roaming(lastFightAt) ? OPEN.roamSpeed : 1;
   }
 
-  rally(x: number, y: number, range: number) {
+  rally(x: number, y: number, range: number, cry = '뿌우우-!') {
     sfx('roar');
-    this.floatAt(x, y - 24, '뿌우우-!', '#ffe06a', 16);
+    this.floatAt(x, y - 24, cry, '#ffe06a', 16);
     for (const e of this.enemiesNear(x, y, range)) e.notice();
   }
 
@@ -784,7 +785,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const codexKind = enemy.elite ? 'elite' : enemy.kind;
     if (codexKill(codexKind)) {
       this.time.delayedCall(300, () => sfx('codex'));
-      this.time.delayedCall(300, () => ui.toast(`📖 도감에 새 몬스터 등록: ${enemy.elite ? '고블린 정예' : (enemy.variant ? { slime: '슬라임', goblin: '고블린' }[VARIANTS[enemy.variant].base] : enemy.stats.name).replace(/^(단단한|흉포한|날쌘) /, '')} (공격력 +0.5%)`, 'good'));
+      this.time.delayedCall(300, () => ui.toast(`📖 도감에 새 몬스터 등록: ${enemy.elite ? '고블린 정예' : (enemy.variant ? FOE_STATS[VARIANTS[enemy.variant].base].name : enemy.stats.name).replace(/^(단단한|흉포한|날쌘) /, '')} (공격력 +0.5%)`, 'good'));
     }
     if (enemy.room >= 0) {
       this.roomAlive[enemy.room]--;

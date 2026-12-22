@@ -45,8 +45,8 @@ describe('검은 숲 · 늑대 굴', () => {
         if (!SOLID.has(ch)) expect(seen.has(`${x},${y}`), `${ch} ${x},${y}`).toBe(true);
       }),
     );
-    expect(rows.join('').split('f').length - 1).toBeGreaterThanOrEqual(8);
-    expect(rows.join('').split('k').length - 1).toBeGreaterThanOrEqual(4);
+    expect(MAPS.forest.open!.spawns.filter((s) => s.kind === 'wolf').length).toBeGreaterThanOrEqual(8);
+    expect(MAPS.forest.open!.spawns.filter((s) => s.kind === 'slinger').length).toBeGreaterThanOrEqual(4);
   });
 
   it('늑대 굴에 보스가 하나 있고 입구에서 닿는다', () => {

@@ -92,8 +92,9 @@ export class SwampDecor extends ForestDecor {
   }
 
   /** 물속에 선 마른 나무: 밑동에 물결 고리 */
-  waterTree(x: number, y: number, rnd: () => number) {
-    this.scene.add.ellipse(x, y - 1, 15, 5, 0xb4c890, 0.28).setDepth(0.6);
+  waterTree(x: number, y: number, rnd: () => number, keep?: (o: Phaser.GameObjects.GameObject) => void) {
+    const ring = this.scene.add.ellipse(x, y - 1, 15, 5, 0xb4c890, 0.28).setDepth(0.6);
+    keep?.(ring);
     return this.deadTree(x, y, rnd).setFlipX(rnd() < 0.5);
   }
 
@@ -105,7 +106,7 @@ export class SwampDecor extends ForestDecor {
   }
 
   /** 널빤지 다리. 옆으로 긴 다리는 널을 세로로, 위아래로 긴 다리는 가로로 깐다 */
-  boardwalk(g: CanvasRenderingContext2D, padTop: number, rnd: () => number) {
+  boardwalk(g: CanvasRenderingContext2D, padTop: number, rndAt: (x: number, y: number) => () => number, x0 = 0, x1 = this.W - 1, y0 = 0, y1 = this.H - 1) {
     const { at } = this;
     const run = (x: number, y: number, dx: number, dy: number) => {
       let n = 0;
@@ -113,7 +114,7 @@ export class SwampDecor extends ForestDecor {
       return n;
     };
     const cells: [number, number][] = [];
-    for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) if (at(x, y) === '=') cells.push([x, y]);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) === '=') cells.push([x, y]);
     // 물 위로 드리운 그림자와 기둥
     for (const [x, y] of cells) {
       if (at(x, y + 1) !== '~') continue;
@@ -128,6 +129,7 @@ export class SwampDecor extends ForestDecor {
     }
     const tones = ['#7d5c3a', '#6e5033', '#8a6842', '#64482f', '#77603f'];
     for (const [x, y] of cells) {
+      const rnd = rndAt(x, y);
       const flat = run(x, y, 1, 0) + run(x, y, -1, 0) >= run(x, y, 0, 1) + run(x, y, 0, -1);
       const dx = x * PX;
       const dy = (y + padTop) * PX;
@@ -157,39 +159,39 @@ export class SwampDecor extends ForestDecor {
   }
 
   override ground(g: CanvasRenderingContext2D, padTop: number, rnd: () => number, isPath: (x: number, y: number) => boolean) {
-    const { W, H, at } = this;
+    this.boardwalk(g, padTop, () => rnd);
+    super.ground(g, padTop, rnd, isPath);
+  }
+
+  override groundCell(g: CanvasRenderingContext2D, x: number, y: number, padTop: number, rnd: () => number, isPath: (x: number, y: number) => boolean) {
+    const { at } = this;
     const pick = (list: string[]) => list[Math.floor(rnd() * list.length)];
-    this.boardwalk(g, padTop, rnd);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const c = at(x, y);
-        const cx = x * PX + 16 + (rnd() - 0.5) * 14;
-        const cy = (y + padTop) * PX + 26 + (rnd() - 0.5) * 10;
-        const r = rnd();
-        const side = (k: string) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === k);
-        if (c === '~') {
-          if (r < 0.16) this.put(g, ATLAS, pick(['lily0', 'lily1']), cx, cy);
-          else if (r < 0.34) {
-            // 개구리밥
-            for (let i = 0; i < 26; i++) {
-              g.fillStyle = ['#7d9a3a', '#93ae48', '#62802e'][Math.floor(rnd() * 3)];
-              g.fillRect(Math.round(cx + (rnd() + rnd() - 1) * 24), Math.round(cy - 12 + (rnd() + rnd() - 1) * 13), 2, 2);
-            }
-          } else if (r < 0.4 && !side('.')) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy);
-          continue;
+    const c = at(x, y);
+    const cx = x * PX + 16 + (rnd() - 0.5) * 14;
+    const cy = (y + padTop) * PX + 26 + (rnd() - 0.5) * 10;
+    const r = rnd();
+    const side = (k: string) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === k);
+    if (c === '~') {
+      if (r < 0.16) this.put(g, ATLAS, pick(['lily0', 'lily1']), cx, cy);
+      else if (r < 0.34) {
+        // 개구리밥
+        for (let i = 0; i < 26; i++) {
+          g.fillStyle = ['#7d9a3a', '#93ae48', '#62802e'][Math.floor(rnd() * 3)];
+          g.fillRect(Math.round(cx + (rnd() + rnd() - 1) * 24), Math.round(cy - 12 + (rnd() + rnd() - 1) * 13), 2, 2);
         }
-        if (SOLID.has(c) || c === '=' || c === '%' || this.map.exits[c]) continue;
-        const bank = side('~');
-        const edge = side('T');
-        if (this.lair && r > 0.9) this.put(g, 'lpc-dungeon', pick(['bones', 'bones', 'skull', 'bonepile']), cx, cy, rnd() < 0.5);
-        else if (bank && r < 0.42) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy, rnd() < 0.5);
-        else if (isPath(x, y)) {
-          if (r > 0.94) this.put(g, ATLAS, pick(['stick0', 'stick1']), cx, cy);
-        } else if (r < (edge ? 0.3 : 0.12)) this.put(g, ATLAS, pick(['fern0', 'fern1', 'fern2', 'fern3', 'fern4']), cx, cy, rnd() < 0.5);
-        else if (r < (edge ? 0.4 : 0.17)) this.put(g, ATLAS, pick(['shroom0', 'shroom2', 'shroom3', 'shroom4', 'shroom5']), cx, cy);
-        else if (r < 0.21) this.put(g, ATLAS, pick(['stick0', 'stick1', 'leaf0', 'thorn']), cx, cy, rnd() < 0.5);
-      }
+      } else if (r < 0.4 && !side('.')) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy);
+      return;
     }
+    if (SOLID.has(c) || c === '=' || c === '%' || this.map.exits[c]) return;
+    const bank = side('~');
+    const edge = side('T');
+    if (this.lair && r > 0.9) this.put(g, 'lpc-dungeon', pick(['bones', 'bones', 'skull', 'bonepile']), cx, cy, rnd() < 0.5);
+    else if (bank && r < 0.42) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy, rnd() < 0.5);
+    else if (isPath(x, y)) {
+      if (r > 0.94) this.put(g, ATLAS, pick(['stick0', 'stick1']), cx, cy);
+    } else if (r < (edge ? 0.3 : 0.12)) this.put(g, ATLAS, pick(['fern0', 'fern1', 'fern2', 'fern3', 'fern4']), cx, cy, rnd() < 0.5);
+    else if (r < (edge ? 0.4 : 0.17)) this.put(g, ATLAS, pick(['shroom0', 'shroom2', 'shroom3', 'shroom4', 'shroom5']), cx, cy);
+    else if (r < 0.21) this.put(g, ATLAS, pick(['stick0', 'stick1', 'leaf0', 'thorn']), cx, cy, rnd() < 0.5);
   }
 
   /** 흐린 초록빛으로 가라앉힌 뒤, 독 웅덩이는 눈에 띄게 그 위에 그린다 */
@@ -206,14 +208,7 @@ export class SwampDecor extends ForestDecor {
     for (let y = 0; y < this.H; y++) {
       for (let x = 0; x < this.W; x++) {
         if (this.at(x, y) !== '%') continue;
-        const cx = x * PX + 16;
-        const cy = (y + padTop) * PX + 17;
-        const glow = g.createRadialGradient(cx, cy, 6, cx, cy, 44);
-        glow.addColorStop(0, 'rgba(170,230,70,0.3)');
-        glow.addColorStop(1, 'rgba(170,230,70,0)');
-        g.fillStyle = glow;
-        g.fillRect(cx - 44, cy - 44, 88, 88);
-        drawPoison(g, cx, cy, 16, 12, rnd);
+        this.pool(g, x, y, padTop, rnd);
       }
     }
     if (!this.lair) return;
@@ -224,6 +219,18 @@ export class SwampDecor extends ForestDecor {
     grad.addColorStop(1, 'rgba(206,232,150,0)');
     g.fillStyle = grad;
     g.fillRect(cx - 300, cy - 300, 600, 600);
+  }
+
+  /** 바닥에 고인 독 한 칸 */
+  pool(g: CanvasRenderingContext2D, x: number, y: number, padTop: number, rnd: () => number) {
+    const cx = x * PX + 16;
+    const cy = (y + padTop) * PX + 17;
+    const glow = g.createRadialGradient(cx, cy, 6, cx, cy, 44);
+    glow.addColorStop(0, 'rgba(170,230,70,0.3)');
+    glow.addColorStop(1, 'rgba(170,230,70,0)');
+    g.fillStyle = glow;
+    g.fillRect(cx - 44, cy - 44, 88, 88);
+    drawPoison(g, cx, cy, 16, 12, rnd);
   }
 
   /** 도깨비불 · 낮게 깔린 안개 · 독 웅덩이의 거품 */

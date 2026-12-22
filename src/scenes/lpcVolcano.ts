@@ -15,6 +15,14 @@ const K = TILE / PX;
 const ATLAS = 'lpc-mine';
 
 type Rnd = () => number;
+type At = (x: number, y: number) => string | undefined;
+/** 그릴 칸의 범위 */
+export interface Area {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
 type AutoTile = (g: CanvasRenderingContext2D, img: CanvasImageSource, inside: (x: number, y: number) => boolean, x: number, y: number, dx: number, dy: number) => void;
 type CanvasTex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => unknown;
 
@@ -89,7 +97,215 @@ export function makeVolcanoTextures(canvas: CanvasTex) {
       g.fillRect(55 + x, 18 + y, 1, 1);
     }
   });
+  for (const i of [0, 1]) canvas(`lpc-obelisk${i}`, 40, 76, (g) => obelisk(g, i));
   for (const i of [0, 1, 2]) canvas(`lpc-puff${i}`, 24, 26, (g) => flame(g, 12, 24, 18 - i * 2, 22, i * 2.1));
+}
+
+/** 벌겋게 갈라진 틈 */
+export function crack(g: CanvasRenderingContext2D, x: number, y: number, rnd: Rnd) {
+  let px = Math.round(x);
+  let py = Math.round(y);
+  let a = rnd() * Math.PI * 2;
+  const n = 14 + Math.floor(rnd() * 16);
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    pts.push([Math.round(px), Math.round(py)]);
+    if (i % 4 === 3) a += (rnd() - 0.5) * 2.2;
+    px += Math.cos(a) * 2;
+    py += Math.sin(a) * 1.4;
+  }
+  const edge = (i: number) => Math.min(i, n - 1 - i) / (n / 2);
+  pts.forEach(([u, v], i) => {
+    const w = edge(i) > 0.35 ? 3 : 2;
+    g.fillStyle = '#1a0f14';
+    g.fillRect(u - 1, v - 1, w + 1, w);
+  });
+  pts.forEach(([u, v], i) => {
+    if (edge(i) < 0.3) return;
+    g.fillStyle = edge(i) > 0.7 ? '#e8752a' : '#94300f';
+    g.fillRect(u, v, 2, 1);
+  });
+}
+
+export function pebbles(g: CanvasRenderingContext2D, x: number, y: number, rnd: Rnd) {
+  for (let i = 0; i < 3; i++) {
+    const px = Math.round(x + rnd() * 28);
+    const py = Math.round(y + rnd() * 28);
+    const s = 2 + Math.floor(rnd() * 4);
+    g.fillStyle = 'rgba(8,4,8,.55)';
+    g.fillRect(px, py + s - 1, s + 1, 2);
+    g.fillStyle = rnd() < 0.5 ? '#6b5a63' : '#51434c';
+    g.fillRect(px, py, s, s);
+    g.fillStyle = '#94828a';
+    g.fillRect(px, py, s - 1, 1);
+  }
+}
+
+/** 흑요석 기둥: 모난 돌기둥 묶음, 틈으로 불빛이 샌다 */
+function obelisk(g: CanvasRenderingContext2D, i: number) {
+  g.fillStyle = 'rgba(0,0,0,.4)';
+  g.beginPath();
+  g.ellipse(20, 71, 18, 5, 0, 0, Math.PI * 2);
+  g.fill();
+  const col = (x: number, w: number, h: number) => {
+    const b = 73;
+    for (let k = 0; k < w; k++) {
+      const top = b - h + Math.abs(k - w * 0.4) * 0.9;
+      const t = k / w;
+      g.fillStyle = k === 0 || k === w - 1 ? '#0d080d' : t < 0.22 ? '#8a7884' : t < 0.55 ? '#55465a' : '#30263a';
+      g.fillRect(x + k, Math.round(top), 1, Math.round(b - top));
+      g.fillStyle = '#0d080d';
+      g.fillRect(x + k, Math.round(top) - 1, 1, 1);
+    }
+  };
+  col(12, 14, i ? 60 : 68);
+  col(4, 11, i ? 46 : 34);
+  col(24, 12, i ? 30 : 44);
+  for (const [x, y, h] of [[15, 62, 10], [25, 52, 14], [18, 36, 7]]) {
+    g.fillStyle = '#a8300f';
+    g.fillRect(x, y - h, 2, h);
+    g.fillStyle = '#ff9a3c';
+    g.fillRect(x, y - h + 2, 1, h - 4);
+  }
+}
+
+/** 용암 위에 뜬 식은 딱지 */
+export function crust(g: CanvasRenderingContext2D, at: At, area: Area, Y: (y: number) => number, rndAt: (x: number, y: number) => Rnd) {
+  for (let y = area.y0; y <= area.y1; y++) {
+    for (let x = area.x0; x <= area.x1; x++) {
+      const inner = [0, 1, -1].every((a) => [0, 1, -1].every((b) => at(x + a, y + b) === '&'));
+      if (!inner) continue;
+      const rnd = rndAt(x, y);
+      if (rnd() > 0.3) continue;
+      const cx = x * PX + 8 + rnd() * 16;
+      const cy = Y(y) + 8 + rnd() * 16;
+      const rx = 6 + rnd() * 9;
+      const ry = rx * 0.55;
+      for (let b = -ry; b <= ry; b++) {
+        const w = Math.round(rx * Math.sqrt(1 - (b / ry) ** 2) + (rnd() - 0.5) * 3);
+        if (w < 1) continue;
+        g.fillStyle = '#5a1812';
+        g.fillRect(Math.round(cx - w - 1), Math.round(cy + b), w * 2 + 2, 1);
+        g.fillStyle = b < -ry * 0.3 ? '#4a3640' : '#33242d';
+        g.fillRect(Math.round(cx - w), Math.round(cy + b), w * 2, 1);
+      }
+    }
+  }
+}
+
+/** 용암을 건너는 돌다리: 두꺼운 현무암 판 */
+export function causeway(g: CanvasRenderingContext2D, at: At, area: Area, Y: (y: number) => number, rndAt: (x: number, y: number) => Rnd) {
+  const cells: [number, number][] = [];
+  for (let y = area.y0; y <= area.y1; y++) for (let x = area.x0; x <= area.x1; x++) if (at(x, y) === '=') cells.push([x, y]);
+  // 옆면 (아래가 용암이면 두께가 보인다)
+  for (const [x, y] of cells) {
+    if (at(x, y + 1) !== '&') continue;
+    g.fillStyle = '#180c10';
+    g.fillRect(x * PX, Y(y + 1), PX, 11);
+    g.fillStyle = '#3d2a31';
+    g.fillRect(x * PX, Y(y + 1), PX, 8);
+    g.fillStyle = 'rgba(255,110,40,.55)';
+    g.fillRect(x * PX, Y(y + 1) + 7, PX, 2);
+  }
+  for (const [x, y] of cells) {
+    const rnd = rndAt(x, y);
+    const dx = x * PX;
+    const dy = Y(y);
+    g.fillStyle = '#1b1015';
+    g.fillRect(dx, dy, PX, PX);
+    const split = 12 + Math.floor(rnd() * 8);
+    const rows = rnd() < 0.5 ? [[0, 16], [16, 16]] : [[0, 32]];
+    for (const [oy, h] of rows) {
+      const cut = rows.length > 1 && oy ? PX - split : split;
+      for (const [ox, w] of [[0, cut], [cut, PX - cut]]) {
+        const v = Math.floor(rnd() * 18);
+        g.fillStyle = `rgb(${98 + v},${82 + v},${88 + v})`;
+        g.fillRect(dx + ox + 1, dy + oy + 1, w - 2, h - 2);
+        g.fillStyle = `rgb(${134 + v},${116 + v},${120 + v})`;
+        g.fillRect(dx + ox + 1, dy + oy + 1, w - 2, 2);
+        g.fillStyle = 'rgba(20,10,16,.35)';
+        g.fillRect(dx + ox + 1, dy + oy + h - 4, w - 2, 3);
+        for (let i = 0; i < 4; i++) g.fillRect(Math.round(dx + ox + 3 + rnd() * (w - 7)), Math.round(dy + oy + 4 + rnd() * (h - 9)), 2, 1);
+      }
+    }
+    for (const [a, ex] of [[-1, 0], [1, PX - 3]]) {
+      if (at(x + a, y) !== '&') continue;
+      g.fillStyle = '#c24a1c';
+      g.fillRect(dx + ex + (a > 0 ? 2 : 0), dy, 1, PX);
+      g.fillStyle = '#1b1015';
+      g.fillRect(dx + ex + (a > 0 ? 0 : 1), dy, 2, PX);
+    }
+  }
+}
+
+export function volcanoExits(g: CanvasRenderingContext2D, map: MapDef, Y: (y: number) => number) {
+  for (let y = 0; y < map.rows.length; y++) {
+    const first = [...map.rows[y]].findIndex((c) => !!map.exits[c]);
+    if (first < 0) continue;
+    const n = [...map.rows[y]].filter((c) => !!map.exits[c]).length;
+    const x = first * PX;
+    const w = n * PX;
+    if (y < 3) {
+      // 용의 둥지로 들어가는 굴: 안쪽이 벌겋게 달아 있다
+      const cx = x + w / 2;
+      const by = Y(y + 1);
+      for (let i = 0; i < 92; i++) {
+        const half = Math.round(40 * Math.sqrt(1 - ((i - 20) / 74) ** 2) + Math.sin(i * 0.5) * 2);
+        if (i < 86) {
+          g.fillStyle = '#150a0e';
+          g.fillRect(cx - half, by - i, half * 2, 1);
+        }
+        const inn = half - 9;
+        if (i < 74 && inn > 0) {
+          const t = i / 74;
+          g.fillStyle = `rgb(${Math.round(226 - t * 190)},${Math.round(92 - t * 78)},${Math.round(34 - t * 20)})`;
+          g.fillRect(cx - inn, by - i, inn * 2, 1);
+        }
+      }
+      // 이빨처럼 솟은 바위
+      for (const [ox, h, up] of [[-26, 20, 1], [-13, 13, 1], [13, 14, 1], [26, 21, 1], [-24, 15, 0], [24, 15, 0]]) {
+        for (let i = 0; i < h; i++) {
+          const half = Math.round((1 - i / h) * 5);
+          const ty = up ? by - 70 + Math.abs(ox) * 0.45 + i : by - i;
+          g.fillStyle = '#1b1015';
+          g.fillRect(cx + ox - half, Math.round(ty), half * 2 + 1, 1);
+          g.fillStyle = '#6b5a63';
+          if (half > 1) g.fillRect(cx + ox - half + 1, Math.round(ty), half, 1);
+        }
+      }
+      const beam = g.createRadialGradient(cx, by, 0, cx, by, 130);
+      beam.addColorStop(0, 'rgba(255,120,40,.4)');
+      beam.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = beam;
+      g.fillRect(cx - 130, by, 260, 130);
+    } else {
+      const grad = g.createLinearGradient(0, Y(y), 0, Y(y + 2));
+      grad.addColorStop(0, 'rgba(235,205,190,.16)');
+      grad.addColorStop(1, 'rgba(0,0,0,.65)');
+      g.fillStyle = grad;
+      g.fillRect(x, Y(y), w, PX * 2);
+      g.fillStyle = '#000';
+      g.fillRect(x, Y(y + 2), w, PX * 7);
+    }
+  }
+}
+
+/** 갈색 흙을 잿빛 현무암으로 (투명한 곳은 그대로) */
+export function ashen(g: CanvasRenderingContext2D, w: number, h: number, peak: boolean) {
+  const copy = document.createElement('canvas');
+  copy.width = w;
+  copy.height = h;
+  copy.getContext('2d')!.drawImage(g.canvas, 0, 0);
+  g.save();
+  g.globalCompositeOperation = 'color';
+  g.fillStyle = '#6e5a63';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = peak ? '#a08d92' : '#a9979a';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(copy, 0, 0);
+  g.restore();
 }
 
 export class VolcanoDecor {
@@ -116,7 +332,6 @@ export class VolcanoDecor {
     const key = `lpc-ground-${map.id}`;
     if (!scene.textures.exists(key)) canvas(key, this.W * PX, (this.H + pad.top + pad.bottom) * PX, (g) => this.ground(g));
     scene.add.image(0, -pad.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
-    if (!scene.textures.exists('lpc-obelisk0')) for (const i of [0, 1]) canvas(`lpc-obelisk${i}`, 40, 76, (g) => this.obelisk(g, i));
     this.objects();
   }
 
@@ -173,7 +388,7 @@ export class VolcanoDecor {
         if (h) this.put(g, !this.solid(x - 1, y) ? 'wall0' : !this.solid(x + 1, y) ? 'wall2' : 'wall1', x * PX, Y(y - h + 1), (3 - h) * PX, h * PX);
       }
     }
-    this.ashen(g, W * PX, full);
+    ashen(g, W * PX, full, this.peak);
     // 재와 그을음
     for (let i = 0; i < (W * H) / 9; i++) {
       const dark = rnd() < 0.6;
@@ -185,8 +400,8 @@ export class VolcanoDecor {
         if (SOLID.has(c) || c === '=' || c === '*' || this.exit(x, y)) continue;
         const r = rnd();
         const near = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(x + a, y + b) === '&'));
-        if (r < (near ? 0.11 : 0.016)) this.crack(g, x * PX + rnd() * 24, Y(y) + 6 + rnd() * 20, rnd);
-        else if (r < 0.4) this.pebbles(g, x * PX, Y(y), rnd);
+        if (r < (near ? 0.11 : 0.016)) crack(g, x * PX + rnd() * 24, Y(y) + 6 + rnd() * 20, rnd);
+        else if (r < 0.4) pebbles(g, x * PX, Y(y), rnd);
         else if (this.peak && r > 0.955) this.put(g, rnd() < 0.7 ? 'bones' : 'helm', x * PX, Y(y));
         else if (!this.peak && r > 0.985) this.put(g, 'bones', x * PX, Y(y));
       }
@@ -211,8 +426,9 @@ export class VolcanoDecor {
       if (wide(x, y)) this.autoTile(g, this.lavaSheet, wide, x, y, x * PX, Y(y));
       else g.drawImage(this.lavaSheet, 0, 0, 32, 32, x * PX, Y(y), 32, 32);
     });
-    this.crust(g, Y, rnd);
-    this.causeway(g, Y, rnd);
+    const all = { x0: 0, x1: W - 1, y0: 0, y1: H - 1 };
+    crust(g, at, all, Y, () => rnd);
+    causeway(g, at, all, Y, () => rnd);
     g.save();
     g.globalCompositeOperation = 'lighter';
     cells((x, y) => {
@@ -228,67 +444,9 @@ export class VolcanoDecor {
     top.height = full;
     const q = top.getContext('2d')!;
     drawRoof(q, this.scene, W, H, pad, (x, y) => x < 0 || x >= W || (this.solid(x, y) && !this.faces.has(`${x},${y}`)));
-    this.ashen(q, W * PX, full);
+    ashen(q, W * PX, full, this.peak);
     g.drawImage(top, 0, 0);
-    this.exits(g, Y);
-  }
-
-  /** 갈색 흙을 잿빛 현무암으로 (투명한 곳은 그대로) */
-  private ashen(g: CanvasRenderingContext2D, w: number, h: number) {
-    const copy = document.createElement('canvas');
-    copy.width = w;
-    copy.height = h;
-    copy.getContext('2d')!.drawImage(g.canvas, 0, 0);
-    g.save();
-    g.globalCompositeOperation = 'color';
-    g.fillStyle = '#6e5a63';
-    g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = 'multiply';
-    g.fillStyle = this.peak ? '#a08d92' : '#a9979a';
-    g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(copy, 0, 0);
-    g.restore();
-  }
-
-  /** 벌겋게 갈라진 틈 */
-  private crack(g: CanvasRenderingContext2D, x: number, y: number, rnd: Rnd) {
-    let px = Math.round(x);
-    let py = Math.round(y);
-    let a = rnd() * Math.PI * 2;
-    const n = 14 + Math.floor(rnd() * 16);
-    const pts: [number, number][] = [];
-    for (let i = 0; i < n; i++) {
-      pts.push([Math.round(px), Math.round(py)]);
-      if (i % 4 === 3) a += (rnd() - 0.5) * 2.2;
-      px += Math.cos(a) * 2;
-      py += Math.sin(a) * 1.4;
-    }
-    const edge = (i: number) => Math.min(i, n - 1 - i) / (n / 2);
-    pts.forEach(([u, v], i) => {
-      const w = edge(i) > 0.35 ? 3 : 2;
-      g.fillStyle = '#1a0f14';
-      g.fillRect(u - 1, v - 1, w + 1, w);
-    });
-    pts.forEach(([u, v], i) => {
-      if (edge(i) < 0.3) return;
-      g.fillStyle = edge(i) > 0.7 ? '#e8752a' : '#94300f';
-      g.fillRect(u, v, 2, 1);
-    });
-  }
-
-  private pebbles(g: CanvasRenderingContext2D, x: number, y: number, rnd: Rnd) {
-    for (let i = 0; i < 3; i++) {
-      const px = Math.round(x + rnd() * 28);
-      const py = Math.round(y + rnd() * 28);
-      const s = 2 + Math.floor(rnd() * 4);
-      g.fillStyle = 'rgba(8,4,8,.55)';
-      g.fillRect(px, py + s - 1, s + 1, 2);
-      g.fillStyle = rnd() < 0.5 ? '#6b5a63' : '#51434c';
-      g.fillRect(px, py, s, s);
-      g.fillStyle = '#94828a';
-      g.fillRect(px, py, s - 1, 1);
-    }
+    volcanoExits(g, this.map, Y);
   }
 
   /** 용이 모아 둔 금화 (바닥에 깔린 그림) */
@@ -329,152 +487,6 @@ export class VolcanoDecor {
         g.fillStyle = l;
         g.fillRect(x + 1, y + 1, 2, 2);
       }
-    }
-  }
-
-  /** 용암 위에 뜬 식은 딱지 */
-  private crust(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: Rnd) {
-    for (let y = 0; y < this.H; y++) {
-      for (let x = 0; x < this.W; x++) {
-        const inner = [0, 1, -1].every((a) => [0, 1, -1].every((b) => this.at(x + a, y + b) === '&'));
-        if (!inner || rnd() > 0.3) continue;
-        const cx = x * PX + 8 + rnd() * 16;
-        const cy = Y(y) + 8 + rnd() * 16;
-        const rx = 6 + rnd() * 9;
-        const ry = rx * 0.55;
-        for (let b = -ry; b <= ry; b++) {
-          const w = Math.round(rx * Math.sqrt(1 - (b / ry) ** 2) + (rnd() - 0.5) * 3);
-          if (w < 1) continue;
-          g.fillStyle = '#5a1812';
-          g.fillRect(Math.round(cx - w - 1), Math.round(cy + b), w * 2 + 2, 1);
-          g.fillStyle = b < -ry * 0.3 ? '#4a3640' : '#33242d';
-          g.fillRect(Math.round(cx - w), Math.round(cy + b), w * 2, 1);
-        }
-      }
-    }
-  }
-
-  /** 용암을 건너는 돌다리: 두꺼운 현무암 판 */
-  private causeway(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: Rnd) {
-    const cells: [number, number][] = [];
-    for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) if (this.at(x, y) === '=') cells.push([x, y]);
-    // 옆면 (아래가 용암이면 두께가 보인다)
-    for (const [x, y] of cells) {
-      if (this.at(x, y + 1) !== '&') continue;
-      g.fillStyle = '#180c10';
-      g.fillRect(x * PX, Y(y + 1), PX, 11);
-      g.fillStyle = '#3d2a31';
-      g.fillRect(x * PX, Y(y + 1), PX, 8);
-      g.fillStyle = 'rgba(255,110,40,.55)';
-      g.fillRect(x * PX, Y(y + 1) + 7, PX, 2);
-    }
-    for (const [x, y] of cells) {
-      const dx = x * PX;
-      const dy = Y(y);
-      g.fillStyle = '#1b1015';
-      g.fillRect(dx, dy, PX, PX);
-      const split = 12 + Math.floor(rnd() * 8);
-      const rows = rnd() < 0.5 ? [[0, 16], [16, 16]] : [[0, 32]];
-      for (const [oy, h] of rows) {
-        const cut = rows.length > 1 && oy ? PX - split : split;
-        for (const [ox, w] of [[0, cut], [cut, PX - cut]]) {
-          const v = Math.floor(rnd() * 18);
-          g.fillStyle = `rgb(${98 + v},${82 + v},${88 + v})`;
-          g.fillRect(dx + ox + 1, dy + oy + 1, w - 2, h - 2);
-          g.fillStyle = `rgb(${134 + v},${116 + v},${120 + v})`;
-          g.fillRect(dx + ox + 1, dy + oy + 1, w - 2, 2);
-          g.fillStyle = 'rgba(20,10,16,.35)';
-          g.fillRect(dx + ox + 1, dy + oy + h - 4, w - 2, 3);
-          for (let i = 0; i < 4; i++) g.fillRect(Math.round(dx + ox + 3 + rnd() * (w - 7)), Math.round(dy + oy + 4 + rnd() * (h - 9)), 2, 1);
-        }
-      }
-      for (const [a, ex] of [[-1, 0], [1, PX - 3]]) {
-        if (this.at(x + a, y) !== '&') continue;
-        g.fillStyle = '#c24a1c';
-        g.fillRect(dx + ex + (a > 0 ? 2 : 0), dy, 1, PX);
-        g.fillStyle = '#1b1015';
-        g.fillRect(dx + ex + (a > 0 ? 0 : 1), dy, 2, PX);
-      }
-    }
-  }
-
-  private exits(g: CanvasRenderingContext2D, Y: (y: number) => number) {
-    for (let y = 0; y < this.H; y++) {
-      const first = [...this.map.rows[y]].findIndex((c) => !!this.map.exits[c]);
-      if (first < 0) continue;
-      const n = [...this.map.rows[y]].filter((c) => !!this.map.exits[c]).length;
-      const x = first * PX;
-      const w = n * PX;
-      if (y < 3) {
-        // 용의 둥지로 들어가는 굴: 안쪽이 벌겋게 달아 있다
-        const cx = x + w / 2;
-        const by = Y(y + 1);
-        for (let i = 0; i < 92; i++) {
-          const half = Math.round(40 * Math.sqrt(1 - ((i - 20) / 74) ** 2) + Math.sin(i * 0.5) * 2);
-          if (i < 86) {
-            g.fillStyle = '#150a0e';
-            g.fillRect(cx - half, by - i, half * 2, 1);
-          }
-          const inn = half - 9;
-          if (i < 74 && inn > 0) {
-            const t = i / 74;
-            g.fillStyle = `rgb(${Math.round(226 - t * 190)},${Math.round(92 - t * 78)},${Math.round(34 - t * 20)})`;
-            g.fillRect(cx - inn, by - i, inn * 2, 1);
-          }
-        }
-        // 이빨처럼 솟은 바위
-        for (const [ox, h, up] of [[-26, 20, 1], [-13, 13, 1], [13, 14, 1], [26, 21, 1], [-24, 15, 0], [24, 15, 0]]) {
-          for (let i = 0; i < h; i++) {
-            const half = Math.round((1 - i / h) * 5);
-            const ty = up ? by - 70 + Math.abs(ox) * 0.45 + i : by - i;
-            g.fillStyle = '#1b1015';
-            g.fillRect(cx + ox - half, Math.round(ty), half * 2 + 1, 1);
-            g.fillStyle = '#6b5a63';
-            if (half > 1) g.fillRect(cx + ox - half + 1, Math.round(ty), half, 1);
-          }
-        }
-        const beam = g.createRadialGradient(cx, by, 0, cx, by, 130);
-        beam.addColorStop(0, 'rgba(255,120,40,.4)');
-        beam.addColorStop(1, 'rgba(255,120,40,0)');
-        g.fillStyle = beam;
-        g.fillRect(cx - 130, by, 260, 130);
-      } else {
-        const grad = g.createLinearGradient(0, Y(y), 0, Y(y + 2));
-        grad.addColorStop(0, 'rgba(235,205,190,.16)');
-        grad.addColorStop(1, 'rgba(0,0,0,.65)');
-        g.fillStyle = grad;
-        g.fillRect(x, Y(y), w, PX * 2);
-        g.fillStyle = '#000';
-        g.fillRect(x, Y(y + 2), w, PX * 7);
-      }
-    }
-  }
-
-  /** 흑요석 기둥: 모난 돌기둥 묶음, 틈으로 불빛이 샌다 */
-  private obelisk(g: CanvasRenderingContext2D, i: number) {
-    g.fillStyle = 'rgba(0,0,0,.4)';
-    g.beginPath();
-    g.ellipse(20, 71, 18, 5, 0, 0, Math.PI * 2);
-    g.fill();
-    const col = (x: number, w: number, h: number) => {
-      const b = 73;
-      for (let k = 0; k < w; k++) {
-        const top = b - h + Math.abs(k - w * 0.4) * 0.9;
-        const t = k / w;
-        g.fillStyle = k === 0 || k === w - 1 ? '#0d080d' : t < 0.22 ? '#8a7884' : t < 0.55 ? '#55465a' : '#30263a';
-        g.fillRect(x + k, Math.round(top), 1, Math.round(b - top));
-        g.fillStyle = '#0d080d';
-        g.fillRect(x + k, Math.round(top) - 1, 1, 1);
-      }
-    };
-    col(12, 14, i ? 60 : 68);
-    col(4, 11, i ? 46 : 34);
-    col(24, 12, i ? 30 : 44);
-    for (const [x, y, h] of [[15, 62, 10], [25, 52, 14], [18, 36, 7]]) {
-      g.fillStyle = '#a8300f';
-      g.fillRect(x, y - h, 2, h);
-      g.fillStyle = '#ff9a3c';
-      g.fillRect(x, y - h + 2, 1, h - 4);
     }
   }
 

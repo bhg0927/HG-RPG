@@ -39,7 +39,7 @@ export class Skeleton extends Enemy {
           this.halt();
           break;
         }
-        if (d <= SKELETON.attackRange && time >= this.attackReadyAt) {
+        if (d <= SKELETON.attackRange * this.size && time >= this.attackReadyAt) {
           this.s = 'windup';
           this.stateUntil = time + SKELETON.windupMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
@@ -47,7 +47,7 @@ export class Skeleton extends Enemy {
           this.halt();
           break;
         }
-        if (d > SKELETON.attackRange - 4) {
+        if (d > SKELETON.attackRange * this.size - 4) {
           const ang = Math.atan2(player.y - this.y, player.x - this.x) + this.strafe * 0.3;
           (this.body as Phaser.Physics.Arcade.Body).setVelocity(Math.cos(ang) * this.stats.speed, Math.sin(ang) * this.stats.speed);
           this.setFlipX(player.x < this.x);
@@ -56,16 +56,16 @@ export class Skeleton extends Enemy {
       }
       case 'windup': {
         const progress = 1 - (this.stateUntil - time) / SKELETON.windupMs;
-        this.drawSectorTelegraph(this.aim, SKELETON.reach, SKELETON.halfAngle, progress);
+        this.drawSectorTelegraph(this.aim, SKELETON.reach * this.size, SKELETON.halfAngle, progress);
         this.setFlipX(Math.cos(this.aim) < 0);
         this.halt();
         if (time >= this.stateUntil) {
           this.telegraph.clear();
-          if (inSector(this, this.aim, player, SKELETON.reach, SKELETON.halfAngle, 5)) player.hurt(this.stats.atk, this.x, this.y);
+          if (inSector(this, this.aim, player, SKELETON.reach * this.size, SKELETON.halfAngle, 5)) player.hurt(this.stats.atk, this.x, this.y);
           const fx = this.scene.add
             .image(this.x + Math.cos(this.aim) * 10, this.y - 3 + Math.sin(this.aim) * 10, 'enemy-slash')
             .setRotation(this.aim)
-            .setScale(0.75)
+            .setScale(0.75 * this.size)
             .setDepth(this.y + 1);
           this.scene.tweens.add({ targets: fx, alpha: 0, duration: 180, onComplete: () => fx.destroy() });
           this.s = 'recover';
@@ -129,8 +129,8 @@ export class Skeleton extends Enemy {
       this.skin.lie(300, true);
       return;
     }
-    this.setScale(1, 0.4);
-    this.scene.tweens.add({ targets: this, scaleY: 1, duration: 260, ease: 'Back.easeOut' });
+    this.setScale(this.size, 0.4 * this.size);
+    this.scene.tweens.add({ targets: this, scaleY: this.size, duration: 260, ease: 'Back.easeOut' });
   }
 
   protected interrupt() {
@@ -175,7 +175,7 @@ export class Kobold extends Enemy {
           this.stateUntil = time + KOBOLD.plantMs;
           this.halt();
           this.skin?.attack(KOBOLD.plantMs * 1.1, Math.atan2(player.y - this.y, player.x - this.x));
-          this.scene.tweens.add({ targets: this, scaleY: 0.8, yoyo: true, duration: KOBOLD.plantMs / 2 });
+          this.scene.tweens.add({ targets: this, scaleY: 0.8 * this.size, yoyo: true, duration: KOBOLD.plantMs / 2 });
           break;
         }
         this.moveToward(player.x, player.y, this.stats.speed);

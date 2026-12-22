@@ -14,6 +14,15 @@ const PX = 32;
 const K = TILE / PX;
 const ATLAS = 'lpc-mine';
 
+type At = (x: number, y: number) => string | undefined;
+/** 그릴 칸의 범위 */
+interface Area {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
 export function preloadMine(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/mine.png', 'assets/lpc/mine.json');
 }
@@ -45,6 +54,147 @@ export function drawRoof(g: CanvasRenderingContext2D, scene: Phaser.Scene, W: nu
       }
     }
   }
+}
+
+/** 벽에 박힌 광석 알갱이 */
+export function vein(g: CanvasRenderingContext2D, cx: number, cy: number, rnd: () => number) {
+  const [dark, mid, light] = [['#5a3410', '#d89a30', '#ffe08a'], ['#1e3a70', '#5a9af0', '#d0f0ff'], ['#3a3238', '#a8a0a8', '#f0e8ec']][Math.floor(rnd() * 3)];
+  const n = 4 + Math.floor(rnd() * 5);
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(cx + (rnd() - 0.5) * 24);
+    const y = Math.round(cy + (rnd() - 0.5) * 26);
+    const s = 2 + Math.floor(rnd() * 3);
+    g.fillStyle = dark;
+    g.fillRect(x - 1, y, s + 2, s + 1);
+    g.fillStyle = mid;
+    g.fillRect(x, y, s, s);
+    g.fillStyle = light;
+    g.fillRect(x, y, Math.max(1, s - 2), 1);
+  }
+}
+
+/** 선로의 방향 (함정 칸은 이웃을 따른다) */
+function railDir(at: At, x: number, y: number): 'h' | 'v' | null {
+  const c = at(x, y);
+  if (c === 'h') return 'h';
+  if (c === 'r') return 'v';
+  if (c !== 'x') return null;
+  if (at(x - 1, y) === 'h' || at(x + 1, y) === 'h') return 'h';
+  return at(x, y - 1) === 'r' || at(x, y + 1) === 'r' ? 'v' : null;
+}
+
+export function rails(g: CanvasRenderingContext2D, scene: Phaser.Scene, map: MapDef, area: Area, Y: (y: number) => number) {
+  const at = (x: number, y: number) => tileAt(map, x, y);
+  const exit = (x: number, y: number) => !!map.exits[map.rows[y]?.[x] ?? ''];
+  for (let y = area.y0; y <= area.y1; y++) {
+    for (let x = area.x0; x <= area.x1; x++) {
+      const d = railDir(at, x, y);
+      if (!d) continue;
+      const n = (x * 5 + y * 3) % 7;
+      putMine(g, scene, `rail${d}${n === 0 ? 2 : n === 3 ? 1 : 0}`, x * PX, Y(y));
+      // 방 안쪽으로 몇 칸 더 이어지다가 끊긴다
+      for (const s of [-1, 1]) {
+        for (let i = 1; i <= 3; i++) {
+          const nx = d === 'h' ? x + s * i : x;
+          const ny = d === 'v' ? y + s * i : y;
+          if (railDir(at, nx, ny) || 'XPY'.includes(at(nx, ny)) || exit(nx, ny)) break;
+          g.globalAlpha = 1.05 - i * 0.22;
+          putMine(g, scene, `rail${d}${i === 1 ? 0 : i === 2 ? 1 : 2}`, nx * PX, Y(ny));
+          g.globalAlpha = 1;
+        }
+      }
+    }
+  }
+}
+
+/** 밟을 수 있는 자국: 뼈 · 돌 부스러기 · 광석 가루 */
+export function litter(g: CanvasRenderingContext2D, scene: Phaser.Scene, map: MapDef, area: Area, Y: (y: number) => number, rndAt: (x: number, y: number) => () => number) {
+  for (let y = area.y0; y <= area.y1; y++) {
+    for (let x = area.x0; x <= area.x1; x++) {
+      const rnd = rndAt(x, y);
+      const c = tileAt(map, x, y) ?? 'X';
+      const r = rnd();
+      const jx = x * PX + (rnd() - 0.5) * 12;
+      const jy = Y(y) + (rnd() - 0.5) * 12;
+      if ('XPYrhx'.includes(c) || map.exits[c]) continue;
+      if (r < 0.018) putMine(g, scene, 'bones', jx, jy);
+      else if (r < 0.026) putMine(g, scene, 'helm', jx, jy);
+      else if (r < 0.04) putMine(g, scene, 'chunks', jx - 16, jy);
+      else if (r < 0.3) {
+        for (let i = 0; i < 4; i++) {
+          const px = Math.round(jx + rnd() * 28);
+          const py = Math.round(jy + rnd() * 28);
+          const s = 2 + Math.floor(rnd() * 3);
+          g.fillStyle = 'rgba(20,12,12,.5)';
+          g.fillRect(px, py + s - 1, s + 1, 2);
+          g.fillStyle = rnd() < 0.5 ? '#9a8878' : '#7c6a5e';
+          g.fillRect(px, py, s, s);
+          g.fillStyle = '#c0ae9a';
+          g.fillRect(px, py, s - 1, 1);
+        }
+      }
+    }
+  }
+}
+
+export function mineExits(g: CanvasRenderingContext2D, scene: Phaser.Scene, map: MapDef, Y: (y: number) => number) {
+  for (let y = 0; y < map.rows.length; y++) {
+    const row = [...map.rows[y]];
+    const first = row.findIndex((c) => !!map.exits[c]);
+    if (first < 0) continue;
+    const n = row.filter((c) => c === row[first]).length;
+    const x = first * PX;
+    const w = n * PX;
+    if (row[first] === '>') {
+      // 더 깊은 곳으로 내려가는 수직 굴
+      putMine(g, scene, 'pit', x + w / 2 - 44, Y(y) + 16 - 45);
+    } else if (y === map.rows.length - 1) {
+      // 아래쪽 출구: 등불이 비치는 통로
+      const grad = g.createLinearGradient(0, Y(y), 0, Y(y + 2));
+      grad.addColorStop(0, 'rgba(255,190,110,.3)');
+      grad.addColorStop(0.5, 'rgba(255,190,110,.12)');
+      grad.addColorStop(1, 'rgba(0,0,0,.6)');
+      g.fillStyle = grad;
+      g.fillRect(x, Y(y), w, PX * 2);
+      g.fillStyle = '#000';
+      g.fillRect(x, Y(y + 2), w, PX * 6);
+    } else {
+      // 바깥으로 나가는 갱도 문: 안쪽이 환하다
+      const top = Y(y) - 96;
+      const cx = x + w / 2;
+      putMine(g, scene, 'gate', cx - 48, top);
+      const day = g.createLinearGradient(0, top + 24, 0, Y(y));
+      day.addColorStop(0, '#6f8f96');
+      day.addColorStop(1, '#dfeedd');
+      g.fillStyle = day;
+      g.beginPath();
+      g.moveTo(cx - 30, top + 30);
+      g.lineTo(cx, top + 21);
+      g.lineTo(cx + 30, top + 30);
+      g.lineTo(cx + 28, Y(y));
+      g.lineTo(cx - 28, Y(y));
+      g.closePath();
+      g.fill();
+      const beam = g.createLinearGradient(0, Y(y), 0, Y(y + 4));
+      beam.addColorStop(0, 'rgba(214,238,226,.5)');
+      beam.addColorStop(1, 'rgba(214,238,226,0)');
+      g.fillStyle = beam;
+      g.beginPath();
+      g.moveTo(cx - 28, Y(y));
+      g.lineTo(cx + 28, Y(y));
+      g.lineTo(cx + 62, Y(y + 4));
+      g.lineTo(cx - 32, Y(y + 4));
+      g.closePath();
+      g.fill();
+    }
+  }
+}
+
+/** 광산 조각 하나를 바닥 그림에 */
+export function putMine(g: CanvasRenderingContext2D, scene: Phaser.Scene, name: string, x: number, y: number, sy = 0, h?: number) {
+  const f = scene.textures.getFrame(ATLAS, name);
+  const ch = h ?? f.cutHeight - sy;
+  g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY + sy, f.cutWidth, ch, Math.round(x), Math.round(y), f.cutWidth, ch);
 }
 
 export class MineDecor {
@@ -89,12 +239,6 @@ export class MineDecor {
     while (run < 5 && this.solid(x, y - run)) run++;
     // 위쪽 방의 바닥과 맞닿으면 바위 윗면 한 칸을 남긴다
     return run >= 4 ? 3 : Math.max(1, run - 1);
-  }
-
-  private put(g: CanvasRenderingContext2D, name: string, x: number, y: number, sy = 0, h?: number) {
-    const f = this.scene.textures.getFrame(ATLAS, name);
-    const ch = h ?? f.cutHeight - sy;
-    g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY + sy, f.cutWidth, ch, Math.round(x), Math.round(y), f.cutWidth, ch);
   }
 
   private add(tex: string, cx: number, bottom: number, depth = bottom) {
@@ -191,7 +335,7 @@ export class MineDecor {
     };
     const open = (x: number, y: number) => !this.solid(x, y);
 
-    cells((x, y) => open(x, y) && this.put(g, 'floor', x * PX, Y(y)));
+    cells((x, y) => open(x, y) && putMine(g, this.scene, 'floor', x * PX, Y(y)));
     // 흙먼지와 그늘 얼룩
     for (let i = 0; i < (W * H) / 9; i++) {
       const cx = rnd() * W * PX;
@@ -204,8 +348,9 @@ export class MineDecor {
       g.fillStyle = grad;
       g.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
-    this.litter(g, Y, rnd);
-    this.rails(g, Y);
+    const all = { x0: 0, x1: W - 1, y0: 0, y1: H - 1 };
+    litter(g, this.scene, this.map, all, Y, () => rnd);
+    rails(g, this.scene, this.map, all, Y);
 
     const shade = (x: number, y: number, w: number, h: number, a: number, dx: number, dy: number) => {
       const grad = g.createLinearGradient(dx < 0 ? x + w : x, y, dx > 0 ? x + w : x, dy ? y + h : y);
@@ -230,93 +375,15 @@ export class MineDecor {
         const right = open(x + 1, y);
         let tex = left ? 'wall0' : right ? 'wall2' : 'wall1';
         for (const i of [0, 1, 2]) if (this.frameAt(x - i, y)) tex = `wood${i}`;
-        this.put(g, tex, x * PX, Y(y - h + 1), (3 - h) * PX, h * PX);
-        if (tex.startsWith('wall') && rnd() < 0.3) this.vein(g, x * PX + 16, Y(y) - (h - 1.5) * 16, rnd);
+        putMine(g, this.scene, tex, x * PX, Y(y - h + 1), (3 - h) * PX, h * PX);
+        if (tex.startsWith('wall') && rnd() < 0.3) vein(g, x * PX + 16, Y(y) - (h - 1.5) * 16, rnd);
       }
     }
 
     this.darkness(g, W * PX, full);
 
     drawRoof(g, this.scene, W, H, pad, (x, y) => x < 0 || x >= W || (this.solid(x, y) && !this.faces.has(`${x},${y}`)));
-    this.exits(g, Y);
-  }
-
-  /** 벽에 박힌 광석 알갱이 */
-  private vein(g: CanvasRenderingContext2D, cx: number, cy: number, rnd: () => number) {
-    const [dark, mid, light] = [['#5a3410', '#d89a30', '#ffe08a'], ['#1e3a70', '#5a9af0', '#d0f0ff'], ['#3a3238', '#a8a0a8', '#f0e8ec']][Math.floor(rnd() * 3)];
-    const n = 4 + Math.floor(rnd() * 5);
-    for (let i = 0; i < n; i++) {
-      const x = Math.round(cx + (rnd() - 0.5) * 24);
-      const y = Math.round(cy + (rnd() - 0.5) * 26);
-      const s = 2 + Math.floor(rnd() * 3);
-      g.fillStyle = dark;
-      g.fillRect(x - 1, y, s + 2, s + 1);
-      g.fillStyle = mid;
-      g.fillRect(x, y, s, s);
-      g.fillStyle = light;
-      g.fillRect(x, y, Math.max(1, s - 2), 1);
-    }
-  }
-
-  /** 밟을 수 있는 자국: 뼈 · 돌 부스러기 · 광석 가루 */
-  private litter(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
-    for (let y = 0; y < this.H; y++) {
-      for (let x = 0; x < this.W; x++) {
-        const c = this.at(x, y);
-        const r = rnd();
-        const jx = x * PX + (rnd() - 0.5) * 12;
-        const jy = Y(y) + (rnd() - 0.5) * 12;
-        if ('XPYrhx'.includes(c) || this.exit(x, y)) continue;
-        if (r < 0.018) this.put(g, 'bones', jx, jy);
-        else if (r < 0.026) this.put(g, 'helm', jx, jy);
-        else if (r < 0.04) this.put(g, 'chunks', jx - 16, jy);
-        else if (r < 0.3) {
-          for (let i = 0; i < 4; i++) {
-            const px = Math.round(jx + rnd() * 28);
-            const py = Math.round(jy + rnd() * 28);
-            const s = 2 + Math.floor(rnd() * 3);
-            g.fillStyle = 'rgba(20,12,12,.5)';
-            g.fillRect(px, py + s - 1, s + 1, 2);
-            g.fillStyle = rnd() < 0.5 ? '#9a8878' : '#7c6a5e';
-            g.fillRect(px, py, s, s);
-            g.fillStyle = '#c0ae9a';
-            g.fillRect(px, py, s - 1, 1);
-          }
-        }
-      }
-    }
-  }
-
-  /** 선로의 방향 (함정 칸은 이웃을 따른다) */
-  private railDir(x: number, y: number): 'h' | 'v' | null {
-    const c = this.at(x, y);
-    if (c === 'h') return 'h';
-    if (c === 'r') return 'v';
-    if (c !== 'x') return null;
-    if (this.at(x - 1, y) === 'h' || this.at(x + 1, y) === 'h') return 'h';
-    return this.at(x, y - 1) === 'r' || this.at(x, y + 1) === 'r' ? 'v' : null;
-  }
-
-  private rails(g: CanvasRenderingContext2D, Y: (y: number) => number) {
-    for (let y = 0; y < this.H; y++) {
-      for (let x = 0; x < this.W; x++) {
-        const d = this.railDir(x, y);
-        if (!d) continue;
-        const n = (x * 5 + y * 3) % 7;
-        this.put(g, `rail${d}${n === 0 ? 2 : n === 3 ? 1 : 0}`, x * PX, Y(y));
-        // 방 안쪽으로 몇 칸 더 이어지다가 끊긴다
-        for (const s of [-1, 1]) {
-          for (let i = 1; i <= 3; i++) {
-            const nx = d === 'h' ? x + s * i : x;
-            const ny = d === 'v' ? y + s * i : y;
-            if (this.railDir(nx, ny) || 'XPY'.includes(this.at(nx, ny)) || this.exit(nx, ny)) break;
-            g.globalAlpha = 1.05 - i * 0.22;
-            this.put(g, `rail${d}${i === 1 ? 0 : i === 2 ? 1 : 2}`, nx * PX, Y(ny));
-            g.globalAlpha = 1;
-          }
-        }
-      }
-    }
+    mineExits(g, this.scene, this.map, Y);
   }
 
   private darkness(g: CanvasRenderingContext2D, w: number, h: number) {
@@ -339,59 +406,6 @@ export class MineDecor {
     for (const l of this.lights) {
       const c = l.blue ? '80,160,255' : '255,160,70';
       pool(g, l, l.r * 0.85, [[0, `rgba(${c},${l.blue ? 0.26 : 0.2})`], [1, `rgba(${c},0)`]]);
-    }
-  }
-
-  private exits(g: CanvasRenderingContext2D, Y: (y: number) => number) {
-    for (let y = 0; y < this.H; y++) {
-      const row = [...this.map.rows[y]];
-      const first = row.findIndex((c) => !!this.map.exits[c]);
-      if (first < 0) continue;
-      const n = row.filter((c) => c === row[first]).length;
-      const x = first * PX;
-      const w = n * PX;
-      if (row[first] === '>') {
-        // 더 깊은 곳으로 내려가는 수직 굴
-        this.put(g, 'pit', x + w / 2 - 44, Y(y) + 16 - 45);
-      } else if (y === this.H - 1) {
-        // 아래쪽 출구: 등불이 비치는 통로
-        const grad = g.createLinearGradient(0, Y(y), 0, Y(y + 2));
-        grad.addColorStop(0, 'rgba(255,190,110,.3)');
-        grad.addColorStop(0.5, 'rgba(255,190,110,.12)');
-        grad.addColorStop(1, 'rgba(0,0,0,.6)');
-        g.fillStyle = grad;
-        g.fillRect(x, Y(y), w, PX * 2);
-        g.fillStyle = '#000';
-        g.fillRect(x, Y(y + 2), w, PX * 6);
-      } else {
-        // 바깥으로 나가는 갱도 문: 안쪽이 환하다
-        const top = Y(y) - 96;
-        const cx = x + w / 2;
-        this.put(g, 'gate', cx - 48, top);
-        const day = g.createLinearGradient(0, top + 24, 0, Y(y));
-        day.addColorStop(0, '#6f8f96');
-        day.addColorStop(1, '#dfeedd');
-        g.fillStyle = day;
-        g.beginPath();
-        g.moveTo(cx - 30, top + 30);
-        g.lineTo(cx, top + 21);
-        g.lineTo(cx + 30, top + 30);
-        g.lineTo(cx + 28, Y(y));
-        g.lineTo(cx - 28, Y(y));
-        g.closePath();
-        g.fill();
-        const beam = g.createLinearGradient(0, Y(y), 0, Y(y + 4));
-        beam.addColorStop(0, 'rgba(214,238,226,.5)');
-        beam.addColorStop(1, 'rgba(214,238,226,0)');
-        g.fillStyle = beam;
-        g.beginPath();
-        g.moveTo(cx - 28, Y(y));
-        g.lineTo(cx + 28, Y(y));
-        g.lineTo(cx + 62, Y(y + 4));
-        g.lineTo(cx - 32, Y(y + 4));
-        g.closePath();
-        g.fill();
-      }
     }
   }
 

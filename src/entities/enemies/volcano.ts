@@ -157,7 +157,7 @@ export class Drake extends Enemy {
         if (time >= this.readyAt) {
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
           this.setFlipX(Math.cos(this.aim) < 0);
-          if (d <= DRAKE.breath.range) {
+          if (d <= DRAKE.breath.range * this.size) {
             this.s = 'breath';
             this.stateUntil = time + DRAKE.breath.windup;
             this.skin?.attack(DRAKE.breath.windup * 1.7, this.aim);
@@ -176,13 +176,13 @@ export class Drake extends Enemy {
         break;
       case 'breath': {
         const p = 1 - (this.stateUntil - time) / DRAKE.breath.windup;
-        this.drawSectorTelegraph(this.aim, DRAKE.breath.reach, DRAKE.breath.halfAngle, p);
+        this.drawSectorTelegraph(this.aim, DRAKE.breath.reach * this.size, DRAKE.breath.halfAngle, p);
         this.halt();
         if (time >= this.stateUntil) {
           this.telegraph.clear();
-          if (inSector(this, this.aim, player, DRAKE.breath.reach, DRAKE.breath.halfAngle, 5)) player.hurt(this.stats.atk, this.x, this.y);
-          if (this.skin) flameFx(this.scene, this.x + Math.cos(this.aim) * 15, this.y - 9 + Math.sin(this.aim) * 6, this.aim, DRAKE.breath.reach - 12, DRAKE.breath.halfAngle, 9);
-          else breathFx(this.scene, this.x, this.y - 4, this.aim, DRAKE.breath.reach, DRAKE.breath.halfAngle, 10);
+          if (inSector(this, this.aim, player, DRAKE.breath.reach * this.size, DRAKE.breath.halfAngle, 5)) player.hurt(this.stats.atk, this.x, this.y);
+          if (this.skin) flameFx(this.scene, this.x + Math.cos(this.aim) * 15, this.y - 9 + Math.sin(this.aim) * 6, this.aim, DRAKE.breath.reach * this.size - 12, DRAKE.breath.halfAngle, 9);
+          else breathFx(this.scene, this.x, this.y - 4, this.aim, DRAKE.breath.reach * this.size, DRAKE.breath.halfAngle, 10);
           this.s = 'recover';
           this.stateUntil = time + DRAKE.recoverMs;
         }
@@ -190,7 +190,7 @@ export class Drake extends Enemy {
       }
       case 'dashWind': {
         const p = 1 - (this.stateUntil - time) / DRAKE.dash.windup;
-        this.drawLineTelegraph(this.aim, DRAKE.dash.length, DRAKE.dash.width, p);
+        this.drawLineTelegraph(this.aim, DRAKE.dash.length, DRAKE.dash.width * this.size, p);
         this.halt();
         if (time >= this.stateUntil) {
           this.telegraph.clear();

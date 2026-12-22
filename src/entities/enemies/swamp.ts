@@ -30,7 +30,7 @@ export class Toad extends Enemy {
           this.halt();
           break;
         }
-        if (d <= TOAD.attackRange && time >= this.readyAt) {
+        if (d <= TOAD.attackRange * Math.min(1.4, this.size) && time >= this.readyAt) {
           this.s = 'windup';
           this.stateUntil = time + TOAD.windupMs;
           this.target = { x: player.x, y: player.y };
@@ -46,20 +46,20 @@ export class Toad extends Enemy {
           this.hopAt = time + 700;
           this.skin?.attack(420, Math.atan2(player.y - this.y, player.x - this.x));
           this.moveToward(player.x, player.y, this.stats.speed * 1.6);
-          this.scene.tweens.add({ targets: this, scaleY: 0.8, yoyo: true, duration: 120 });
+          this.scene.tweens.add({ targets: this, scaleY: 0.8 * this.size, yoyo: true, duration: 120 });
           this.scene.time.delayedCall(260, () => this.active && this.alive && this.s === 'idle' && this.halt());
         }
         break;
       case 'windup': {
         const p = 1 - (this.stateUntil - time) / TOAD.windupMs;
-        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius, p);
-        this.setScale(1 + p * 0.15, 1 - p * 0.25);
+        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius * this.size, p);
+        this.setScale((1 + p * 0.15) * this.size, (1 - p * 0.25) * this.size);
         this.halt();
         if (time >= this.stateUntil) {
           this.s = 'leap';
           this.stateUntil = time + TOAD.leapMs;
           (this.body as Phaser.Physics.Arcade.Body).setVelocity(((this.target.x - this.x) * 1000) / TOAD.leapMs, ((this.target.y - this.y) * 1000) / TOAD.leapMs);
-          this.setScale(0.9, 1.15);
+          this.setScale(0.9 * this.size, 1.15 * this.size);
           if (this.skin) {
             this.skin.pose = null;
             this.skin.attack(TOAD.leapMs, Math.atan2(this.target.y - this.y, this.target.x - this.x));
@@ -70,14 +70,14 @@ export class Toad extends Enemy {
       case 'leap': {
         const p = 1 - (this.stateUntil - time) / TOAD.leapMs;
         this.setOrigin(0.5, 0.8 + Math.sin(Math.min(1, p) * Math.PI) * 1.2);
-        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius, 1);
+        this.drawCircleTelegraph(this.target.x, this.target.y, TOAD.hitRadius * this.size, 1);
         if (time >= this.stateUntil) {
           this.halt();
-          this.setOrigin(0.5, 0.8).setScale(1.2, 0.85);
-          this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 160 });
+          this.setOrigin(0.5, 0.8).setScale(1.2 * this.size, 0.85 * this.size);
+          this.scene.tweens.add({ targets: this, scaleX: this.size, scaleY: this.size, duration: 160 });
           this.telegraph.clear();
-          if (Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= TOAD.hitRadius + 3) player.hurt(this.stats.atk, this.x, this.y);
-          this.host.poisonPool?.(this.x, this.y, TOAD.pool.radius, TOAD.pool.ms, this.stats.atk);
+          if (Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= TOAD.hitRadius * this.size + 3) player.hurt(this.stats.atk, this.x, this.y);
+          this.host.poisonPool?.(this.x, this.y, TOAD.pool.radius * this.size, TOAD.pool.ms, this.stats.atk);
           this.s = 'recover';
           this.stateUntil = time + TOAD.recoverMs;
           this.readyAt = time + TOAD.recoverMs + TOAD.cooldownMs;
@@ -94,7 +94,7 @@ export class Toad extends Enemy {
   protected interrupt() {
     this.s = 'idle';
     if (this.skin) this.skin.pose = null;
-    this.setOrigin(0.5, 0.8).setScale(1);
+    this.setOrigin(0.5, 0.8).setScale(this.size);
   }
 }
 
@@ -128,7 +128,7 @@ export class Witch extends Enemy {
           this.s = 'blink';
           this.stateUntil = time + 260;
           this.halt();
-          this.scene.tweens.add({ targets: this, alpha: 0, scaleX: 0.3, duration: 240 });
+          this.scene.tweens.add({ targets: this, alpha: 0, scaleX: 0.3 * this.size, duration: 240 });
           break;
         }
         if (d <= WITCH.castRange && time >= this.castReadyAt) {
@@ -170,8 +170,8 @@ export class Witch extends Enemy {
           const spot = host.freeSpotNear?.(player.x, player.y, 70, 100);
           if (spot) this.setPosition(spot.x, spot.y);
           this.scene.tweens.killTweensOf(this); // 느린 기기에서 사라지는 효과가 늦게 끝나 투명한 채로 남지 않게
-          this.setAlpha(1).setScale(1);
-          this.scene.tweens.add({ targets: this, scaleY: { from: 0.4, to: 1 }, duration: 200 });
+          this.setAlpha(1).setScale(this.size);
+          this.scene.tweens.add({ targets: this, scaleY: { from: 0.4 * this.size, to: this.size }, duration: 200 });
           this.s = 'roam';
           this.blinkReadyAt = time + WITCH.blinkCdMs;
           this.castReadyAt = Math.min(this.castReadyAt, time + 600);
@@ -183,7 +183,7 @@ export class Witch extends Enemy {
   protected interrupt() {
     this.telegraph.clear();
     this.scene.tweens.killTweensOf(this);
-    this.setAlpha(1).setScale(1);
+    this.setAlpha(1).setScale(this.size);
     this.s = 'roam';
     this.castReadyAt = Math.max(this.castReadyAt, this.scene.time.now + 900);
   }

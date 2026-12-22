@@ -30,7 +30,7 @@ GitHub Pages 주소(`https://<아이디>.github.io/<리포지토리>/`)로 접�
 | 메뉴 | 오른쪽 위 **메뉴** (장비·스킬·수첩·능력·도감·설정). 스킬 포인트가 남으면 ★ | I / Esc |
 | 귀환 | 오른쪽 위 메뉴 아래 **푸른 소용돌이** 버튼 (1.5초 동안 가만히 → 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열림) | R |
 
-요새의 **길잡이 돌**(푸른 룬이 새겨진 돌)에 말을 걸면 한 번 가본 지역과 시련의 굴(1층·5층마다)로 바로 이동합니다.
+요새의 **길잡이 돌**(푸른 룬이 새겨진 돌)에 말을 걸면 세계 지도가 열리고, 한 번 가본 지역과 시련의 굴(1층·5층마다)로 바로 이동합니다. 넓은 지역(초원 · 숲 · 광산 · 늪 · 화산)은 지도를 펼쳐 찾아 둔 돌을 골라 갈 수 있습니다.
 
 **효과음**은 코드로 합성합니다(파일 없음). 메뉴 → 설정에서 끔/작게/보통/크게. 아이폰은 무음 스위치를 켜면 소리가 나지 않습니다.
 홈 화면에 추가하면 전용 아이콘으로 실행됩니다. 브라우저와 홈 화면 앱은 저장이 따로일 수 있으니 저장 코드로 옮기세요.
@@ -96,7 +96,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 용병 | `src/data/mercs.ts` |
 | 지도 (글자 그림) | `src/data/maps.ts` |
 | 그림 | `src/scenes/textures.ts` |
-| 넓은 초원 (128×128, 구역 나눠 불러오기) | `src/data/fieldMap.ts` · `src/scenes/lpcOpen.ts` · `src/scenes/world/open.ts`, 설계와 결과는 [PLAN-v0.6](docs/PLAN-v0.6.md) |
+| 넓은 지역 다섯 곳 (128×128, 구역 나눠 불러오기) | `src/data/fieldMap.ts` · `forestMap.ts` · `mineMap.ts` · `swampMap.ts` · `volcanoMap.ts` · `src/scenes/lpcOpen*.ts` · `src/scenes/world/open.ts`, 설계와 결과는 [PLAN-v0.6](docs/PLAN-v0.6.md) |
 | 새 그림(LPC 32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 버려진 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지 · 시련의 굴) |
 | 검은 숲 · 늑대 굴의 밤빛 · 안개 · 버섯 | `src/scenes/lpcForest.ts` |
 | 광산의 바위 벽 · 등불 · 수정 · 선로 | `src/scenes/lpcMine.ts` (소품 자리는 `src/data/town.ts` 의 `MINE_PROPS`) |

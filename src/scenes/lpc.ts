@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
+import type { Variant } from '../data/variants';
 import { settings } from '../input/controls';
 import { ICON_PX, ICON_SHEETS } from '../ui/icons';
 import { seededRng } from '../systems/loot';
@@ -12,6 +13,8 @@ import { DeepDecor, isDeep, makeDeepTextures } from './lpcDeep';
 import { isVolcano, makeVolcanoTextures, VolcanoDecor } from './lpcVolcano';
 import { DYED, preloadRegionFiles } from './regionArt';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
+import { OpenMine, OpenVolcano } from './lpcOpenCaves';
+import { OpenForest, OpenSwamp } from './lpcOpenWoods';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -420,36 +423,48 @@ export function dirOf(angle: number): Dir {
 }
 
 /** 변종 색 그림을 만든다. 색마다 한 번만. 싸우는 중에 멈칫하지 않게 지도에 들어올 때 미리 부른다 */
-export function dyeSheet(scene: Phaser.Scene, tex: string, name: string, [hue, sat, light]: readonly [number, number, number]): string {
+export function dyeSheet(scene: Phaser.Scene, tex: string, name: string, v: Pick<Variant, 'color' | 'whole'>): string {
   const key = `${DYED}${tex}-${name}`;
   const { textures } = scene;
-  if (!textures.exists(key)) {
-    const from = textures.get(tex);
-    const img = from.getSourceImage() as HTMLImageElement;
-    const c = document.createElement('canvas');
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(img, 0, 0);
-    const px = g.getImageData(0, 0, c.width, c.height);
-    const d = px.data;
+  if (textures.exists(key) || !textures.exists(tex)) return textures.exists(key) ? key : tex;
+  const [hue, sat, light] = v.color;
+  const from = textures.get(tex);
+  const img = from.getSourceImage() as HTMLImageElement;
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  const d = px.data;
+  if (v.whole) {
+    // 온몸: 밝기는 그대로 두고 색만 (밝기 256단계를 미리 셈해 둔다). 원래 색을 조금 남겨 밋밋하지 않게
+    const lut = Array.from({ length: 256 }, (_, i) => Phaser.Display.Color.HSLToColor(hue / 360, sat, Math.min(0.96, (i / 255) * light)));
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const o = lut[(Math.max(d[i], d[i + 1], d[i + 2]) + Math.min(d[i], d[i + 1], d[i + 2])) >> 1];
+      d[i] = d[i] * 0.22 + o.red * 0.78;
+      d[i + 1] = d[i + 1] * 0.22 + o.green * 0.78;
+      d[i + 2] = d[i + 2] * 0.22 + o.blue * 0.78;
+    }
+  } else {
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
       if (gr <= r + 6 || gr <= b) continue; // 초록만
       const max = gr / 255;
       const min = Math.min(r, b) / 255;
-      const v = (max + min) / 2;
-      const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * v - 1));
-      const o = Phaser.Display.Color.HSLToColor(hue / 360, Math.min(1, s * sat), Math.min(0.96, v * light));
+      const l = (max + min) / 2;
+      const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+      const o = Phaser.Display.Color.HSLToColor(hue / 360, Math.min(1, s * sat), Math.min(0.96, l * light));
       d[i] = o.red;
       d[i + 1] = o.green;
       d[i + 2] = o.blue;
     }
-    g.putImageData(px, 0, 0);
-    const f = from.get(0);
-    textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
   }
+  g.putImageData(px, 0, 0);
+  const f = from.get(0);
+  textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
   return key;
 }
 
@@ -544,9 +559,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (this.texture.key !== tex) this.setTexture(tex, this.frame.name);
   }
 
-  /** 초록빛만 다른 색으로 바꾼 그림을 입는다 (변종) */
-  recolor(name: string, color: readonly [number, number, number]) {
-    this.useTexture(dyeSheet(this.scene, this.def.tex, name, color));
+  /** 다른 색으로 바꾼 그림을 입는다 (변종) */
+  recolor(name: string, v: Pick<Variant, 'color' | 'whole'>) {
+    this.useTexture(dyeSheet(this.scene, this.def.tex, name, v));
   }
 
   private show(c: Clip, i: number, dir = this.dir as number) {
@@ -678,7 +693,8 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      this.open = new OpenWorld(scene, map, { src: (n) => src(scene, n), autoTile }, this.cliffs());
+      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? OpenForest : isSwamp(map) ? OpenSwamp : OpenWorld;
+      this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }
     freeOpenGround(scene);

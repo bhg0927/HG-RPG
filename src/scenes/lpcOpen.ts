@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TILE } from '../config';
-import type { OpenProp } from '../data/fieldMap';
+import type { OpenProp } from '../data/openKit';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
@@ -10,11 +10,11 @@ import { seededRng } from '../systems/loot';
  * 바닥 그림은 한 프레임에 몇 ms 씩만 나눠 그려서 걷는 동안 멈칫하지 않게 한다.
  * 난수는 모두 칸 자리에서 뽑으므로, 어느 구역을 먼저 그려도 경계가 이어진다.
  */
-const PX = 32;
-const K = TILE / PX;
+export const PX = 32;
+export const K = TILE / PX;
 /** 구역 한 변 (칸) */
 export const CHUNK = 16;
-const CPX = CHUNK * PX;
+export const CPX = CHUNK * PX;
 const CW = CHUNK * TILE;
 /** 화면 밖 이만큼까지 미리 만들고, 이보다 멀어지면 지운다 (게임 단위) */
 const LOAD_PAD = 170;
@@ -32,10 +32,14 @@ export interface Cliff {
   y1: number;
   caves: number[];
 }
-interface OpenArt {
-  src: (n: 'grass' | 'watergrass' | 'dirt' | 'bridges' | 'mountains') => HTMLImageElement;
+export interface OpenArt {
+  src: (n: 'grass' | 'watergrass' | 'dirt' | 'bridges' | 'mountains' | 'lava') => HTMLImageElement;
   autoTile: AutoTile;
 }
+export type Rnd = () => number;
+/** 구역 안팎 pad 칸까지 한 칸씩 (dx, dy 는 구역 그림 안의 자리) */
+export type Each = (pad: number, fn: (x: number, y: number, dx: number, dy: number) => void) => void;
+export type Keep = <T extends Phaser.GameObjects.GameObject>(o: T) => T;
 interface Tall {
   img: Phaser.GameObjects.Image;
   cx: number;
@@ -48,6 +52,8 @@ export interface Chunk {
   objs: Phaser.GameObjects.GameObject[];
   trees: Tall[];
   moving: { img: Phaser.GameObjects.Image; p: OpenProp; glow: Phaser.GameObjects.Image | null }[];
+  /** 은은하게 밝아졌다 어두워지는 빛 */
+  pulses: { img: Phaser.GameObjects.Image; base: number; amp: number; speed: number; seed: number }[];
   /** 바닥 그림 자리 번호 */
   slot: number;
   job: Generator<void> | null;
@@ -58,7 +64,7 @@ export function freeOpenGround(scene: Phaser.Scene) {
   for (const k of scene.textures.getTextureKeys()) if (k.startsWith(GROUND)) scene.textures.remove(k);
 }
 
-const canvas = (w: number, h: number, read = false) => {
+export const canvas = (w: number, h: number, read = false) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -67,39 +73,55 @@ const canvas = (w: number, h: number, read = false) => {
   return { c, g };
 };
 
+/** 가운데에서 가장자리로 옅어지는 동그라미 (미리 만들어 두고 찍는다) */
+export function stamp(r: number, stops: [number, string][], from = 0) {
+  const { c, g } = canvas(r * 2, r * 2);
+  const grad = g.createRadialGradient(r, r, from, r, r, r);
+  for (const [o, col] of stops) grad.addColorStop(o, col);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, r * 2, r * 2);
+  return c;
+}
+
+/** 초원. 숲 · 늪은 lpcOpenWoods.ts, 광산 · 화산은 lpcOpenCaves.ts 가 이어받아 그림만 바꾼다 */
 export class OpenWorld {
   readonly chunks = new Map<string, Chunk>();
-  private readonly W: number;
-  private readonly H: number;
+  protected readonly W: number;
+  protected readonly H: number;
   private readonly free: number[] = [];
   private slots = 0;
   /** 흙길 · 물 칸 (지도 밖 여백 포함) */
   private readonly dirt: Uint8Array;
   private readonly water: Uint8Array;
-  private readonly cloud: Phaser.GameObjects.Image[] = [];
-  private readonly light: HTMLCanvasElement;
-  private readonly shade: HTMLCanvasElement;
-  private readonly wood: HTMLCanvasElement;
-  private readonly dirtPx: Uint8ClampedArray;
-  private readonly dirtImg: HTMLCanvasElement;
-  private readonly noise: Float32Array;
+  /** 화면을 따라다니며 흐르는 것 (구름 · 안개 · 달빛) */
+  protected readonly drift: { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; pulse?: [number, number] }[] = [];
+  private light!: HTMLCanvasElement;
+  private shade!: HTMLCanvasElement;
+  private wood!: HTMLCanvasElement;
+  private dirtPx!: Uint8ClampedArray;
+  private dirtImg!: HTMLCanvasElement;
+  private noise!: Float32Array;
   private readonly tmp = canvas(PX, PX, true);
+  private waterTex!: CanvasImageSource;
   private readonly propsAt = new Map<string, OpenProp[]>();
   /** 구역이 생기고 사라질 때 (충돌 상자 · 상자) */
   onLoad: (c: Chunk) => void = () => {};
   onDrop: (c: Chunk) => void = () => {};
 
-  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly art: OpenArt, private readonly cliffs: Cliff[]) {
+  constructor(protected readonly scene: Phaser.Scene, protected readonly map: MapDef, protected readonly art: OpenArt, protected readonly cliffs: Cliff[]) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
-    const stamp = (r: number, stops: [number, string][], from = 0) => {
-      const { c, g } = canvas(r * 2, r * 2);
-      const grad = g.createRadialGradient(r, r, from, r, r, r);
-      for (const [o, col] of stops) grad.addColorStop(o, col);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, r * 2, r * 2);
-      return c;
-    };
+    const size = (this.W + 4) * (this.H + 24);
+    this.dirt = new Uint8Array(size);
+    this.water = new Uint8Array(size);
+    for (const p of map.open?.props ?? []) {
+      const k = `${Math.floor(p.x / CHUNK)},${Math.floor(p.y / CHUNK)}`;
+      this.propsAt.set(k, [...(this.propsAt.get(k) ?? []), p]);
+    }
+  }
+
+  /** 그리기 준비. 만든 뒤 한 번 부른다 */
+  setup(): this {
     this.light = stamp(128, [[0, 'rgba(206,226,90,0.3)'], [1, 'rgba(196,220,84,0)']]);
     this.shade = stamp(128, [[0, 'rgba(10,60,50,0.2)'], [1, 'rgba(10,60,50,0)']]);
     this.wood = stamp(40, [[0, 'rgba(6,30,22,0.42)'], [1, 'rgba(6,30,22,0)']], 4);
@@ -107,7 +129,7 @@ export class OpenWorld {
     // 흙 무늬 한 장 (구역 크기로 되풀이)
     const d = canvas(CPX, CPX, true);
     const rnd = seededRng(77);
-    const path = art.src('dirt');
+    const path = this.dirtSheet();
     for (let y = 0; y < CPX; y += PX) {
       for (let x = 0; x < CPX; x += PX) {
         const varied = rnd() < 0.35;
@@ -117,33 +139,41 @@ export class OpenWorld {
     this.dirtImg = d.c;
     this.dirtPx = d.g.getImageData(0, 0, CPX, CPX).data;
     this.noise = Float32Array.from({ length: 4096 }, () => rnd());
-
-    const size = (this.W + 4) * (this.H + 24);
-    this.dirt = new Uint8Array(size);
-    this.water = new Uint8Array(size);
+    this.waterTex = this.waterSheet();
     this.fillMasks();
-    for (const p of map.open?.props ?? []) {
-      const k = `${Math.floor(p.x / CHUNK)},${Math.floor(p.y / CHUNK)}`;
-      this.propsAt.set(k, [...(this.propsAt.get(k) ?? []), p]);
-    }
-    if (!settings.lowFx) {
-      for (let i = 0; i < 4; i++) this.cloud.push(scene.add.image(0, 0, 'lpc-cloud').setScale(1.1 + (i % 2) * 0.4).setAlpha(0.42).setDepth(8500));
-    }
+    if (!settings.lowFx) this.air();
+    return this;
+  }
+
+  protected dirtSheet(): CanvasImageSource {
+    return this.art.src('dirt');
+  }
+  protected waterSheet(): CanvasImageSource {
+    return this.art.src('watergrass');
+  }
+  /** 구름 그림자 */
+  protected air() {
+    for (let i = 0; i < 4; i++) this.drift.push({ img: this.scene.add.image(0, 0, 'lpc-cloud').setScale(1.1 + (i % 2) * 0.4).setAlpha(0.42).setDepth(8500), x: i * 230, y: i * 310, vx: 0.006 });
   }
 
   // ---------- 칸 ----------
 
   /** 지도 밖은 가장자리 칸이 이어진 것으로 본다 */
-  private at(x: number, y: number): string {
+  protected at(x: number, y: number): string {
     return tileAt(this.map, Phaser.Math.Clamp(x, 0, this.W - 1), Phaser.Math.Clamp(y, 0, this.H - 1));
   }
   private idx(x: number, y: number) {
     return (Phaser.Math.Clamp(y, -12, this.H + 11) + 12) * (this.W + 4) + Phaser.Math.Clamp(x, -2, this.W + 1) + 2;
   }
-  private isDirt = (x: number, y: number) => this.dirt[this.idx(x, y)] === 1;
-  private isWater = (x: number, y: number) => this.water[this.idx(x, y)] === 1;
-  private rng(x: number, y: number, salt: number) {
+  protected isDirt = (x: number, y: number) => this.dirt[this.idx(x, y)] === 1;
+  protected isWater = (x: number, y: number) => this.water[this.idx(x, y)] === 1;
+  protected rng(x: number, y: number, salt: number) {
     return seededRng((Math.imul(x + 911, 73856093) ^ Math.imul(y + 577, 19349663) ^ Math.imul(salt, 83492791)) >>> 0);
+  }
+
+  /** 길이 아닌데도 흙인 칸 (늪의 진흙) */
+  protected mud(_x: number, _y: number) {
+    return false;
   }
 
   private fillMasks() {
@@ -154,6 +184,7 @@ export class OpenWorld {
         const near = '5670'.includes(c) || 'acdenq'.includes(c) ? [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':') : false;
         const atCave = y > 0 && !'OQ'.includes(c) && 'OQ'.includes(this.at(x, y - 1));
         if (c === ':' || near || atCave || (map.exits[c] && !'OQ'.includes(c))) this.dirt[this.idx(x, y)] = 1;
+        else if (this.mud(x, y)) this.dirt[this.idx(x, y)] = 1;
         else if ('.,'.includes(c) && (this.at(x - 1, y) === ':' || this.at(x + 1, y) === ':') && this.rng(x, y, 1)() < 0.38) this.dirt[this.idx(x, y)] = 1;
         if (c === '~' || c === '=') this.water[this.idx(x, y)] = 1;
       }
@@ -201,9 +232,29 @@ export class OpenWorld {
     }
   }
 
+  private culledAt = { x: -1e9, y: -1e9, n: -1 };
+  /** 화면 밖 물체는 그리지 않는다. 조금(16px) 움직였거나 구역이 바뀌었을 때만 다시 가린다 */
+  private cull(px: number, py: number) {
+    const at = this.culledAt;
+    let n = 0;
+    for (const c of this.chunks.values()) n += c.objs.length;
+    if (n === at.n && Math.abs(px - at.x) < 16 && Math.abs(py - at.y) < 16) return;
+    this.culledAt = { x: px, y: py, n };
+    const v = this.view(px, py, 48);
+    const cam = this.scene.cameras.main.id;
+    for (const c of this.chunks.values()) {
+      for (const o of c.objs as Phaser.GameObjects.Image[]) {
+        const w = o.displayWidth ?? 0;
+        const h = o.displayHeight ?? 0;
+        // visible 은 물체마다 따로 쓰므로 카메라 거르개로 가린다
+        o.cameraFilter = o.x + w < v.x0 || o.x - w > v.x1 || o.y + h < v.y0 || o.y - h > v.y1 ? cam : 0;
+      }
+    }
+  }
+
   private load(cx: number, cy: number) {
     const slot = this.free.pop() ?? this.slots++;
-    const c: Chunk = { cx, cy, objs: [], trees: [], moving: [], slot, job: null };
+    const c: Chunk = { cx, cy, objs: [], trees: [], moving: [], pulses: [], slot, job: null };
     this.chunks.set(`${cx},${cy}`, c);
     this.props(c);
     c.job = this.paint(c);
@@ -220,19 +271,40 @@ export class OpenWorld {
   // ---------- 바닥 ----------
 
   private *paint(chunk: Chunk): Generator<void> {
-    const { scene, art } = this;
+    const { scene } = this;
     const key = `${GROUND}${chunk.slot}`;
     const tex = scene.textures.exists(key) ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture) : scene.textures.createCanvas(key, CPX, CPX)!;
     const g = tex.context;
     g.imageSmoothingEnabled = false;
     const X = chunk.cx * CHUNK;
     const Y = chunk.cy * CHUNK;
+    const each: Each = (pad, fn) => {
+      for (let y = Y - pad; y < Y + CHUNK + pad; y++) for (let x = X - pad; x < X + CHUNK + pad; x++) fn(x, y, (x - X) * PX, (y - Y) * PX);
+    };
+    yield* this.draw(g, X, Y, each);
+    tex.refresh();
+    const img = scene.add.image(chunk.cx * CW, chunk.cy * CW, key).setOrigin(0, 0).setScale(K).setDepth(0);
+    chunk.objs.push(img);
+  }
+
+  /** 띄엄띄엄 놓인 얼룩: S px 마다 하나씩, 자리와 크기를 뽑아 준다 */
+  protected blots(X: number, Y: number, S: number, reach: number, salt: number, fn: (x: number, y: number, r: Rnd) => void) {
     const ox = X * PX;
     const oy = Y * PX;
-    /** 구역 안팎 pad 칸까지 (옆 구역에서 넘어오는 그림) */
-    const each = (pad: number, fn: (x: number, y: number, dx: number, dy: number) => void) => {
-      for (let y = Y - pad; y < Y + CHUNK + pad; y++) for (let x = X - pad; x < X + CHUNK + pad; x++) fn(x, y, x * PX - ox, y * PX - oy);
-    };
+    for (let sy = Math.floor((oy - reach) / S); sy * S < oy + CPX + reach; sy++) {
+      for (let sx = Math.floor((ox - reach) / S); sx * S < ox + CPX + reach; sx++) {
+        const r = this.rng(sx, sy, salt);
+        const x = (sx + r()) * S - ox;
+        fn(x, (sy + r()) * S - oy, r);
+      }
+    }
+  }
+
+  /** 구역 하나의 바닥 (X, Y 는 왼쪽 위 칸) */
+  protected *draw(g: CanvasRenderingContext2D, X: number, Y: number, each: Each): Generator<void> {
+    const { art } = this;
+    const ox = X * PX;
+    const oy = Y * PX;
     const grass = art.src('grass');
     each(0, (x, y, dx, dy) => {
       const r = this.rng(x, y, 2);
@@ -240,25 +312,38 @@ export class OpenWorld {
       else g.drawImage(grass, PX, 3 * PX, PX, PX, dx, dy, PX, PX);
     });
     // 물은 햇볕보다 먼저: 물가의 풀빛이 둘레와 이어지게
-    const water = art.src('watergrass');
+    const water = this.waterTex;
     each(0, (x, y, dx, dy) => {
       if (this.isWater(x, y)) art.autoTile(g, water, this.isWater, x, y, dx, dy);
     });
     yield;
     // 햇볕이 드는 곳과 그늘진 곳
-    const S = 176;
-    for (let sy = Math.floor((oy - 200) / S); sy * S < oy + CPX + 200; sy++) {
-      for (let sx = Math.floor((ox - 200) / S); sx * S < ox + CPX + 200; sx++) {
-        const r = this.rng(sx, sy, 3);
-        const x = (sx + r()) * S - ox;
-        const y = (sy + r()) * S - oy;
-        const rad = 60 + r() * 130;
-        g.drawImage(r() < 0.7 ? this.light : this.shade, x - rad, y - rad, rad * 2, rad * 2);
-      }
-    }
+    this.blots(X, Y, 176, 200, 3, (x, y, r) => {
+      const rad = 60 + r() * 130;
+      g.drawImage(r() < 0.7 ? this.light : this.shade, x - rad, y - rad, rad * 2, rad * 2);
+    });
     yield;
     yield* this.road(g, X, Y);
-    const bridge = art.src('bridges');
+    this.bridges(g, each);
+    yield;
+    // 숲 바닥 그늘
+    each(1, (x, y, dx, dy) => {
+      if (this.at(x, y) === 'T') g.drawImage(this.wood, dx - 24, dy - 24);
+    });
+    yield;
+    yield* this.cover(g, X, Y, each);
+    this.drawCliffs(g, ox, oy);
+  }
+
+  /** 풀밭 위에 얹는 것: 꽃 · 연잎 */
+  protected *cover(g: CanvasRenderingContext2D, X: number, Y: number, each: Each): Generator<void> {
+    each(1, (x, y, dx, dy) => this.flower(g, x, y, dx, dy));
+    yield;
+    this.lilies(g, X, Y, X * PX, Y * PX);
+  }
+
+  protected bridges(g: CanvasRenderingContext2D, each: Each) {
+    const bridge = this.art.src('bridges');
     each(1, (x, y, dx, dy) => {
       if (this.at(x, y) !== '=' || y < 0 || y >= this.H) return;
       const sx = this.at(x - 1, y) !== '=' ? 128 : 160;
@@ -270,19 +355,6 @@ export class OpenWorld {
         g.drawImage(bridge, sx, 176, PX, 16, dx, dy + PX - 2, PX, 16);
       }
     });
-    yield;
-    // 숲 바닥 그늘
-    each(1, (x, y, dx, dy) => {
-      if (this.at(x, y) === 'T') g.drawImage(this.wood, dx - 24, dy - 24);
-    });
-    yield;
-    each(1, (x, y, dx, dy) => this.flower(g, x, y, dx, dy));
-    yield;
-    this.lilies(g, X, Y, ox, oy);
-    this.drawCliffs(g, ox, oy);
-    tex.refresh();
-    const img = scene.add.image(chunk.cx * CW, chunk.cy * CW, key).setOrigin(0, 0).setScale(K).setDepth(0);
-    chunk.objs.push(img);
   }
 
   /** 흙길: 칸 네 개가 만나는 자리마다, 모두 흙이면 그대로 붙이고 가장자리만 픽셀로 다듬는다 */
@@ -415,11 +487,17 @@ export class OpenWorld {
   // ---------- 서 있는 것 ----------
 
   private props(chunk: Chunk) {
-    const { scene, H } = this;
-    const add = <T extends Phaser.GameObjects.GameObject>(o: T) => {
+    const add: Keep = (o) => {
       chunk.objs.push(o);
       return o;
     };
+    this.stand(chunk, add);
+    this.placed(chunk, add);
+  }
+
+  /** 나무 · 바위 · 물결 */
+  protected stand(chunk: Chunk, add: Keep) {
+    const { scene, H } = this;
     const isTree = (x: number, y: number) => this.at(x, y) === 'T';
     const inCliff = (x: number, y: number) => this.cliffs.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
     const nearCliff = (x: number, y: number) => this.cliffs.some((c) => x >= c.x0 - 1 && x <= c.x1 + 1 && y >= c.y0 && y <= c.y1 + 4);
@@ -465,6 +543,11 @@ export class OpenWorld {
         }
       }
     }
+  }
+
+  /** 지도에 손으로 놓은 소품 */
+  protected placed(chunk: Chunk, add: Keep) {
+    const { scene } = this;
     for (const p of this.propsAt.get(`${chunk.cx},${chunk.cy}`) ?? []) {
       const cx = (p.x + p.w / 2) * TILE;
       const bottom = (p.y + 1) * TILE;
@@ -479,15 +562,23 @@ export class OpenWorld {
 
   // ---------- 매 프레임 ----------
 
+  /** 깜박이고 떠다니는 것 */
+  protected lively(time: number) {
+    for (const c of this.chunks.values()) for (const p of c.pulses) p.img.setAlpha(p.base + p.amp * Math.sin(time * p.speed + p.seed));
+  }
+
   update(delta: number, px: number, py: number) {
     this.sync(px, py);
+    this.cull(px, py);
+    this.lively(this.scene.time.now);
     const time = this.scene.time.now;
-    // 구름은 플레이어 둘레를 돌며 흐른다
-    this.cloud.forEach((c, i) => {
-      const span = 760;
-      const wrap = (v: number, mid: number) => mid - span / 2 + ((((v - mid + span / 2) % span) + span) % span);
-      c.setPosition(wrap(i * 230 + time * 0.006, px), wrap(i * 310, py));
-    });
+    // 구름 · 안개는 플레이어 둘레를 돌며 흐른다
+    const span = 760;
+    const wrap = (v: number, mid: number) => mid - span / 2 + ((((v - mid + span / 2) % span) + span) % span);
+    for (const d of this.drift) {
+      d.img.setPosition(wrap(d.x + time * d.vx, px), wrap(d.y, py));
+      if (d.pulse) d.img.setAlpha(d.pulse[0] + d.pulse[1] * Math.sin(time * 0.0006 + d.x));
+    }
     for (const c of this.chunks.values()) {
       for (const m of c.moving) {
         const f = `${m.p.tex}${Math.floor((time * (m.p.fps ?? 6)) / 1000 + m.p.x) % m.p.frames!}`;

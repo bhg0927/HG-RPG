@@ -41,6 +41,8 @@ export const ui = {
   onModalChange: (_open: boolean) => {},
   /** 지금 있는 지도 (WorldScene 이 채운다) */
   here: 'town' as MapId,
+  /** 지금 선 칸 (길잡이 돌에 말을 걸 때 WorldScene 이 채운다) */
+  hereAt: null as { x: number; y: number } | null,
   /** 다른 지도로 이동 (WorldScene 이 채운다) */
   onTravel: (_to: MapId, _arrive: string, _depth?: number) => {},
   hooks: {

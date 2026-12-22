@@ -117,6 +117,8 @@ export const GOBLIN = {
 
 /** 고블린 돌격병 · 나팔수 (넓은 초원의 변종) */
 export const LANCER = { range: 95, aimMs: 620, speed: 230, dashMs: 340, restMs: 800, cooldownMs: 2600 };
+/** 부름: 플레이어를 알아챈 변종이 둘레의 동료를 부른다 · 폭발: 쓰러진 자리가 잠시 뒤 터진다 */
+export const BLAST = { fuseMs: 750, radius: 24, atk: 1.2 };
 export const HORN = { range: 150, windupMs: 900 };
 
 /** 넓은 지도 */

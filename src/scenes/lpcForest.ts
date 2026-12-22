@@ -67,11 +67,12 @@ export class ForestDecor {
     const stump = rnd() < 0.35;
     const img = this.add(stump ? 'stump1' : rnd() < 0.5 ? 'bush0' : 'bush1', x, y + 1, y).setTint(0xb4c4c8);
     if (!stump) img.setScale(K * 0.85);
+    return img;
   }
 
   // ---------- 바닥 그림에 함께 굽는 것 ----------
 
-  protected put(g: CanvasRenderingContext2D, atlas: string, name: string, cx: number, cy: number, flip = false) {
+  put(g: CanvasRenderingContext2D, atlas: string, name: string, cx: number, cy: number, flip = false) {
     const f = this.scene.textures.getFrame(atlas, name);
     g.save();
     g.translate(Math.round(cx), Math.round(cy));
@@ -81,32 +82,33 @@ export class ForestDecor {
   }
 
   ground(g: CanvasRenderingContext2D, padTop: number, rnd: () => number, isPath: (x: number, y: number) => boolean) {
-    const { W, H, at } = this;
+    for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.groundCell(g, x, y, padTop, rnd, isPath);
+  }
+
+  /** 한 칸의 풀 · 버섯 · 낙엽 */
+  groundCell(g: CanvasRenderingContext2D, x: number, y: number, padTop: number, rnd: () => number, isPath: (x: number, y: number) => boolean) {
+    const { at } = this;
     const den = this.map.id === 'den';
     const pick = (list: string[]) => list[Math.floor(rnd() * list.length)];
     const ferns = ['fern0', 'fern1', 'fern2', 'fern3', 'fern4'];
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const c = at(x, y);
-        const cx = x * PX + 16 + (rnd() - 0.5) * 14;
-        const cy = (y + padTop) * PX + 26 + (rnd() - 0.5) * 10;
-        const r = rnd();
-        if (c === '~') {
-          if (r < 0.22) this.put(g, ATLAS, pick(['lily0', 'lily1']), cx, cy);
-          continue;
-        }
-        if (SOLID.has(c) || isPath(x, y) || this.map.exits[c]) continue;
-        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === 'T');
-        const pond = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === '~');
-        if (pond && r < 0.4) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy);
-        else if (den && r > 0.93) this.put(g, 'lpc-dungeon', pick(['bones', 'bones', 'skull', 'stain']), cx, cy);
-        else if (den && edge && r > 0.86) this.put(g, 'lpc-dungeon', 'bonepile', cx, cy);
-        else if (r < (edge ? 0.34 : 0.09)) this.put(g, ATLAS, pick(ferns), cx, cy, rnd() < 0.5);
-        else if (r < (edge ? 0.42 : 0.12)) this.put(g, ATLAS, pick(['shroom0', 'shroom2', 'shroom3', 'shroom4', 'shroom5']), cx, cy);
-        else if (r < (edge ? 0.47 : 0.17)) this.put(g, ATLAS, pick(['leaf0', 'stick0', 'stick1', 'leaf0']), cx, cy, rnd() < 0.5);
-        else if (edge && r < 0.52) this.put(g, ATLAS, 'thorn', cx, cy, rnd() < 0.5);
-      }
+    const c = at(x, y);
+    const cx = x * PX + 16 + (rnd() - 0.5) * 14;
+    const cy = (y + padTop) * PX + 26 + (rnd() - 0.5) * 10;
+    const r = rnd();
+    if (c === '~') {
+      if (r < 0.22) this.put(g, ATLAS, pick(['lily0', 'lily1']), cx, cy);
+      return;
     }
+    if (SOLID.has(c) || isPath(x, y) || this.map.exits[c]) return;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === 'T');
+    const pond = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) === '~');
+    if (pond && r < 0.4) this.put(g, ATLAS, pick(['reed0', 'reed1']), cx, cy);
+    else if (den && r > 0.93) this.put(g, 'lpc-dungeon', pick(['bones', 'bones', 'skull', 'stain']), cx, cy);
+    else if (den && edge && r > 0.86) this.put(g, 'lpc-dungeon', 'bonepile', cx, cy);
+    else if (r < (edge ? 0.34 : 0.09)) this.put(g, ATLAS, pick(ferns), cx, cy, rnd() < 0.5);
+    else if (r < (edge ? 0.42 : 0.12)) this.put(g, ATLAS, pick(['shroom0', 'shroom2', 'shroom3', 'shroom4', 'shroom5']), cx, cy);
+    else if (r < (edge ? 0.47 : 0.17)) this.put(g, ATLAS, pick(['leaf0', 'stick0', 'stick1', 'leaf0']), cx, cy, rnd() < 0.5);
+    else if (edge && r < 0.52) this.put(g, ATLAS, 'thorn', cx, cy, rnd() < 0.5);
   }
 
   /** 밤빛: 전체를 푸르게 가라앉히고, 길과 빈터에는 달빛 웅덩이 */

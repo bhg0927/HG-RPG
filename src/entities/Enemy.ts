@@ -199,8 +199,14 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.size = v.scale;
     this.rewardMult = v.reward;
     this.setScale(v.scale);
-    if (this.skin) this.skin.recolor(id, v.color);
+    if (this.skin) this.skin.recolor(id, v);
     else this.setBaseTint(v.tint);
+  }
+
+  /** 성난 변종: 걸음과 달려드는 간격이 빨라진다 */
+  hasten(k: number) {
+    (this.stats as { speed: number }).speed = Math.round(this.stats.speed * k);
+    this.setBaseTint(0xff9a80);
   }
 
   /** 머리 위 이름표 */

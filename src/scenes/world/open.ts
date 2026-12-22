@@ -4,8 +4,9 @@
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
-import { OPEN, TILE } from '../../config';
-import type { OpenArea, OpenChest, OpenSpawn } from '../../data/fieldMap';
+import { BLAST, HORN, OPEN, PLAYER, TILE, TRAP, VENT } from '../../config';
+import { FOE_CHARS, type NormalKind, castOf, variantsOf } from '../../data/foes';
+import type { OpenArea, OpenChest, OpenSpawn } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
 import { VARIANTS } from '../../data/variants';
 import type { Enemy } from '../../entities/Enemy';
@@ -13,6 +14,8 @@ import { gainExp, lastEmberGain, persist, run } from '../../state/game';
 import { chestReady, dayKey, regionLog, type RegionLog, reveal } from '../../systems/explore';
 import { levelGap } from '../../systems/levels';
 import { expToNext } from '../../systems/progression';
+import { eulReul } from '../../systems/travel';
+import { fxOf } from '../../fx/fx';
 import { ui } from '../../ui/ui';
 import { dyeSheet } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
@@ -30,12 +33,18 @@ interface Post {
   readyAt: number;
 }
 
+/** 동료를 부르는 소리 */
+const CRY: Partial<Record<NormalKind, string>> = { wolf: '아우우-!', toad: '꾸에엑-!', witch: '모여라…!', spirit: '화르륵-!', drake: '크아앙-!', skeleton: '덜그럭-!' };
+
 /** 이번에 켠 동안 이미 알려 준 변종 */
 const hinted = new Set<string>();
 
 export class OpenField {
   private readonly posts: Post[];
   private readonly solids = new Map<Chunk, Phaser.GameObjects.Zone[]>();
+  /** 이미 동료를 부른 · 성난 변종 */
+  private readonly rallied = new WeakSet<Enemy>();
+  private readonly angry = new WeakSet<Enemy>();
   readonly log: RegionLog;
   area: OpenArea;
   /** 지도를 새로 그려야 할 때마다 1씩 (미니맵) */
@@ -51,8 +60,9 @@ export class OpenField {
     const o = m.open!;
     this.log = regionLog(run.save.explore, m.id as FixedMapId);
     this.posts = o.spawns.map((def) => ({ def, x: def.x * TILE + TILE / 2, y: def.y * TILE + TILE * 0.7, enemy: null, readyAt: 0 }));
-    world.mapKinds = ['slime', 'goblin'];
-    if (world.lpc) for (const [id, v] of Object.entries(VARIANTS)) dyeSheet(world, `lpc-${v.base}`, id, v.color);
+    const cast = castOf(m);
+    world.mapKinds = Object.values(FOE_CHARS).filter((k) => cast.has(k));
+    if (world.lpc) for (const id of variantsOf(m)) dyeSheet(world, `lpc-${VARIANTS[id].base}`, id, VARIANTS[id]);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
     for (const s of o.stones) {
@@ -83,7 +93,9 @@ export class OpenField {
     for (let ty = Math.max(0, c.cy * CHUNK); ty < Math.min(world.map.rows.length, (c.cy + 1) * CHUNK); ty++) {
       let start = -1;
       for (let tx = x0; tx <= x0 + CHUNK; tx++) {
-        const solid = tx < x0 + CHUNK && SOLID.has(tileAt(world.map, tx, ty));
+        const tile = tx < x0 + CHUNK ? tileAt(world.map, tx, ty) : '';
+        if (tile === 'x' || tile === '*') this.addTrap(c, tx, ty, tile === '*');
+        const solid = !!tile && SOLID.has(tile);
         if (solid && start < 0) start = tx;
         if (!solid && start >= 0) {
           zones.push(addSolid(world, start * TILE, ty * TILE, (tx - start) * TILE, TILE));
@@ -98,7 +110,16 @@ export class OpenField {
   private dropChunk(c: Chunk) {
     for (const z of this.solids.get(c) ?? []) z.destroy();
     this.solids.delete(c);
+    this.world.traps = this.world.traps.filter((t) => !c.objs.includes(t.img));
     this.world.chests = this.world.chests.filter((ch) => ch.img.active && !c.objs.includes(ch.img));
+  }
+
+  /** 가시 함정 · 분화구 (칸마다 박자를 조금씩 어긋나게) */
+  private addTrap(c: Chunk, tx: number, ty: number, vent: boolean) {
+    const { world } = this;
+    const img = world.add.image(tx * TILE, ty * TILE, `lpc-${vent ? 'vent' : 'spike'}-down`).setOrigin(0, 0).setDepth(1.2).setScale(0.5);
+    c.objs.push(img);
+    world.traps.push({ img, vent, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, phase: ((tx * 5 + ty * 3) % 4) * ((vent ? VENT : TRAP).cycleMs / 4), hitCycle: -1 });
   }
 
   private addChest(def: OpenChest, c?: Chunk, zones?: Phaser.GameObjects.Zone[]) {
@@ -118,7 +139,7 @@ export class OpenField {
     if (def.camp && this.campLeft(def.camp) > 0) {
       if (this.world.time.now > this.world.lockWarnedAt + 2500) {
         this.world.lockWarnedAt = this.world.time.now;
-        ui.toast(`상자가 잠겨 있습니다. 야영지의 고블린을 모두 쓰러뜨리세요 (남은 ${this.campLeft(def.camp)}마리)`, 'warn');
+        ui.toast(`상자가 잠겨 있습니다. 둘레의 무리를 모두 쓰러뜨리세요 (남은 ${this.campLeft(def.camp)}마리)`, 'warn');
       }
       return false;
     }
@@ -150,7 +171,7 @@ export class OpenField {
       if (!e) continue;
       if (!e.alive) {
         s.enemy = null;
-        s.readyAt = now + (s.def.variant === 'king' ? OPEN.kingRespawnMs : s.def.camp ? OPEN.campRespawnMs : OPEN.respawnMs);
+        s.readyAt = now + (s.def.variant && VARIANTS[s.def.variant].king ? OPEN.kingRespawnMs : s.def.camp ? OPEN.campRespawnMs : OPEN.respawnMs);
       } else if (!inside(s.def.camp ? campFar : far, e.x, e.y)) {
         // 멀어지면 자리만 기억하고 지운다
         s.enemy = null;
@@ -178,7 +199,7 @@ export class OpenField {
   }
 
   private wake(s: Post) {
-    s.enemy = s.def.elite ? makeElite(this.world, s.x, s.y) : makeEnemy(this.world, s.def.kind, s.x, s.y, !s.def.camp, undefined, s.def.variant);
+    s.enemy = s.def.elite ? makeElite(this.world, s.x, s.y, s.def.kind) : makeEnemy(this.world, s.def.kind, s.x, s.y, !s.def.camp, undefined, s.def.variant);
   }
 
   private remove(e: Enemy) {
@@ -198,26 +219,71 @@ export class OpenField {
     }
   }
 
+  /** 동료를 부르는 변종 · 체력이 줄면 성나는 변종 */
+  private behave() {
+    const { world } = this;
+    for (const e of world.livingEnemies()) {
+      const v = e.variant ? VARIANTS[e.variant] : null;
+      if (!v || !e.aggro) continue;
+      if (v.rally && !this.rallied.has(e)) {
+        this.rallied.add(e);
+        world.time.delayedCall(HORN.windupMs, () => {
+          if (!e.alive || !e.active || !e.aggro) return;
+          const ring = world.add.circle(e.x, e.y - 6, 8).setStrokeStyle(2, 0xffe06a, 0.9).setDepth(e.y + 3);
+          world.tweens.add({ targets: ring, radius: HORN.range, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+          world.rally(e.x, e.y, HORN.range, CRY[v.base]);
+        });
+      }
+      if (v.frenzy && e.hp <= e.maxHp / 2 && !this.angry.has(e)) {
+        this.angry.add(e);
+        e.hasten(v.frenzy);
+        world.floatAt(e.x, e.y - 24, '성났다!', '#ff8a6a', 15);
+      }
+    }
+  }
+
+  /** 쓰러진 자리가 붉은 원 뒤에 터진다 */
+  private blast(x: number, y: number, atk: number) {
+    const { world } = this;
+    const { radius: r, fuseMs } = BLAST;
+    const area = world.add.circle(x, y, r, 0xff3030, 0.16).setStrokeStyle(1, 0xff5050, 0.9).setDepth(1.6);
+    const fill = world.add.circle(x, y, 2, 0xff3030, 0.35).setDepth(1.61);
+    const grow = world.tweens.add({ targets: fill, radius: r, duration: fuseMs });
+    world.time.delayedCall(fuseMs, () => {
+      // 애니메이션을 먼저 멈춘다. 지워진 원의 크기를 바꾸려 하면 게임이 멈춘다
+      grow.remove();
+      area.destroy();
+      fill.destroy();
+      if (world.leaving) return;
+      sfx('explode');
+      fxOf(world).explode(x, y - 2, r, 'fire', 0xff7a2a);
+      const p = world.player;
+      if (!p.dead && Phaser.Math.Distance.Between(x, y, p.x, p.y) <= r + PLAYER.radius) p.hurt(Math.round(atk * BLAST.atk), x, y);
+    });
+  }
+
   /** 변종이 쓰러진 뒤 */
   onKilled(e: Enemy) {
     const { world } = this;
-    if (e.variant === 'poison') world.poisonPool(e.x, e.y, 15, 5000, e.stats.atk);
-    const [n, child] = e.variant === 'king' ? ([4, 'split'] as const) : e.variant === 'split' ? ([2, 'mini'] as const) : ([0, 'mini'] as const);
+    const v = e.variant ? VARIANTS[e.variant] : null;
+    if (v?.death === 'pool') world.poisonPool(e.x, e.y, 15, 5000, e.stats.atk);
+    if (v?.death === 'blast') this.blast(e.x, e.y, e.stats.atk);
+    const [n, child] = v?.split ?? [0, 'mini' as const];
     for (let i = 0; i < n; i++) {
       const spot = world.freeSpotNear(e.x, e.y, 4, 16) ?? { x: e.x, y: e.y };
       world.time.delayedCall(180, () => {
         if (world.leaving || world.player.dead) return;
-        makeEnemy(world, 'slime', spot.x, spot.y, false, undefined, child).notice();
+        makeEnemy(world, VARIANTS[child].base, spot.x, spot.y, false, undefined, child).notice();
       });
     }
-    if (e.variant === 'king') ui.banner('왕슬라임을 쓰러뜨렸다!', '10분쯤 뒤에 다시 나타납니다', '#ffb0c8');
+    if (v?.king) ui.banner(`${eulReul(v.name)} 쓰러뜨렸다!`, '10분쯤 뒤에 다시 나타납니다', v.title ?? '#ffb0c8');
     const post = this.posts.find((s) => s.enemy === e);
     const camp = post?.def.camp;
     if (camp && this.campLeft(camp) === 0) {
       const chest = world.map.open!.chests.find((c) => c.camp === camp);
       const ready = !!chest && chestReady(this.log, chest.id);
       sfx('success');
-      ui.banner('야영지를 비웠다!', ready ? '잠겨 있던 상자가 열립니다' : '오늘 상자는 이미 열었습니다', '#ffd27a');
+      ui.banner(`${eulReul(world.map.open!.places.find((p) => p.id === camp)?.name ?? '야영지')} 비웠다!`, ready ? '잠겨 있던 상자가 열립니다' : '오늘 상자는 이미 열었습니다', '#ffd27a');
     }
   }
 
@@ -243,7 +309,7 @@ export class OpenField {
       if (log.places.includes(pl.id) || Math.hypot(pl.x + 0.5 - tx, pl.y + 0.5 - ty) > pl.r) continue;
       log.places.push(pl.id);
       this.version++;
-      const exp = Math.max(4, Math.round(expToNext(Math.min(run.save.level, 6)) * 0.05 * levelGap(run.save.level, this.area.level).exp));
+      const exp = Math.max(4, Math.round(expToNext(Math.min(run.save.level, Math.max(6, this.area.level + 1))) * 0.05 * levelGap(run.save.level, this.area.level).exp));
       sfx('success');
       ui.toast(`📍 ${pl.name} 발견 (${log.places.length} / ${o.places.length}) · 경험치 +${exp}`, 'good', '#ffe9b8');
       const before = run.save.level;
@@ -278,6 +344,7 @@ export class OpenField {
     this.checkArea();
     this.look();
     this.hint();
+    this.behave();
     if (time >= this.eventAt && !this.paused) {
       this.eventAt = time + OPEN.eventMs;
       const guest = this.world.livingEnemies().some((e) => e.kind === 'goldslime' || e.kind === 'treasure');

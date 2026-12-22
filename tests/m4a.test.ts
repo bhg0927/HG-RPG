@@ -40,8 +40,8 @@ describe('안개 늪 · 히드라의 둥지', () => {
         if (!SOLID.has(ch)) expect(seen.has(`${x},${y}`), `${ch} ${x},${y}`).toBe(true);
       }),
     );
-    expect(count(rows, 't')).toBeGreaterThanOrEqual(10);
-    expect(count(rows, 'm')).toBeGreaterThanOrEqual(5);
+    expect(MAPS.swamp.open!.spawns.filter((s) => s.kind === 'toad').length).toBeGreaterThanOrEqual(10);
+    expect(MAPS.swamp.open!.spawns.filter((s) => s.kind === 'witch').length).toBeGreaterThanOrEqual(5);
     expect(count(rows, '%')).toBeGreaterThanOrEqual(10);
     expect(MAPS.swamp.fog).toBe(true);
   });

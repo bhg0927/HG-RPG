@@ -5,9 +5,10 @@
  * 펼치는 일만 지역에 들어갈 때 한다. 그래서 도중에 인터넷이 끊겨도 다음 지역으로 갈 수 있다.
  */
 import type Phaser from 'phaser';
-import { REGION_SHEETS, sheetsFor } from '../data/foes';
+import { REGION_SHEETS, sheetsFor, variantsOf } from '../data/foes';
 import type { MapDef } from '../data/maps';
 import type { MercId } from '../data/mercs';
+import { VARIANTS } from '../data/variants';
 
 const url = (n: string) => `assets/lpc/${n}.png`;
 const texKey = (n: string) => `lpc-${n}`;
@@ -32,8 +33,9 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
   // 구운 바닥은 최근 몇 곳만
   if (!map.open) recent = [map.id, ...recent.filter((id) => id !== map.id)].slice(0, KEEP_GROUNDS);
   for (const k of textures.getTextureKeys()) if (k.startsWith(GROUND) && !recent.includes(k.slice(GROUND.length))) textures.remove(k);
-  // 변종 색 그림은 넓은 지도와 요새를 오갈 때만 남긴다
-  if (!map.open && !map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED)) textures.remove(k);
+  // 변종 색 그림은 이 지역 것만 (요새에 들렀다 돌아올 때를 위해 요새에서는 그대로 둔다)
+  const dyed = new Set([...variantsOf(map)].map((id) => `${DYED}lpc-${VARIANTS[id].base}-${id}`));
+  if (!map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED) && !dyed.has(k)) textures.remove(k);
 
   const urls: string[] = [];
   for (const n of need) {

@@ -58,26 +58,6 @@ export const DUNGEON_PROPS: TownProp[] = [
 
 /** 버려진 광산 · 무쇠 채굴장의 소품 (지도의 Y 칸과 짝) */
 export const MINE_PROPS: Record<string, TownProp[]> = {
-  mine: [
-    { x: 9, y: 2, w: 2, tex: 'cartsg' },
-    { x: 1, y: 7, tex: 'rock1' },
-    { x: 10, y: 7, tex: 'box0' },
-    { x: 21, y: 1, w: 2, tex: 'iron' },
-    { x: 21, y: 8, tex: 'rock3' },
-    { x: 36, y: 8, tex: 'crystal2' },
-    { x: 1, y: 14, w: 2, tex: 'coal' },
-    { x: 12, y: 14, tex: 'box1' },
-    { x: 11, y: 26, w: 2, tex: 'carts' },
-    { x: 18, y: 15, w: 2, tex: 'cartsg' },
-    { x: 36, y: 15, tex: 'box2' },
-    { x: 18, y: 22, tex: 'rock0' },
-    { x: 35, y: 22, w: 2, tex: 'copper' },
-    { x: 1, y: 31, tex: 'crystal2' },
-    { x: 12, y: 31, w: 2, tex: 'carts' },
-    { x: 24, y: 31, tex: 'box0' },
-    { x: 28, y: 26, w: 2, tex: 'gold' },
-    { x: 28, y: 37, tex: 'crystal2' },
-  ],
   quarry: [
     { x: 1, y: 1, w: 2, tex: 'coal' },
     { x: 21, y: 1, w: 2, tex: 'gold' },

@@ -4,6 +4,7 @@
 import type { BossId } from '../systems/awaken';
 import type { MapDef } from './maps';
 import type { MercId } from './mercs';
+import { VARIANTS, type VariantId } from './variants';
 
 export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
 
@@ -45,7 +46,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
 };
 
 /** 이 지도에 나오는 모두 (보스가 부르는 졸개까지) */
-export function castOf(map: Pick<MapDef, 'rows' | 'exits'>): Set<NormalKind | BossId> {
+export function castOf(map: Pick<MapDef, 'rows' | 'exits' | 'open'>): Set<NormalKind | BossId> {
   const out = new Set<NormalKind | BossId>();
   for (const ch of new Set(map.rows.join(''))) {
     if (map.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도 출구가 먼저
@@ -53,11 +54,24 @@ export function castOf(map: Pick<MapDef, 'rows' | 'exits'>): Set<NormalKind | Bo
     const boss = BOSS_CHARS[ch];
     if (boss) for (const k of [boss, ...MINIONS[boss]]) out.add(k);
   }
+  for (const s of map.open?.spawns ?? []) out.add(s.kind); // 넓은 지도는 몬스터 자리를 따로 적는다
+  return out;
+}
+
+/** 이 지도에 나오는 변종 (갈라져 나오는 것까지) */
+export function variantsOf(map: Pick<MapDef, 'open'>): Set<VariantId> {
+  const out = new Set<VariantId>();
+  const add = (id?: VariantId) => {
+    if (!id || out.has(id)) return;
+    out.add(id);
+    add(VARIANTS[id].split?.[1]);
+  };
+  for (const s of map.open?.spawns ?? []) add(s.variant);
   return out;
 }
 
 /** 이 지도에 필요한 큰 그림 */
-export function sheetsFor(map: Pick<MapDef, 'rows' | 'exits' | 'safe'>, party: MercId[]): string[] {
+export function sheetsFor(map: Pick<MapDef, 'rows' | 'exits' | 'safe' | 'open'>, party: MercId[]): string[] {
   const names: string[] = [...castOf(map)];
   if (!map.safe) names.push(...party.map((id) => `merc-${id}`));
   return names.filter((n) => n in REGION_SHEETS);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAPS, NPC_CHARS } from '../src/data/maps';
+import { findChar, MAPS, NPC_CHARS } from '../src/data/maps';
 import { canRecall, deepWaypoints, entryArrive, sanitizePortal, sanitizeVisited, visitedFromFlags, WAYPOINT_IDS } from '../src/systems/travel';
 import { exportCode, importCode, newSave, normalizeSave } from '../src/state/save';
 
@@ -35,7 +35,14 @@ describe('길잡이 돌 · 귀환', () => {
     expect(sanitizePortal({ map: 'town', x: 1, y: 1 })).toBeNull();
     expect(sanitizePortal({ map: 'bogus', x: 1, y: 1 })).toBeNull();
     expect(sanitizePortal({ map: 'forest', x: 'a', y: 1 })).toBeNull();
-    expect(sanitizePortal({ map: 'forest', x: 10, y: 20 })).toEqual({ map: 'forest', x: 10, y: 20 });
+    expect(sanitizePortal({ map: 'den', x: 10, y: 20 })).toEqual({ map: 'den', x: 10, y: 20 });
+    // 넓어지기 전에 저장한 자리는 입구로, 지금 지도의 자리는 그대로
+    for (const id of ['field', 'forest', 'mine', 'swamp', 'volcano'] as const) {
+      const a = findChar(MAPS[id], 'a')!;
+      const rev = MAPS[id].open!.rev;
+      expect(sanitizePortal({ map: id, x: 10, y: 20 })).toEqual({ map: id, x: a.tx * 16 + 8, y: a.ty * 16 + 8, rev });
+      expect(sanitizePortal({ map: id, x: 10, y: 20, rev })).toEqual({ map: id, x: 10, y: 20, rev });
+    }
     expect(sanitizePortal({ map: 'deep', depth: 7.5, x: 10, y: 20 })).toEqual({ map: 'deep', depth: 7, x: 10, y: 20 });
   });
 

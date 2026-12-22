@@ -40,8 +40,8 @@ describe('버려진 광산 · 채석장', () => {
         if (!SOLID.has(ch)) expect(seen.has(`${x},${y}`), `${ch} ${x},${y}`).toBe(true);
       }),
     );
-    expect(count(rows, 'z')).toBeGreaterThanOrEqual(10);
-    expect(count(rows, 'o')).toBeGreaterThanOrEqual(6);
+    expect(MAPS.mine.open!.spawns.filter((s) => s.kind === 'skeleton').length).toBeGreaterThanOrEqual(10);
+    expect(MAPS.mine.open!.spawns.filter((s) => s.kind === 'kobold').length).toBeGreaterThanOrEqual(6);
     expect(count(rows, 'x')).toBeGreaterThanOrEqual(8);
   });
 

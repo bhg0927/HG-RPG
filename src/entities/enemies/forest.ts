@@ -57,13 +57,13 @@ export class Wolf extends Enemy {
       case 'aim': {
         const progress = 1 - (this.stateUntil - time) / WOLF.aimMs;
         const len = (WOLF.lungeSpeed * WOLF.lungeMs) / 1000 + 8;
-        this.drawLineTelegraph(this.aim, len, WOLF.lungeWidth, progress);
+        this.drawLineTelegraph(this.aim, len, WOLF.lungeWidth * this.size, progress);
         this.setFlipX(Math.cos(this.aim) < 0);
-        this.setScale(1 + progress * 0.08, 1 - progress * 0.15); // 몸을 낮춤
+        this.setScale((1 + progress * 0.08) * this.size, (1 - progress * 0.15) * this.size); // 몸을 낮춤
         this.halt();
         if (time >= this.stateUntil) {
           this.telegraph.clear();
-          this.setScale(1.1, 0.95);
+          this.setScale(1.1 * this.size, 0.95 * this.size);
           this.s = 'lunge';
           this.skin?.attack(WOLF.lungeMs + 170, this.aim);
           this.hit = false;
@@ -78,7 +78,7 @@ export class Wolf extends Enemy {
           player.hurt(this.stats.atk, this.x - Math.cos(this.aim) * 8, this.y - Math.sin(this.aim) * 8);
         }
         if (time >= this.stateUntil || !body.blocked.none) {
-          this.setScale(1);
+          this.setScale(this.size);
           this.halt();
           this.s = 'recover';
           this.stateUntil = time + WOLF.recoverMs;
@@ -94,7 +94,7 @@ export class Wolf extends Enemy {
   }
 
   protected interrupt() {
-    this.setScale(1);
+    this.setScale(this.size);
     this.s = 'recover';
     this.stateUntil = this.scene.time.now;
   }
