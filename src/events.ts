@@ -8,6 +8,8 @@ export const EV = {
   ult: 'rpg:ult',
   /** (open: boolean) 메뉴·대화창이 열리고 닫힘 */
   modal: 'rpg:modal',
+  /** 보스 등장 연출이 시작되거나 끝남 → 월드를 멈추거나 다시 움직인다 */
+  cutscene: 'rpg:cutscene',
 } as const;
 
 /** 떠오르는 글자 종류: 피해 숫자는 튀어나오고, 치명타는 크게 흔들린다 */

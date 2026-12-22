@@ -2,7 +2,7 @@ import { initMusic } from './audio/music';
 import { initAudio } from './audio/sfx';
 import Phaser from 'phaser';
 import { EV } from './events';
-import { controls, resetControls } from './input/controls';
+import { controls, cutscene, resetControls } from './input/controls';
 import { BootScene } from './scenes/BootScene';
 import { HudScene } from './scenes/HudScene';
 import { WorldScene } from './scenes/WorldScene';
@@ -40,7 +40,7 @@ document.body.appendChild(rotateNote);
 
 /** 창이 없고 세로 화면일 때만 게임이 움직인다 */
 function syncWorld() {
-  const hold = ui.isOpen() || landscape.matches;
+  const hold = ui.isOpen() || landscape.matches || cutscene.on;
   if (hold) {
     if (game.scene.isActive('world')) game.scene.pause('world');
   } else if (worldRunning() && game.scene.isPaused('world')) {
@@ -55,6 +55,8 @@ ui.onModalChange = (open) => {
   syncWorld();
   if (!open && worldRunning()) persist();
 };
+
+game.events.on(EV.cutscene, syncWorld);
 
 // 지도에 들어올 때도 맞춰 둔다 (가로로 든 채 이어하기 등)
 game.events.once('ready', () => game.scene.getScene('world').events.on('create', syncWorld));

@@ -791,11 +791,70 @@ async function weather() {
   await page.close();
   console.log('  날씨 7가지 · 효과 줄이기 · 번개 · 땅속 확인');
 }
+/** 보스 등장: 다섯 보스 모두 멈춤 → 비추기 → 다시 움직임, 짧은 판, 건너뛰기, 절반 체력 */
+async function cinema(list) {
+  const page = await open('보스 등장');
+  await page.touchscreen.tap(5, 5);
+  for (const [map, kind] of list) {
+    await page.evaluate(() => { const s = window.rpg.run.save; s.codex.kills = {}; s.met = []; });
+    const view = () => page.evaluate(async () => { const w = window.game.scene.getScene('world'); const h = window.game.scene.getScene('hud'); const { cutscene } = await import('/src/input/controls.ts'); const c = w.cameras.main; const v = c.worldView; return { on: cutscene.on, paused: window.game.scene.isPaused('world'), hp: window.rpg.run.hp, bx: w.boss.x, by: w.boss.y, dx: Math.abs(v.centerX - w.boss.x), dy: Math.abs(v.centerY - w.boss.y), pdx: Math.abs(v.centerX - w.player.x), zoom: c.zoom, heat: h.heat.alpha, rest: w.boss.nextAttackAt - w.game.loop.time }; });
+    const wake = async () => { await page.evaluate(() => { const w = window.game.scene.getScene('world'); const b = w.boss; const spot = w.freeSpotNear(b.x, b.y, 60, 90); w.player.body.reset(spot.x, spot.y); w.player.hurt = () => false; }); await page.waitForTimeout(500); await page.evaluate(() => window.game.scene.getScene('world').boss.notice()); };
+    const bad = (what, v) => problems.push(`[보스 등장] ${kind} ${what}: ${JSON.stringify(v)}`);
+    // 들어서자마자 깨어나는 보스(늑대)도 있으므로 연출이 끝나기를 기다렸다가 처음부터 다시 본다
+    const settle = () => page.waitForFunction(() => { const h = window.game.scene.getScene('hud'); return !h.cinema.on && window.game.scene.isActive('world'); }, null, { timeout: 5000 });
+    const lit = async () => { const f = await page.evaluate(() => { const h = window.game.scene.getScene('hud'); return h.cinema.on && window.game.scene.getScene('world').cameras.main.fadeEffect.isRunning; }); if (f) bad('어두운 채로 시작', f); };
+    await go(page, map);
+    await lit();
+    await settle();
+    const zoom = (await view()).zoom;
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.aggroRange = 0; w.boss.calm(); window.game.scene.getScene('hud').bossIntroSeen = -1; window.rpg.run.save.met = []; });
+    await wake();
+    await page.waitForTimeout(1400);
+    const mid = await view();
+    if (!mid.on || !mid.paused || mid.zoom <= zoom) bad('비추지 않음', mid);
+    if (OUT) await shot(page, `boss-${kind}`);
+    await page.waitForTimeout(1700);
+    const end = await view();
+    if (end.on || end.paused || Math.abs(end.zoom - zoom) > 0.001) bad('안 끝남', end);
+    // 절반 체력
+    await page.evaluate(() => { const b = window.game.scene.getScene('world').boss; b.hp = Math.floor(b.maxHp * 0.45); });
+    await page.waitForTimeout(900);
+    const hot = await view();
+    const rate = await page.evaluate(async () => (await import('/src/audio/music.ts')).musicState().rate);
+    if (hot.heat < 0.15 || rate <= 1) bad('달아오르지 않음', { ...hot, rate });
+    if (OUT) await shot(page, `boss-${kind}-hot`);
+    // 두 번째: 1초, 눌러서 건너뛰기
+    await go(page, map);
+    if ((await view()).heat > 0.05) bad('빛이 남음', await view());
+    await lit();
+    await settle();
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.aggroRange = 0; w.boss.calm(); window.game.scene.getScene('hud').bossIntroSeen = -1; });
+    await wake();
+    await page.waitForTimeout(450);
+    if (!(await view()).on) bad('두 번째 연출이 없음', await view());
+    await page.touchscreen.tap(200, 200);
+    await page.waitForTimeout(120);
+    const cut = await view();
+    if (cut.on || cut.paused) bad('건너뛰기 안 됨', cut);
+    if (cut.rest < 300) bad('끝나자마자 공격', cut);
+  }
+  // 연출 도중 지도를 떠나도 멈춘 채로 남지 않는다
+  await page.evaluate(() => { window.rpg.run.save.met = []; window.rpg.run.save.codex.kills = {}; });
+  await go(page, list[0][0]);
+  await page.evaluate(() => window.game.scene.getScene('world').boss.notice());
+  await page.waitForTimeout(600);
+  await go(page, 'town');
+  await page.waitForTimeout(300);
+  if (!(await page.evaluate(() => window.game.scene.isActive('world')))) problems.push('[보스 등장] 연출 중 떠난 뒤 멈춤');
+  await page.close();
+  console.log(`  보스 등장 ${list.map(([, k]) => k).join(' · ')} 확인`);
+}
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   ult, menus, horde, openField, regionArt, powers, deep, music, weather,
+  cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke

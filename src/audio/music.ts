@@ -29,6 +29,10 @@ let decks: Deck[] | null = null;
 let live = 0;
 let want: TrackId | null = null;
 let master: GainNode | null = null;
+/** 싸움이 달아올랐나 (보스 체력 절반 아래): 조금 빠르고 크게 */
+let hot = false;
+const HOT = { rate: 1.08, vol: 1.25 };
+const volOf = (id: TrackId) => (TRACKS[id].vol ?? 1) * (hot ? HOT.vol : 1);
 /** 파일을 못 받은 곡은 잠시 뒤에만 다시 해 본다 */
 const failedAt = new Map<TrackId, number>();
 
@@ -76,7 +80,8 @@ function start(id: TrackId, sec: number) {
   const d = list[live];
   if (d.track === id && old.track !== id && !d.el.ended) {
     // 방금 줄이던 곡으로 되돌아왔다: 처음부터 다시 틀지 않고 도로 키운다
-    fade(d, TRACKS[id].vol ?? 1, sec);
+    d.el.playbackRate = hot ? HOT.rate : 1;
+    fade(d, volOf(id), sec);
     void d.el.play().catch(() => {});
     return;
   }
@@ -84,7 +89,8 @@ function start(id: TrackId, sec: number) {
   d.el.src = `assets/music/${TRACKS[id].file}.mp3`;
   d.gain.gain.cancelScheduledValues(0);
   d.gain.gain.value = 0;
-  fade(d, TRACKS[id].vol ?? 1, sec);
+  d.el.playbackRate = hot ? HOT.rate : 1; // src 를 바꾸면 1로 돌아가므로 매번
+  fade(d, volOf(id), sec);
   void d.el.play().catch(() => {});
 }
 
@@ -125,6 +131,16 @@ export function playMusic(id: TrackId | null) {
   if (decks) tick();
 }
 
+/** 보스 체력이 절반 아래로 내려가면 음악이 거세진다 */
+export function setMusicHeat(on: boolean) {
+  if (hot === on) return;
+  hot = on;
+  const d = decks?.[live];
+  if (!d?.track || d.stopAt || !on) return; // 식을 때는 곧 다른 곡으로 넘어가므로 그대로 둔다
+  d.el.playbackRate = HOT.rate;
+  fade(d, volOf(d.track), 0.8);
+}
+
 export function setMusicLevel(level: number) {
   music.level = Math.max(0, Math.min(MUSIC_LEVELS.length - 1, Math.round(level)));
   audio.music = music.level > 0;
@@ -148,4 +164,4 @@ export function initMusic() {
 }
 
 /** 점검용: 지금 상태 */
-export const musicState = () => ({ want, track: decks?.[live].track ?? null, playing: !!decks && !decks[live].el.paused, time: decks?.[live].el.currentTime ?? 0, active: decks?.filter((d) => !d.el.paused).length ?? 0, seek: (left: number) => { const el = decks![live].el; el.currentTime = el.duration - left; } });
+export const musicState = () => ({ want, track: decks?.[live].track ?? null, playing: !!decks && !decks[live].el.paused, time: decks?.[live].el.currentTime ?? 0, rate: decks?.[live].el.playbackRate ?? 1, active: decks?.filter((d) => !d.el.paused).length ?? 0, seek: (left: number) => { const el = decks![live].el; el.currentTime = el.duration - left; } });

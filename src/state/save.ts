@@ -15,7 +15,7 @@ import { sanitizePortal, sanitizeVisited, visitedFromFlags, type PortalSave } fr
 import type { FixedMapId } from '../data/maps';
 import { fitRanks, sanitizeRanks } from '../systems/skills';
 import { legacyEmberExp, newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
-import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
+import { BOSS_IDS, newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
 import { sanitizeTitle } from '../systems/titles';
 import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
@@ -110,6 +110,8 @@ export interface SaveData {
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; nightLight: number };
   /** 넓은 지도의 탐험 기록 */
   explore: ExploreLog;
+  /** 등장 연출을 길게 본 보스 */
+  met: string[];
   /** 게임 속 시각 (ms, 처음부터 흐른 만큼) */
   clock: number;
   /** 모닥불에서 마지막으로 쉰 때 (플레이 시간) */
@@ -158,6 +160,7 @@ export function newSave(): SaveData {
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
     explore: {},
+    met: [],
     clock: 0,
     restAt: 0,
     hunted: {},
@@ -305,6 +308,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   const st = (r.settings ?? {}) as Record<string, unknown>;
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
+  d.met = Array.isArray(r.met) ? BOSS_IDS.filter((b) => (r.met as unknown[]).includes(b)) : [];
   d.clock = num(r.clock, 0, 0, 1e12);
   d.restAt = num(r.restAt, 0, 0, d.stats.playMs);
   const hunted = (r.hunted ?? {}) as Record<string, unknown>;

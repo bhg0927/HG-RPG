@@ -187,6 +187,22 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /** 등장 연출: 울부짖는 동작 */
+  roarPose(ms: number, from: number) {
+    this.skin?.howl(ms, this.flipX ? Math.PI : 0, from);
+  }
+
+  /** 월드가 멈춘 동안 동작만 이어 그린다 (time 은 멈춘 시각 + 흐른 만큼) */
+  pose(time: number) {
+    this.skin?.sync(time, false, null);
+  }
+
+  /** 보스: 이 시각까지는 새 공격을 시작하지 않는다 */
+  holdAttack(until: number) {
+    const b = this as unknown as { nextAttackAt?: number };
+    if (typeof b.nextAttackAt === 'number') b.nextAttackAt = Math.max(b.nextAttackAt, until);
+  }
+
   /** 기본 색 (정예·강화 몬스터 표시). 맞고 번쩍인 뒤 이 색으로 돌아간다 */
   setBaseTint(color: number | null) {
     this.baseTint = color;

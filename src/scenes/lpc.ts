@@ -521,8 +521,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   }
 
   /** 고개를 들어 울부짖는다 (옆모습이 잘 보이므로 왼쪽이나 오른쪽을 본다) */
-  howl(ms: number, angle: number) {
+  howl(ms: number, angle: number, from = this.scene.time.now) {
     this.attack(ms, Math.cos(angle) < 0 ? Math.PI : 0);
+    this.atkFrom = from;
     this.howling = true;
   }
 

@@ -1,3 +1,8 @@
+import { setMusicHeat } from '../audio/music';
+import { VARIANTS } from '../data/variants';
+import type { Enemy } from '../entities/Enemy';
+import { HEAT_AT } from '../systems/cinema';
+import { BossCinema } from './hud/bossCinema';
 import { phaseAt } from '../systems/daytime';
 import { titleName } from '../systems/titles';
 import Phaser from 'phaser';
@@ -19,7 +24,6 @@ import { Minimap, openBigMap } from '../ui/minimap';
 import { iconHtml, lootHtml } from '../ui/icons';
 import { pixelIcon } from '../ui/pixelIcons';
 import { ULT, ULT_FX, ultUnlocked } from '../data/ult';
-import { sfx } from '../audio/sfx';
 import { auxUnlocked } from '../data/aux';
 import type { WorldScene } from './WorldScene';
 import { isForest } from './lpcForest';
@@ -55,6 +59,12 @@ function safeInsets() {
 /**
  * 화면 위 조작 UI: 조이스틱, 버튼, 체력·경험치, 보스 체력, 지역 이름, 떠오르는 숫자.
  */
+/** 보스마다의 빛. 붉은색은 체력이 낮다는 표시라 쓰지 않는다 */
+const HEAT_COLOR: Partial<Record<string, number>> = { chief: 0xffb03a, bigwolf: 0x8ac0ff, golem: 0xb08aff, hydra: 0x8aff6a, dragon: 0xffa020 };
+
+/** 연출 중에 눌린 버튼이 끝나자마자 나가지 않게 (누르고 있는 이동 · 공격은 그대로) */
+const resetQueued = () => Object.assign(controls, { dodgeQueued: false, skillQueued: false, auxQueued: false, ultQueued: false, potionQueued: false, recallQueued: false, interactQueued: false });
+
 export class HudScene extends Phaser.Scene {
   private world!: WorldScene;
   private view!: HudView;
@@ -81,6 +91,12 @@ export class HudScene extends Phaser.Scene {
   private bossIntroName!: Phaser.GameObjects.Text;
   private bossIntroSub!: Phaser.GameObjects.Text;
   private bossIntroSeen = -1;
+  private cinema!: BossCinema;
+  /** 보스가 달아올랐을 때의 화면 가장자리 빛 */
+  private heat!: Phaser.GameObjects.Image;
+  private heatOf: Enemy | null = null;
+  private rivalAt = 0;
+  private readonly rivalSeen = new WeakSet<Enemy>();
   private toastTop = false;
   private introP = { v: 0, lines: 0 };
   private shownPower = -1;
@@ -137,6 +153,25 @@ export class HudScene extends Phaser.Scene {
       tex.refresh();
     }
     this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setAlpha(0);
+    if (!this.textures.exists('heat')) {
+      const tex = this.textures.createCanvas('heat', 128, 128)!;
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(64, 64, 40, 64, 64, 91);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(255,255,255,1)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      tex.refresh();
+    }
+    this.heat = this.add.image(0, 0, 'heat').setOrigin(0).setAlpha(0).setVisible(false).setDepth(-9);
+    this.cinema = new BossCinema(this.world);
+    const drop = () => {
+      this.cinema.drop();
+      this.view.cinema(false);
+    };
+    this.world.events.on('shutdown', drop);
+    this.events.once('shutdown', () => this.world.events.off('shutdown', drop));
+    this.input.keyboard?.on('keydown', () => this.cinema.skip(this.time.now) && this.endIntro(true));
     this.letterbox = this.add.graphics();
     this.bossIntroName = this.txt(0, 0, '', 24, '#ffd0c0').setOrigin(0.5).setAlpha(0);
     this.bossIntroSub = this.txt(0, 0, '', 12, '#ff8a70').setOrigin(0.5).setAlpha(0);
@@ -217,8 +252,9 @@ export class HudScene extends Phaser.Scene {
 
     this.mood.setDisplaySize(w, h);
     this.vignette.setDisplaySize(w, h);
-    this.bossIntroName.setPosition(w / 2, h * 0.36);
-    this.bossIntroSub.setPosition(w / 2, h * 0.36 - 24);
+    this.heat.setDisplaySize(w, h);
+    this.bossIntroName.setPosition(w / 2, h * 0.79);
+    this.bossIntroSub.setPosition(w / 2, h * 0.79 - 24);
     this.fpsText.setPosition(w - 60, this.top + 6);
   }
 
@@ -233,6 +269,10 @@ export class HudScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer) {
     if (ui.isOpen() || !this.world.ready || !this.world.player) return;
+    if (this.cinema.on) {
+      if (this.cinema.skip(this.time.now)) this.endIntro(true);
+      return;
+    }
     if (this.world.open && this.minimap.hit(p.x, p.y)) {
       openBigMap(this.world);
       return;
@@ -353,20 +393,59 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 보스 등장: 위아래 검은 띠 + 큰 이름 */
-  private bossIntro(name: string) {
+  private bossIntro(boss: Enemy) {
+    const plan = this.cinema.play(boss, this.time.now);
+    const { name } = boss.stats;
+    const hold = plan.total - 800;
     const [main, sub] = name.includes('「') ? [name.slice(name.indexOf('「')), name.slice(0, name.indexOf('「')).trim()] : [name, ''];
-    sfx('roar');
+    this.view.cinema(true);
     // 지역 이름과 겹치지 않게 먼저 치운다
     this.view.hideZone();
     this.bossIntroName.setText(main);
     this.bossIntroSub.setText(sub ? `— ${sub} —` : '— 보스 —');
     this.tweens.killTweensOf([this.introP, this.bossIntroName, this.bossIntroSub]);
     this.introP.v = 0;
-    this.tweens.add({ targets: this.introP, v: 1, duration: 350, ease: 'Cubic.easeOut', yoyo: true, hold: 1700 });
+    this.tweens.add({ targets: this.introP, v: 1, duration: 350, ease: 'Cubic.easeOut', yoyo: true, hold: plan.total - 700 });
     this.bossIntroName.setAlpha(0).setScale(1.4);
     this.bossIntroSub.setAlpha(0);
-    this.tweens.add({ targets: this.bossIntroName, alpha: 1, scale: 1, duration: 420, delay: 150, ease: 'Back.easeOut', yoyo: true, hold: 1500 });
-    this.tweens.add({ targets: this.bossIntroSub, alpha: 1, duration: 300, delay: 300, yoyo: true, hold: 1500 });
+    this.tweens.add({ targets: this.bossIntroName, alpha: 1, scale: 1, duration: 260, delay: 100, ease: 'Back.easeOut', yoyo: true, hold: Math.max(200, hold) });
+    this.tweens.add({ targets: this.bossIntroSub, alpha: 1, duration: 200, delay: 160, yoyo: true, hold: Math.max(200, hold) });
+  }
+
+  /** 연출이 끝나거나 건너뛰면 띠와 이름을 걷는다 */
+  private endIntro(skipped: boolean) {
+    this.view.cinema(false);
+    resetQueued();
+    if (!skipped) return;
+    this.tweens.killTweensOf([this.introP, this.bossIntroName, this.bossIntroSub]);
+    this.tweens.add({ targets: this.introP, v: 0, duration: 160 });
+    this.tweens.add({ targets: [this.bossIntroName, this.bossIntroSub], alpha: 0, duration: 300, delay: 350 });
+  }
+
+  /** 보스 체력이 절반 아래: 음악이 거세지고 화면 가장자리가 보스의 빛으로 물든다 */
+  private bossHeat(boss: Enemy | null) {
+    const hot = !!boss && boss.alive && boss.aggro && boss.hp <= boss.maxHp * HEAT_AT;
+    setMusicHeat(hot);
+    if (hot && this.heatOf !== boss) {
+      this.heatOf = boss;
+      const c = Phaser.Display.Color.IntegerToColor(HEAT_COLOR[boss.kind] ?? 0xffb050);
+      this.heat.setTint(c.color);
+      if (!settings.lowFx) this.world.cameras.main.flash(320, c.red * 0.6, c.green * 0.6, c.blue * 0.6);
+    } else if (!hot && boss && this.heatOf !== boss) this.heat.setAlpha(0); // 새로 만난 보스에 지난 빛이 남지 않게
+    const to = hot ? (settings.lowFx ? 0.3 : 0.38 + 0.1 * Math.sin(this.time.now * 0.004)) : 0;
+    this.heat.setAlpha(Phaser.Math.Linear(this.heat.alpha, to, 0.08)).setVisible(this.heat.alpha > 0.01 || hot);
+  }
+
+  /** 넓은 지역의 강적과 밤의 사냥꾼: 이름 자막만 (한 마리에 한 번) */
+  private rivals(world: WorldScene) {
+    if (!world.open || this.time.now < this.rivalAt) return;
+    this.rivalAt = this.time.now + 250;
+    for (const e of world.livingEnemies()) {
+      const v = e.aggro && e.variant ? VARIANTS[e.variant] : null;
+      if (!v || !(v.king || v.hunter) || this.rivalSeen.has(e)) continue;
+      this.rivalSeen.add(e);
+      this.view.zone(v.name, v.king ? '— 지역의 강적 —' : '— 밤의 강적 —');
+    }
   }
 
   private drawOverlays() {
@@ -384,8 +463,8 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x000000, 0.85).fillRect(0, 0, w, bar).fillRect(0, h - bar, w, bar);
       const lw = (w * 0.36) * this.introP.v;
       g.lineStyle(1, 0xff6a50, 0.9 * this.introP.v);
-      g.lineBetween(w / 2 - 20 - lw, h * 0.36, w / 2 - this.bossIntroName.width / 2 - 8, h * 0.36);
-      g.lineBetween(w / 2 + this.bossIntroName.width / 2 + 8, h * 0.36, w / 2 + 20 + lw, h * 0.36);
+      g.lineBetween(w / 2 - 20 - lw, h * 0.79, w / 2 - this.bossIntroName.width / 2 - 8, h * 0.79);
+      g.lineBetween(w / 2 + this.bossIntroName.width / 2 + 8, h * 0.79, w / 2 + 20 + lw, h * 0.79);
     }
   }
 
@@ -423,10 +502,16 @@ export class HudScene extends Phaser.Scene {
     }
     // 보스가 처음 깨어날 때 등장 연출 (지도에 들어올 때마다 한 번)
     const wakeBoss = world.boss;
-    if (wakeBoss && wakeBoss.alive && wakeBoss.aggro && this.bossIntroSeen !== world.entryCount) {
+    // 들어서자마자 깨어나는 보스는 화면이 다 밝아진 뒤에 (월드를 멈추면 밝아지는 것도 멈춘다)
+    if (wakeBoss && wakeBoss.alive && wakeBoss.aggro && !world.cameras.main.fadeEffect.isRunning && this.bossIntroSeen !== world.entryCount) {
       this.bossIntroSeen = world.entryCount;
-      this.bossIntro(wakeBoss.stats.name);
+      this.bossIntro(wakeBoss);
     }
+    if (this.cinema.on && ui.isOpen()) {
+      if (this.cinema.skip(Infinity)) this.endIntro(true);
+    } else if (this.cinema.update(this.time.now)) this.endIntro(false);
+    this.bossHeat(world.boss);
+    this.rivals(world);
     this.minimap.update(world, this.time.now);
     this.drawOverlays();
     // 알림이 캐릭터를 가리지 않게: 캐릭터가 화면 아래쪽이면 알림을 위로 (오락가락하지 않게 여유를 둔다)

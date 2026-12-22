@@ -26,6 +26,9 @@ export const controls = {
   interactQueued: false,
 };
 
+/** 보스 등장 연출 중인가 (월드가 멈춘다) */
+export const cutscene = { on: false };
+
 export function resetControls() {
   Object.assign(controls, {
     moveX: 0,

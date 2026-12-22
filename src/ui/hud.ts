@@ -43,6 +43,7 @@ export class HudView {
       </div>
       <div class="hud-boss"><div class="name"></div><div class="bar boss"><i class="trail"></i><i class="fill"></i><span></span></div></div>
       <div class="hud-clock"></div>
+      <div class="hud-skip">화면을 누르면 건너뜁니다</div>
       <div class="hud-zone"><b></b><small></small></div>
       <div class="hud-ult"><small>필살기</small><b></b></div>
       <div class="hud-combo"><b></b><small></small></div>
@@ -214,6 +215,11 @@ export class HudView {
     this.q('.hud-zone b').textContent = name;
     this.q('.hud-zone small').textContent = sub;
     this.replay('.hud-zone');
+  }
+
+  /** 보스 등장 연출 동안 버튼과 상태창을 흐린다 */
+  cinema(on: boolean) {
+    this.el.classList.toggle('cine', on);
   }
 
   hideZone() {
