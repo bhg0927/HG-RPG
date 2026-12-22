@@ -16,12 +16,6 @@ const MINE = 'lpc-mine';
 const DUN = 'lpc-dungeon';
 const WOOD = 'lpc-forest';
 
-export function preloadDeep(scene: Phaser.Scene) {
-  scene.load.spritesheet('lpc-bat', 'assets/lpc/bat.png', { frameWidth: 96, frameHeight: 96 });
-}
-
-export const DEEP_KEYS = ['lpc-bat'];
-
 type CanvasTex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => unknown;
 
 interface Theme {

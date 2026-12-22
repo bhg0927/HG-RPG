@@ -587,3 +587,6 @@ textarea.code {
 .quest .qbar i { display: block; height: 100%; background: #c9a24a; }
 .quest.done .qbar i { background: var(--good); }
 .quest.done b { color: #c8ffb0; }
+
+/* 다음 지역의 그림을 올리는 동안 (0.5초 넘게 걸릴 때만) */
+.loading-note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 16px system-ui, sans-serif; color: #e6d8b8; pointer-events: none; }

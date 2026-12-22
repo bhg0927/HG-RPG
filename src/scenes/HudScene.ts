@@ -230,7 +230,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private onDown(p: Phaser.Input.Pointer) {
-    if (ui.isOpen() || !this.world.player) return;
+    if (ui.isOpen() || !this.world.ready || !this.world.player) return;
     if (this.world.open && this.minimap.hit(p.x, p.y)) {
       openBigMap(this.world);
       return;
@@ -389,6 +389,7 @@ export class HudScene extends Phaser.Scene {
 
   update() {
     const world = this.world;
+    if (!world.ready) return; // 다음 지도의 그림을 올리는 중
     const player = world.player;
     const s = run.save;
     const st = stats();

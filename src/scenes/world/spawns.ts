@@ -25,10 +25,7 @@ import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
-import type { NormalKind } from '../WorldScene';
-
-/** 지도 글자 → 보스 */
-const BOSS_CHARS: Record<string, BossId> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon' };
+import { BOSS_CHARS, FOE_CHARS, type NormalKind } from '../../data/foes';
 
 export function spawnMarkers(world: WorldScene) {
   const m = world.map;
@@ -38,11 +35,10 @@ export function spawnMarkers(world: WorldScene) {
       if (m.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도(검은 숲의 y) 출구가 먼저
       const x = tx * TILE + TILE / 2;
       const y = ty * TILE + TILE * 0.7;
-      const kinds: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
-      if (kinds[ch]) {
-        if (!world.mapKinds.includes(kinds[ch])) world.mapKinds.push(kinds[ch]);
+      if (FOE_CHARS[ch]) {
+        if (!world.mapKinds.includes(FOE_CHARS[ch])) world.mapKinds.push(FOE_CHARS[ch]);
         const room = world.gates.size > 0 ? roomIndex(m, ty) : -1;
-        const e = makeEnemy(world, kinds[ch], x, y, true);
+        const e = makeEnemy(world, FOE_CHARS[ch], x, y, true);
         e.room = room;
         if (room >= 0) world.roomAlive[room] = (world.roomAlive[room] ?? 0) + 1;
       } else if (ch === 'G') {

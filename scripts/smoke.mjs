@@ -28,7 +28,7 @@ const browser = await chromium.launch();
 async function open(label) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   page.on('pageerror', (e) => problems.push(`[${label}] ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && problems.push(`[${label}] console: ${m.text()}`));
+  page.on('console', (m) => m.type() === 'error' && !/favicon|404|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(m.text()) && problems.push(`[${label}] console: ${m.text()}`));
   await page.goto(URL_);
   await page.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
   await page.evaluate(async () => {
@@ -232,6 +232,55 @@ async function openField() {
   if (r.stones !== 3 || r.rows !== 3 || r.talk !== 'waypoint' || !moved || !big) bad('길잡이 돌 · 지도');
   if (r.places !== '18/18') bad(`명소 ${r.places}`);
   await page.close();
+}
+
+/** 지역별 그림: 두 바퀴 돌아도 메모리가 늘지 않고, 인터넷이 끊겨도 모두 새 그림으로 나오는지 */
+async function regionArt() {
+  const page = await open('지역 그림');
+  await page.evaluate(() => { const m = window.rpg.run.save.mercs; m.owned = ['archer', 'mage']; m.party = ['archer', 'mage']; });
+  await page.context().setOffline(true); // 켠 뒤로는 인터넷 없이
+  const tour = ['town', 'field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'deep'];
+  const sums = [];
+  const slow = [];
+  for (const round of [1, 2]) {
+    let top = 0;
+    const row = [];
+    for (const m of tour) {
+      const t = Date.now();
+      await page.evaluate((m) => { window.rpg.ui.hooks.restartWorld({ map: m, arrive: 'a', depth: m === 'deep' ? (window.__d = (window.__d ?? 13) + 12) : undefined }); window.rpg.ui.close(); }, m);
+      await page.waitForFunction((m) => { const w = window.game.scene.getScene('world'); return w.map?.id === m && w.ready && w.player?.active; }, m, { timeout: 15000 });
+      slow.push(Date.now() - t);
+      const r = await page.evaluate(async () => {
+        const w = window.game.scene.getScene('world');
+        w.player.hurt = () => false;
+        if (w.boss) w.summonMinions(w.boss.x, w.boss.y);
+        await new Promise((res) => setTimeout(res, 900));
+        let mem = 0;
+        for (const t of Object.values(window.game.textures.list)) for (const s of t.source) mem += (s.width * s.height * 4) / 1048576;
+        const old = [...w.enemies.getChildren()].filter((e) => e.alive && !e.skin).map((e) => e.kind);
+        for (const c of w.companions) if (!c.skin) old.push(c.id);
+        return { mem, old, n: w.enemies.getLength(), mercs: w.companions.length };
+      });
+      if (r.old.length) problems.push(`[지역 그림] ${m}: 예전 그림 ${r.old}`);
+      if (m !== 'town' && r.mercs !== 2) problems.push(`[지역 그림] ${m}: 용병 ${r.mercs}명`);
+      row.push(`${m} ${r.mem.toFixed(0)}`);
+      top = Math.max(top, r.mem);
+    }
+    sums.push(top);
+    console.log(`  그림 메모리 ${round}바퀴 (MB): ${row.join(' · ')}`);
+  }
+  if (sums[1] > sums[0] + 12) problems.push(`[지역 그림] 메모리가 늘어남 ${sums}`);
+  await page.close();
+  // 켤 때 파일을 못 받았고 다시 받기도 안 되면: 멈추지 않고 예전 그림으로
+  const p2 = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  p2.on('pageerror', (e) => problems.push(`[그림 없음] ${e.message}`));
+  await p2.route('**/lpc/wolf.png', (r) => r.abort());
+  await p2.goto(URL_);
+  await p2.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
+  await go(p2, 'forest');
+  const mix = await p2.evaluate(() => { const w = window.game.scene.getScene('world'); return [w.livingEnemies().filter((e) => e.kind === 'wolf').every((e) => !e.skin && e.visible), w.livingEnemies().filter((e) => e.kind === 'slinger').every((e) => e.skin)]; });
+  if (!mix[0] || !mix[1]) problems.push(`[그림 없음] 늑대만 예전 그림이어야 함 ${mix}`);
+  await p2.close();
 }
 
 /** 창 안의 갈래 단추를 차례로 눌러 본다 (오류 · 화면 밖으로 넘치는 글) */
@@ -497,7 +546,7 @@ async function exits(list) {
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
-  ult, menus, horde, openField, powers, deep, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
+  ult, menus, horde, openField, regionArt, powers, deep, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke
 const only = process.env.SMOKE_ONLY?.split(',');

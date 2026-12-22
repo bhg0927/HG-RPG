@@ -11,14 +11,6 @@ import { ForestDecor } from './lpcForest';
 const PX = 32;
 const ATLAS = 'lpc-forest';
 
-export function preloadSwamp(scene: Phaser.Scene) {
-  scene.load.spritesheet('lpc-toad', 'assets/lpc/toad.png', { frameWidth: 120, frameHeight: 144 });
-  scene.load.spritesheet('lpc-witch', 'assets/lpc/witch.png', { frameWidth: 128, frameHeight: 128 });
-  scene.load.spritesheet('lpc-hydra', 'assets/lpc/hydra.png', { frameWidth: 192, frameHeight: 176 });
-}
-
-export const SWAMP_KEYS = ['lpc-toad', 'lpc-witch', 'lpc-hydra'];
-
 export const isSwamp = (map: MapDef) => map.id === 'swamp' || map.id === 'lair';
 
 /** 푸른 물을 탁한 늪물로 (물가의 풀은 그대로) */

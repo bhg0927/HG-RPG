@@ -14,6 +14,7 @@ import { chestReady, dayKey, regionLog, type RegionLog, reveal } from '../../sys
 import { levelGap } from '../../systems/levels';
 import { expToNext } from '../../systems/progression';
 import { ui } from '../../ui/ui';
+import { dyeSheet } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
 import type { WorldScene } from '../WorldScene';
 import { scheduleHorde } from './horde';
@@ -51,6 +52,7 @@ export class OpenField {
     this.log = regionLog(run.save.explore, m.id as FixedMapId);
     this.posts = o.spawns.map((def) => ({ def, x: def.x * TILE + TILE / 2, y: def.y * TILE + TILE * 0.7, enemy: null, readyAt: 0 }));
     world.mapKinds = ['slime', 'goblin'];
+    if (world.lpc) for (const [id, v] of Object.entries(VARIANTS)) dyeSheet(world, `lpc-${v.base}`, id, v.color);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
     for (const s of o.stones) {

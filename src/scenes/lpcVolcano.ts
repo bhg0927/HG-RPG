@@ -18,14 +18,6 @@ type Rnd = () => number;
 type AutoTile = (g: CanvasRenderingContext2D, img: CanvasImageSource, inside: (x: number, y: number) => boolean, x: number, y: number, dx: number, dy: number) => void;
 type CanvasTex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => unknown;
 
-export function preloadVolcano(scene: Phaser.Scene) {
-  scene.load.spritesheet('lpc-dragon', 'assets/lpc/dragon.png', { frameWidth: 205, frameHeight: 161 });
-  scene.load.spritesheet('lpc-drake', 'assets/lpc/drake.png', { frameWidth: 104, frameHeight: 82 });
-  scene.load.spritesheet('lpc-spirit', 'assets/lpc/spirit.png', { frameWidth: 64, frameHeight: 80 });
-}
-
-export const VOLCANO_KEYS = ['lpc-dragon', 'lpc-drake', 'lpc-spirit'];
-
 export const isVolcano = (map: MapDef) => map.id === 'volcano' || map.id === 'peak';
 
 const FIRE = ['#5a1010', '#b02a12', '#ee6420', '#ffa034', '#ffd968', '#fff6cc'];

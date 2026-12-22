@@ -199,7 +199,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.size = v.scale;
     this.rewardMult = v.reward;
     this.setScale(v.scale);
-    if (this.skin) this.skin.recolor(id, ...v.color);
+    if (this.skin) this.skin.recolor(id, v.color);
     else this.setBaseTint(v.tint);
   }
 

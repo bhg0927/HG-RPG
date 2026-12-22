@@ -13,12 +13,9 @@ const ATLAS = 'lpc-forest';
 
 export function preloadForest(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/forest.png', 'assets/lpc/forest.json');
-  scene.load.spritesheet('lpc-wolf', 'assets/lpc/wolf.png', { frameWidth: 64, frameHeight: 80 });
-  scene.load.spritesheet('lpc-bigwolf', 'assets/lpc/bigwolf.png', { frameWidth: 96, frameHeight: 120 });
-  scene.load.spritesheet('lpc-slinger', 'assets/lpc/slinger.png', { frameWidth: 64, frameHeight: 64 });
 }
 
-export const FOREST_KEYS = [ATLAS, 'lpc-wolf', 'lpc-bigwolf', 'lpc-slinger'];
+export const FOREST_KEYS = [ATLAS];
 
 export const isForest = (map: MapDef) => map.id === 'forest' || map.id === 'den';
 

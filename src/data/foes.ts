@@ -1,0 +1,64 @@
+/**
+ * 어느 지도에 누가 나오나 (순수 함수). 몬스터를 두는 일과, 그 지도에 필요한 그림만 불러오는 일이 같은 표를 쓴다.
+ */
+import type { BossId } from '../systems/awaken';
+import type { MapDef } from './maps';
+import type { MercId } from './mercs';
+
+export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
+
+/** 지도 글자 → 몬스터 */
+export const FOE_CHARS: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
+
+/** 지도 글자 → 보스 */
+export const BOSS_CHARS: Record<string, BossId> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon' };
+
+/** 보스가 부르는 졸개 */
+export const MINIONS: Record<BossId, NormalKind[]> = {
+  chief: ['goblin', 'goblin', 'slime'],
+  bigwolf: ['wolf', 'wolf', 'wolf'],
+  golem: ['skeleton', 'kobold', 'skeleton'],
+  hydra: ['toad', 'toad', 'toad'],
+  dragon: ['drake', 'spirit', 'drake'],
+};
+
+/** 지역에 들어갈 때만 올리는 큰 그림: 파일 이름 → 한 칸 크기 */
+export const REGION_SHEETS: Record<string, [number, number]> = {
+  chief: [192, 192],
+  wolf: [64, 80],
+  bigwolf: [96, 120],
+  slinger: [64, 64],
+  golem: [96, 144],
+  skeleton: [128, 128],
+  kobold: [128, 128],
+  toad: [120, 144],
+  witch: [128, 128],
+  hydra: [192, 176],
+  dragon: [205, 161],
+  drake: [104, 82],
+  spirit: [64, 80],
+  bat: [96, 96],
+  'merc-archer': [96, 96],
+  'merc-warden': [96, 96],
+  'merc-healer': [96, 96],
+  'merc-mage': [96, 96],
+};
+
+/** 이 지도에 나오는 모두 (보스가 부르는 졸개까지) */
+export function castOf(map: Pick<MapDef, 'rows' | 'exits'>): Set<NormalKind | BossId> {
+  const out = new Set<NormalKind | BossId>();
+  for (const ch of new Set(map.rows.join(''))) {
+    if (map.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도 출구가 먼저
+    if (FOE_CHARS[ch]) out.add(FOE_CHARS[ch]);
+    const boss = BOSS_CHARS[ch];
+    if (boss) for (const k of [boss, ...MINIONS[boss]]) out.add(k);
+  }
+  return out;
+}
+
+/** 이 지도에 필요한 큰 그림 */
+export function sheetsFor(map: Pick<MapDef, 'rows' | 'exits' | 'safe'>, party: MercId[]): string[] {
+  const names: string[] = [...castOf(map)];
+  if (!map.safe) names.push(...party.map((id) => `merc-${id}`));
+  return names.filter((n) => n in REGION_SHEETS);
+}

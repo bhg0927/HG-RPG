@@ -7,9 +7,10 @@ import { seededRng } from '../systems/loot';
 import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { FOREST_KEYS, ForestDecor, isForest, preloadForest } from './lpcForest';
 import { isMine, MINE_KEYS, MineDecor, preloadMine } from './lpcMine';
-import { drawPoison, isSwamp, preloadSwamp, SWAMP_KEYS, SwampDecor, swampMud, swampWater } from './lpcSwamp';
-import { DEEP_KEYS, DeepDecor, isDeep, makeDeepTextures, preloadDeep } from './lpcDeep';
-import { isVolcano, makeVolcanoTextures, preloadVolcano, VOLCANO_KEYS, VolcanoDecor } from './lpcVolcano';
+import { drawPoison, isSwamp, SwampDecor, swampMud, swampWater } from './lpcSwamp';
+import { DeepDecor, isDeep, makeDeepTextures } from './lpcDeep';
+import { isVolcano, makeVolcanoTextures, VolcanoDecor } from './lpcVolcano';
+import { DYED, preloadRegionFiles } from './regionArt';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
@@ -26,8 +27,6 @@ const K = TILE / PX;
 /** 지도 밖으로 이어 그리는 칸 수 (버튼 뒤 여백에도 숲이 보이게) */
 const PAD = { top: 3, bottom: 6 };
 
-const MERC_KEYS = ['lpc-merc-archer', 'lpc-merc-warden', 'lpc-merc-healer', 'lpc-merc-mage'];
-
 export function preloadLpc(scene: Phaser.Scene) {
   const url = (n: string) => `assets/lpc/${n}.png`;
   for (const n of SHEET_NAMES) scene.load.image(`lpc-src-${n}`, url(n));
@@ -39,17 +38,15 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadDungeon(scene);
   preloadForest(scene);
   preloadMine(scene);
-  preloadSwamp(scene);
-  preloadVolcano(scene);
-  preloadDeep(scene);
   // 바닥에 떨어진 것 (화면 아이콘과 같은 그림)
   for (const [key, url] of Object.entries(ICON_SHEETS)) scene.load.spritesheet(key, url, { frameWidth: ICON_PX, frameHeight: ICON_PX });
-  for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
+  // 몬스터 · 보스 · 용병은 파일만 받아 두고, 지역에 들어갈 때 펼친다
+  preloadRegionFiles(scene);
 }
 
-/** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
+/** 어느 지역에서나 쓰는 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...SWAMP_KEYS, ...VOLCANO_KEYS, ...DEEP_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -422,6 +419,40 @@ export function dirOf(angle: number): Dir {
   return s < 0 ? 0 : 2;
 }
 
+/** 변종 색 그림을 만든다. 색마다 한 번만. 싸우는 중에 멈칫하지 않게 지도에 들어올 때 미리 부른다 */
+export function dyeSheet(scene: Phaser.Scene, tex: string, name: string, [hue, sat, light]: readonly [number, number, number]): string {
+  const key = `${DYED}${tex}-${name}`;
+  const { textures } = scene;
+  if (!textures.exists(key)) {
+    const from = textures.get(tex);
+    const img = from.getSourceImage() as HTMLImageElement;
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height);
+    const d = px.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
+      if (gr <= r + 6 || gr <= b) continue; // 초록만
+      const max = gr / 255;
+      const min = Math.min(r, b) / 255;
+      const v = (max + min) / 2;
+      const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * v - 1));
+      const o = Phaser.Display.Color.HSLToColor(hue / 360, Math.min(1, s * sat), Math.min(0.96, v * light));
+      d[i] = o.red;
+      d[i + 1] = o.green;
+      d[i + 2] = o.blue;
+    }
+    g.putImageData(px, 0, 0);
+    const f = from.get(0);
+    textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
+  }
+  return key;
+}
+
 /**
  * 판정용 스프라이트(host)는 숨기고, 그 위치·색·크기를 따라가는 그림.
  * 그래서 이동·공격 코드는 그대로 두고 겉모습만 바꿀 수 있다.
@@ -454,6 +485,7 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   static for(host: Phaser.GameObjects.Sprite, texture: string): LpcSkin | null {
     const map = (host.scene as unknown as { map?: MapDef }).map;
     if (map?.art !== 'lpc' || !(texture in SKINS) || !lpcReady(host.scene)) return null;
+    if (!host.scene.textures.exists(SKINS[texture as keyof typeof SKINS].tex)) return null; // 이 그림만 못 받았으면 예전 그림으로
     return new LpcSkin(host, texture as keyof typeof SKINS);
   }
 
@@ -512,38 +544,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (this.texture.key !== tex) this.setTexture(tex, this.frame.name);
   }
 
-  /** 초록빛만 다른 색으로 바꾼 그림을 입는다 (변종). 색마다 한 번만 만든다 */
-  recolor(name: string, hue: number, sat: number, light: number) {
-    const key = `${this.def.tex}-${name}`;
-    const { textures } = this.scene;
-    if (!textures.exists(key)) {
-      const from = textures.get(this.def.tex);
-      const img = from.getSourceImage() as HTMLImageElement;
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      const g = c.getContext('2d', { willReadFrequently: true })!;
-      g.drawImage(img, 0, 0);
-      const px = g.getImageData(0, 0, c.width, c.height);
-      const d = px.data;
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
-        if (gr <= r + 6 || gr <= b) continue; // 초록만
-        const max = gr / 255;
-        const min = Math.min(r, b) / 255;
-        const v = (max + min) / 2;
-        const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * v - 1));
-        const o = Phaser.Display.Color.HSLToColor(hue / 360, Math.min(1, s * sat), Math.min(0.96, v * light));
-        d[i] = o.red;
-        d[i + 1] = o.green;
-        d[i + 2] = o.blue;
-      }
-      g.putImageData(px, 0, 0);
-      const f = from.get(0);
-      textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
-    }
-    this.useTexture(key);
+  /** 초록빛만 다른 색으로 바꾼 그림을 입는다 (변종) */
+  recolor(name: string, color: readonly [number, number, number]) {
+    this.useTexture(dyeSheet(this.scene, this.def.tex, name, color));
   }
 
   private show(c: Clip, i: number, dir = this.dir as number) {

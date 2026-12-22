@@ -18,10 +18,9 @@ const VOID = '#120f19';
 
 export function preloadDungeon(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/dungeon.png', 'assets/lpc/dungeon.json');
-  scene.load.spritesheet('lpc-chief', 'assets/lpc/chief.png', { frameWidth: 192, frameHeight: 192 });
 }
 
-export const DUNGEON_KEYS = [ATLAS, 'lpc-chief'];
+export const DUNGEON_KEYS = [ATLAS];
 
 export class DungeonDecor {
   private readonly moving: { img: Phaser.GameObjects.Image; tex: string; frames: number; fps: number; seed: number; glow: Phaser.GameObjects.Image | null }[] = [];

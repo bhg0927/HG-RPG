@@ -16,12 +16,9 @@ const ATLAS = 'lpc-mine';
 
 export function preloadMine(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/mine.png', 'assets/lpc/mine.json');
-  scene.load.spritesheet('lpc-golem', 'assets/lpc/golem.png', { frameWidth: 96, frameHeight: 144 });
-  scene.load.spritesheet('lpc-skeleton', 'assets/lpc/skeleton.png', { frameWidth: 128, frameHeight: 128 });
-  scene.load.spritesheet('lpc-kobold', 'assets/lpc/kobold.png', { frameWidth: 128, frameHeight: 128 });
 }
 
-export const MINE_KEYS = [ATLAS, 'lpc-golem', 'lpc-skeleton', 'lpc-kobold'];
+export const MINE_KEYS = [ATLAS];
 
 export function isMine(map: MapDef) {
   return map.id === 'mine' || map.id === 'quarry';

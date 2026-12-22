@@ -4,6 +4,7 @@ import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, OPEN, 
 import { auxUnlockedBetween } from '../data/aux';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
+import { MINIONS, type NormalKind } from '../data/foes';
 import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../data/maps';
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
@@ -19,6 +20,7 @@ import { Fx, newFx } from '../fx/fx';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { DARKNESS, Darkness, type LightSpot } from './fx';
 import { LpcWorld, lpcReady } from './lpc';
+import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
 import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
@@ -105,8 +107,6 @@ export function makeDeepMap(depth: number, rng: () => number = Math.random): Map
   };
 }
 
-export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
-
 interface Pool {
   x: number;
   y: number;
@@ -192,6 +192,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   init(data: Partial<WorldStart>) {
     this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos };
+    const id = this.startInfo.map;
+    this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
+  }
+
+  /** 이 지도에 필요한 그림만 올린다. 다 올라온 뒤 create 가 불린다 */
+  preload() {
+    prepareRegion(this, this.map, run.save.mercs.party);
+  }
+
+  /** 지도가 다 준비됐나 (그림을 올리는 동안에는 거짓). 창이 열려 멈춘 것은 준비된 것으로 본다 */
+  get ready(): boolean {
+    const st = this.sys.settings.status;
+    return st === Phaser.Scenes.RUNNING || st === Phaser.Scenes.PAUSED;
   }
 
   create() {
@@ -228,8 +241,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     resetControls();
     controls.interact = null;
 
-    const id = this.startInfo.map;
-    this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
     // 시련의 굴: 하던 도전을 잇거나 새로 시작한다. 축복은 굴 안에서만 켜진다
     if (this.map.depth) {
       run.save.deep = enterFloor(run.save.deep, this.map.depth, Math.random() * 1e9);
@@ -1001,7 +1012,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const bk = this.boss?.kind;
     sfx('roar');
     ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 무리가 달려옵니다' : bk === 'hydra' ? '히드라의 포효! 늪에서 독두꺼비가 튀어나옵니다' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 드레이크가 날아듭니다' : bk === 'golem' ? '골렘이 땅을 울립니다! 광산 깊은 곳에서 무언가 기어 나옵니다' : '족장의 함성! 졸개들이 몰려옵니다', 'warn');
-    const kinds: NormalKind[] = bk === 'bigwolf' ? ['wolf', 'wolf', 'wolf'] : bk === 'golem' ? ['skeleton', 'kobold', 'skeleton'] : bk === 'hydra' ? ['toad', 'toad', 'toad'] : bk === 'dragon' ? ['drake', 'spirit', 'drake'] : ['goblin', 'goblin', 'slime'];
+    const kinds = MINIONS[(bk ?? 'chief') as BossId];
     // 각성한 보스의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
     // 초반 지역 · 균열에서도 드래곤 급 졸개가 되도록 지금 지도 배율을 되돌려 맞춘다
     const aw = this.boss && this.boss.awaken > 0 ? awakenScale(this.boss.awaken) : null;
