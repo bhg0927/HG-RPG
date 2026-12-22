@@ -3,9 +3,15 @@
  * public/assets/items.png: 34×34 칸, 한 줄에 10개. 아래 목록의 순서가 곧 그림판의 순서다.
  * 원본은 7Soul1 의 「496 pixel art icons」 (CC0) 이고, 재질에 맞게 색만 바꿨다.
  */
+import { MATERIAL_IDS, type MaterialId } from '../data/crafting';
+import { GEM_MAX_GRADE, GEM_TYPES } from '../data/gems';
 import { BASE_BY_ID, type Item } from '../data/items';
 
 const SHEET = 'assets/items.png';
+/** 재료 8종 · 동전 · 물약 / 보석 4종 × 5등급 (같은 34×34 칸) */
+const LOOT = 'assets/loot.png';
+export const ICON_PX = 34;
+export const ICON_SHEETS = { items: SHEET, loot: LOOT };
 const COLS = 10;
 
 /** 그림판에 놓인 순서 */
@@ -24,14 +30,30 @@ const FALLBACK: Record<string, string> = { sword: 'iron_sword', axe: 'woodsman_a
 const INDEX = new Map(ICON_ORDER.map((id, i) => [id, i]));
 
 // 가방을 처음 열 때 그림이 늦게 뜨지 않게 미리 받아 둔다
-if (typeof Image !== 'undefined') new Image().src = SHEET;
+if (typeof Image !== 'undefined') for (const url of [SHEET, LOOT]) new Image().src = url;
+
+/** 그림판(loot.png)에 놓인 순서 */
+export const LOOT_ORDER: string[] = [...MATERIAL_IDS, 'coin', 'potion', ...GEM_TYPES.flatMap((t) => Array.from({ length: GEM_MAX_GRADE }, (_, i) => `${t}${i + 1}`))];
+
+function cell(url: string, i: number, cls: string): string {
+  return `<span class="ico sheet ${cls}" style="background-image:url(${url});--c:${i % COLS};--r:${Math.floor(i / COLS)}"></span>`;
+}
+
+/** 재료 · 보석(예: 'ruby3') 아이콘 */
+export function lootHtml(id: MaterialId | string, extraCls = ''): string {
+  return cell(LOOT, Math.max(0, LOOT_ORDER.indexOf(id)), `loot ${extraCls}`);
+}
+
+/** items.png 에서의 칸 번호 (목록에 없으면 종류별 기본 그림) */
+export function itemFrame(baseId: string): number {
+  const b = BASE_BY_ID[baseId];
+  return INDEX.get(baseId) ?? INDEX.get(b ? FALLBACK[b.slot === 'weapon' ? (b.weapon ?? 'sword') : b.slot] : 'copper_ring')!;
+}
 
 /** 아이템 기본형 id → 아이콘 <span>. 크기는 CSS 의 --s 로 정한다 */
 export function iconHtml(baseId: string, extraCls = ''): string {
-  const b = BASE_BY_ID[baseId];
-  if (!b) return `<span class="ico ${extraCls}"></span>`;
-  const i = INDEX.get(baseId) ?? INDEX.get(FALLBACK[b.slot === 'weapon' ? (b.weapon ?? 'sword') : b.slot])!;
-  return `<span class="ico sheet ${extraCls}" style="background-image:url(${SHEET});--c:${i % COLS};--r:${Math.floor(i / COLS)}"></span>`;
+  if (!BASE_BY_ID[baseId]) return `<span class="ico ${extraCls}"></span>`;
+  return cell(SHEET, itemFrame(baseId), extraCls);
 }
 
 export function itemIcon(item: Item, extraCls = ''): string {

@@ -28,6 +28,7 @@ import { emberLeft } from '../systems/ember';
 import { AWAKEN_LEVEL, awakenedBoss, awakenedExp, awakenScale, isRift, onBossKill, riftStage, sealedChance, type BossId } from '../systems/awaken';
 import { earnedTitles, titleName } from '../systems/titles';
 import { bossStats, deepLevel, levelGap, zoneScale } from '../systems/levels';
+import { itemFrame, LOOT_ORDER } from '../ui/icons';
 import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
 import { RUNES, SIG_OF_SET, SIG_STAGE, TECHS } from '../data/techs';
 import { AWK_MULT, BASE_BY_ID } from '../data/items';
@@ -1332,17 +1333,24 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   private spawnPickup(kind: Pickup['kind'], x: number, y: number, amount: number, item?: Item, mat?: MaterialId, gem?: string) {
     const key = kind === 'gold' ? 'coin' : kind === 'potion' ? 'potion' : kind === 'mat' ? `mat-${mat}` : kind === 'gem' ? 'gem' : 'bag';
-    const img = this.add.image(x, y, key).setDepth(y);
+    // 새 그림이 있으면 화면 아이콘과 같은 그림으로 (못 불러왔으면 예전 그림 + 색 입히기)
+    const art = this.textures.exists('items') && this.textures.exists('loot');
+    const img = art
+      ? item
+        ? this.add.image(x, y, 'items', itemFrame(item.base)).setScale(0.5)
+        : this.add.image(x, y, 'loot', LOOT_ORDER.indexOf(gem ?? mat ?? (kind === 'potion' ? 'potion' : 'coin'))).setScale(kind === 'gold' ? 0.3 : 0.4)
+      : this.add.image(x, y, key);
+    img.setDepth(y);
     let glow: Phaser.GameObjects.Image | undefined;
     if (gem) {
       const color = Phaser.Display.Color.HexStringToColor(gemColor(gem)).color;
-      img.setTint(color);
+      if (!art) img.setTint(color);
       glow = this.add.image(x, y, 'glow').setTint(color).setAlpha(0.6).setScale(0.6).setDepth(y - 0.1).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: glow, alpha: 0.2, yoyo: true, repeat: -1, duration: 500 });
     }
     if (item) {
       const color = Phaser.Display.Color.HexStringToColor(RARITIES[item.rarity].color).color;
-      img.setTint(color);
+      if (!art) img.setTint(color);
       if (item.rarity >= 1) {
         glow = this.add.image(x, y, 'glow').setTint(color).setAlpha(0.7).setDepth(y - 0.1).setBlendMode(Phaser.BlendModes.ADD);
         this.tweens.add({ targets: glow, alpha: 0.3, yoyo: true, repeat: -1, duration: 600 });

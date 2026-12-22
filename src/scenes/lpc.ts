@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
 import { settings } from '../input/controls';
+import { ICON_PX, ICON_SHEETS } from '../ui/icons';
 import { seededRng } from '../systems/loot';
 import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { FOREST_KEYS, ForestDecor, isForest, preloadForest } from './lpcForest';
@@ -40,6 +41,8 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadSwamp(scene);
   preloadVolcano(scene);
   preloadDeep(scene);
+  // 바닥에 떨어진 것 (화면 아이콘과 같은 그림)
+  for (const [key, url] of Object.entries(ICON_SHEETS)) scene.load.spritesheet(key, url, { frameWidth: ICON_PX, frameHeight: ICON_PX });
   for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
 }
 

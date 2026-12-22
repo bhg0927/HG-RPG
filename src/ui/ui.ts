@@ -37,7 +37,7 @@ import { enhanceChance, enhanceCost, getBase, itemName, itemStats, sellPrice, st
 import { masteryKillsFor, masteryLevel, MASTERY_MAX, powerOf } from '../systems/growth';
 import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
-import { itemIcon, iconHtml } from './icons';
+import { itemIcon, iconHtml, lootHtml } from './icons';
 import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex';
 import { MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERC_UNLOCK_TEXT, MERCS, type MercId } from '../data/mercs';
 import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../systems/mercs';
@@ -203,7 +203,7 @@ function deltaHtml(item: Item): string {
   return powerHtml + (out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>') + style;
 }
 
-/** 보석 하나 그림 */
+/** 보석 표시 점 (가방 칸처럼 좁은 곳). 넓은 곳은 lootHtml */
 function gemDot(key: string, cls = '') {
   return `<span class="gem ${cls}" style="--g:${gemColor(key)}"></span>`;
 }
@@ -228,7 +228,7 @@ function itemPopup(item: Item, equipped: boolean, buttons: string): string {
       if (g) {
         const gs = gemStat(g)!;
         const grade = parseGem(g)!.grade;
-        cells.push(`<button class="sock full" data-act="unsock" data-uid="${esc(item.uid)}" data-i="${i}">${gemDot(g)}<span>${esc(gemName(g))}<br><small>${esc(formatStatShort(gs.stat, gs.value))} · 빼기 ${unsocketGold(grade)} G</small></span></button>`);
+        cells.push(`<button class="sock full" data-act="unsock" data-uid="${esc(item.uid)}" data-i="${i}">${lootHtml(g)}<span>${esc(gemName(g))}<br><small>${esc(formatStatShort(gs.stat, gs.value))} · 빼기 ${unsocketGold(grade)} G</small></span></button>`);
       } else {
         cells.push(`<button class="sock" data-act="sockpick" data-uid="${esc(item.uid)}" data-i="${i}"><span class="gem empty"></span><span>빈 홈<br><small>눌러서 보석 박기</small></span></button>`);
       }
@@ -237,7 +237,7 @@ function itemPopup(item: Item, equipped: boolean, buttons: string): string {
     if (sockPick && sockPick.uid === item.uid) {
       const owned = Object.entries(run.save.gems).filter(([, c]) => c > 0).sort((a, b) => parseGem(b[0])!.grade - parseGem(a[0])!.grade);
       sockets += owned.length
-        ? `<div class="gempick">${owned.map(([k, c]) => `<button data-act="sock" data-g="${k}">${gemDot(k)} ${esc(gemName(k))} ×${c}<br><small>${esc(formatStatShort(gemStat(k)!.stat, gemStat(k)!.value))}</small></button>`).join('')}</div>`
+        ? `<div class="gempick">${owned.map(([k, c]) => `<button data-act="sock" data-g="${k}">${lootHtml(k)} ${esc(gemName(k))} ×${c}<br><small>${esc(formatStatShort(gemStat(k)!.stat, gemStat(k)!.value))}</small></button>`).join('')}</div>`
         : '<div class="muted small">가진 보석이 없습니다. 몬스터·보스가 가끔 떨어뜨립니다.</div>';
     }
   }
@@ -338,7 +338,7 @@ let menuTab: 'bag' | 'skills' | 'journal' | 'stats' | 'codex' | 'settings' = 'ba
 const cluesShown = new Set<string>();
 
 function matsHtml(m: Materials): string {
-  const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${MATERIALS[id].name} ${m[id]}</span>`);
+  const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${m[id]}</span>`);
   return parts.length ? parts.join(' · ') : '<span class="muted">재료 없음</span>';
 }
 
@@ -348,7 +348,7 @@ function costHtml(r: Recipe): string {
   const mats = MATERIAL_IDS.filter((id) => r.cost[id]).map((id) => {
     const have = s.materials[id] ?? 0;
     const need = r.cost[id]!;
-    return `<span class="${have >= need ? '' : 'lack'}">${MATERIALS[id].name} ${have}/${need}</span>`;
+    return `<span class="${have >= need ? '' : 'lack'}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${have}/${need}</span>`;
   });
   mats.push(`<span class="${s.gold >= r.gold ? '' : 'lack'}">${r.gold} G</span>`);
   return mats.join(' · ');
@@ -840,7 +840,7 @@ function renderMenu() {
       <p class="muted small">조작: 왼쪽 화면 드래그 = 이동 · 공격 버튼 길게 = 연속 공격 · PC는 WASD / J 공격 / K 구르기 / L 기술 / Q 물약 / E 대화 / I 메뉴</p>
       <h4>그림 출처</h4>
       <p class="muted small">Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
-      장비 아이콘 — 7Soul1 (CC0)<br>
+      장비 · 재료 · 보석 아이콘 — 7Soul1 (CC0)<br>
       Liberated Pixel Cup (LPC) — Lanea Zimmerman (Sharm), Stephen Challener (Redshrike), William.Thompsonj, Charles Sanchez (CharlesGabriel), bluecarrot16, Johannes Sjölund (wulax), Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), JaidynReiman, ElizaWy, Benjamin K. Smith (BenCreating), Reemax (Tuomo Untinen), Casper Nilsson, Daniel Armstrong (HughSpectrum), Xenodora, Hyptosis, Guido Bos, Daniel Eddeland (daneeklu), DarkwallLKE, Nila122, Sander Frenken (castelonia), Jetrel, Zabin, Surt, Buch, Johann Charlot, Gaurav Munjal, Ivan Voirol (Silver IV), Yar, Paulina Riva (PauR), ansimuz, Leonard Pabin, Chris Phillips, Barbara Rivera, Pierre Vigier (pvigier), Joe White, Luke Mehl, Manuel Riecke (MrBeast), Napsio (Vitruvian Studio), TheraHedwig, Evert, MuffinElZangano, Durrani, Dr. Jamgo, Ahmad3366, kheftel, Puffolotti, Buko Studios, bagzie 외<br>
       라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener" style="color:#ffd98a">그림별 작가·라이선스·원본 주소</a></p>
     </div>`;
@@ -1146,7 +1146,7 @@ function renderSmith() {
         const k = gemKey(t, g);
         const n = s.gems[k] ?? 0;
         const can = g < GEM_MAX_GRADE && n >= 3;
-        cells.push(`<div class="gemcell ${n ? '' : 'none'}">${gemDot(k, g >= 4 ? 'big' : '')}<small>${g}등급</small><b>${n}</b>
+        cells.push(`<div class="gemcell ${n ? '' : 'none'}">${lootHtml(k)}<small>${g}등급</small><b>${n}</b>
           <small class="muted">+${GEMS[t].values[g - 1]}${GEMS[t].stat === 'crit' ? '%' : ''}</small>
           ${g < GEM_MAX_GRADE ? `<button data-act="merge" data-k="${k}" ${can && s.gold >= mergeGold(g) ? '' : 'disabled'}>합치기<br><small>${mergeGold(g)} G</small></button>` : ''}</div>`);
       }

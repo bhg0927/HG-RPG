@@ -178,7 +178,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   background-size: calc(10 * var(--s)) calc(6 * var(--s));
   background-position: calc(var(--c) * -1 * var(--s)) calc(var(--r) * -1 * var(--s));
 }
+.ico.sheet.loot { background-size: calc(10 * var(--s)) calc(3 * var(--s)); }
 .ico.big { --s: 51px; }
+.ico.mini-i { --s: 17px; vertical-align: -4px; margin-right: 2px; }
+.gempick .ico { --s: 25.5px; vertical-align: middle; }
 .eqs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ui-panel .eq {
   display: flex;
@@ -439,7 +442,6 @@ textarea.code {
 .gem { --g: #fff; display: inline-block; width: 12px; height: 12px; flex: none; transform: rotate(45deg); background: linear-gradient(135deg, #fff 0%, var(--g) 35%, color-mix(in srgb, var(--g) 55%, #000) 100%); border: 1px solid rgba(0, 0, 0, 0.6); box-shadow: 0 0 6px color-mix(in srgb, var(--g) 60%, transparent); vertical-align: middle; margin: 0 3px; }
 .gem.empty { background: rgba(255, 255, 255, 0.06); border: 1px dashed rgba(255, 255, 255, 0.4); box-shadow: none; }
 .gem.sm { width: 6px; height: 6px; margin: 0 1px; }
-.gem.big { width: 15px; height: 15px; }
 .gempick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 6px; }
 .gempick button { font-size: 12px; padding: 5px; text-align: left; line-height: 1.3; }
 .gempick small { color: #b8ad9a; }
