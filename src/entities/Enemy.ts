@@ -1036,6 +1036,7 @@ export class Skeleton extends Enemy {
           this.s = 'windup';
           this.stateUntil = time + SKELETON.windupMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
+          this.skin?.attack(SKELETON.windupMs * 1.5, this.aim);
           this.halt();
           break;
         }
@@ -1106,6 +1107,7 @@ export class Skeleton extends Enemy {
     this.telegraph.clear();
     this.halt();
     this.setTexture('bones').setAngle(0);
+    this.skin?.lie(320);
     this.host.onSkeletonDown?.(this);
   }
 
@@ -1116,6 +1118,10 @@ export class Skeleton extends Enemy {
     this.setTexture('skeleton');
     this.s = 'recover';
     this.stateUntil = this.scene.time.now + 300;
+    if (this.skin) {
+      this.skin.lie(300, true);
+      return;
+    }
     this.setScale(1, 0.4);
     this.scene.tweens.add({ targets: this, scaleY: 1, duration: 260, ease: 'Back.easeOut' });
   }
@@ -1163,6 +1169,7 @@ export class Kobold extends Enemy {
           this.s = 'plant';
           this.stateUntil = time + KOBOLD.plantMs;
           this.halt();
+          this.skin?.attack(KOBOLD.plantMs * 1.1, Math.atan2(player.y - this.y, player.x - this.x));
           this.scene.tweens.add({ targets: this, scaleY: 0.8, yoyo: true, duration: KOBOLD.plantMs / 2 });
           break;
         }
@@ -1195,9 +1202,11 @@ export class Kobold extends Enemy {
     const scene = this.scene;
     const atk = this.stats.atk;
     const r = KOBOLD.bombRadius;
-    const bomb = scene.add.image(x, y, 'bomb').setDepth(y);
+    const bomb = scene.add.image(x, y, this.skin ? 'lpc-bomb' : 'bomb').setDepth(y);
+    const size = this.skin ? 0.5 : 1;
+    bomb.setScale(size);
     const g = scene.add.graphics().setDepth(2);
-    scene.tweens.add({ targets: bomb, scale: 1.2, yoyo: true, repeat: -1, duration: 140 });
+    scene.tweens.add({ targets: bomb, scale: size * 1.2, yoyo: true, repeat: -1, duration: 140 });
     scene.tweens.addCounter({
       from: 0,
       to: 1,

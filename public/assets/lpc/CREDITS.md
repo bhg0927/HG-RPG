@@ -190,3 +190,33 @@
 | weapon/ranged/bow/normal/universal/foreground | 궁수 | Johannes Sjölund (wulax), Pierre Vigier (pvigier) | OGA-BY 3.0+ / GPL 3.0 / CC-BY 4.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-walk-animations-for-bows |
 | weapon/ranged/bow/normal/walk/background/medium | 궁수 | Johannes Sjölund (wulax), Pierre Vigier (pvigier) | OGA-BY 3.0+ / GPL 3.0 / CC-BY 4.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-walk-animations-for-bows |
 | weapon/ranged/bow/normal/walk/foreground/medium | 궁수 | Johannes Sjölund (wulax), Pierre Vigier (pvigier) | OGA-BY 3.0+ / GPL 3.0 / CC-BY 4.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-walk-animations-for-bows |
+
+## 버려진 광산 · 무쇠 채굴장 (mine · golem · skeleton · kobold)
+
+조각을 한 장으로 모으고 바닥 색을 바꿨습니다. 골렘은 1.5배로 키우고 회갈색으로 바꿨습니다. CC-BY-SA 조각이 있어 `mine.png` 와 `skeleton.png` · `kobold.png` 는 **CC-BY-SA 3.0 으로 공개**합니다.
+
+| 그림 | 작가 | 라이선스 | 출처 |
+|---|---|---|---|
+| 바위 벽 · 버팀목 · 수정 · 상자 · 뼈 (mine.png) | Reemax (Tuomo Untinen), Lanea Zimmerman (Sharm), Hyptosis, Johann C, Daniel Eddeland (daneeklu), Johannes Sjölund (wulax) | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-cavern-and-ruin-tiles |
+| 갱도 문 · 등불 · 연장 · 광석 더미 · 바위 · 수직 굴 (mine.png) | bluecarrot16, Lanea Zimmerman (Sharm), Ivan Voirol, Reemax | CC-BY 4.0 | https://opengameart.org/content/lpc-mine |
+| 광차 · 선로 (mine.png) | Xenodora | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-mine-carts-and-tracks |
+| 골렘 (golem.png) | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
+
+해골 병사와 코볼트는 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다.
+
+| 부위 | 몬스터 | 작가 | 라이선스 | 출처 |
+|---|---|---|---|---|
+| body/bodies/child | 코볼트 | bluecarrot16, Benjamin K. Smith (BenCreating), ElizaWy, MuffinElZangano, Durrani, Nila122, kheftel, Stephen Challener (Redshrike) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-child-standing-template<br>https://opengameart.org/content/lpc-children-walk-animation<br>https://opengameart.org/content/lpc-male-jumping-animation-by-durrani<br>https://opengameart.org/content/lpc-jump-expanded |
+| body/bodies/skeleton | 해골 병사 | bluecarrot16, Napsio, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-skeleton<br>https://opengameart.org/content/lpc-character-bases |
+| body/tail/lizard/child/bg | 코볼트 | Nila122, bluecarrot16, JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/drakes-and-lizardfolk |
+| body/tail/lizard/child/fg | 코볼트 | Nila122, bluecarrot16, JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/drakes-and-lizardfolk |
+| cape/tattered/bg | 해골 병사 | Nila122, JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more<br>https://opengameart.org/content/lpc-roman-armor |
+| cape/tattered/fg | 해골 병사 | Nila122, JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more<br>https://opengameart.org/content/lpc-roman-armor |
+| hat/helmet/kettle/adult | 코볼트 | Johannes Sjölund (wulax), JaidynReiman, Napsio (Vitruvian Studio) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-expanded-hats-facial-helmets |
+| hat/helmet/nasal/adult | 해골 병사 | bluecarrot16 | CC-BY 3.0 / CC-BY 4.0 / OGA-BY 3.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-helmets<br>https://opengameart.org/content/lpc-expanded-hats-facial-helmets |
+| head/heads/lizard/child | 코볼트 | bluecarrot16, Benjamin K. Smith (BenCreating), Nila122 | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/drakes-and-lizardfolk<br>https://opengameart.org/content/lpc-character-bases |
+| head/heads/skeleton/adult | 해골 병사 | bluecarrot16, Napsio, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-skeleton<br>https://opengameart.org/content/lpc-character-bases |
+| legs/pants/child | 코볼트 | Nila122 | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-clothes-for-children |
+| weapon/sword/arming/attack_slash/bg | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |
+| weapon/sword/arming/attack_slash/fg | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |
+| weapon/sword/arming/universal | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |

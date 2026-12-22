@@ -7,6 +7,9 @@ import type { Player } from './Player';
 
 type St = 'chase' | 'slam' | 'rockWind' | 'shockWind' | 'exposed' | 'roar' | 'recover';
 
+/** 내려치기 그림 7장 가운데 5번째에서 땅을 친다: 예고 시간 × 이 값 = 동작 전체 */
+const SMASH = 7 / 4;
+
 /**
  * 광산의 골렘 「무쇠심장」 (버려진 광산 보스)
  * - 내려치기: 넓은 부채꼴 예고 → 묵직한 한 방
@@ -37,6 +40,11 @@ export class Golem extends Enemy {
     this.nextAttackAt = scene.time.now + 1300;
   }
 
+  /** 심장석의 높이 */
+  private get coreY() {
+    return this.skin ? 17 : 8;
+  }
+
   private get pace() {
     return (this.phase === 2 ? 1.25 : 1) * this.ragePace;
   }
@@ -53,10 +61,11 @@ export class Golem extends Enemy {
       this.summonsDone++;
       this.halt();
       this.enter('roar', time, 1000);
+      this.skin?.attack(1000 * SMASH, this.aim);
       this.scene.cameras.main.shake(500, 0.008);
       this.scene.tweens.add({ targets: this, scaleY: 1.12, yoyo: true, duration: 240, repeat: 1 });
     }
-    if (this.core) this.core.setPosition(this.x, this.y - 8);
+    if (this.core) this.core.setPosition(this.x, this.y - this.coreY);
 
     const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
     switch (this.s) {
@@ -124,6 +133,7 @@ export class Golem extends Enemy {
       case 'exposed':
         this.halt();
         if (this.core) this.core.setRadius(3 + Math.sin(time * 0.02) * 1);
+        if (this.skin) this.skin.pose = 5; // 주먹을 땅에 짚은 채 숨을 고른다
         if (time >= this.stateUntil) this.unexpose(time);
         break;
 
@@ -166,6 +176,8 @@ export class Golem extends Enemy {
     this.halt();
     if (pick === 'shock') this.sinceShock = 0;
     else this.sinceShock++;
+    const windup = pick === 'slam' ? GOLEM.slam.windup : pick === 'shock' ? GOLEM.shockwave.windup : 500 * this.pace;
+    this.skin?.attack((windup / this.pace) * SMASH, this.aim);
     if (pick === 'slam') this.enter('slam', time, GOLEM.slam.windup / this.pace);
     else if (pick === 'shock') this.enter('shockWind', time, GOLEM.shockwave.windup / this.pace);
     else {
@@ -200,7 +212,7 @@ export class Golem extends Enemy {
         },
         onComplete: () => {
           g.destroy();
-          const rock = scene.add.image(x, y - 90, 'boulder').setDepth(y + 4);
+          const rock = this.skin ? scene.add.image(x, y - 90, 'lpc-mine', `rock${i % 6}`).setScale(0.6).setDepth(y + 4) : scene.add.image(x, y - 90, 'boulder').setDepth(y + 4);
           scene.tweens.add({
             targets: rock,
             y,
@@ -222,7 +234,7 @@ export class Golem extends Enemy {
     this.exposed = true;
     this.enter('exposed', time, GOLEM.expose.ms);
     this.core?.destroy();
-    this.core = this.scene.add.circle(this.x, this.y - 8, 3, 0xff6030, 1).setDepth(this.y + 5);
+    this.core = this.scene.add.circle(this.x, this.y - this.coreY, 3, 0xff6030, 1).setDepth(this.y + 5);
     this.core.setStrokeStyle(1, 0xffd0a0, 1);
     this.setBaseTint(this.phase === 2 ? 0xd09080 : 0xa8a0a0);
     this.bossHost.onBossPhase(-1); // -1 = 약점 노출 안내
@@ -230,6 +242,7 @@ export class Golem extends Enemy {
 
   private unexpose(time: number) {
     this.exposed = false;
+    if (this.skin) this.skin.pose = null;
     this.core?.destroy();
     this.core = undefined;
     this.setBaseTint(this.phase === 2 ? 0xffc0a0 : null);

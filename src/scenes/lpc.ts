@@ -5,6 +5,7 @@ import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
 import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { FOREST_KEYS, FOREST_LEAF_TINTS, FOREST_TINTS, ForestDecor, isForest, preloadForest } from './lpcForest';
+import { isMine, MINE_KEYS, MineDecor, preloadMine } from './lpcMine';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -32,12 +33,13 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadTown(scene);
   preloadDungeon(scene);
   preloadForest(scene);
+  preloadMine(scene);
   for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -103,6 +105,54 @@ export function makeLpcTextures(scene: Phaser.Scene) {
     box(7, 14, 18, 1, '#4d2d14');
     box(5, 6, 1, 1, '#e8d2a8');
     box(26, 6, 1, 1, '#e8d2a8');
+  });
+  // 가시 함정: 구멍 뚫린 쇠판, 솟아오른 가시
+  for (const up of [false, true]) canvasTex(scene, up ? 'lpc-spike-up' : 'lpc-spike-down', 32, 32, (g) => {
+    const box = (x: number, y: number, w: number, h: number, c: string) => {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    };
+    box(2, 2, 28, 28, '#17121a');
+    box(3, 3, 26, 26, '#4a434c');
+    box(3, 3, 26, 1, '#7d7480');
+    box(3, 28, 26, 1, '#2c262f');
+    for (const [x, y] of [[4, 4], [26, 4], [4, 26], [26, 26]]) box(x, y, 2, 2, '#a89aa0');
+    for (const y of [10, 22]) for (const x of [9, 16, 23]) {
+      box(x - 2, y - 2, 5, 5, '#0c080e');
+      if (!up) {
+        box(x, y - 1, 1, 2, '#9a96a4');
+        continue;
+      }
+      for (let i = 0; i < 12; i++) {
+        const w = 1 + Math.floor(i / 4);
+        box(x - w, y - 10 + i, w * 2 + 1, 1, '#17121a');
+        box(x - w + 1, y - 10 + i, Math.max(1, w * 2 - 1), 1, '#8d93a2');
+        box(x - w + 1, y - 10 + i, 1, 1, '#eef2fa');
+      }
+      box(x, y - 11, 1, 2, '#ffffff');
+    }
+  });
+  // 코볼트의 폭약: 둥근 쇠공과 타는 심지
+  canvasTex(scene, 'lpc-bomb', 24, 28, (g) => {
+    const ball = (r: number, x: number, y: number, c: string) => {
+      g.fillStyle = c;
+      for (let j = -r; j <= r; j++) {
+        const w = Math.round(Math.sqrt(r * r - j * j));
+        g.fillRect(x - w, y + j, w * 2, 1);
+      }
+    };
+    ball(9, 11, 18, '#120e16');
+    ball(8, 11, 18, '#38323e');
+    ball(5, 9, 15, '#544c5c');
+    ball(2, 7, 13, '#b8b0c0');
+    g.fillStyle = '#120e16';
+    g.fillRect(9, 6, 6, 4);
+    g.fillStyle = '#8a6a40';
+    for (const [x, y] of [[13, 6], [14, 5], [15, 4], [16, 3]]) g.fillRect(x, y, 2, 2);
+    g.fillStyle = '#ff7a20';
+    g.fillRect(16, 0, 5, 5);
+    g.fillStyle = '#ffe890';
+    g.fillRect(17, 1, 3, 3);
   });
   canvasTex(scene, 'lpc-shadow', 32, 14, (g) => {
     g.fillStyle = 'rgba(8,20,10,0.38)';
@@ -259,6 +309,9 @@ const SKINS = {
   'merc-warden': { tex: 'lpc-merc-warden', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 } },
   'merc-healer': { tex: 'lpc-merc-healer', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
   'merc-mage': { tex: 'lpc-merc-mage', cols: 9, foot: 78, mid: 57, head: 29, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
+  skeleton: { tex: 'lpc-skeleton', cols: 9, foot: 94, mid: 72, head: 26, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
+  kobold: { tex: 'lpc-kobold', cols: 9, foot: 94, mid: 76, head: 23, shadow: 0.9, walk: { row: 0, from: 1, n: 8, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 13 } },
+  golem: { tex: 'lpc-golem', cols: 7, foot: 135, mid: 96, head: 46, shadow: 2.2, walk: { row: 0, from: 1, n: 6, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 6 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
 } as const satisfies Record<string, SkinDef>;
@@ -285,6 +338,10 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   running = false;
   private phase = Math.random() * 1000;
   private down = false;
+  /** 공격 동작의 한 장면에 멈춰 있기 (null 이면 평소대로) */
+  pose: number | null = null;
+  /** 무너져 누워 있기 (해골 병사) */
+  private lying: { from: number; ms: number; rise: boolean } | null = null;
 
   constructor(private readonly host: Phaser.GameObjects.Sprite, name: keyof typeof SKINS) {
     super(host.scene, host.x, host.y, SKINS[name].tex);
@@ -340,6 +397,12 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     this.spinning = true;
   }
 
+  /** 무너져 내려 그대로 누워 있는다. rise 면 거꾸로 일어난다 */
+  lie(ms: number, rise = false) {
+    this.atkMs = 0;
+    this.lying = { from: this.scene.time.now, ms, rise };
+  }
+
   cancel() {
     this.atkMs = 0;
   }
@@ -358,7 +421,13 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     const h = this.host;
     const d = this.def;
     const t = time - this.atkFrom;
-    if (this.atkMs > 0 && t < this.atkMs) {
+    if (this.lying && d.die && time - this.lying.from >= this.lying.ms && this.lying.rise) this.lying = null;
+    if (this.lying && d.die) {
+      const i = Math.min(d.die.n - 1, Math.floor(((time - this.lying.from) / this.lying.ms) * d.die.n));
+      this.show(d.die, this.lying.rise ? d.die.n - 1 - i : i, 0);
+    } else if (this.pose !== null) {
+      this.show(d.attack, this.pose);
+    } else if (this.atkMs > 0 && t < this.atkMs) {
       const p = t / this.atkMs;
       if (this.spinning) {
         const order: Dir[] = [2, 1, 0, 3];
@@ -407,7 +476,8 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
       return;
     }
     this.clearTint().setAlpha(1);
-    for (let i = 0; i < c.n; i++) this.scene.time.delayedCall((i * 1000) / c.fps, () => this.active && this.show(c, i, this.def.dieByDir ? this.dir : 0));
+    const first = this.lying && !this.lying.rise ? c.n - 1 : 0; // 이미 무너져 있으면 그 자리에서 사라진다
+    for (let i = first; i < c.n; i++) this.scene.time.delayedCall(((i - first) * 1000) / c.fps, () => this.active && this.show(c, i, this.def.dieByDir ? this.dir : 0));
     this.scene.time.delayedCall((c.n * 1000) / c.fps + 250, end);
   }
 }
@@ -447,6 +517,8 @@ export class LpcWorld {
   readonly town: TownDecor | null = null;
   /** 돌벽 던전 (바닥이 돌인 지도) */
   readonly dungeon: DungeonDecor | null = null;
+  /** 버려진 광산 · 무쇠 채굴장 */
+  readonly mine: MineDecor | null = null;
   /** 검은 숲 · 늑대 굴 */
   readonly forest: ForestDecor | null = null;
   private readonly clouds: Phaser.GameObjects.Image[] = [];
@@ -456,6 +528,10 @@ export class LpcWorld {
   constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
+    if (isMine(map)) {
+      this.mine = new MineDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      return;
+    }
     if (map.floor === 'w') {
       this.dungeon = new DungeonDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;
@@ -802,6 +878,7 @@ export class LpcWorld {
   /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
   update(delta: number, px: number, py: number) {
     this.dungeon?.update(this.scene.time.now);
+    this.mine?.update(this.scene.time.now);
     this.forest?.update(this.scene.time.now, delta);
     this.town?.update(this.scene.time.now, px, py);
     const width = this.W * TILE;
