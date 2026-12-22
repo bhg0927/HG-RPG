@@ -163,7 +163,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ---- 장비 ---- */
 .ico {
-  --s: 32px;
+  /* 그림 한 칸이 34px 이라 폰 화면(2~3배)에서 또렷하게 나오는 크기로 */
+  --s: 34px;
   display: inline-block;
   flex: none;
   width: var(--s);
@@ -174,10 +175,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   image-rendering: crisp-edges;
 }
 .ico.sheet {
-  background-size: calc(12 * var(--s)) calc(11 * var(--s));
+  background-size: calc(10 * var(--s)) calc(6 * var(--s));
   background-position: calc(var(--c) * -1 * var(--s)) calc(var(--r) * -1 * var(--s));
 }
-.ico.big { --s: 48px; }
+.ico.big { --s: 51px; }
 .eqs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ui-panel .eq {
   display: flex;
@@ -189,7 +190,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   min-height: 0;
   min-width: 0;
 }
-.eq .ico { --s: 40px; }
+.eq .ico { --s: 45.33px; }
 .eq.empty .ico { border: 1px dashed #5a4630; border-radius: 6px; box-sizing: border-box; }
 .eq-txt { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; }
 .eq-slot { font-size: 11px; color: #a8987c; }
@@ -214,7 +215,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   align-items: center;
   justify-content: center;
 }
-.tile .ico { --s: 36px; }
+.tile .ico { --s: 45.33px; }
 .tile .plus { position: absolute; right: 3px; top: 1px; font-size: 11px; font-weight: 700; color: #ffe8a8; text-shadow: 0 1px 0 #000; }
 .tile .gain { position: absolute; left: 3px; bottom: 1px; font-size: 12px; color: #7dff9a; text-shadow: 0 1px 0 #000; }
 .mats { line-height: 1.6; }
@@ -247,7 +248,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .pop-head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .pop .lines { font-size: 14px; margin-bottom: 6px; }
 .pop .btns button { flex: 1 1 0; }
-.row.static > .ico { --s: 30px; flex: none; }
+.row.static > .ico { --s: 34px; flex: none; }
 .detail {
   margin: 8px 0 0;
   padding: 8px 10px;

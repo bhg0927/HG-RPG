@@ -6,6 +6,7 @@
 - 개발 계획과 진행 기록: [docs/PLAN-v0.3.md](docs/PLAN-v0.3.md)
 - 현재 단계: **v0.3 (P0~P5 완료)** — 지역 5곳 · 보스 5종 · 엔딩 + 만렙 60 · 무기 기술 · 용병 4명 · 보스 각성 · 시련의 굴
 - 그림: [Kenney](https://kenney.nl) **Tiny Dungeon · Tiny Town** (CC0, `public/assets/kenney/`) + 코드로 그린 16×16 픽셀아트(고블린·족장·물·바위·재료 등)
+- 장비 아이콘: 7Soul1 [496 pixel art icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) (CC0) 을 골라 재질별로 색을 바꾼 `public/assets/items.png` (순서표는 `src/ui/icons.ts`)
 
 - 새 그림(변경 초원 · 변경 요새 · 무너진 초소 지하 · 검은 숲 · 늑대 굴 · 버려진 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지 · 시련의 굴, 그리고 그곳에서의 용병 4명): **LPC** 32×32, 출처 표기 필수 → [CREDITS](public/assets/lpc/CREDITS.md)
 
