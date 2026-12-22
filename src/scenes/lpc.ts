@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
+import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
 
 /**
@@ -346,7 +347,7 @@ function autoTile(g: CanvasRenderingContext2D, img: HTMLImageElement, inside: Ma
   }
 }
 
-/** 지도 한 장 + 살아 움직이는 배경 (나무 비침 · 물결 · 구름 그림자 · 꽃가루) */
+/** 지도 한 장 + 살아 움직이는 배경 (나무 비침 · 물결 · 구름 그림자). 꽃가루는 fx.ts */
 export class LpcWorld {
   private readonly trees: Phaser.GameObjects.Image[] = [];
   private readonly clouds: Phaser.GameObjects.Image[] = [];
@@ -635,7 +636,7 @@ export class LpcWorld {
           scene.add.image(cx, by, nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by);
         } else if (c === 'B') {
           scene.add.image(cx, by, 'lpc-bush').setOrigin(0.5, 0.86).setScale(K).setDepth(by);
-        } else if (c === '~' && rnd() < 0.45) {
+        } else if (c === '~' && !settings.lowFx && rnd() < 0.45) {
           // 반짝이는 물결
           const inner = this.isWater(x, y - 1) && this.isWater(x, y + 1);
           if (!inner && this.isWater(x, y - 1) === this.isWater(x, y + 1)) continue;
@@ -653,6 +654,7 @@ export class LpcWorld {
   }
 
   private ambience() {
+    if (settings.lowFx) return; // 「효과 줄이기」면 구름 그림자를 끈다
     const { scene, W, H } = this;
     for (let i = 0; i < 4; i++) {
       const c = scene.add
@@ -662,20 +664,6 @@ export class LpcWorld {
         .setDepth(8500);
       this.clouds.push(c);
     }
-    // 햇빛에 떠다니는 꽃가루
-    scene.add
-      .particles(0, 0, 'px', {
-        x: { min: 0, max: W * TILE },
-        y: { min: 0, max: H * TILE },
-        lifespan: 5200,
-        frequency: 90,
-        speedX: { min: 3, max: 9 },
-        speedY: { min: -6, max: 2 },
-        scale: { start: 0.55, end: 0.2 },
-        alpha: { onEmit: () => 0, onUpdate: (_p, _k, t) => Math.sin(Math.PI * t) * 0.75 },
-        tint: [0xfff3b0, 0xffffff, 0xe6ffb0],
-      })
-      .setDepth(8600);
   }
 
   /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
@@ -690,16 +678,5 @@ export class LpcWorld {
       const to = hides ? 0.38 : 1;
       if (t.alpha !== to) t.setAlpha(Math.abs(t.alpha - to) < 0.03 ? to : Phaser.Math.Linear(t.alpha, to, Math.min(1, delta * 0.012)));
     }
-  }
-}
-
-/** 맞은 자리에 튀는 조각 */
-export function hitBurst(scene: Phaser.Scene, x: number, y: number, color: number, crit: boolean) {
-  const n = crit ? 10 : 6;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const d = 8 + Math.random() * (crit ? 16 : 9);
-    const p = scene.add.image(x, y, 'px').setTint(i % 3 === 0 ? 0xffffff : color).setScale(0.6 + Math.random() * 0.7).setDepth(9100);
-    scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.7 + 4, alpha: 0, duration: 260 + Math.random() * 160, ease: 'Cubic.easeOut', onComplete: () => p.destroy() });
   }
 }

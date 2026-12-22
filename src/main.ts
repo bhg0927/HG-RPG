@@ -65,6 +65,8 @@ landscape.addEventListener('change', () => {
 });
 
 ui.hooks.restartWorld = (start) => {
+  document.querySelector('.title-bg')?.remove();
+  document.querySelector('.ui-modal')?.classList.remove('on-title');
   if (worldRunning()) game.scene.getScene('world').scene.restart(start);
   else game.scene.start('world', start);
 };

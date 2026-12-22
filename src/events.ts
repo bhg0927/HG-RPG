@@ -2,6 +2,11 @@
 export const EV = {
   /** (screenX, screenY, text, color, size) 화면에 떠오르는 글자 */
   float: 'rpg:float',
+  /** (ratio: 받은 피해 / 최대 체력) 플레이어가 맞음 → 화면 가장자리가 붉게 */
+  hurt: 'rpg:hurt',
   /** (open: boolean) 메뉴·대화창이 열리고 닫힘 */
   modal: 'rpg:modal',
 } as const;
+
+/** 떠오르는 글자 종류: 피해 숫자는 튀어나오고, 치명타는 크게 흔들린다 */
+export type FloatKind = 'text' | 'dmg' | 'crit' | 'hurt';

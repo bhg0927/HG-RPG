@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { UI } from '../config';
-import { EV } from '../events';
-import { controls } from '../input/controls';
+import { EV, type FloatKind } from '../events';
+import { controls, settings } from '../input/controls';
 import { run, stats, weaponType } from '../state/game';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
@@ -10,6 +10,7 @@ import { pointsLeft } from '../systems/skills';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
+import { sfx } from '../audio/sfx';
 import type { WorldScene } from './WorldScene';
 
 interface Button {
@@ -62,6 +63,18 @@ export class HudScene extends Phaser.Scene {
   private bossText!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
+  /** 지역 이름 양옆 장식 선 */
+  private bannerLines!: Phaser.GameObjects.Graphics;
+  /** 맞으면 붉어지는 화면 가장자리 */
+  private vignette!: Phaser.GameObjects.Image;
+  private hurtGlow = 0;
+  /** 보스 등장 연출 */
+  private letterbox!: Phaser.GameObjects.Graphics;
+  private bossIntroName!: Phaser.GameObjects.Text;
+  private bossIntroSub!: Phaser.GameObjects.Text;
+  private bossIntroSeen = -1;
+  private toastTop = false;
+  private introP = { v: 0, lines: 0 };
   private powerText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private comboSub!: Phaser.GameObjects.Text;
@@ -103,6 +116,24 @@ export class HudScene extends Phaser.Scene {
 
     // 화면 가장자리를 살짝 어둡게, 왼쪽 위에서 햇볕 (새 그림 지도에서만)
     this.mood = this.add.image(0, 0, 'hud-mood').setOrigin(0, 0).setDepth(-10).setVisible(false);
+    // 화면 가장자리 붉은 기운 (버튼보다 아래)
+    if (!this.textures.exists('vignette')) {
+      const tex = this.textures.createCanvas('vignette', 256, 256)!;
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(128, 128, 70, 128, 128, 182);
+      grad.addColorStop(0, 'rgba(255,40,30,0)');
+      grad.addColorStop(0.7, 'rgba(200,20,20,0.55)');
+      grad.addColorStop(1, 'rgba(150,0,0,0.95)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      tex.refresh();
+    }
+    this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setAlpha(0);
+    this.letterbox = this.add.graphics();
+    this.bossIntroName = this.txt(0, 0, '', 24, '#ffd0c0').setOrigin(0.5).setAlpha(0);
+    this.bossIntroSub = this.txt(0, 0, '', 12, '#ff8a70').setOrigin(0.5).setAlpha(0);
+    this.bannerLines = this.add.graphics();
+
     this.joyGfx = this.add.graphics();
     this.attackBtn = this.makeButton('ico-sword', 0xe67e22);
     this.dodgeBtn = this.makeButton('ico-dodge', 0x3498db);
@@ -134,6 +165,12 @@ export class HudScene extends Phaser.Scene {
 
     const ge = this.game.events;
     ge.on(EV.float, this.showFloat, this);
+    ge.on(EV.hurt, (ratio: number) => {
+      this.hurtGlow = Math.min(1, Math.max(this.hurtGlow, 0.45 + ratio * 3));
+    });
+    this.events.once('shutdown', () => {
+      ge.off(EV.float, this.showFloat, this);
+    });
     ge.on(EV.modal, () => this.releaseAll());
   }
 
@@ -168,7 +205,10 @@ export class HudScene extends Phaser.Scene {
     this.lvText.setOrigin(0.5).setPosition(33, this.top + 17);
     this.bossText.setPosition(w / 2, this.top + 62);
     this.bannerText.setPosition(w / 2, h * 0.3);
-    this.bannerSub.setPosition(w / 2, h * 0.3 + 22);
+    this.bannerSub.setPosition(w / 2, h * 0.3 + 24);
+    this.vignette.setDisplaySize(w, h);
+    this.bossIntroName.setPosition(w / 2, h * 0.36);
+    this.bossIntroSub.setPosition(w / 2, h * 0.36 - 24);
     // 알림창(화면 위쪽)에 가리지 않게 화면 가운데 오른쪽
     this.comboText.setPosition(w - 16, h * 0.42);
     this.comboSub.setPosition(w - 16, h * 0.42 + 20);
@@ -272,16 +312,83 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- 표시 ----------
-  private showFloat(x: number, y: number, text: string, color: string, size: number) {
+  private showFloat(x: number, y: number, text: string, color: string, size: number, kind: FloatKind = 'text') {
     const t = this.txt(x, y, text, size, color).setOrigin(0.5);
-    this.tweens.add({
-      targets: t,
-      y: y - 30,
-      alpha: 0,
-      duration: 750,
-      ease: 'Cubic.easeOut',
-      onComplete: () => t.destroy(),
-    });
+    if (kind === 'crit') {
+      // 치명타: 크게 튀어나와 흔들리고, 잠깐 머물다 떠오른다
+      t.setScale(2.2).setAngle(Phaser.Math.Between(-12, 12)).setStroke('#5a1a00', Math.max(3, size / 5));
+      this.tweens.add({ targets: t, scale: 1, angle: 0, duration: 160, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: t, x: x + Phaser.Math.Between(-3, 3), duration: 40, yoyo: true, repeat: 2, delay: 160 });
+      this.tweens.add({ targets: t, y: y - 34, alpha: 0, duration: 520, delay: 380, ease: 'Cubic.easeIn', onComplete: () => t.destroy() });
+    } else if (kind === 'dmg' || kind === 'hurt') {
+      // 피해 숫자: 톡 튀어나와 옆으로 살짝 날아간다
+      const dx = Phaser.Math.Between(-14, 14);
+      t.setScale(1.5);
+      this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: t, x: x + dx, y: y - (kind === 'hurt' ? 22 : 26), duration: 650, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: t, alpha: 0, duration: 250, delay: 420, onComplete: () => t.destroy() });
+    } else {
+      this.tweens.add({
+        targets: t,
+        y: y - 30,
+        alpha: 0,
+        duration: 750,
+        ease: 'Cubic.easeOut',
+        onComplete: () => t.destroy(),
+      });
+    }
+  }
+
+  /** 보스 등장: 위아래 검은 띠 + 큰 이름 */
+  private bossIntro(name: string) {
+    const [main, sub] = name.includes('「') ? [name.slice(name.indexOf('「')), name.slice(0, name.indexOf('「')).trim()] : [name, ''];
+    sfx('roar');
+    // 지역 이름과 겹치지 않게 먼저 치운다
+    this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
+    this.bannerText.setAlpha(0);
+    this.bannerSub.setAlpha(0);
+    this.bossIntroName.setText(main);
+    this.bossIntroSub.setText(sub ? `— ${sub} —` : '— 보스 —');
+    this.tweens.killTweensOf([this.introP, this.bossIntroName, this.bossIntroSub]);
+    this.introP.v = 0;
+    this.tweens.add({ targets: this.introP, v: 1, duration: 350, ease: 'Cubic.easeOut', yoyo: true, hold: 1700 });
+    this.bossIntroName.setAlpha(0).setScale(1.4);
+    this.bossIntroSub.setAlpha(0);
+    this.tweens.add({ targets: this.bossIntroName, alpha: 1, scale: 1, duration: 420, delay: 150, ease: 'Back.easeOut', yoyo: true, hold: 1500 });
+    this.tweens.add({ targets: this.bossIntroSub, alpha: 1, duration: 300, delay: 300, yoyo: true, hold: 1500 });
+  }
+
+  private drawOverlays() {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    // 맞은 직후 붉게 → 빠르게 사라짐. 체력이 낮으면 은은하게 맥박
+    this.hurtGlow = Math.max(0, this.hurtGlow - this.game.loop.delta / 450);
+    const low = run.hp > 0 && run.hp <= stats().maxHp * 0.3 ? 0.18 + 0.12 * Math.sin(this.time.now * 0.008) : 0;
+    this.vignette.setAlpha(Math.min(0.85, Math.max(this.hurtGlow * (settings.lowFx ? 0.6 : 1), low)));
+    // 보스 등장 띠
+    const g = this.letterbox;
+    g.clear();
+    const bar = h * 0.09 * this.introP.v;
+    if (bar > 0.5) {
+      g.fillStyle(0x000000, 0.85).fillRect(0, 0, w, bar).fillRect(0, h - bar, w, bar);
+      const lw = (w * 0.36) * this.introP.v;
+      g.lineStyle(1, 0xff6a50, 0.9 * this.introP.v);
+      g.lineBetween(w / 2 - 20 - lw, h * 0.36, w / 2 - this.bossIntroName.width / 2 - 8, h * 0.36);
+      g.lineBetween(w / 2 + this.bossIntroName.width / 2 + 8, h * 0.36, w / 2 + 20 + lw, h * 0.36);
+    }
+    // 지역 이름 양옆 선
+    const bl = this.bannerLines;
+    bl.clear();
+    const a = this.bannerText.alpha;
+    if (a > 0.01) {
+      const by = this.bannerText.y;
+      const half = this.bannerText.width / 2 + 10;
+      const len = 40 * a;
+      bl.lineStyle(1, 0xffe9b0, a * 0.9);
+      bl.lineBetween(w / 2 - half - len, by, w / 2 - half, by);
+      bl.lineBetween(w / 2 + half, by, w / 2 + half + len, by);
+      bl.fillStyle(0xffe9b0, a).fillRect(w / 2 - half - len - 3, by - 1, 2, 2).fillRect(w / 2 + half + len + 1, by - 1, 2, 2);
+    }
   }
 
   update() {
@@ -316,10 +423,26 @@ export class HudScene extends Phaser.Scene {
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
-      this.bannerText.setText(world.map.name).setAlpha(0);
-      this.bannerSub.setText(world.map.level ?? '').setAlpha(0);
+      const cyc = run.save.cycle > 1 ? `${run.save.cycle}회차 · ` : '';
+      this.bannerText.setText(world.map.name).setAlpha(0).setScale(1.25);
+      this.bannerSub.setText(world.map.level ? `${cyc}${world.map.level}` : cyc.replace(' · ', '')).setAlpha(0);
       this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
-      this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 400, yoyo: true, hold: 1300 });
+      this.tweens.add({ targets: this.bannerText, scale: 1, duration: 500, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 450, yoyo: true, hold: 1500 });
+    }
+    // 보스가 처음 깨어날 때 등장 연출 (지도에 들어올 때마다 한 번)
+    const wakeBoss = world.boss;
+    if (wakeBoss && wakeBoss.alive && wakeBoss.aggro && this.bossIntroSeen !== world.entryCount) {
+      this.bossIntroSeen = world.entryCount;
+      this.bossIntro(wakeBoss.stats.name);
+    }
+    this.drawOverlays();
+    // 알림이 캐릭터를 가리지 않게: 캐릭터가 화면 아래쪽이면 알림을 위로 (오락가락하지 않게 여유를 둔다)
+    if (player && world.map) {
+      const cam = world.cameras.main;
+      const sy = (player.y - cam.worldView.y) * cam.zoom / this.scale.height;
+      if (sy > 0.56 && !this.toastTop) ui.toastSide((this.toastTop = true));
+      else if (sy < 0.46 && this.toastTop) ui.toastSide((this.toastTop = false));
     }
 
     // 체력·경험치
@@ -405,7 +528,7 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x000000, 0.65).fillRoundedRect(bx - 3, by - 3, bw + 6, 14, 4);
       g.fillStyle(0x8a1c14, 1).fillRect(bx, by, bw, 8);
       g.fillStyle(0xe74c3c, 1).fillRect(bx, by, bw * Phaser.Math.Clamp(boss.hp / boss.maxHp, 0, 1), 8);
-      this.bossText.setText(boss.stats.name).setVisible(true);
+      this.bossText.setText(boss.enraged ? `🔥 ${boss.stats.name} · 광폭` : boss.stats.name).setColor(boss.enraged ? '#ff6a5a' : '#ffd0c8').setVisible(true);
     } else {
       this.bossText.setVisible(false);
     }
