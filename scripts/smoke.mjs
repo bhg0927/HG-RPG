@@ -283,6 +283,14 @@ async function openRegion(map, next) {
     await put(kingAt.x, kingAt.y + 18);
     const king = () => w.livingEnemies().find((e) => e.variant === kingAt.variant);
     out.king = await until(king);
+    // 처음 잡은 강적은 지역 대표 장비를 반드시 떨어뜨리고, 주우면 도감에 오른다
+    run.save.codex.items = []; run.save.inventory = [];
+    const foe = king();
+    for (let i = 0; i < 4 && foe?.alive; i++) foe.takeHit(1e9, false, 0, true);
+    await until(() => { if (king()) king().takeHit(1e9, false, 0, true); return w.pickups.some((x) => x.item) || run.save.inventory.length; });
+    for (const x of w.pickups) if (x.item) { p.body.reset(x.img.x, x.img.y); await wait(500); }
+    await until(() => run.save.inventory.length > 0);
+    out.gear = run.save.inventory.map((i) => i.base + (i.power ? '★' : ''));
     for (const s of o.stones) await put(s.x, s.y + 1);
     out.stones = run.save.explore[map].stones.length;
     out.talk = await until(() => window.rpg.controls.interact === 'waypoint');
@@ -307,6 +315,7 @@ async function openRegion(map, next) {
   if (r.missed.length) bad(`못 들른 명소 ${r.missed}`);
   if (r.camps.some((c) => c !== 'ok')) bad(`야영지 ${r.camps}`);
   if (!r.king) bad('강적 없음');
+  if (!r.gear.includes({ forest: 'silverfang_ring★', mine: 'bone_gauntlets★', swamp: 'toadking_hide★', volcano: 'lavadrake_ring★' }[map])) bad(`대표 장비 없음 ${r.gear}`);
   if (r.stones !== 3 || !r.talk || pins[0] !== 4 || pins[1] !== 1 || !moved) bad('길잡이 돌 · 지도 이동');
   if (['mine', 'volcano'].includes(map) && !r.size.traps) bad('함정 없음');
   await page.close();

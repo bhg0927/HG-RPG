@@ -181,7 +181,9 @@ export function sanitizeItem(raw: unknown): Item | null {
     plus: num(r.plus, 0, 0, MAX_PLUS),
   };
   const slot = BASE_BY_ID[r.base].slot;
-  if (item.rarity >= 3) {
+  const own = BASE_BY_ID[r.base].power;
+  if (own) item.power = own;
+  else if (item.rarity >= 3) {
     // 고유 효과가 생기기 전 전설: 부위에 맞는 효과를 하나 붙여 준다 (uid 로 정해서 매번 같게)
     const p = typeof r.power === 'string' && r.power in POWER_BY_ID && POWER_BY_ID[r.power as PowerId].slot === slot ? (r.power as PowerId) : null;
     item.power = p ?? rollPower(slot, uidRng(uid));

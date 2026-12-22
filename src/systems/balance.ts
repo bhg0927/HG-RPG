@@ -46,7 +46,7 @@ function averageAffixes(tier: number, count: number): Item['affixes'] {
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
 function refItem(slot: Slot, p: RefPlayer): Item | null {
   if (p.empty?.includes(slot)) return null;
-  const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
+  const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && !b.region && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
   if (!pool.length) return null;
   const base = pool.reduce((a, b) => (b.tier > a.tier || (b.tier === a.tier && b.bossOnly) ? b : a));
   const item: Item = { uid: `ref-${slot}`, base: base.id, rarity: p.rarity, tier: p.gearTier, affixes: averageAffixes(p.gearTier, RARITIES[p.rarity].affixes), plus: p.plus };

@@ -6,7 +6,10 @@ import { TILE } from '../config';
 import type { MapDef } from '../data/maps';
 import { VARIANTS } from '../data/variants';
 import type { WorldScene } from '../scenes/WorldScene';
+import type { RegionId } from '../data/items';
 import { run } from '../state/game';
+import { REGIONAL, regionalFound } from '../systems/regional';
+import { iconHtml } from './icons';
 import { chestReady } from '../systems/explore';
 import { currentGoal } from '../systems/journal';
 import { esc, panel, show } from './panel';
@@ -108,11 +111,15 @@ export function openBigMap(world: WorldScene) {
   if (!o || !m.open) return;
   const goal = currentGoal(run.save.flags, run.save.deepest);
   const left = m.open.chests.filter((c) => chestReady(o.log, c.id)).length;
+  const region = m.id as RegionId;
+  const has = (id: string) => run.save.codex.items.includes(id);
+  const gear = `<div class="mapgear"><b>지역 한정 장비 ${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length}</b><div>${REGIONAL[region].map((b) => `<span class="gem-box ${has(b.id) ? '' : 'none'}">${iconHtml(b.id)}</span>`).join('')}</div><small>상자 · 야영지 · 강적에게서 나옵니다 (자세히: 메뉴 → 도감 → 장비)</small></div>`;
   show(
     `<h3>${esc(m.name)}</h3>
      <p class="note">찾은 곳 <b>${o.log.places.length} / ${m.open.places.length}</b> · 길잡이 돌 <b>${o.log.stones.length} / ${m.open.stones.length}</b> · 오늘 남은 상자 <b>${left} / ${m.open.chests.length}</b></p>
      <div class="bigmap"><canvas></canvas></div>
      ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#6ad0ff', '길잡이 돌'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자']])}
+     ${gear}
      <p class="muted small">목표: ${esc(goal.title)}</p>`,
     {},
     { closable: true, view: 'bigmap' },

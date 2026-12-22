@@ -3,7 +3,9 @@
  * 첫 화면은 지역이 이어진 모습 그대로의 세계 지도, 넓은 지역을 누르면 그 지역 지도에서 돌을 고른다.
  */
 import { findChar, MAPS, type FixedMapId, type MapId } from '../../data/maps';
+import type { RegionId } from '../../data/items';
 import { run } from '../../state/game';
+import { regionalFound } from '../../systems/regional';
 import { newRegionLog } from '../../systems/explore';
 import { currentGoal, GOAL_MAP } from '../../systems/journal';
 import { entryArrive, WAYPOINT_IDS } from '../../systems/travel';
@@ -62,7 +64,7 @@ function card(id: MapId): string {
   }
   const m = MAPS[id];
   const log = s.explore[id];
-  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${m.open.stones.length}` : (m.level ?? '');
+  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${m.open.stones.length} · 지역 장비 ${regionalFound(id as RegionId, s.codex.items)} / 5` : (m.level ?? '');
   const act = id === ui.here && !m.open ? '<span class="muted">지금 있는 곳</span>' : m.open ? `<button class="primary" data-act="open" data-id="${id}">지도 펼치기</button>` : `<button class="primary" data-act="go" data-id="${id}">이동</button>`;
   return `<div class="card">${face(LOCALS[id] ?? { field: 'slime', forest: 'slinger', mine: 'kobold', swamp: 'witch', volcano: 'spirit' }[id as string] ?? 'goblin')}<div class="c-main"><div class="c-title">${esc(m.name)}</div><p>${esc(about)}</p></div><div class="c-side">${act}</div></div>`;
 }

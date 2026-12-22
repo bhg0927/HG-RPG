@@ -58,7 +58,7 @@ export function bagTab(acts: Actions): string {
   const tiles = shown
     .map(
       ({ it, gain }) => `<button class="tile r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}" aria-label="${esc(itemName(it))}">
-        ${itemIcon(it)}${it.plus ? `<span class="plus">+${it.plus}</span>` : ''}${gain > 0 ? '<span class="gain">▲</span>' : ''}${SET_OF_BASE[it.base] ? '<span class="setmark">세트</span>' : ''}${it.gems?.length ? `<span class="gems">${it.gems.map((g) => gemDot(g, 'sm')).join('')}</span>` : ''}
+        ${itemIcon(it)}${it.plus ? `<span class="plus">+${it.plus}</span>` : ''}${gain > 0 ? '<span class="gain">▲</span>' : ''}${SET_OF_BASE[it.base] ? '<span class="setmark">세트</span>' : getBase(it).region ? '<span class="setmark reg">한정</span>' : ''}${it.gems?.length ? `<span class="gems">${it.gems.map((g) => gemDot(g, 'sm')).join('')}</span>` : ''}
       </button>`,
     )
     .join('');

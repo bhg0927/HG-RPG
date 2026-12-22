@@ -79,9 +79,9 @@ export function sellPrice(item: Item): number {
   return Math.max(1, Math.round(base.price * 0.3 * RARITIES[item.rarity].mult * (1 + item.plus * 0.25) + item.affixes.length * 5 + (item.power ? 150 : 0)));
 }
 
-/** 한 번에 팔아도 되는 장비인지: 전설 · 세트 · 강화 · 보석 · 지금보다 강한 장비(gain > 0)는 남긴다 */
+/** 한 번에 팔아도 되는 장비인지: 전설 · 세트 · 지역 한정 · 강화 · 보석 · 지금보다 강한 장비(gain > 0)는 남긴다 */
 export function bulkSellable(item: Item, gain: number): boolean {
-  return item.rarity < 3 && item.plus === 0 && !item.awk && !item.gems?.length && !SET_OF_BASE[item.base] && gain <= 0;
+  return item.rarity < 3 && item.plus === 0 && !item.awk && !item.gems?.length && !SET_OF_BASE[item.base] && !getBase(item).region && gain <= 0;
 }
 
 /** 강화 비용 (현재 +n → +n+1). 새 부위 넷은 절반 */

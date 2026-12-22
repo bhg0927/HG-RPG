@@ -83,6 +83,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
       b.tier >= 1 &&
       (!b.bossOnly || opts.allowBoss) &&
       !b.sealed &&
+      !b.region &&
       b.slot === slot &&
       (!opts.weapon || (b.slot === 'weapon' && (b.weapon ?? 'sword') === opts.weapon));
     let candidates = ITEM_BASES.filter((b) => fits(b) && b.tier <= top && b.tier >= top - 1);
@@ -104,7 +105,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
     affixes.push(rollAffix(stat, affixTier, rng()));
   }
   const item: Item = { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
-  const power = rarity >= 3 ? rollPower(base.slot, rng) : undefined;
+  const power = base.power ?? (rarity >= 3 ? rollPower(base.slot, rng) : undefined);
   if (power) item.power = power;
   return item;
 }

@@ -13,6 +13,7 @@ import { setCounts, setInfo, statBonus } from '../systems/build';
 import { codexBonus } from '../systems/codex';
 import { gemColor, gemName, gemStat, parseGem, returnGems, socketCount } from '../systems/gems';
 import { masteryLevel, powerOf } from '../systems/growth';
+import { regionTag } from '../systems/regional';
 import { getBase, itemName, itemStats, statLines, weaponTypeOf } from '../systems/items';
 import { type DerivedStats, computeStats } from '../systems/progression';
 import { itemIcon, lootHtml } from './icons';
@@ -34,7 +35,7 @@ export function itemTitle(item: Item) {
   const r = RARITIES[item.rarity];
   const base = getBase(item);
   const kind = base.slot === 'weapon' ? WEAPON_LABEL[weaponTypeOf(item)] : SLOT_LABEL[base.slot];
-  return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(kind)} · ${base.tier}단계</small>`;
+  return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(kind)} · ${base.tier}단계${base.region ? ` · <span class="region-tag">${esc(regionTag(item.base)!)}</span>` : ''}</small>`;
 }
 
 /** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나 */

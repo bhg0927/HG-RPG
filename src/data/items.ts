@@ -11,6 +11,9 @@ export type Rarity = 0 | 1 | 2 | 3;
 export type WeaponType = 'sword' | 'axe' | 'staff';
 export const WEAPON_LABEL: Record<WeaponType, string> = { sword: '검', axe: '양손 도끼', staff: '마법 지팡이' };
 
+/** 한정 장비가 있는 넓은 지역 */
+export type RegionId = 'field' | 'forest' | 'mine' | 'swamp' | 'volcano';
+
 export interface ItemBase {
   id: string;
   name: string;
@@ -24,6 +27,12 @@ export interface ItemBase {
   sealed?: boolean;
   /** 상점 기준가 (판매가는 일부) */
   price: number;
+  /** 이 지역에서만 나온다 */
+  region?: RegionId;
+  /** 등급과 상관없이 늘 붙는 고유 효과 (지역 한정 장비) */
+  power?: PowerId;
+  /** 그 지역의 강적만 떨어뜨린다 */
+  king?: boolean;
   /** 무기 종류 (무기만, 없으면 검) */
   weapon?: WeaponType;
 }
@@ -127,6 +136,37 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'rune_ring', name: '룬새김 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 15 }, price: 400 },
   { id: 'mist_ring', name: '안개 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 18 }, price: 510 },
   { id: 'drakefire_ring', name: '드레이크의 불씨 반지', slot: 'ring', tier: 8, stats: { atk: 8, hp: 20 }, price: 640 },
+  // 지역 한정 (넓은 지역마다 다섯, 규칙은 systems/regional.ts). 능력치는 같은 단계 장비와 비슷하고, 정해진 고유 효과가 늘 붙는다
+  // 변경 초원
+  { id: 'horn_saber', name: '나팔수의 기병도', slot: 'weapon', tier: 2, stats: { atk: 9, crit: 2 }, region: 'field', power: 'frenzy', price: 160 },
+  { id: 'slime_crown', name: '왕슬라임의 투구', slot: 'helmet', tier: 2, stats: { def: 2, hp: 18 }, region: 'field', power: 'potionburst', king: true, price: 120 },
+  { id: 'raider_gloves', name: '약탈자의 갈고리 장갑', slot: 'gloves', tier: 2, stats: { atk: 2, hp: 4 }, region: 'field', power: 'magnet', price: 110 },
+  { id: 'breeze_boots', name: '들바람 장화', slot: 'boots', tier: 2, stats: { def: 1, hp: 8, moveSpeed: 1 }, region: 'field', power: 'doubleroll', price: 110 },
+  { id: 'clover_charm', name: '네잎 부적', slot: 'accessory', tier: 2, stats: { crit: 3, hp: 15 }, region: 'field', power: 'midas', price: 160 },
+  // 검은 숲
+  { id: 'howl_axe', name: '울부짖는 도끼', slot: 'weapon', tier: 4, stats: { atk: 20, crit: 2 }, region: 'forest', power: 'execute', price: 320, weapon: 'axe' },
+  { id: 'bramble_mail', name: '가시덤불 갑옷', slot: 'armor', tier: 4, stats: { def: 12, hp: 50 }, region: 'forest', power: 'thorns', price: 340 },
+  { id: 'owl_pendant', name: '밤올빼미 펜던트', slot: 'accessory', tier: 4, stats: { atk: 2, crit: 5 }, region: 'forest', power: 'ambush', price: 330 },
+  { id: 'trapper_gloves', name: '덫 사냥꾼의 장갑', slot: 'gloves', tier: 4, stats: { atk: 5, hp: 5 }, region: 'forest', power: 'weakspot', price: 240 },
+  { id: 'silverfang_ring', name: '은빛 송곳니 반지', slot: 'ring', tier: 4, stats: { atk: 5, hp: 8 }, region: 'forest', power: 'quickaux', king: true, price: 240 },
+  // 버려진 광산
+  { id: 'foreman_pick', name: '작업반장의 곡괭이 도끼', slot: 'weapon', tier: 6, stats: { atk: 32, hp: 15 }, region: 'mine', power: 'quake', price: 680, weapon: 'axe' },
+  { id: 'crystal_plate', name: '수정 판금 갑옷', slot: 'armor', tier: 6, stats: { def: 20, hp: 90 }, region: 'mine', power: 'aegis', price: 680 },
+  { id: 'lamp_helm', name: '등불 투구', slot: 'helmet', tier: 6, stats: { def: 4, hp: 55 }, region: 'mine', power: 'recover', price: 480 },
+  { id: 'powder_charm', name: '화약 주머니 부적', slot: 'accessory', tier: 6, stats: { atk: 8, crit: 5 }, region: 'mine', power: 'corpseblast', price: 660 },
+  { id: 'bone_gauntlets', name: '왕해골의 손', slot: 'gloves', tier: 6, stats: { atk: 8 }, region: 'mine', power: 'giantslayer', king: true, price: 480 },
+  // 안개 늪
+  { id: 'wisp_staff', name: '도깨비불 지팡이', slot: 'weapon', tier: 7, stats: { atk: 29, crit: 6 }, region: 'swamp', power: 'chain', price: 860, weapon: 'staff' },
+  { id: 'toadking_hide', name: '왕두꺼비 가죽 갑옷', slot: 'armor', tier: 7, stats: { def: 22, hp: 140 }, region: 'swamp', power: 'laststand', king: true, price: 880 },
+  { id: 'leech_charm', name: '거머리 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 6, hp: 50 }, region: 'swamp', power: 'leech', price: 860 },
+  { id: 'reed_boots', name: '갈대 장화', slot: 'boots', tier: 7, stats: { def: 3, hp: 35, moveSpeed: 3 }, region: 'swamp', power: 'frostwake', price: 610 },
+  { id: 'drowned_ring', name: '가라앉은 종의 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 20 }, region: 'swamp', power: 'resonant', price: 610 },
+  // 잿불 화산
+  { id: 'cinder_blade', name: '잿불 갈래검', slot: 'weapon', tier: 8, stats: { atk: 36, crit: 7 }, region: 'volcano', power: 'ignite', price: 1080 },
+  { id: 'ashwalker_mail', name: '재걸음 갑옷', slot: 'armor', tier: 8, stats: { def: 28, hp: 150, moveSpeed: 2 }, region: 'volcano', power: 'flametrail', price: 1100 },
+  { id: 'obsidian_helm', name: '흑요석 뿔투구', slot: 'helmet', tier: 8, stats: { def: 7, hp: 55 }, region: 'volcano', power: 'ironwill', price: 760 },
+  { id: 'spark_boots', name: '불티 장화', slot: 'boots', tier: 8, stats: { def: 4, hp: 35, moveSpeed: 3 }, region: 'volcano', power: 'perfect', price: 760 },
+  { id: 'lavadrake_ring', name: '용암 드레이크의 반지', slot: 'ring', tier: 8, stats: { atk: 9, hp: 18 }, region: 'volcano', power: 'afterglow', king: true, price: 760 },
 ];
 
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));

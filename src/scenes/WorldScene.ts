@@ -46,7 +46,7 @@ import { buildMap } from './world/mapBuild';
 import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, openGate, newTitles } from './world/bossStory';
 import { spawnMarkers, FOE_STATS, announceBossRank, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
 import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RECALL_MS } from './world/exits';
-import { updateChests, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
+import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
 import { OpenField } from './world/open';
@@ -830,6 +830,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       for (let i = 0; i < 2; i++) drop.items.push(makeItem(tier, Math.random, { minRarity: 1, luck: b.fortune * 1.5 }));
     }
     trackPity(drop);
+    // 지역 한정 장비
+    if (this.open && !bossTier && enemy.variant !== 'mini') {
+      const king = !!enemy.variant && !!VARIANTS[enemy.variant].king;
+      dropRegional(this, drop, king ? 'king' : enemy.elite || enemy.champion ? 'elite' : 'mob', b.fortune);
+    }
     // 보스는 새 부위(투구 · 장갑 · 신발 · 반지)도 하나 준다
     if (bossTier) {
       const slot = EXTRA_SLOTS[Math.floor(Math.random() * EXTRA_SLOTS.length)];

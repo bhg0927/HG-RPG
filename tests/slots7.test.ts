@@ -14,7 +14,7 @@ const oldSave = (over: Record<string, unknown> = {}) => JSON.parse(JSON.stringif
 describe('장비 일곱 칸', () => {
   it('새 부위마다 1 · 2 · 4~8단계 장비가 하나씩 있고, 제작할 수 있다', () => {
     for (const slot of EXTRA_SLOTS) {
-      expect(ITEM_BASES.filter((b) => b.slot === slot).map((b) => b.tier)).toEqual([1, 2, 4, 5, 6, 7, 8]);
+      expect(ITEM_BASES.filter((b) => b.slot === slot && !b.region).map((b) => b.tier)).toEqual([1, 2, 4, 5, 6, 7, 8]);
       expect(RECIPES.some((r) => r.slot === slot)).toBe(true);
     }
     expect(SLOTS).toHaveLength(7);

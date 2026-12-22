@@ -14,6 +14,7 @@ import { addMaterials } from '../../systems/crafting';
 import { gemColor, gemName } from '../../systems/gems';
 import { itemName } from '../../systems/items';
 import { type Drop, PITY_MAX, makeItem, rollDrop } from '../../systems/loot';
+import { REGIONAL, type RegionalSource, regionalFound, regionTag, rollRegional } from '../../systems/regional';
 import { LOOT_ORDER, itemFrame } from '../../ui/icons';
 import { ui } from '../../ui/ui';
 import type { Pickup, WorldScene } from '../WorldScene';
@@ -126,7 +127,9 @@ export function collect(world: WorldScene, pk: Pickup) {
     if (pk.item.rarity >= 3) run.save.stats.legendaries++;
     const setId = SET_OF_BASE[pk.item.base];
     ui.toast(`[${r.name}] ${itemName(pk.item)} 획득${setId ? ` · 세트 「${SET_BY_ID[setId].name}」 조각` : ''}`, 'item', setId ? '#6fffd2' : r.color);
-    if (pk.item.power) ui.banner(`★ ${itemName(pk.item)}`, `고유 효과 「${POWER_BY_ID[pk.item.power].name}」 — ${POWER_BY_ID[pk.item.power].desc}`, '#ffb43a');
+    const region = BASE_BY_ID[pk.item.base].region;
+    if (region) ui.banner(`◆ ${itemName(pk.item)}`, `${regionTag(pk.item.base)} (${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length}) · 「${POWER_BY_ID[pk.item.power!].name}」 — ${POWER_BY_ID[pk.item.power!].desc}`, '#8fd8ff');
+    else if (pk.item.power) ui.banner(`★ ${itemName(pk.item)}`, `고유 효과 「${POWER_BY_ID[pk.item.power].name}」 — ${POWER_BY_ID[pk.item.power].desc}`, '#ffb43a');
     persist();
   }
 }
@@ -143,6 +146,14 @@ export function setPiece(setId: SetId, tier: number, luck: number): Item {
   const mine = ids.filter((id) => (BASE_BY_ID[id].weapon ?? 'sword') === weaponType());
   const from = setId === 'sealed' && ids.length > 1 && mine.length ? mine : ids;
   return makeItem(tier, Math.random, { baseId: from[Math.floor(Math.random() * from.length)], minRarity: 2, luck });
+}
+
+/** 넓은 지역에서만 나오는 장비를 전리품에 더한다. 전설 확정 카운트에는 넣지 않는다 */
+export function dropRegional(world: WorldScene, drop: Drop, source: RegionalSource, fortune: number) {
+  // 바닥에 있거나 가방에 있는 것도 가진 것으로 친다
+  const found = [...run.save.codex.items, ...world.pickups.flatMap((p) => (p.item ? [p.item.base] : []))];
+  const item = rollRegional(world.map.id, source, found, Math.random, fortune);
+  if (item) drop.items.push(item);
 }
 
 /** 전설 확정 카운트: 전설이 나오면 0, 아니면 장비 수만큼 + */
@@ -200,6 +211,7 @@ export function updateChests(world: WorldScene) {
     const b = build();
     const drop = rollDrop(c.def?.camp ? { ...DROPS.chest, itemChance: 1, gold: [30, 55] } : DROPS.chest, Math.max(2, world.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });
     trackPity(drop);
+    if (c.def) dropRegional(world, drop, c.def.camp ? 'camp' : 'chest', b.fortune);
     drop.gold = Math.round(drop.gold * tierScale(world).gold * b.goldMult);
     spawnDrop(world, drop, c.x, c.y + 6);
     ui.toast(c.def ? '보물 상자를 열었습니다! 내일 다시 채워집니다' : '보물 상자를 열었습니다!', 'good');

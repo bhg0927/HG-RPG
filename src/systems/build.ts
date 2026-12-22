@@ -2,7 +2,7 @@
  * 빌드 효과 모으기 (순수 함수): 전설 고유 효과 + 세트 + 잔불 각인.
  * 능력치로 바뀌는 부분은 statBonus 로, 전투 중 특수 효과는 BuildFx 로 돌려준다.
  */
-import type { Item } from '../data/items';
+import { BASE_BY_ID, type Item } from '../data/items';
 import type { PowerId } from '../data/powers';
 import { SET_BY_ID, SET_OF_BASE, SETS, type SetBonus, type SetId } from '../data/sets';
 import { emberBonus, type EmberState } from './ember';
@@ -54,7 +54,7 @@ export interface BuildFx {
 
 export function buildFx(equipped: Item[], ember: EmberState, skillTaken = 0): BuildFx {
   const powers = new Set<PowerId>();
-  for (const it of equipped) if (it.power && it.rarity >= 3) powers.add(it.power);
+  for (const it of equipped) if (it.power && (it.rarity >= 3 || BASE_BY_ID[it.base]?.power === it.power)) powers.add(it.power);
   const sb = setBonus(equipped);
   const eb = emberBonus(ember);
   return {

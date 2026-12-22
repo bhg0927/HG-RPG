@@ -197,7 +197,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   image-rendering: crisp-edges;
 }
 .ico.sheet {
-  background-size: calc(10 * var(--s)) calc(9 * var(--s));
+  background-size: calc(10 * var(--s)) calc(12 * var(--s));
   background-position: calc(var(--c) * -1 * var(--s)) calc(var(--r) * -1 * var(--s));
 }
 .ico.sheet.loot { background-size: calc(10 * var(--s)) calc(3 * var(--s)); }

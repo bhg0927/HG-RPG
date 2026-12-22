@@ -24,7 +24,10 @@ export const ICON_ORDER = [
   'golem_heart', 'mist_charm', 'cinder_amulet', 'wyrm_heart', 'seal_core', 'chief_totem', 'alpha_fang', 'hydra_eye', 'leather_cap', 'guard_helm',
   'wolf_hat', 'blackiron_helm', 'deepiron_helm', 'scaled_helm', 'drake_helm', 'hide_gloves', 'chain_gloves', 'wolfclaw_gloves', 'blackiron_gauntlets', 'deepiron_gauntlets',
   'scaled_gloves', 'drake_gauntlets', 'leather_boots', 'scout_boots', 'forest_boots', 'blackiron_boots', 'deepiron_boots', 'scaled_boots', 'drake_boots', 'copper_band',
-  'silver_ring', 'moon_ring', 'hunter_ring', 'rune_ring', 'mist_ring', 'drakefire_ring',
+  'silver_ring', 'moon_ring', 'hunter_ring', 'rune_ring', 'mist_ring', 'drakefire_ring', 'horn_saber', 'slime_crown', 'raider_gloves', 'breeze_boots',
+  'clover_charm', 'howl_axe', 'bramble_mail', 'owl_pendant', 'trapper_gloves', 'silverfang_ring', 'foreman_pick', 'crystal_plate', 'lamp_helm', 'powder_charm',
+  'bone_gauntlets', 'wisp_staff', 'toadking_hide', 'leech_charm', 'reed_boots', 'drowned_ring', 'cinder_blade', 'ashwalker_mail', 'obsidian_helm', 'spark_boots',
+  'lavadrake_ring',
 ];
 
 /** 목록에 없는 새 장비가 생기면 종류별 기본 그림을 쓴다 */
