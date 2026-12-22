@@ -4,7 +4,7 @@
 import type { BossId } from '../systems/awaken';
 import type { MapDef } from './maps';
 import type { MercId } from './mercs';
-import { VARIANTS, type VariantId } from './variants';
+import { NIGHT_FOES, VARIANTS, type VariantId } from './variants';
 
 export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
 
@@ -59,7 +59,7 @@ export function castOf(map: Pick<MapDef, 'rows' | 'exits' | 'open'>): Set<Normal
 }
 
 /** 이 지도에 나오는 변종 (갈라져 나오는 것까지) */
-export function variantsOf(map: Pick<MapDef, 'open'>): Set<VariantId> {
+export function variantsOf(map: Pick<MapDef, 'open'> & { id?: string }): Set<VariantId> {
   const out = new Set<VariantId>();
   const add = (id?: VariantId) => {
     if (!id || out.has(id)) return;
@@ -67,6 +67,7 @@ export function variantsOf(map: Pick<MapDef, 'open'>): Set<VariantId> {
     add(VARIANTS[id].split?.[1]);
   };
   for (const s of map.open?.spawns ?? []) add(s.variant);
+  if (map.open && map.id) for (const id of NIGHT_FOES[map.id] ?? []) add(id);
   return out;
 }
 

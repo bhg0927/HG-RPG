@@ -17,6 +17,7 @@ import { talkElder } from './npc/elder';
 import { renderShop } from './npc/shop';
 import { renderSmith } from './npc/smith';
 import { renderBlessingPick, renderDeepGate } from './npc/deepGate';
+import { talkCampfire } from './npc/campfire';
 import { renderWaypoints } from './npc/waypoints';
 import { clearToasts, pushToast } from './toast';
 import { face } from './parts';
@@ -47,6 +48,9 @@ export const ui = {
   onTravel: (_to: MapId, _arrive: string, _depth?: number) => {},
   hooks: {
     restartWorld: (_start: StartInfo) => {},
+    /** 모닥불에서 쉴 수 없는 까닭 (쉴 수 있으면 null) · 쉬기 (WorldScene 이 채운다) */
+    restBlock: (): string | null => null,
+    rest: () => {},
   },
 
   isOpen() {
@@ -119,6 +123,8 @@ export const ui = {
   talk(npc: NpcId) {
     if (npc === 'board') {
       renderBoard();
+    } else if (npc === 'campfire') {
+      talkCampfire();
     } else if (npc === 'waypoint') {
       renderWaypoints();
     } else if (npc === 'elder') {

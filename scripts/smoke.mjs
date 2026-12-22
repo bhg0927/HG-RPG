@@ -469,8 +469,12 @@ async function powers() {
       while (p.pstate !== 'dodge') await wait(10);
       while (p.pstate === 'dodge') await wait(10);
       // 구르기가 끝나자마자 다시: 대기시간이 남아 있을 때만 의미가 있다
-      const waiting = now() < p.dodgeReadyAt - 100; const first = p.dodgeReadyAt; controls.dodgeQueued = true; await wait(60);
-      return waiting && p.dodgeReadyAt > first;
+      // (점검이 밀려 대기시간이 끝난 뒤에 구른 것은 치지 않는다: 새로 구른 순간이 첫 대기시간 안이어야 한다)
+      const first = p.dodgeReadyAt; controls.dodgeQueued = true;
+      while (now() < first && p.dodgeReadyAt === first) await wait(5);
+      const again = p.dodgeReadyAt > first && p.pstate === 'dodge' && now() < first;
+      controls.dodgeQueued = false; while (p.pstate === 'dodge') await wait(10);
+      return again;
     });
     await wait(400);
     out.frostwake = await both('boots', 'frostwake', async () => {
@@ -685,11 +689,88 @@ async function music() {
   await ctx.close();
   console.log('  배경음악 곡 바뀜 · 되풀이 · 끄기 확인');
 }
+/** 밤낮: 밤 몬스터 · 사냥꾼 · 동틀 때 · 쉬기 · 땅속은 그대로 */
+async function night(map) {
+  const page = await open(`밤 ${map}`);
+  const MIN = 60000;
+  await page.evaluate((c) => { window.rpg.run.save.clock = c; }, 18 * MIN);
+  await go(page, map);
+  const r = await page.evaluate(async ([region, MIN]) => {
+    const w = window.game.scene.getScene('world');
+    const s = window.rpg.run.save;
+    const { VARIANTS, NIGHT_FOES } = await import('/src/data/variants.ts');
+    const { NIGHT_SHARE } = await import('/src/systems/daytime.ts');
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const until = async (f, ms = 6000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return false; };
+    w.player.hurt = () => false;
+    const out = {};
+    // 밤 몬스터가 설 자리 옆으로 간다
+    const post = w.map.open.spawns.find((d) => !d.camp && !d.variant && !d.elite && ((d.x * 37 + d.y * 91) % 100) / 100 < NIGHT_SHARE);
+    const spot = w.freeSpotNear(post.x * 16 + 8, post.y * 16 + 8, 20, 60) ?? { x: post.x * 16, y: post.y * 16 };
+    out.start = { x: spot.x, y: spot.y };
+    w.player.body.reset(spot.x, spot.y);
+    const [foe, hunter] = NIGHT_FOES[region];
+    // 화면 안에서는 새로 나오지 않으므로 멀리서 다가온다
+    w.open.posts.forEach((p) => { if (p.enemy) { p.enemy.destroy(); p.enemy.alive = false; p.enemy = null; } p.readyAt = 0; });
+    w.open.populate(true);
+    out.foe = await until(() => { w.open.populate(true); return w.livingEnemies().some((e) => e.variant === foe); });
+    w.open.hunterAt = 0;
+    out.hunter = await until(() => w.open.hunter?.alive);
+    if (out.hunter) {
+      const h = w.open.hunter;
+      out.elite = h.champion === '밤' && h.variant === hunter;
+      const exp = s.stats.kills;
+      h.takeDamage?.(1e9, w.player.x, w.player.y, 0);
+      if (h.alive) { h.hp = 0; h.die(); }
+      await wait(300);
+      out.killed = s.stats.kills > exp && s.hunted[region] === 0;
+      w.open.hunterAt = 0;
+      await wait(700);
+      out.once = !w.open.hunter?.alive;
+    }
+    const rt = w.daylight.rt;
+    out.shade = !!rt?.visible && w.daylight.dark === 1;
+    // 동이 트면 물러간다
+    s.clock = 22.2 * MIN;
+    out.dawn = await until(() => { for (const e of w.livingEnemies()) if (e.variant && VARIANTS[e.variant].night) { e.calm(); e.aggroRange = 0; } return !w.livingEnemies().some((e) => e.variant && VARIANTS[e.variant].night); });
+    s.clock = 24.5 * MIN;
+    await wait(300);
+    out.day = !rt.visible;
+    // 야영지 모닥불: 비우기 전에는 못 쉬고, 비우면 밤까지, 곧바로 다시는 못 쉰다
+    const fire = w.npcs.find((n) => n.id === 'campfire');
+    const calmAll = () => { for (const e of w.livingEnemies()) { e.tick = () => {}; e.aggro = false; } };
+    w.player.body.reset(fire.sprite.x, fire.sprite.y + 14);
+    await wait(1500);
+    w.open.posts.forEach((p) => { p.readyAt = 0; });
+    w.open.populate(true);
+    calmAll();
+    out.blocked = !!window.rpg.ui.hooks.restBlock();
+    w.open.paused = true;
+    for (const e of w.livingEnemies()) { e.destroy(); e.alive = false; }
+    await wait(500);
+    out.free = window.rpg.ui.hooks.restBlock() === null;
+    window.rpg.ui.talk('campfire');
+    document.querySelector('[data-act="c0"]').click();
+    out.rested = await until(() => s.clock >= 39 * MIN && s.clock < 40 * MIN, 5000);
+    await wait(800);
+    window.rpg.ui.talk('campfire');
+    out.again = document.body.innerText.includes('조금 전에 쉬었습니다');
+    window.rpg.ui.close();
+    return out;
+  }, [map, MIN]);
+  for (const [k, v] of Object.entries(r)) if (v === false) problems.push(`[밤 ${map}] ${k} 안 됨`);
+  await page.evaluate((c) => { window.rpg.run.save.clock = c; }, 18 * MIN);
+  await go(page, 'mine');
+  if (await page.evaluate(() => { const d = window.game.scene.getScene('world').daylight; return !!d.rt?.visible || d.dark > 0; })) problems.push('[밤] 광산이 어두워짐');
+  await page.close();
+  console.log(`  밤 ${map}: ${Object.entries(r).filter(([, v]) => v === true).length}가지 확인`);
+}
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, menus, horde, openField, regionArt, powers, deep, music, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
+  ult, menus, horde, openField, regionArt, powers, deep, music,
+  night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke
 const only = process.env.SMOKE_ONLY?.split(',');

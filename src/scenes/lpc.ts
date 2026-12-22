@@ -689,6 +689,13 @@ export class LpcWorld {
   private readonly W: number;
   private readonly H: number;
 
+  /** 불이 붙은 소품 (효과 줄이기에서 밤 불빛을 놓을 자리). 평소에는 빛 그림으로 찾으므로 비어 있다 */
+  fires(): { x: number; y: number; color: number }[] {
+    if (!settings.lowFx) return [];
+    const list = this.town ? this.town.moving : this.open ? [...this.open.chunks.values()].flatMap((c) => c.moving) : [];
+    return list.flatMap((m) => (m.p.glow ? [{ x: m.img.x, y: m.img.y - 8, color: m.p.glow }] : []));
+  }
+
   constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;

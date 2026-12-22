@@ -8,7 +8,9 @@ import { BLAST, HORN, OPEN, PLAYER, TILE, TRAP, VENT } from '../../config';
 import { FOE_CHARS, type NormalKind, castOf, variantsOf } from '../../data/foes';
 import type { OpenArea, OpenChest, OpenSpawn } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
-import { VARIANTS } from '../../data/variants';
+import type { RegionId } from '../../data/items';
+import { dayIndex, isOutdoor, NIGHT_SHARE, nightHere } from '../../systems/daytime';
+import { dyeOf, NIGHT_FOES, VARIANTS } from '../../data/variants';
 import type { Enemy } from '../../entities/Enemy';
 import { gainExp, lastEmberGain, persist, run } from '../../state/game';
 import { chestReady, dayKey, regionLog, type RegionLog, reveal } from '../../systems/explore';
@@ -33,6 +35,9 @@ interface Post {
   readyAt: number;
 }
 
+/** 밤의 사냥꾼이 찾아오기까지 */
+const HUNTER_WAIT = 25000;
+
 /** 동료를 부르는 소리 */
 const CRY: Partial<Record<NormalKind, string>> = { wolf: '아우우-!', toad: '꾸에엑-!', witch: '모여라…!', spirit: '화르륵-!', drake: '크아앙-!', skeleton: '덜그럭-!' };
 
@@ -50,6 +55,8 @@ export class OpenField {
   /** 지도를 새로 그려야 할 때마다 1씩 (미니맵) */
   version = 0;
   private tickAt = 0;
+  hunter: Enemy | null = null;
+  private hunterAt = 0;
   private eventAt: number;
   private areaShownAt = -99999;
   /** 자동 점검용: 몬스터를 새로 두지 않는다 */
@@ -62,13 +69,16 @@ export class OpenField {
     this.posts = o.spawns.map((def) => ({ def, x: def.x * TILE + TILE / 2, y: def.y * TILE + TILE * 0.7, enemy: null, readyAt: 0 }));
     const cast = castOf(m);
     world.mapKinds = Object.values(FOE_CHARS).filter((k) => cast.has(k));
-    if (world.lpc) for (const id of variantsOf(m)) dyeSheet(world, `lpc-${VARIANTS[id].base}`, id, VARIANTS[id]);
+    if (world.lpc) for (const id of variantsOf(m)) dyeSheet(world, `lpc-${VARIANTS[id].base}`, dyeOf(id), VARIANTS[id]);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
     for (const s of o.stones) {
       world.addNpc('waypoint', s.x * TILE + TILE / 2, s.y * TILE + TILE * 0.75);
       addSolid(world, s.x * TILE + 3, s.y * TILE + 4, TILE - 6, TILE - 4);
     }
+    // 야영지의 모닥불: 무리를 비우면 쉴 수 있다
+    if (isOutdoor(m.id)) for (const f of o.props) if (f.tex === 'fire' && this.campAt(f.x, f.y)) world.addNpc('campfire', f.x * TILE + TILE / 2, f.y * TILE + TILE * 0.75);
+    this.hunterAt = world.time.now + HUNTER_WAIT;
     const lpc = world.lpc?.open;
     if (lpc) {
       lpc.onLoad = (c) => this.loadChunk(c);
@@ -148,6 +158,19 @@ export class OpenField {
     return true;
   }
 
+  /** 그 칸이 든 야영지 */
+  private campAt(x: number, y: number): string | null {
+    return this.world.map.open!.places.find((p) => p.kind === 'camp' && Math.hypot(p.x - x, p.y - y) <= p.r)?.id ?? null;
+  }
+
+  /** 여기 모닥불에서 쉴 수 없는 까닭 */
+  restBlock(): string | null {
+    const p = this.world.player;
+    const camp = this.campAt(p.x / TILE, p.y / TILE);
+    const left = camp ? this.campLeft(camp) : 0;
+    return left > 0 ? `야영지를 먼저 비워야 쉴 수 있습니다 (남은 ${left}마리).` : null;
+  }
+
   private campLeft(id: string) {
     return this.posts.filter((p) => p.def.camp === id && p.enemy?.alive).length;
   }
@@ -180,6 +203,15 @@ export class OpenField {
     }
     // 갈라져 나온 슬라임 · 습격 무리 · 귀한 손님도 너무 멀어지면 지운다
     for (const o of [...world.enemies.getChildren()] as Enemy[]) if (o.alive && !o.horde && !inside(campFar, o.x, o.y)) this.remove(o);
+    // 동이 트면 밤 몬스터는 물러간다 (싸우던 것은 놓칠 때까지)
+    if (!this.night)
+      for (const o of [...world.enemies.getChildren()] as Enemy[]) {
+        if (!o.alive || o.aggro || !o.variant || !VARIANTS[o.variant].night) continue;
+        const post = posts.find((s) => s.enemy === o);
+        if (post) post.enemy = null;
+        fxOf(world).dust(o.x, o.y, 6);
+        this.remove(o);
+      }
     if (this.paused) return;
     // 야영지 무리는 한꺼번에 나온다 (일부만 나오면 상자를 열 수 없다). 이미 보이는 곳에는 나오지 않는다
     for (const camp of new Set(posts.map((s) => s.def.camp))) {
@@ -198,13 +230,45 @@ export class OpenField {
     }
   }
 
+  /** 지금 이 지역이 밤인가 */
+  private get night() {
+    return nightHere(this.world.map.id, run.save.clock);
+  }
+
   private wake(s: Post) {
+    // 밤에는 보통 몬스터 자리의 일부에 밤 몬스터가 선다 (자리마다 정해져 있다)
+    const foe = NIGHT_FOES[this.world.map.id]?.[0];
+    if (foe && this.night && !s.def.camp && !s.def.variant && !s.def.elite && ((s.def.x * 37 + s.def.y * 91) % 100) / 100 < NIGHT_SHARE) {
+      s.enemy = makeEnemy(this.world, VARIANTS[foe].base, s.x, s.y, false, undefined, foe);
+      return;
+    }
     s.enemy = s.def.elite ? makeElite(this.world, s.x, s.y, s.def.kind) : makeEnemy(this.world, s.def.kind, s.x, s.y, !s.def.camp, undefined, s.def.variant);
   }
 
   private remove(e: Enemy) {
     e.destroy();
     e.alive = false; // 노리던 용병 · 지속 피해가 놓아주게
+  }
+
+  /** 밤의 사냥꾼: 밤마다 지역에 하나. 멀리 달아나면 잠시 뒤 다시 찾아온다 */
+  private hunt(time: number) {
+    const { world } = this;
+    const id = NIGHT_FOES[world.map.id]?.[1];
+    if (!id || this.paused) return;
+    if (this.hunter && !this.hunter.alive) {
+      this.hunter = null;
+      this.hunterAt = time + HUNTER_WAIT;
+    }
+    if (this.hunter || !this.night || time < this.hunterAt || world.horde || world.player.dead) return;
+    if (run.save.hunted[world.map.id as RegionId] === dayIndex(run.save.clock)) return;
+    const spot = world.freeSpotNear(world.player.x, world.player.y, 170, 230);
+    if (!spot || (world.lpc?.open && !world.lpc.open.has(spot.x, spot.y))) return;
+    const e = makeEnemy(world, VARIANTS[id].base, spot.x, spot.y, false, undefined, id);
+    e.champion = '밤';
+    e.aggroRange = 130;
+    this.hunter = e;
+    sfx('roar');
+    ui.toast('🌙 밤의 사냥꾼이 가까이에서 어슬렁거립니다. 지도의 보랏빛 점입니다', 'danger');
   }
 
   /** 변종을 처음 만나면 무엇을 조심할지 알려 준다 */
@@ -277,6 +341,11 @@ export class OpenField {
       });
     }
     if (v?.king) ui.banner(`${eulReul(v.name)} 쓰러뜨렸다!`, '10분쯤 뒤에 다시 나타납니다', v.title ?? '#ffb0c8');
+    if (v?.hunter) {
+      run.save.hunted[world.map.id as RegionId] = dayIndex(run.save.clock);
+      persist();
+      ui.banner('밤의 사냥꾼을 쓰러뜨렸다!', '다음 밤에 다시 나타납니다', '#c8b4ff');
+    }
     const post = this.posts.find((s) => s.enemy === e);
     const camp = post?.def.camp;
     if (camp && this.campLeft(camp) === 0) {
@@ -345,6 +414,7 @@ export class OpenField {
     this.look();
     this.hint();
     this.behave();
+    this.hunt(time);
     if (time >= this.eventAt && !this.paused) {
       this.eventAt = time + OPEN.eventMs;
       const guest = this.world.livingEnemies().some((e) => e.kind === 'goldslime' || e.kind === 'treasure');

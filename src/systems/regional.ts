@@ -24,7 +24,7 @@ export const regionalFound = (map: RegionId, found: readonly string[]) => REGION
  * 지역 장비를 뽑는다. 안 나오면 null.
  * 강적의 대표 장비는 강적만 떨어뜨리고, 처음 잡을 때는 반드시 나온다. 나머지는 아직 못 찾은 것부터.
  */
-export function rollRegional(map: string, source: RegionalSource, found: readonly string[], rng: Rng, luck = 1): Item | null {
+export function rollRegional(map: string, source: RegionalSource, found: readonly string[], rng: Rng, luck = 1, boost = 1): Item | null {
   if (!isRegion(map)) return null;
   const list = REGIONAL[map];
   const signature = list.find((b) => b.king)!;
@@ -32,7 +32,7 @@ export function rollRegional(map: string, source: RegionalSource, found: readonl
   if (source === 'king' && !found.includes(signature.id)) return make(signature);
   const pool = source === 'king' ? list : list.filter((b) => !b.king);
   const fresh = pool.filter((b) => !found.includes(b.id));
-  if (rng() >= REGIONAL_CHANCE[source] * (fresh.length ? 1 : AGAIN)) return null;
+  if (rng() >= REGIONAL_CHANCE[source] * boost * (fresh.length ? 1 : AGAIN)) return null;
   const from = fresh.length ? fresh : pool;
   return make(from[Math.floor(rng() * from.length)]);
 }

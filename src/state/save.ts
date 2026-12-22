@@ -1,6 +1,7 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
+import type { RegionId } from '../data/items';
 import { ULT_FX } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
@@ -106,9 +107,15 @@ export interface SaveData {
   /** 필살기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; nightLight: number };
   /** 넓은 지도의 탐험 기록 */
   explore: ExploreLog;
+  /** 게임 속 시각 (ms, 처음부터 흐른 만큼) */
+  clock: number;
+  /** 모닥불에서 마지막으로 쉰 때 (플레이 시간) */
+  restAt: number;
+  /** 지역마다 「밤의 사냥꾼」을 마지막으로 잡은 날 */
+  hunted: Partial<Record<RegionId, number>>;
   savedAt: number;
 }
 
@@ -149,8 +156,11 @@ export function newSave(): SaveData {
     aux: 'dash',
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
     explore: {},
+    clock: 0,
+    restAt: 0,
+    hunted: {},
     savedAt: 0,
   };
 }
@@ -293,8 +303,15 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
+  d.clock = num(r.clock, 0, 0, 1e12);
+  d.restAt = num(r.restAt, 0, 0, d.stats.playMs);
+  const hunted = (r.hunted ?? {}) as Record<string, unknown>;
+  for (const k of ['field', 'forest', 'swamp', 'volcano'] as const) {
+    const n = num(hunted[k], -1, -1, 1e9);
+    if (n >= 0) d.hunted[k] = n;
+  }
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }

@@ -1,3 +1,4 @@
+import { dyeOf } from '../data/variants';
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { ENEMY_AI, FEEL, PLAYER, RAGE, type EnemyStats } from '../config';
@@ -52,7 +53,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   champion: string | null = null;
   /** 맞고 번쩍인 뒤 돌아갈 색 */
   private baseTint: number | null = null;
-  private title?: Phaser.GameObjects.Text;
+  title?: Phaser.GameObjects.Text;
   private stunStars?: Phaser.GameObjects.Text;
   /** 밀쳐내기 배율 (도끼는 크게 민다) */
   knockMult = 1;
@@ -199,7 +200,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.size = v.scale;
     this.rewardMult = v.reward;
     this.setScale(v.scale);
-    if (this.skin) this.skin.recolor(id, v);
+    if (this.skin) this.skin.recolor(dyeOf(id), v);
     else this.setBaseTint(v.tint);
   }
 

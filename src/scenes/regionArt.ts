@@ -4,6 +4,7 @@
  * 그림 파일(압축된 채로 약 2MB)은 게임을 켤 때 모두 받아 둔다. 펼친 그림이 훨씬 크므로(약 65MB)
  * 펼치는 일만 지역에 들어갈 때 한다. 그래서 도중에 인터넷이 끊겨도 다음 지역으로 갈 수 있다.
  */
+import { dyeOf } from '../data/variants';
 import type Phaser from 'phaser';
 import { REGION_SHEETS, sheetsFor, variantsOf } from '../data/foes';
 import type { MapDef } from '../data/maps';
@@ -34,7 +35,7 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
   if (!map.open) recent = [map.id, ...recent.filter((id) => id !== map.id)].slice(0, KEEP_GROUNDS);
   for (const k of textures.getTextureKeys()) if (k.startsWith(GROUND) && !recent.includes(k.slice(GROUND.length))) textures.remove(k);
   // 변종 색 그림은 이 지역 것만 (요새에 들렀다 돌아올 때를 위해 요새에서는 그대로 둔다)
-  const dyed = new Set([...variantsOf(map)].map((id) => `${DYED}lpc-${VARIANTS[id].base}-${id}`));
+  const dyed = new Set([...variantsOf(map)].map((id) => `${DYED}lpc-${VARIANTS[id].base}-${dyeOf(id)}`));
   if (!map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED) && !dyed.has(k)) textures.remove(k);
 
   const urls: string[] = [];

@@ -97,3 +97,11 @@
 .hud-map.off { display: none; }
 .hud-map canvas { width: 100%; height: 100%; display: block; }
 .has-map .ui-toasts.top { top: calc(env(safe-area-inset-top, 0px) + 188px); }
+
+.hud-clock { position: absolute; width: 28px; height: 28px; border-radius: 50%; padding: 3px; --c: #ffd34d; background: radial-gradient(circle, #1b1712 0 10.5px, transparent 11px), conic-gradient(var(--c) var(--left, 360deg), #3a3024 0); box-shadow: 0 0 0 1.5px var(--bg-0), 0 2px 6px rgba(0, 0, 0, 0.5); }
+.hud-clock svg { display: block; width: 100%; height: 100%; fill: var(--c); stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; }
+.hud-clock svg path { fill: none; }
+.hud-clock.dusk { --c: #ff9a50; }
+.hud-clock.night { --c: #b9c4ff; }
+.hud-clock.night svg path { fill: var(--c); }
+.hud-clock.dawn { --c: #ffc4a0; }

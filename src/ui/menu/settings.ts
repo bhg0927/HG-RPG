@@ -25,6 +25,7 @@ export function settingsTab(acts: Actions): string {
       '게임',
       switchRow('auto', settings.autoAttack, '자동 공격', '가까운 적을 알아서 공격') +
         switchRow('lowfx', settings.lowFx, '효과 줄이기', '폰이 버벅이면 켜세요. 입자와 화면 흔들림이 줄어듭니다') +
+        `<div class="opt"><span>밤 밝기</span><span class="seg">${['어둡게', '보통', '밝게'].map((l, i) => `<button class="${settings.nightLight === i ? 'on' : ''}" data-act="night" data-v="${i}">${l}</button>`).join('')}</span></div>` +
         (CAN_VIBRATE ? switchRow('vib', settings.vibrate, '진동') : '<div class="opt off"><span>진동<small>이 기기의 브라우저는 지원하지 않습니다 (아이폰은 모두 미지원)</small></span></div>'),
     )}
     ${block(
@@ -66,6 +67,11 @@ export function settingsTab(acts: Actions): string {
   acts.bgm = (el) => {
     setMusicLevel(Number(el.dataset.v));
     wakeAudio();
+    persist();
+    renderMenu();
+  };
+  acts.night = (el) => {
+    settings.nightLight = Number(el.dataset.v);
     persist();
     renderMenu();
   };

@@ -4,6 +4,7 @@
  * 값이 바뀔 때만 고쳐서 매 프레임 불러도 가볍다.
  */
 import './hud.css';
+import type { Phase } from '../systems/daytime';
 import { ui } from './ui';
 
 export type BtnId = 'attack' | 'dodge' | 'skill' | 'aux' | 'ult' | 'potion' | 'menu' | 'recall';
@@ -41,6 +42,7 @@ export class HudView {
         </div>
       </div>
       <div class="hud-boss"><div class="name"></div><div class="bar boss"><i class="trail"></i><i class="fill"></i><span></span></div></div>
+      <div class="hud-clock"></div>
       <div class="hud-zone"><b></b><small></small></div>
       <div class="hud-ult"><small>필살기</small><b></b></div>
       <div class="hud-combo"><b></b><small></small></div>
@@ -71,6 +73,24 @@ export class HudView {
 
   get root() {
     return this.el;
+  }
+
+  // ---- 해 · 달 ----
+  placeClock(x: number, y: number) {
+    const st = this.q('.hud-clock').style;
+    st.left = `${x - 14}px`;
+    st.top = `${y - 14}px`;
+  }
+
+  /** 지금 때와 남은 만큼 (둘레의 고리가 줄어든다) */
+  clock(p: { phase: Phase; at: number }) {
+    const el = this.q('.hud-clock');
+    if (this.changed('clock', p.phase)) {
+      el.className = `hud-clock ${p.phase}`;
+      el.innerHTML = p.phase === 'night' ? '<svg viewBox="0 0 24 24"><path d="M15.5 4a8.5 8.5 0 1 0 5 13.2A7 7 0 0 1 15.5 4z"/></svg>' : `<svg viewBox="0 0 24 24"><circle cx="12" cy="${p.phase === 'day' ? 12 : 15}" r="4.6"/><path d="${p.phase === 'day' ? 'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2' : 'M12 5v3M3.5 15h2M18.5 15h2M6 9l1.6 1.6M18 9l-1.6 1.6M3 20h18'}"/></svg>`;
+    }
+    const left = `${Math.round((1 - p.at) * 60) * 6}deg`;
+    if (this.changed('clockring', left)) el.style.setProperty('--left', left);
   }
 
   setTop(top: number) {

@@ -156,7 +156,7 @@ export function drawTownWalls(g: CanvasRenderingContext2D, scene: Phaser.Scene, 
 }
 
 export class TownDecor {
-  private readonly moving: { img: Phaser.GameObjects.Image; p: TownProp; glow: Phaser.GameObjects.Image | null; seed: number }[] = [];
+  readonly moving: { img: Phaser.GameObjects.Image; p: TownProp; glow: Phaser.GameObjects.Image | null; seed: number }[] = [];
   private readonly people: { img: Phaser.GameObjects.Image; row: number; seed: number }[] = [];
   private stone: Phaser.GameObjects.Image | null = null;
 

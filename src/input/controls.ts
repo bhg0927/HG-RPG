@@ -47,6 +47,8 @@ export const settings = {
   vibrate: true,
   /** 효과 줄이기 (오래된 폰용: 입자·흔들림·공기 효과를 줄인다) */
   lowFx: false,
+  /** 밤 밝기 0 어둡게 · 1 보통 · 2 밝게 */
+  nightLight: 1,
 };
 
 export function vibrate(ms: number): void {

@@ -2,6 +2,7 @@
  * 전리품: 떨어뜨리기, 줍기, 전설 연출
  */
 import Phaser from 'phaser';
+import { NIGHT_BONUS, nightHere } from '../../systems/daytime';
 import { sfx } from '../../audio/sfx';
 import { DROPS } from '../../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../../data/crafting';
@@ -152,7 +153,7 @@ export function setPiece(setId: SetId, tier: number, luck: number): Item {
 export function dropRegional(world: WorldScene, drop: Drop, source: RegionalSource, fortune: number) {
   // 바닥에 있거나 가방에 있는 것도 가진 것으로 친다
   const found = [...run.save.codex.items, ...world.pickups.flatMap((p) => (p.item ? [p.item.base] : []))];
-  const item = rollRegional(world.map.id, source, found, Math.random, fortune);
+  const item = rollRegional(world.map.id, source, found, Math.random, fortune, nightHere(world.map.id, run.save.clock) ? NIGHT_BONUS.regional : 1);
   if (item) drop.items.push(item);
 }
 

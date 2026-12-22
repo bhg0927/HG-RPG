@@ -9,7 +9,9 @@ export type VariantId =
   | 'blood' | 'howler' | 'bomber' | 'silver' // 검은 숲
   | 'sapper' | 'knight' | 'foreman' | 'boneking' // 광산
   | 'bloat' | 'leaper' | 'caller' | 'toadking' // 늪
-  | 'bluefire' | 'ash' | 'flare' | 'lavadrake'; // 화산
+  | 'bluefire' | 'ash' | 'flare' | 'lavadrake' // 화산
+  | 'shade' | 'moonwolf' | 'nightwitch' | 'nightdrake' // 밤
+  | 'huntgoblin' | 'huntwolf' | 'huntwitch' | 'huntdrake'; // 밤의 사냥꾼
 
 export interface Variant {
   base: NormalKind;
@@ -40,7 +42,15 @@ export interface Variant {
   rally?: boolean;
   /** 체력이 절반 아래면 이만큼 빨라진다 */
   frenzy?: number;
+  /** 밤에만 나온다 */
+  night?: boolean;
+  /** 밤마다 지역에 하나씩 떠도는 강한 몬스터 */
+  hunter?: boolean;
+  /** 색을 따로 만들지 않고 이 변종의 그림을 함께 쓴다 (그림 메모리) */
+  dye?: VariantId;
 }
+
+const HUNTER = { name: '밤의 사냥꾼', night: true, hunter: true, frenzy: 1.25, reward: 2.5, title: '#c8b4ff' } as const;
 
 export const VARIANTS: Record<VariantId, Variant> = {
   poison: { base: 'slime', name: '독 슬라임', color: [285, 0.95, 1.05], tint: 0xd884ff, scale: 1, hp: 1.15, atk: 1, speed: 1, reward: 1.4, death: 'pool', hint: '보랏빛 독 슬라임은 쓰러진 자리에 독 웅덩이를 남깁니다' },
@@ -69,4 +79,23 @@ export const VARIANTS: Record<VariantId, Variant> = {
   ash: { base: 'drake', name: '잿빛 드레이크', color: [270, 0.25, 0.95], whole: true, tint: 0xb0a0c0, scale: 1.1, hp: 1.25, atk: 1.1, speed: 1, reward: 1.5, frenzy: 1.5, hint: '잿빛 드레이크는 체력이 절반 아래로 떨어지면 훨씬 빨라집니다. 한 번에 몰아쳐 끝내세요' },
   flare: { base: 'spirit', name: '봉화 정령', color: [50, 0.95, 1.2], whole: true, tint: 0xffe880, scale: 1, hp: 0.95, atk: 0.9, speed: 0.95, reward: 1.5, rally: true, hint: '샛노란 봉화 정령이 둘레의 몬스터를 불러 모읍니다. 먼저 쓰러뜨리세요' },
   lavadrake: { base: 'drake', name: '용암 드레이크', color: [14, 0.95, 1.1], whole: true, tint: 0xff7040, scale: 1.9, hp: 9, atk: 1.45, speed: 1, reward: 3.5, king: true, rally: true, title: '#ffb080', hint: '화산의 강적, 용암 드레이크입니다! 불을 뿜기 전 부채꼴 옆으로 도세요' },
+
+  shade: { base: 'goblin', name: '그림자 고블린', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1, hp: 1.1, atk: 1.15, speed: 1.35, reward: 1.6, night: true, hint: '보랏빛 그림자 고블린은 밤에만 나오고 걸음이 빠릅니다. 등을 보이지 마세요' },
+  moonwolf: { base: 'wolf', name: '달그림자 늑대', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.1, reward: 1.6, night: true, frenzy: 1.35, hint: '보랏빛 달그림자 늑대는 체력이 절반 아래로 떨어지면 빨라집니다' },
+  nightwitch: { base: 'witch', name: '밤안개 마녀', color: [270, 0.6, 1.15], whole: true, tint: 0xc8a0ff, scale: 1.05, hp: 1.2, atk: 1.15, speed: 1.05, reward: 1.6, night: true, death: 'pool', hint: '보랏빛 밤안개 마녀는 쓰러진 자리에 독 웅덩이를 남깁니다' },
+  nightdrake: { base: 'drake', name: '밤불 드레이크', color: [176, 0.7, 1.1], whole: true, tint: 0x80f0e0, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.05, reward: 1.6, night: true, death: 'blast', hint: '청록빛 밤불 드레이크는 쓰러지며 폭발합니다. 붉은 원에서 벗어나세요' },
+  huntgoblin: { ...HUNTER, base: 'goblin', dye: 'shade', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1.6, hp: 6, atk: 1.35, speed: 1.2 },
+  huntwolf: { ...HUNTER, base: 'wolf', dye: 'moonwolf', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.5, hp: 6, atk: 1.35, speed: 1.1 },
+  huntwitch: { ...HUNTER, base: 'witch', dye: 'nightwitch', color: [270, 0.6, 1.15], whole: true, tint: 0xc8a0ff, scale: 1.4, hp: 6, atk: 1.35, speed: 1.1 },
+  huntdrake: { ...HUNTER, base: 'drake', dye: 'nightdrake', color: [176, 0.7, 1.1], whole: true, tint: 0x80f0e0, scale: 1.5, hp: 5, atk: 1.35, speed: 1.05 },
 };
+
+/** 지역마다 밤에 나오는 몬스터 [보통, 사냥꾼]. 그 지역에 원래 있는 몬스터여야 한다 (그림을 따로 받지 않으므로) */
+export const NIGHT_FOES: Partial<Record<string, [VariantId, VariantId]>> = {
+  field: ['shade', 'huntgoblin'],
+  forest: ['moonwolf', 'huntwolf'],
+  swamp: ['nightwitch', 'huntwitch'],
+  volcano: ['nightdrake', 'huntdrake'],
+};
+/** 색을 입힌 그림의 이름 */
+export const dyeOf = (id: VariantId): VariantId => VARIANTS[id].dye ?? id;

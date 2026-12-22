@@ -163,6 +163,7 @@ export function useSave(s: SaveData) {
   settings.autoAttack = s.settings.autoAttack;
   settings.vibrate = s.settings.vibrate;
   settings.lowFx = s.settings.lowFx;
+  settings.nightLight = s.settings.nightLight;
   setSfxLevel(s.settings.sfx);
   setMusicLevel(s.settings.bgm);
   setIgnoreSilent(s.settings.ignoreSilent);
@@ -188,7 +189,7 @@ export function persist(): boolean {
   const now = performance.now();
   run.save.stats.playMs += now - lastPersist;
   lastPersist = now;
-  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx };
+  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx, nightLight: settings.nightLight };
   run.save.savedAt = Date.now();
   try {
     storage()?.setItem(SAVE_KEY, JSON.stringify(run.save));

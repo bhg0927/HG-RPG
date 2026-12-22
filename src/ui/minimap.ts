@@ -84,8 +84,8 @@ export class Minimap {
     g.drawImage(img, S / 2 - px * z, S / 2 - py * z, img.width * z, img.height * z);
     const u = S / SIZE;
     for (const e of world.livingEnemies()) {
-      if (!e.aggro && !(e.variant && VARIANTS[e.variant].king)) continue;
-      g.fillStyle = '#ff3b2f';
+      if (!e.aggro && !(e.variant && (VARIANTS[e.variant].king || VARIANTS[e.variant].hunter))) continue;
+      g.fillStyle = e.variant && VARIANTS[e.variant].hunter ? '#c08aff' : '#ff3b2f';
       g.fillRect(S / 2 + (e.x / TILE - px) * z - u, S / 2 + (e.y / TILE - py) * z - u, 2 * u, 2 * u);
     }
     for (const m of marks(world.map, world.open!.log)) {

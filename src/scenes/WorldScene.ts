@@ -30,6 +30,9 @@ import { enterFloor, picksDue } from '../systems/deepRun';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { emberLeft } from '../systems/ember';
 import { type GemSource, returnGems, rollGem } from '../systems/gems';
+import { TOWN_PROPS } from '../data/town';
+import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
+import { Daylight } from './world/daylight';
 import { playMusic } from '../audio/music';
 import { trackFor } from '../data/music';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, unlockAt } from '../systems/growth';
@@ -128,7 +131,7 @@ interface Trap {
   hitCycle: number;
 }
 
-const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판' };
+const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -178,6 +181,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   hordeAt = 0;
   horde: { wave: number; left: Set<Enemy>; nextWaveAt: number } | null = null;
   private darkness: Darkness | null = null;
+  daylight!: Daylight;
   /** 움직이지 않는 빛 (횃불·용암·분화구·문) */
   staticLights: (LightSpot & { flicker?: boolean })[] = [];
   private lightList: LightSpot[] = [];
@@ -317,6 +321,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const dark = this.lpc || settings.lowFx ? undefined : DARKNESS[this.map.id];
     if (dark) this.darkness = new Darkness(this, this.map.rows[0].length * TILE, this.map.rows.length * TILE, dark);
     this.events.once('shutdown', () => this.darkness?.destroy());
+    this.daylight = new Daylight(this);
+    const day = this.daylight;
+    this.events.once('shutdown', () => day.destroy());
+    if (this.map.id === 'town') for (const f of TOWN_PROPS) if (f.tex === 'fire') this.addNpc('campfire', (f.x + 0.5) * TILE, f.y * TILE + TILE * 0.75);
+    ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적이 노리고 있어 쉴 수 없습니다.' : (this.open?.restBlock() ?? null));
+    ui.hooks.rest = () => this.rest();
 
     this.setupKeyboard();
     if (!this.scene.isActive('hud')) this.scene.launch('hud');
@@ -437,7 +447,40 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (fin.length) persist();
   }
 
+  /** 동행 중인 용병 */
+  get party(): readonly Companion[] {
+    return this.companions;
+  }
+
+  /** 늪의 안개: 밤에는 어둠과 겹쳐 앞이 안 보이므로 물들이면서 옅게 */
+  shadeFog(color: number, dark: number) {
+    this.fog?.setTint(color).setAlpha(FOG.alpha * (1 - 0.6 * dark));
+  }
+
+  /** 모닥불에서 쉬기 */
+  private rest() {
+    const cam = this.cameras.main;
+    cam.fadeOut(500, 0, 0, 0);
+    this.time.delayedCall(700, () => {
+      const { clock } = restTo(run.save.clock);
+      persist();
+      run.save.clock = clock;
+      run.save.restAt = Math.max(1, Math.floor(run.save.stats.playMs));
+      if (!this.player.dead) this.player.hp = stats().maxHp;
+      persist();
+      cam.fadeIn(700, 0, 0, 0);
+      sfx('success');
+    });
+  }
+
   addNpc(id: NpcId, x: number, y: number) {
+    if (id === 'campfire') {
+      // 불 그림은 이미 있으니 말을 걸 자리와 이름만
+      const sprite = this.add.sprite(x, y, 'px').setVisible(false);
+      this.add.text(x, y - 22, NPC_NAMES[id], { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9000);
+      this.npcs.push({ id, sprite });
+      return;
+    }
     const sprite = this.add.sprite(x, y, `npc-${id}`).setOrigin(0.5, 0.75).setDepth(y);
     const stone = !!this.lpc?.open && id === 'waypoint';
     if (stone) {
@@ -524,6 +567,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     if (this.physics.world.isPaused && time >= this.combat.hitStopUntil) this.physics.world.resume();
 
+    if (!this.player.dead) this.daylight.update(time, delta);
     playMusic(trackFor(this.map.id, this.boss?.alive && this.boss.aggro ? this.boss.kind : null));
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);
@@ -836,7 +880,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 지역 한정 장비
     if (this.open && !bossTier && enemy.variant !== 'mini') {
       const king = !!enemy.variant && !!VARIANTS[enemy.variant].king;
-      dropRegional(this, drop, king ? 'king' : enemy.elite || enemy.champion ? 'elite' : 'mob', b.fortune);
+      dropRegional(this, drop, king ? 'king' : enemy.variant && VARIANTS[enemy.variant].hunter ? 'camp' : enemy.elite || enemy.champion ? 'elite' : 'mob', b.fortune);
     }
     // 보스는 새 부위(투구 · 장갑 · 신발 · 반지)도 하나 준다
     if (bossTier) {
@@ -857,7 +901,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const x = enemy.x;
     const y = enemy.y;
     if (kind === 'goldslime' || kind === 'treasure') drop.gold = Math.round(drop.gold * sc.gold);
-    drop.gold = Math.round(drop.gold * b.goldMult * rw.gold);
+    const night = nightHere(this.map.id, run.save.clock);
+    drop.gold = Math.round(drop.gold * b.goldMult * rw.gold * (night ? NIGHT_BONUS.gold : 1));
     // 보석
     const gemSrc: GemSource = bossTier || kind === 'treasure' ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
@@ -909,7 +954,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     const bonus = comboExpBonus(this.combo);
     const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
-    const exp = Math.round(baseExp * (1 + bonus) * rw.exp);
+    const exp = Math.round(baseExp * (1 + bonus) * rw.exp * (night ? NIGHT_BONUS.exp : 1));
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
     const lvBefore = run.save.level;
     const gained = gainExp(exp);
