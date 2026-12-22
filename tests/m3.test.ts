@@ -58,7 +58,7 @@ describe('검은 숲 · 늑대 굴', () => {
   });
 
   it('초원에서 숲·시련의 굴로 가는 길은 족장을 잡아야 열린다', () => {
-    expect(MAPS.field.exits.Y.requires).toBe('chiefDefeated');
+    expect(MAPS.field.exits['<'].requires).toBe('chiefDefeated');
     expect(MAPS.field.exits.Q.requires).toBe('chiefDefeated');
     expect(MAPS.field.rows.some((r) => r.includes('e'))).toBe(true);
   });

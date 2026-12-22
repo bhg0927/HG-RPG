@@ -363,8 +363,50 @@ async function deep() {
   if (kinds.size < 9) bad(`몬스터가 ${kinds.size}종뿐`);
   await page.close();
 }
+/** 모든 지도의 모든 출구를 실제로 걸어서 밟아 본다 (순간이동으로는 막힌 길을 못 잡는다) */
+async function exits(list) {
+  const page = await open('출구');
+  let n = 0;
+  for (const m of list) {
+    await go(page, m);
+    const r = await page.evaluate(async () => {
+      const w = window.game.scene.getScene('world');
+      const p = w.player;
+      const { controls } = window.rpg;
+      p.hurt = () => false;
+      for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.enable = false; }
+      const went = [];
+      let hit = null;
+      w.travel = (to) => { hit = to; };
+      const { SOLID } = await import('/src/data/maps.ts');
+      const rows = w.map.rows;
+      for (const [ch, ex] of Object.entries(w.map.exits)) {
+        // 출구 칸 옆의 빈 칸에서 출구 쪽으로 걷는다
+        let from = null;
+        rows.forEach((row, y) => [...row].forEach((c, x) => {
+          if (c !== ch || from) return;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const o = rows[y + dy]?.[x + dx];
+            if (o && !SOLID.has(o) && !w.map.exits[o]) { from = [x + dx, y + dy, -dx, -dy]; break; }
+          }
+        }));
+        hit = null;
+        if (from) {
+          p.body.reset(from[0] * 16 + 8, from[1] * 16 + 8);
+          for (let i = 0; i < 40 && !hit; i++) { controls.moveX = from[2]; controls.moveY = from[3]; await new Promise((res) => setTimeout(res, 50)); }
+          controls.moveX = controls.moveY = 0;
+        }
+        went.push([ex.to, hit]);
+      }
+      return went;
+    });
+    for (const [to, hit] of r) { n++; if (hit !== to) problems.push(`[출구] ${m} → ${to} 로 걸어갈 수 없음`); }
+  }
+  console.log(`  출구 ${n}곳 걸어서 확인`);
+  await page.close();
+}
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers(), deep()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers(), deep(), exits(MAPS.filter((m) => m !== 'deep'))].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);
