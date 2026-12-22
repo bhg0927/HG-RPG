@@ -765,11 +765,37 @@ async function night(map) {
   await page.close();
   console.log(`  밤 ${map}: ${Object.entries(r).filter(([, v]) => v === true).length}가지 확인`);
 }
+/** 날씨: 곳마다 무늬 · 색 · 빗소리가 나오고, 땅속과 맑은 날에는 없어지는지 */
+async function weather() {
+  const page = await open('날씨');
+  const check = async (map, kind, low = false) => {
+    const clock = await page.evaluate(async ([m, k]) => { const W = await import('/src/systems/weather.ts'); for (let n = 1; n < 999; n++) { const c = n * W.SPELL_MS + W.SPELL_MS * 0.4; if (W.weatherAt(c, m).kind === k) return c; } }, [map, kind]);
+    await page.evaluate(async ([c, low]) => { window.rpg.run.save.clock = c; (await import('/src/input/controls.ts')).settings.lowFx = low; }, [clock, low]);
+    await go(page, map);
+    if (map === 'town' && kind === 'rain') await page.touchscreen.tap(195, 300);
+    await page.waitForTimeout(1800);
+    const r = await page.evaluate(async () => { const w = window.game.scene.getScene('world'); const { rainState } = await import('/src/audio/rain.ts'); const l = w.sky.layers; const a = l.map((x) => x.img.tilePositionY); await new Promise((f) => setTimeout(f, 200)); return { n: l.length, moves: l.every((x, i) => x.img.tilePositionY !== a[i]), alpha: l.every((x) => x.img.alpha > 0.2), tint: w.sky.tint, rain: rainState() }; });
+    const wet = ['rain', 'storm', 'downpour'].includes(kind);
+    const want = kind === 'clear' ? 0 : low ? 1 : 2;
+    if (r.n !== want || !r.moves || !r.alpha || (kind === 'clear') !== (r.tint === 0xffffff) || (wet ? r.rain.volume < 0.2 : r.rain.volume > 0.15)) problems.push(`[날씨] ${map} ${kind}: ${JSON.stringify(r)}`);
+  };
+  for (const [m, k, low] of [['town', 'rain'], ['field', 'storm'], ['field', 'clear'], ['forest', 'fog'], ['forest', 'rain', true], ['swamp', 'downpour'], ['volcano', 'ash'], ['volcano', 'cinder']]) await check(m, k, low);
+  // 번개와 천둥 (바로 치게 해서 오류가 없는지)
+  await check('field', 'storm');
+  await page.evaluate(() => { window.game.scene.getScene('world').sky.boltAt = 0; });
+  await page.waitForTimeout(2300);
+  await go(page, 'mine');
+  await page.waitForTimeout(2500);
+  const m = await page.evaluate(async () => ({ n: window.game.scene.getScene('world').sky.layers.length, rain: (await import('/src/audio/rain.ts')).rainState() }));
+  if (m.n || m.rain.playing) problems.push(`[날씨] 광산에 비: ${JSON.stringify(m)}`);
+  await page.close();
+  console.log('  날씨 7가지 · 효과 줄이기 · 번개 · 땅속 확인');
+}
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, menus, horde, openField, regionArt, powers, deep, music,
+  ult, menus, horde, openField, regionArt, powers, deep, music, weather,
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };
 // 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke

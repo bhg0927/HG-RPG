@@ -438,7 +438,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.mood.setVisible(world.map?.art === 'lpc');
-    this.mood.setAlpha(1 - 0.75 * (world.daylight?.dark ?? 0));
+    this.mood.setAlpha(1 - 0.75 * Math.max(world.daylight?.dark ?? 0, world.sky?.gloom ?? 0));
     this.view.clock(phaseAt(s.clock));
     const mood = world.map && isVolcano(world.map) ? 'hud-mood-volcano' : world.map?.floor === 'w' ? 'hud-mood-dark' : world.map && isForest(world.map) ? 'hud-mood-forest' : world.map && isSwamp(world.map) ? 'hud-mood-swamp' : 'hud-mood';
     if (this.mood.visible && this.mood.texture.key !== mood) this.mood.setTexture(mood).setDisplaySize(this.scale.width, this.scale.height);

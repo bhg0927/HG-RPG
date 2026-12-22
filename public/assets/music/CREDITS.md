@@ -15,3 +15,4 @@
 | boss | Battle Theme A | cynicmusic | 고블린 족장 · 우두머리 늑대 | https://opengameart.org/content/battle-theme-a |
 | boss2 | Epic Boss Battle | SubspaceAudio (Juhani Junkala) | 골렘 · 히드라 | https://opengameart.org/content/boss-battle-music |
 | dragon | Determined Pursuit | Emma_MA | 드래곤 | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop |
+| rain | rain and thunders | kindland | 비 올 때 (천둥이 없는 24초를 잘라 낮은 소리를 덜고 이음새를 겹침) | https://opengameart.org/content/rain-and-thunders |

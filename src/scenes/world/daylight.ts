@@ -15,6 +15,8 @@ const PAD = 40;
 const K = 2;
 const MAX_LIGHTS = 26;
 
+const multiply = (a: number, b: number) => [16, 8, 0].reduce((c, s) => c | (Math.round((((a >> s) & 255) * ((b >> s) & 255)) / 255) << s), 0);
+
 interface Light {
   x: number;
   y: number;
@@ -35,6 +37,8 @@ export class Daylight {
   private glows: Phaser.GameObjects.Image[] = [];
   private glowAt = 0;
   private frame = 0;
+  /** 한 가지 색으로만 칠해 둔 상태면 그 색 */
+  private flat = -1;
   private phase: Phase;
   /** 어두운 정도 0~1 (화면 가장자리 햇볕이 읽는다) */
   dark = 0;
@@ -45,6 +49,7 @@ export class Daylight {
 
   private build(w: number, h: number) {
     this.rt?.destroy();
+    this.flat = -1;
     this.rt = this.world.add.renderTexture(0, 0, w, h).setOrigin(0, 0).setScale(K).setDepth(8900).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.rt.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.stamp ??= this.world.make.image({ key: 'light', add: false });
@@ -87,8 +92,10 @@ export class Daylight {
     this.announce();
     const s = shadeAt(run.save.clock, world.map.id, settings.nightLight);
     this.dark = s.dark;
-    world.shadeFog(s.color, s.dark);
-    if (s.color === 0xffffff) {
+    world.shadeFog(s.color, Math.max(s.dark, world.sky.gloom * 0.7));
+    // 흐린 하늘의 색도 함께 곱한다
+    const color = multiply(s.color, world.sky.tint);
+    if (color === 0xffffff) {
       this.rt?.setVisible(false);
       return;
     }
@@ -107,7 +114,13 @@ export class Daylight {
     const x0 = Math.floor((ready ? v.x : world.player.x - vw / 2) - PAD);
     const y0 = Math.floor((ready ? v.y : world.player.y - vh / 2) - PAD);
     rt.setPosition(x0, y0);
-    rt.fill(s.color, 1);
+    if (s.dark <= 0) {
+      // 낮의 흐림: 불빛이 없는 한 가지 색이라 색이 바뀔 때만 칠한다
+      if (this.flat !== color) rt.fill((this.flat = color), 1);
+      return;
+    }
+    this.flat = -1;
+    rt.fill(color, 1);
     rt.beginDraw();
     for (const l of this.lights(time, new Phaser.Geom.Rectangle(x0, y0, vw + PAD * 2, vh + PAD * 2))) {
       this.stamp!.setScale((l.r * 2) / 64 / K).setTint(l.color).setAlpha(Math.min(1, s.dark * 1.2));

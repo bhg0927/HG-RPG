@@ -32,6 +32,7 @@ import { emberLeft } from '../systems/ember';
 import { type GemSource, returnGems, rollGem } from '../systems/gems';
 import { TOWN_PROPS } from '../data/town';
 import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
+import { Sky } from './world/sky';
 import { Daylight } from './world/daylight';
 import { playMusic } from '../audio/music';
 import { trackFor } from '../data/music';
@@ -182,6 +183,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   horde: { wave: number; left: Set<Enemy>; nextWaveAt: number } | null = null;
   private darkness: Darkness | null = null;
   daylight!: Daylight;
+  sky!: Sky;
   /** 움직이지 않는 빛 (횃불·용암·분화구·문) */
   staticLights: (LightSpot & { flicker?: boolean })[] = [];
   private lightList: LightSpot[] = [];
@@ -321,6 +323,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const dark = this.lpc || settings.lowFx ? undefined : DARKNESS[this.map.id];
     if (dark) this.darkness = new Darkness(this, this.map.rows[0].length * TILE, this.map.rows.length * TILE, dark);
     this.events.once('shutdown', () => this.darkness?.destroy());
+    this.sky = new Sky(this);
     this.daylight = new Daylight(this);
     const day = this.daylight;
     this.events.once('shutdown', () => day.destroy());
@@ -567,7 +570,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     if (this.physics.world.isPaused && time >= this.combat.hitStopUntil) this.physics.world.resume();
 
-    if (!this.player.dead) this.daylight.update(time, delta);
+    if (!this.player.dead) {
+      this.sky.update(time, delta);
+      this.daylight.update(time, delta);
+    }
     playMusic(trackFor(this.map.id, this.boss?.alive && this.boss.aggro ? this.boss.kind : null));
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);

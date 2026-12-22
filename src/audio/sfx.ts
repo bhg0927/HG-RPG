@@ -39,7 +39,8 @@ export type SfxName =
   | 'travel'
   | 'goldslime'
   | 'explode'
-  | 'vent';
+  | 'vent'
+  | 'thunder';
 
 /** 0 = 끔, 1 = 작게, 2 = 보통, 3 = 크게 */
 export const SFX_LEVELS = [0, 0.3, 0.55, 0.85];
@@ -55,6 +56,8 @@ export const audio = {
 const wakers: (() => void)[] = [];
 /** 첫 터치 · 키 입력마다, 사용자 동작 안에서 부를 일 */
 export const onAudioWake = (fn: () => void) => wakers.push(fn);
+/** 효과음 크기를 따르는 출구. 아직 소리가 켜지지 않았으면 null */
+export const sfxBus = () => (ctx?.state === 'running' ? master : null);
 /** 배경음악과 함께 쓰는 소리 장치 */
 export const audioContext = () => create();
 
@@ -296,6 +299,12 @@ const SOUNDS: Record<SfxName, () => void> = {
   explode: () => {
     noise({ dur: 0.45, f: 600, to: 60, q: 0.5, vol: 0.35, type: 'lowpass' });
     tone({ f: 90, to: 35, dur: 0.35, type: 'sine', vol: 0.3 });
+  },
+  thunder: () => {
+    // 갈라지는 소리가 짧게, 낮은 울림이 길게 (소음 재료가 0.6초라 겹쳐 잇는다)
+    noise({ dur: 0.3, f: 1400, to: 300, q: 0.4, vol: 0.12 });
+    for (let i = 0; i < 6; i++) noise({ dur: 0.58, f: 220 - i * 20, to: 70, q: 0.4, vol: 0.34 * 0.78 ** i, type: 'lowpass', at: 0.08 + i * 0.3 });
+    tone({ f: 58, to: 32, dur: 1.8, type: 'sine', vol: 0.16, at: 0.1 });
   },
   vent: () => noise({ dur: 0.5, f: 300, to: 1200, q: 0.8, vol: 0.12 }),
 };
