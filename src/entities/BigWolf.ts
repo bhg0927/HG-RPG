@@ -59,6 +59,7 @@ export class BigWolf extends Enemy {
       this.howlsDone++;
       this.halt();
       this.enter('howl', time, 900);
+      this.skin?.howl(900, this.flipX ? Math.PI : 0);
       this.scene.cameras.main.shake(400, 0.007);
       this.scene.tweens.add({ targets: this, scaleY: 1.2, yoyo: true, duration: 220, repeat: 1 });
     }
@@ -90,6 +91,7 @@ export class BigWolf extends Enemy {
             this.aim = Math.atan2(player.y - this.y, player.x - this.x);
             this.setFlipX(Math.cos(this.aim) < 0);
             this.enter('bite', time, (BIGWOLF.bite.gap + 160) / this.pace);
+            this.skin?.attack(((BIGWOLF.bite.gap + 160) / this.pace) * 1.3, this.aim);
           } else {
             this.enter('recover', time, BIGWOLF.recover / this.pace);
           }
@@ -105,6 +107,7 @@ export class BigWolf extends Enemy {
         if (time >= this.stateUntil) {
           this.from = { x: this.x, y: this.y };
           this.enter('pounceJump', time, BIGWOLF.pounce.jump);
+          this.skin?.attack(BIGWOLF.pounce.jump * 1.4, this.aim);
           this.body2().setVelocity(((this.target.x - this.x) * 1000) / BIGWOLF.pounce.jump, ((this.target.y - this.y) * 1000) / BIGWOLF.pounce.jump);
           this.setScale(0.92, 1.12);
         }
@@ -150,6 +153,7 @@ export class BigWolf extends Enemy {
             this.aim = Math.atan2(player.y - this.y, player.x - this.x);
             this.setFlipX(Math.cos(this.aim) < 0);
             this.enter('dashWind', time, (BIGWOLF.dash.windup * 0.75) / this.pace);
+            this.skin?.face(this.aim);
           } else {
             this.enter('recover', time, (BIGWOLF.recover + 250) / this.pace);
           }
@@ -183,6 +187,7 @@ export class BigWolf extends Enemy {
   private enter(s: St, time: number, ms: number) {
     this.s = s;
     this.stateUntil = time + ms;
+    if (this.skin) this.skin.running = s === 'dashing' || (s === 'chase' && this.phase === 2);
     if (s === 'chase' || s === 'recover') {
       this.setAngle(0);
       this.setScale(1);
@@ -203,7 +208,9 @@ export class BigWolf extends Enemy {
     if (pick === this.lastAttack && pick !== 'bite') pick = pick === 'dash' ? 'pounce' : 'dash';
     this.lastAttack = pick;
     this.halt();
+    this.skin?.face(this.aim);
     if (pick === 'bite') {
+      this.skin?.attack((BIGWOLF.bite.windup / this.pace) * 1.3, this.aim);
       this.bitesLeft = this.maxBites();
       this.enter('bite', time, BIGWOLF.bite.windup / this.pace);
     } else if (pick === 'pounce') {
@@ -244,6 +251,10 @@ export class BigWolf extends Enemy {
   }
 
   private afterimage() {
+    if (this.skin) {
+      this.skin.ghost(0x8090b0);
+      return;
+    }
     const img = this.scene.add
       .image(this.x, this.y, 'bigwolf')
       .setOrigin(this.originX, this.originY)

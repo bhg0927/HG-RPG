@@ -254,7 +254,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = (this.map.id === 'town' || this.map.id === 'dungeon') && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -600,6 +600,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     for (let ty = 0; ty < m.rows.length; ty++) {
       for (let tx = 0; tx < m.rows[ty].length; tx++) {
         const ch = m.rows[ty][tx];
+        if (m.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도(검은 숲의 y) 출구가 먼저
         const x = tx * TILE + TILE / 2;
         const y = ty * TILE + TILE * 0.7;
         const kinds: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
@@ -618,7 +619,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
           e.aggroRange = ENEMY_AI.dungeonAggroRange;
           this.enemies.add(e);
         } else if (ch === '$') {
-          const img = this.add.image(x, ty * TILE + TILE, 'chest').setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
+          const img = (this.lpc ? this.add.image(x, ty * TILE + TILE, 'lpc-forest', 'chest').setScale(0.55) : this.add.image(x, ty * TILE + TILE, 'chest')).setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
           this.addSolid(tx * TILE + 2, ty * TILE + 6, TILE - 4, TILE - 6);
           this.chests.push({ x, y: ty * TILE + 10, img, open: false });
         } else if (BOSS_CHARS[ch]) {
@@ -950,8 +951,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     for (const c of this.chests) {
       if (c.open || Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) > 16) continue;
       c.open = true;
-      c.img.setTexture('chest-open');
-      this.tweens.add({ targets: c.img, scaleY: 1.15, yoyo: true, duration: 120 });
+      if (this.lpc) c.img.setFrame('chest-open');
+      else c.img.setTexture('chest-open');
+      this.tweens.add({ targets: c.img, scaleY: c.img.scaleY * 1.15, yoyo: true, duration: 120 });
       vibrate(20);
       const b = build();
       const drop = rollDrop(DROPS.chest, Math.max(2, this.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });

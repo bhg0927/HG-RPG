@@ -196,6 +196,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     level: `권장 Lv ${ZONE_LEVEL.forest}~${ZONE_LEVEL.den}`,
     tint: 0x7d8cab,
     bg: 0x16241c,
+    art: 'lpc',
     exits: {
       y: { to: 'field', arrive: 'e' },
       O: { to: 'den', arrive: 'a' },
@@ -253,6 +254,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     level: `보스 · 권장 Lv ${ZONE_LEVEL.den}+`,
     tint: 0x6f7c9c,
     bg: 0x10180f,
+    art: 'lpc',
     exits: { v: { to: 'forest', arrive: 'c' } },
     rows: [
       'TTTTTTTTTTTTTTTTTTTTTT',

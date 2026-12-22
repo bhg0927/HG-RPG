@@ -7,7 +7,7 @@
 - 현재 단계: **v0.3 (P0~P5 완료)** — 지역 5곳 · 보스 5종 · 엔딩 + 만렙 60 · 무기 기술 · 용병 4명 · 보스 각성 · 시련의 굴
 - 그림: [Kenney](https://kenney.nl) **Tiny Dungeon · Tiny Town** (CC0, `public/assets/kenney/`) + 코드로 그린 16×16 픽셀아트(고블린·족장·물·바위·재료 등)
 
-- 새 그림(변경 초원 · 변경 요새 · 무너진 초소 지하): **LPC** 32×32, 출처 표기 필수 → [CREDITS](public/assets/lpc/CREDITS.md)
+- 새 그림(변경 초원 · 변경 요새 · 무너진 초소 지하 · 검은 숲 · 늑대 굴): **LPC** 32×32, 출처 표기 필수 → [CREDITS](public/assets/lpc/CREDITS.md)
 
 ## 폰으로 해보기
 GitHub Pages 주소(`https://<아이디>.github.io/<리포지토리>/`)로 접속하세요.
@@ -85,7 +85,8 @@ npm run build    # 배포용 빌드 (dist/)
 | 용병 | `src/data/mercs.ts` |
 | 지도 (글자 그림) | `src/data/maps.ts` |
 | 그림 | `src/scenes/textures.ts` |
-| 새 그림(LPC 32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원 · 요새 · 초소 지하) |
+| 새 그림(LPC 32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴) |
+| 검은 숲 · 늑대 굴의 밤빛 · 안개 · 버섯 | `src/scenes/lpcForest.ts` |
 | 초소 지하의 벽 · 횃불 · 어둠 | `src/scenes/lpcDungeon.ts` (소품 자리는 `src/data/town.ts` 의 `DUNGEON_PROPS`) |
 | 요새의 집 · 소품 · 주민 모습 | `src/scenes/lpcTown.ts` (소품 자리는 지도의 `Y` 칸과 짝) |
 | 대사·메뉴·도움말 | `src/ui/ui.ts` |

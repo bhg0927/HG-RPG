@@ -1,6 +1,6 @@
 # 새 그림(LPC) 출처와 라이선스
 
-변경 초원, 변경 요새, 무너진 초소 지하에 쓴 그림입니다. 모두 [OpenGameArt](https://opengameart.org) 에 공개된 Liberated Pixel Cup(LPC) 계열입니다.
+변경 초원, 변경 요새, 무너진 초소 지하, 검은 숲, 늑대 굴에 쓴 그림입니다. 모두 [OpenGameArt](https://opengameart.org) 에 공개된 Liberated Pixel Cup(LPC) 계열입니다.
 **출처 표기가 필요합니다.** 이 파일과 게임 안 「설정 → 그림 출처」를 지우지 마세요.
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
@@ -100,3 +100,31 @@
 | arms/bracers/male | Matthew Krohn (makrohn), Johannes Sjölund (wulax), JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites |
 | feet/boots/fold/male | JaidynReiman | OGA-BY 3.0+ / CC-BY 3.0+ / GPL 3.0 | https://opengameart.org/content/lpc-kimono-relm<br>https://opengameart.org/content/lpc-expanded-socks-shoes |
 | weapon/blunt/waraxe | Benjamin K. Smith (BenCreating), bluecarrot16, Sander Frenken (castelonia) | CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-weapons |
+
+## 검은 숲 · 늑대 굴
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| wolf, bigwolf | Stephen "Redshrike" Challener (그림), William.Thompsonj (기여) | OGA-BY 3.0 / CC-BY 3.0·4.0 / GPL 2.0·3.0 | [LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) | 동작을 다시 배열, 잿빛으로 색 변경, 거대 늑대는 1.5배로 키움 |
+| forest (마른 나무) | "[LPC] Trees Mega-Pack" by bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener and the Open Surge team (http://opensnc.sourceforge.net), Gaurav Munjal, Ivan Voirol (Silver IV), Guido Bos, Yar, Paulina Riva (PauR), William.Thompsonj, Casper Nilsson, ansimuz, qubodup, Bart K., Blarumyrran, Lanea Zimmerman (Sharm), Leonard Pabin, Chris Phillips, Barbara Rivera, Talosaurus | **CC-BY-SA 3.0** | [LPC Trees](https://opengameart.org/content/lpc-trees) | 필요한 부분만 잘라 합침 |
+| forest (고사리 · 버섯 · 그루터기 · 통나무 · 덤불 · 부들 · 연잎) | "[LPC] Flowers / Plants / Fungi / Wood" by bluecarrot16, Guido Bos, Ivan Voirol (Silver IV), SpiderDave, William.Thompsonj, Yar, Stephen Challener and the Open Surge team, Gaurav Munjal, Johann Charlot, Casper Nilsson, Jetrel, Zabin, Hyptosis, Surt, Lanea Zimmerman, George Bailey, ansimuz, Buch, Open Pixel Project contributors (OpenPixelProject.com) | **CC-BY-SA 3.0** | [LPC Flowers / Plants / Fungi / Wood](https://opengameart.org/content/lpc-flowers-plants-fungi-wood) | 필요한 부분만 잘라 합침 |
+| forest (이끼 통나무 · 거미줄) | Reemax (Tuomo Untinen), Hyptosis | CC-BY-SA 3.0 / GPL 2.0·3.0 | [LPC Forest Tiles](https://opengameart.org/content/lpc-forest-tiles) | 필요한 부분만 잘라 합침 |
+| forest (보물 상자) | Lanea Zimmerman (Sharm) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | [LPC Base Assets](https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles) | 없음 |
+
+`forest.png` 은 CC-BY-SA 그림을 합친 것이라 **파일 전체를 CC-BY-SA 3.0 으로 공개**합니다.
+
+## 고블린 투석병(slinger) 부위별
+
+`slinger.png` 은 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다. CC-BY-SA 부위가 있어 **이 파일 전체를 CC-BY-SA 3.0 으로 공개**합니다.
+
+| 부위 | 작가 | 라이선스 | 출처 |
+|---|---|---|---|
+| body/bodies/male | bluecarrot16, JaidynReiman, Benjamin K. Smith (BenCreating), Evert, Eliza Wyatt (ElizaWy), TheraHedwig, MuffinElZangano, Durrani, Johannes Sjölund (wulax), Stephen Challener (Redshrike) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-male-jumping-animation-by-durrani<br>https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle<br>https://opengameart.org/content/lpc-revised-character-basics<br>https://opengameart.org/content/lpc-be-seated<br>https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads<br>https://opengameart.org/content/lpc-jump-expanded<br>https://opengameart.org/content/lpc-character-bases |
+| head/heads/goblin/adult | bluecarrot16, Stephen Challener (Redshrike), William.Thomsponj | OGA-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-goblin<br>https://opengameart.org/content/lpc-folk |
+| hat/cloth/hood/adult | Johannes Sjölund (wulax), JaidynReiman | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-expanded-hats-facial-helmets |
+| backpack/backpack/male | Benjamin K. Smith (BenCreating), macmanmatty | CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-backpacks |
+| torso/clothes/longsleeve/longsleeve/male | JaidynReiman, Johannes Sjölund (wulax) | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>http://opengameart.org/content/lpc-clothing-updates<br>https://opengameart.org/content/lpc-revised-character-basics<br>https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more<br>https://opengameart.org/content/lpc-expanded-simple-shirts |
+| torso/clothes/vest_open/male | bluecarrot16, Thane Brimhall (pennomi), laetissima | CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-2-characters<br>https://opengameart.org/content/lpc-gentleman<br>https://opengameart.org/content/lpc-pirates |
+| legs/pants/male | bluecarrot16, JaidynReiman, ElizaWy, Matthew Krohn (makrohn), Johannes Sjölund (wulax), Stephen Challener (Redshrike) | OGA-BY 3.0 / GPL 3.0 / CC-BY-SA 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-expanded-pants |
+| feet/boots/basic/male | JaidynReiman, bluecarrot16, Nila122 | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-clothes-and-hair<br>https://opengameart.org/content/lpc-expanded-socks-shoes |
+| weapon/ranged/slingshot | bluecarrot16 | OGA-BY 3.0+ / GPL 3.0 / CC-BY 4.0 | https://opengameart.org/content/lpc-more-weapons |

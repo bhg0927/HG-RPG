@@ -775,8 +775,10 @@ export class Wolf extends Enemy {
           this.stateUntil = time + WOLF.aimMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
           this.halt();
+          this.skin?.face(this.aim);
           break;
         }
+        if (this.skin) this.skin.running = true;
         // 둘레의 한 점을 향해 달린다 → 빙글빙글 포위
         const a = Math.atan2(this.y - player.y, this.x - player.x) + this.orbitDir * 0.55;
         const tx = player.x + Math.cos(a) * WOLF.circleRadius;
@@ -797,6 +799,7 @@ export class Wolf extends Enemy {
           this.telegraph.clear();
           this.setScale(1.1, 0.95);
           this.s = 'lunge';
+          this.skin?.attack(WOLF.lungeMs + 170, this.aim);
           this.hit = false;
           this.stateUntil = time + WOLF.lungeMs;
         }
@@ -870,6 +873,8 @@ export class Slinger extends Enemy {
           this.stateUntil = time + SLINGER.aimMs;
           this.halt();
           this.setFlipX(player.x < this.x);
+          // 새총을 당겼다가, 예고가 끝나는 순간 놓는다
+          this.skin?.attack(SLINGER.aimMs * 1.5, toPlayer);
           this.scene.tweens.add({ targets: this, angle: (player.x < this.x ? 1 : -1) * 14, yoyo: true, duration: SLINGER.aimMs / 2 });
           break;
         }
