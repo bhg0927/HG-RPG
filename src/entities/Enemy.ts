@@ -686,6 +686,7 @@ export class Bat extends Enemy {
           this.s = 'aim';
           this.stateUntil = time + BAT.aimMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
+          this.skin?.face(this.aim);
           this.halt();
           break;
         }
@@ -705,6 +706,7 @@ export class Bat extends Enemy {
           this.s = 'dash';
           this.hit = false;
           this.stateUntil = time + BAT.dashMs;
+          this.skin?.attack(BAT.dashMs * 2, this.aim);
         }
         break;
       }

@@ -87,7 +87,9 @@ export function makeDeepMap(depth: number, rng: () => number = Math.random): Map
     id: 'deep',
     name: rift ? `봉인의 균열 · 지하 ${depth}층` : `시련의 굴 지하 ${depth}층`,
     level: rift ? `보스 각성 ${riftStage(depth)}단계급` : `몬스터 Lv ${deepLevel(depth)}`,
-    ...(rift ? { rift: true, bg: 0x1a1030 } : {}),
+    ...(rift ? { rift: true } : {}),
+    art: 'lpc',
+    bg: 0x000000,
     floor: 'w',
     tier: deepDropTier(depth),
     depth,
@@ -273,7 +275,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -543,7 +545,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         for (let tx = 0; tx < W; tx++) {
           if (m.rows[ty][tx] !== g) continue;
           gate.zones.push(this.addSolid(tx * TILE, ty * TILE, TILE, TILE));
-          const bars = this.lpc?.dungeon ? this.add.image(tx * TILE, (ty + 1) * TILE, 'lpc-dungeon', 'bars').setOrigin(0, 1).setScale(0.5) : this.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0);
+          const bars = this.lpc ? this.add.image(tx * TILE, (ty + 1) * TILE, 'lpc-dungeon', 'bars').setOrigin(0, 1).setScale(0.5) : this.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0);
           gate.images.push(bars.setDepth(ty * TILE + TILE));
         }
       }

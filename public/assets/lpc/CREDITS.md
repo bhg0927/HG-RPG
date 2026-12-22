@@ -255,3 +255,11 @@
 | dragon | Buko Studios (http://www.buko-studios.com/), PlayCraft 의뢰작, ZaPaper 가 올림 | CC-BY 3.0 | [Red Dragon](https://opengameart.org/content/red-dragon) | 붉은 용을 흑요석 빛으로 바꾸고, 재로 부서지는 장면을 만들어 붙임 |
 | drake | 위와 같음 | CC-BY 3.0 | 위와 같음 | 절반 크기로 줄이고 색과 테두리를 다듬음, 부서지는 장면 추가 |
 | spirit | 이 게임을 위해 새로 그림 | - | - | - |
+
+## 시련의 굴 · 봉인의 균열
+
+바위 벽 · 수정 · 뼈는 위 `mine.png`, 기둥 · 창살 · 해골은 `dungeon.png`, 버섯은 `forest.png`, 돌순은 `mountains.png` 를 게임에서 색만 바꿔 씁니다. 판돌 바닥 · 색 불꽃 화로 · 계단 · 봉인진은 게임 코드로 그린 것입니다.
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| bat | Charles Sanchez (CharlesGabriel), bagzie, bluecarrot16 | **CC-BY-SA 3.0** / GPL 3.0 | [LPC Monsters](https://opengameart.org/content/lpc-monsters) | 어두운 굴에서 보이게 밝히고 1.5배로 키움 (같은 라이선스로 공개) |
