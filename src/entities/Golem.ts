@@ -37,7 +37,7 @@ export class Golem extends Enemy {
   }
 
   private get pace() {
-    return this.phase === 2 ? 1.25 : 1;
+    return (this.phase === 2 ? 1.25 : 1) * this.basePace;
   }
 
   protected think(time: number, _delta: number, player: Player) {
@@ -237,6 +237,7 @@ export class Golem extends Enemy {
   }
 
   private dust(x: number, y: number, n: number) {
+    if (!this.scene) return; // 낙석이 떨어지는 사이 골렘이 사라졌을 수 있다
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n + Math.random() * 0.4;
       const p = this.scene.add.image(x, y, 'px').setTint(i % 2 ? 0x8a7a68 : 0x5c5048).setScale(1.5).setDepth(y + 2);

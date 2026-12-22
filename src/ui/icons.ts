@@ -36,6 +36,9 @@ const WEAPON_ICON: Record<string, [number, string?]> = {
   wyrm_fang: [105, 'sepia(1) saturate(4) hue-rotate(-45deg) contrast(1.2)'],
   wyrm_cleaver: [118, 'brightness(0.5) sepia(1) saturate(5) hue-rotate(-40deg) contrast(1.4)'],
   wyrm_staff: [129, 'hue-rotate(80deg) saturate(2.5)'],
+  seal_blade: [106, 'sepia(1) saturate(3) hue-rotate(210deg) brightness(1.1)'],
+  seal_axe: [118, 'sepia(1) saturate(3) hue-rotate(210deg) brightness(1.1)'],
+  seal_staff: [130, 'hue-rotate(80deg) saturate(1.6) brightness(1.15)'],
 };
 const WEAPON_FALLBACK: Record<string, number> = { sword: 104, axe: 119, staff: 129 };
 
@@ -108,6 +111,7 @@ const ARMOR_COLORS: Record<string, [string, string, string, string]> = {
   hydra_scale: ['#3a8a6a', '#7ad0a0', '#1e5a40', '#c8c080'],
   drakescale_plate: ['#a8402a', '#e07050', '#6a2010', '#2a1a14'],
   wyrm_plate: ['#2e2836', '#5a5068', '#ff7a2a', '#c8a040'],
+  seal_plate: ['#5a4a8a', '#a08ae0', '#e0d0ff', '#c8a040'],
 };
 /** 장신구: [모양, 금속, 보석] */
 const TRINKET: Record<string, ['ring' | 'amulet', string, string]> = {
@@ -121,6 +125,7 @@ const TRINKET: Record<string, ['ring' | 'amulet', string, string]> = {
   mist_charm: ['amulet', '#a8c890', '#9ad04a'],
   cinder_amulet: ['amulet', '#4a3a3a', '#ff7a2a'],
   wyrm_heart: ['amulet', '#2e2836', '#ff3a2a'],
+  seal_core: ['amulet', '#c8a040', '#b48aff'],
 };
 
 const cache = new Map<string, string>();

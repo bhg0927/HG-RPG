@@ -1366,6 +1366,32 @@ function hudIcons(scene: Phaser.Scene) {
     '.....OO.........',
     '................',
   ], { O: 0x1a3050, w: 0xbfe6ff });
+  // 보스 무기 고유 기술: 같은 문장(발톱 자국 + 불꽃)을 보스 색으로
+  const SIG = [
+    '................',
+    '..O....O....O...',
+    '.OwO..OwO..OwO..',
+    '.OwyO.OwyO.OwyO.',
+    '.OwyO.OwyO.OwyO.',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '.OwyO.OwyO.OwyO.',
+    '.OwyO.OwyO.OwyO.',
+    '.OyO..OyO..OyO..',
+    '.OyO..OyO..OyO..',
+    '..O....O....O...',
+    '................',
+    '................',
+  ];
+  for (const [k, y, w, O] of [
+    ['chief', 0xd08a3a, 0xffd890, 0x3a2010],
+    ['wolf', 0x8a98b8, 0xf0f4ff, 0x20242e],
+    ['golem', 0xff7a30, 0xffd0a0, 0x33251c],
+    ['hydra', 0x5ab030, 0xd0ff90, 0x16300e],
+    ['wyrm', 0xff4a1a, 0xffe060, 0x3a0a0a],
+  ] as [string, number, number, number][]) pixelTexture(scene, `ico-sig${k}`, SIG, { O, w, y });
 }
 
 /** 길 표시: 이정표, 막힌 출구의 장애물 (가시덤불 · 잔해) */

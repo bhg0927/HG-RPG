@@ -20,6 +20,8 @@ export interface ItemBase {
   stats: Partial<Record<StatKey, number>>;
   /** 보스만 떨어뜨림 */
   bossOnly?: boolean;
+  /** 각성 보스 · 균열 보스만 (보통 보스 전리품에는 안 섞인다) */
+  sealed?: boolean;
   /** 상점 기준가 (판매가는 일부) */
   price: number;
   /** 무기 종류 (무기만, 없으면 검) */
@@ -56,6 +58,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'wyrm_cleaver', name: '용 사냥 대도끼', slot: 'weapon', tier: 8, stats: { atk: 52, hp: 60 }, bossOnly: true, price: 1400, weapon: 'axe' },
   { id: 'wyrm_staff', name: '용의 숨결 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 14 }, bossOnly: true, price: 1400, weapon: 'staff' },
   { id: 'hydra_staff', name: '세 머리 지팡이', slot: 'weapon', tier: 7, stats: { atk: 34, crit: 9 }, bossOnly: true, price: 1000, weapon: 'staff' },
+  // 봉인 수호자 세트 (각성 3단계 이상 · 균열 보스)
+  { id: 'seal_blade', name: '봉인 수호자의 검', slot: 'weapon', tier: 8, stats: { atk: 42, crit: 10, hp: 40 }, bossOnly: true, sealed: true, price: 1600 },
+  { id: 'seal_axe', name: '봉인 수호자의 도끼', slot: 'weapon', tier: 8, stats: { atk: 52, def: 6 }, bossOnly: true, sealed: true, price: 1600, weapon: 'axe' },
+  { id: 'seal_staff', name: '봉인 수호자의 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 12, hp: 40 }, bossOnly: true, sealed: true, price: 1600, weapon: 'staff' },
+  { id: 'seal_plate', name: '봉인 수호자의 갑주', slot: 'armor', tier: 8, stats: { def: 34, hp: 200 }, bossOnly: true, sealed: true, price: 1600 },
+  { id: 'seal_core', name: '봉인석의 심장', slot: 'accessory', tier: 8, stats: { atk: 11, crit: 9, hp: 120 }, bossOnly: true, sealed: true, price: 1600 },
   // 갑옷
   { id: 'padded_armor', name: '누비 갑옷', slot: 'armor', tier: 0, stats: { def: 2, hp: 5 }, price: 15 },
   { id: 'leather_armor', name: '가죽 갑옷', slot: 'armor', tier: 1, stats: { def: 3, hp: 10 }, price: 60 },
@@ -100,6 +108,9 @@ export interface RarityDef {
   /** 뽑힐 가중치 */
   weight: number;
 }
+
+/** 각성한 장비의 기본 능력치 배율 (원래 단계 → 최종 단계 보스 장비 수준) */
+export const AWK_MULT: Record<number, number> = { 3: 3, 5: 1.8, 6: 1.4, 7: 1.2 };
 
 export const RARITIES: RarityDef[] = [
   { name: '일반', color: '#d9d4c7', mult: 1, affixes: 0, weight: 70 },
@@ -149,6 +160,8 @@ export interface Item {
   plus: number;
   /** 전설 고유 효과 */
   power?: PowerId;
+  /** 각성한 보스가 떨어뜨린 세트 조각: 기본 능력치가 최종 단계만큼 올라간다 */
+  awk?: boolean;
   /** 박은 보석 (예: 'ruby3'). 홈 수는 등급으로 정해진다 */
   gems?: string[];
 }

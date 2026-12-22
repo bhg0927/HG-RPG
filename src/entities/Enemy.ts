@@ -30,6 +30,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   aggroRange: number = ENEMY_AI.aggroRange;
   /** 던전 방 번호 (-1 = 방에 속하지 않음) */
   room = -1;
+  /** 각성 단계 (보스만, 0 = 원래 모습) */
+  awaken = 0;
+  /** 봉인의 균열에서 나온 보스 */
+  rift = false;
+  /** 각성으로 빨라진 준비 동작 배율 */
+  basePace = 1;
   /** 정예 (더 세고 전리품이 좋다) */
   elite = false;
   /** 강화 몬스터 특성 이름 (예: '흉포한') */

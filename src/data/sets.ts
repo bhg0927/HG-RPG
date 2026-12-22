@@ -4,7 +4,7 @@
  */
 import type { Slot } from './items';
 
-export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm';
+export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm' | 'sealed';
 
 export interface SetBonus {
   atkPct?: number;
@@ -21,6 +21,10 @@ export interface SetBonus {
   hunt?: boolean;
   poison?: boolean;
   blast?: boolean;
+  /** 무기 기술 피해 (0.2 = +20%) */
+  techPct?: number;
+  /** 기술을 쓰면 봉인의 파동 + 보호막 */
+  sealWave?: boolean;
 }
 
 export interface SetDef {
@@ -74,6 +78,15 @@ export const SETS: SetDef[] = [
     two: { desc: '공격력 +18%', fx: { atkPct: 0.18 } },
     three: { desc: '용의 분노: 주는 피해 +25%, 쓰러뜨린 적이 화염 폭발', fx: { dmgPct: 0.25, blast: true } },
   },
+  {
+    // 보스 하나가 아니라 각성 3단계 이상 · 균열의 모든 보스가 떨어뜨린다
+    id: 'sealed',
+    name: '봉인 수호자',
+    boss: '',
+    pieces: { weapon: ['seal_blade', 'seal_axe', 'seal_staff'], armor: ['seal_plate'], accessory: ['seal_core'] },
+    two: { desc: '무기 기술 피해 +25%', fx: { techPct: 0.25 } },
+    three: { desc: '봉인의 파동: 기술을 쓰면 주변에 파동(공격력 150%)이 퍼지고, 4초 동안 피해를 한 번 막습니다 (보호막은 10초마다)', fx: { sealWave: true } },
+  },
 ];
 
 export const SET_BY_ID: Record<SetId, SetDef> = Object.fromEntries(SETS.map((s) => [s.id, s])) as Record<SetId, SetDef>;
@@ -83,7 +96,9 @@ export const SET_OF_BASE: Record<string, SetId> = {};
 for (const s of SETS) for (const ids of Object.values(s.pieces)) for (const id of ids ?? []) SET_OF_BASE[id] = s.id;
 
 /** 보스 종류 → 세트 */
-export const SET_OF_BOSS: Record<string, SetId> = Object.fromEntries(SETS.map((s) => [s.boss, s.id]));
+export const SET_OF_BOSS: Record<string, SetId> = Object.fromEntries(SETS.filter((s) => s.boss).map((s) => [s.boss, s.id]));
 
 /** 보스를 잡을 때 세트 조각이 떨어질 확률 (처음 잡을 땐 반드시) */
+/** 봉인의 파동 수치 */
+export const SEAL_FX = { radius: 48, mult: 1.5, shieldMs: 4000, shieldCdMs: 10000 };
 export const SET_DROP_CHANCE = 0.45;

@@ -22,7 +22,7 @@ export const ZONE_LEVEL: Record<ZoneId, number> = {
 
 /** 시련의 굴: 1층 6레벨, 한 층에 2레벨씩 */
 export function deepLevel(depth: number): number {
-  return Math.min(99, 4 + 2 * Math.max(1, Math.floor(depth)));
+  return Math.min(199, 4 + 2 * Math.max(1, Math.floor(depth)));
 }
 
 export function zoneLevelOf(mapId: string, depth = 0): number {
@@ -71,7 +71,7 @@ export const ZONE_SCALE: Record<ZoneId, { hp: number; atk: number }> = {
   peak: { hp: 28, atk: 10 },
 };
 
-/** 시련의 굴 레벨별 배율: 사이는 직선으로 잇고, 60레벨 뒤로는 레벨마다 ×1.05 */
+/** 시련의 굴 레벨별 배율: 사이는 직선으로 잇고, 60레벨 뒤로는 레벨마다 ×1.025 (만렙이 60이라 가파르면 40층부터 한 대에 쓰러진다) */
 const DEEP_CURVE: [number, number, number][] = [
   // [레벨, 체력, 공격]: 같은 레벨 이야기 지역의 "몬스터 실제 체력 · 공격"과 비슷하게 (슬라임·고블린·박쥐는 기본 수치가 낮아 배율이 크다)
   [6, 5, 1.8],
@@ -93,7 +93,7 @@ function deepCurve(level: number): { hp: number; atk: number } {
   if (level <= c[0][0]) return { hp: c[0][1], atk: c[0][2] };
   const last = c[c.length - 1];
   if (level >= last[0]) {
-    const k = Math.pow(1.05, level - last[0]);
+    const k = Math.pow(1.025, level - last[0]);
     return { hp: last[1] * k, atk: last[2] * k };
   }
   let i = 0;
@@ -106,8 +106,10 @@ function deepCurve(level: number): { hp: number; atk: number } {
 
 /** 경험치 · 골드 배율 (레벨만 보고 정한다) */
 export function rewardScale(level: number): { exp: number; gold: number } {
-  const L = Math.max(1, level) - 1;
-  return { exp: Math.pow(1.075, L), gold: Math.pow(1.055, L) };
+  const L = Math.min(60, Math.max(1, level)) - 1;
+  // 60 뒤로는 몬스터도 완만하게 강해지므로 보상도 완만하게 (깊은 층이 지나친 지름길이 되지 않게)
+  const over = Math.max(0, level - 60);
+  return { exp: Math.pow(1.075, L) * Math.pow(1.04, over), gold: Math.pow(1.055, L) * Math.pow(1.03, over) };
 }
 
 export interface ZoneScale {

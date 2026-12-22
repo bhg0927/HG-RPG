@@ -1,7 +1,8 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
-import { BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { SET_OF_BASE } from '../data/sets';
+import { AWK_MULT, BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
@@ -13,6 +14,7 @@ import type { FixedMapId } from '../data/maps';
 import { fitRanks, sanitizeRanks } from '../systems/skills';
 import { legacyEmberExp, newEmber, sanitizeEmber, type EmberState } from '../systems/ember';
 import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
+import { sanitizeTitle } from '../systems/titles';
 import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
@@ -71,8 +73,10 @@ export interface SaveData {
   gems: GemBag;
   /** 잔불 각인 (만렙 이후 성장) */
   ember: EmberState;
-  /** 각성한 드래곤 (엔딩 뒤 재도전 단계) */
+  /** 보스별 각성 단계 (엔딩 뒤 재도전) */
   awaken: AwakenState;
+  /** 달고 있는 칭호 ('' = 없음) */
+  title: string;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
   /** 무기 기술 변형 · 기술 룬 */
@@ -113,6 +117,7 @@ export function newSave(): SaveData {
     gems: {},
     ember: newEmber(),
     awaken: newAwaken(),
+    title: '',
     pity: 0,
     techs: newTechState(),
     rules: RULES_VERSION,
@@ -155,6 +160,7 @@ export function sanitizeItem(raw: unknown): Item | null {
     const p = typeof r.power === 'string' && r.power in POWER_BY_ID && POWER_BY_ID[r.power as PowerId].slot === slot ? (r.power as PowerId) : null;
     item.power = p ?? rollPower(slot, uidRng(uid));
   }
+  if (r.awk === true && AWK_MULT[BASE_BY_ID[r.base].tier] && SET_OF_BASE[r.base]) item.awk = true;
   if (Array.isArray(r.gems)) {
     const gems = r.gems.filter((g): g is string => typeof g === 'string' && /^(ruby|sapphire|emerald|topaz)[1-5]$/.test(g)).slice(0, socketCount(item));
     if (gems.length) item.gems = gems;
@@ -229,6 +235,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     if (n > 0) d.materials[m] = n;
   }
   d.deepest = num(r.deepest, 0, 0, 999);
+  d.title = sanitizeTitle(r.title, d);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
   d.mastery = {};
   for (const w of ['sword', 'axe', 'staff'] as const) {

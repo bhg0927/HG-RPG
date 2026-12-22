@@ -6,7 +6,8 @@ import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER
 import { fight, refStats } from '../src/systems/balance';
 import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { computeDamage } from '../src/systems/combat';
-import { awakenedDragon } from '../src/systems/awaken';
+import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
+import { deepLevel } from '../src/systems/levels';
 
 interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
 const ROWS: Row[] = [
@@ -63,13 +64,21 @@ for (const r of ROWS) {
   if (need.length) lines.push(...need);
 }
 void computeDamage;
-// 엔드게임: 60레벨 · 최종 장비(전설 +8) 로 각성 드래곤
-lines.push('', '| 엔드게임 | 내 Lv | 공격 | 체력 | 드래곤 시간(초) | 드래곤 한 방 |', '|---|---|---|---|---|---|');
-for (const aw of [0, 1, 3, 5, 8, 12]) {
-  const lv = 60;
-  const st = refStats({ level: lv, gearTier: 8, rarity: 3, plus: 8, masteryLv: 30, codexAtkPct: 0.07 });
-  const boss = awakenedDragon(bossStats(DRAGON.stats, 'peak'), aw);
-  const res = fight(st, lv, ZONE_LEVEL.peak, avgMob(ROWS[ROWS.length - 1], 44), boss);
-  lines.push(`| 각성 ${aw}단계 | ${lv} | ${st.atk} | ${st.maxHp} | ${Math.round(res.bossSec!)} | ${pct(res.bossHitPct)} |`);
+// 엔드게임: 60레벨 · 최종 장비(전설 +8)
+const endSt = refStats({ level: 60, gearTier: 8, rarity: 3, plus: 8, masteryLv: 30, codexAtkPct: 0.07 });
+const mob44 = avgMob(ROWS[ROWS.length - 1], 44);
+lines.push('', `| 각성 보스 (Lv60 · 공격 ${endSt.atk} · 체력 ${endSt.maxHp}) | ${BOSSES.map((b) => b.short).join(' | ')} |`, `|---|${BOSSES.map(() => '---').join('|')}|`);
+for (const aw of [1, 3, 5, 8, 12]) {
+  lines.push(`| 각성 ${aw}단계: 시간(초) / 한 방 | ${BOSSES.map((b) => {
+    const r = fight(endSt, 60, ZONE_LEVEL.peak, mob44, awakenedBoss(b.id, aw));
+    return `${Math.round(r.bossSec!)} / ${pct(r.bossHitPct)}`;
+  }).join(' | ')} |`);
+}
+lines.push('', '| 시련의 굴 | 몹 Lv | 몹 처치 타수 | 버티는 타수 | 경험치/타 | 균열 |', '|---|---|---|---|---|---|');
+for (const d of [20, 25, 28, 30, 35, 40, 45, 50, 60]) {
+  const z = zoneScale('deep', d);
+  const m = { hp: ((GOBLIN.stats.hp + BAT.stats.hp) / 2) * z.hp, atk: ((GOBLIN.stats.atk + BAT.stats.atk) / 2) * z.atk, def: 2 };
+  const r = fight(endSt, 60, deepLevel(d), m);
+  lines.push(`| ${d}층 | ${z.level} | ${f1(r.hitsToKill)} | ${f1(r.hitsToDie)} | ${f1(z.exp / r.hitsToKill)} | ${isRift(d) ? `각성 ${riftStage(d)}단계급` : '-'} |`);
 }
 console.log(lines.join('\n'));

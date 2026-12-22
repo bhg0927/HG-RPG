@@ -1,3 +1,4 @@
+import { titleName } from '../systems/titles';
 import Phaser from 'phaser';
 import { UI } from '../config';
 import { EV } from '../events';
@@ -65,6 +66,7 @@ export class HudScene extends Phaser.Scene {
   private bannerText!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
   private powerText!: Phaser.GameObjects.Text;
+  private shownTitle = '';
   private comboText!: Phaser.GameObjects.Text;
   private comboSub!: Phaser.GameObjects.Text;
   private shownPower = -1;
@@ -314,7 +316,7 @@ export class HudScene extends Phaser.Scene {
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
-      this.bannerText.setText(run.zoneLv > 0 ? `${world.map.name} · Lv ${run.zoneLv}` : world.map.name).setAlpha(0);
+      this.bannerText.setText(run.zoneLv > 0 && !run.elevated ? `${world.map.name} · Lv ${run.zoneLv}` : world.map.name).setAlpha(0);
       this.bannerSub.setText(world.map.level ?? '').setAlpha(0);
       this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
       this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 400, yoyo: true, hold: 1300 });
@@ -337,11 +339,13 @@ export class HudScene extends Phaser.Scene {
 
     // 전투력: 오르면 바로 보이게
     const power = powerOf(st);
-    if (power !== this.shownPower) {
+    const title = titleName(s.title);
+    if (power !== this.shownPower || title !== this.shownTitle) {
+      this.shownTitle = title;
       const diff = power - this.shownPower;
       if (this.shownPower >= 0 && diff !== 0) this.powerPopup(diff);
       this.shownPower = power;
-      this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}`);
+      this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}${title ? ` · ${title}` : ''}`);
     }
     this.powerText.setPosition(14, this.top + 44);
 

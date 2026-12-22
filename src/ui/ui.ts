@@ -48,9 +48,10 @@ import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socketCount } from '../systems/gems';
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
-import { AWAKEN_MAX, awakenScale } from '../systems/awaken';
-import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, TECHS, TECHS_OF, type TechId } from '../data/techs';
-import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, techUnlocked, unequipRune } from '../systems/techs';
+import { AWAKEN_MAX, awakenedBoss, awakenScale, BOSS_INFO, BOSSES, clearedStage, isRift, maxPick, sealedChance, type BossId } from '../systems/awaken';
+import { earnedTitles, titleName, TITLES } from '../systems/titles';
+import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../data/techs';
+import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../systems/techs';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
@@ -386,7 +387,7 @@ function renderMenu() {
       return it
         ? `<button class="eq r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}">
             ${itemIcon(it)}<span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}${it.plus ? ` · +${it.plus}` : ''}</span>
-            <span class="eq-name r${it.rarity}">${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
+            <span class="eq-name r${it.rarity}">${it.awk ? '각성한 ' : ''}${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
           </button>`
         : `<button class="eq empty" disabled><span class="ico"></span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
     }).join('');
@@ -520,7 +521,8 @@ function renderMenu() {
     }
     // ---- 무기 기술 (변형 · 룬) ----
     const wt = weaponTypeOf(s.equip.weapon);
-    const cur = activeTech(s.techs, wt, s.level);
+    const sig = sigOf(s.equip.weapon?.base, s.awaken);
+    const cur = activeTech(s.techs, wt, s.level, sig?.open ? sig.tech : null);
     const techCards = TECHS_OF[wt]
       .map((id) => {
         const t = TECHS[id];
@@ -534,6 +536,15 @@ function renderMenu() {
         </div>`;
       })
       .join('');
+    // 보스 무기를 들었을 때만: 고유 기술
+    const sigCard = sig
+      ? `<div class="skill tech ${cur === sig.tech ? 'has' : ''} ${sig.open ? '' : 'locked'}">
+          <div class="sk-name">★ ${esc(TECHS[sig.tech].name)}</div>
+          <div class="sk-per">${esc(TECHS[sig.tech].desc)}</div>
+          <div class="sk-rank muted">대기 ${(TECHS[sig.tech].cooldown / 1000).toFixed(1)}초 · 이 무기의 고유 기술</div>
+          ${cur === sig.tech ? '<div class="sk-why"><b class="ks-on">사용 중</b></div>' : sig.open ? '<button class="primary" data-act="techsig">고르기</button>' : `<div class="sk-why">🔒 ${esc(sig.who)} 각성 ${SIG_STAGE}단계 처치</div>`}
+        </div>`
+      : '';
     const slots = runeSlots(s.level);
     const slotHtml = RUNE_SLOT_LEVELS.map((lv, i) => {
       if (i >= slots) return `<div class="row static"><span class="muted">룬 ${i + 1}칸 · 🔒 레벨 ${lv}</span></div>`;
@@ -557,7 +568,7 @@ function renderMenu() {
       : `<p class="muted small">가진 룬이 없습니다. 25레벨 이상 지역의 보스는 반드시, 강화 몬스터 · 정예는 가끔 룬을 떨어뜨립니다.</p>`;
     const nr = nextReward(s.level);
     const techSection = `<div class="tech-wrap"><h4>⚔ 무기 기술 <small class="muted">${esc(WEAPON_LABEL[wt])} · 기술 버튼에 쓸 기술 하나</small></h4>
-      <div class="sk-grid">${techCards}</div>
+      <div class="sk-grid">${techCards}${sigCard}</div>
       <h4>✧ 기술 룬 <small class="muted">지금 쓰는 기술에만 · 같은 룬 3개 → 한 등급 위</small></h4>
       <div class="list">${slotHtml}</div><div class="list">${bagHtml}</div>
       ${nr ? `<p class="muted small">다음 구간 보상 · <b>Lv ${nr.level}</b>: ${esc(nr.text)}</p>` : ''}</div>`;
@@ -566,6 +577,13 @@ function renderMenu() {
         persist();
         ui.toast(`기술 「${TECHS[el.dataset.id as TechId].name}」`, 'good');
       }
+      renderMenu();
+    };
+    acts.techsig = () => {
+      if (!sig?.open) return;
+      s.techs.sig = true;
+      persist();
+      ui.toast(`고유 기술 「${TECHS[sig.tech].name}」`, 'good');
       renderMenu();
     };
     acts.runeon = (el) => {
@@ -703,6 +721,16 @@ function renderMenu() {
       ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
       ${s.level >= MAX_LEVEL ? goal('잔불 각인', `${s.ember.earned}점 · 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}
     </div>`;
+    const titles = earnedTitles(s);
+    const titleHtml = `<h4>🏅 칭호 <small class="muted">${titles.length} / ${TITLES.length} · 화면 왼쪽 위에 표시 (능력치 변화 없음)</small></h4><div class="list">${TITLES.map((t) => {
+      const has = titles.includes(t.id);
+      return `<div class="row static"><span class="${has ? '' : 'muted'}">${has ? '' : '🔒 '}${esc(t.name)}<br><small class="muted">${esc(t.how)}</small></span>${has ? `<button data-act="title" data-id="${t.id}" class="${s.title === t.id ? 'on' : ''}">${s.title === t.id ? '떼기' : '달기'}</button>` : ''}</div>`;
+    }).join('')}</div>`;
+    acts.title = (el) => {
+      s.title = s.title === el.dataset.id ? '' : el.dataset.id!;
+      persist();
+      renderMenu();
+    };
     body = `<div class="ui-scroll">${growth}<table class="stats">
       ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
       ${bfx.dmgMult > 1 ? row('주는 피해', `+${Math.round((bfx.dmgMult - 1) * 100)}%`) : ''}
@@ -721,6 +749,8 @@ function renderMenu() {
       ${row('물약', `${s.potions} / ${POTION_MAX}`)}
       ${row('봉인석 파편', `${s.shards} / 5`)}
       ${s.mercs.party.length ? row('동행 용병', s.mercs.party.map((id) => `${MERCS[id].name} (훈련 ${s.mercs.train[id] ?? 0} · 피해 ${mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] })})`).join(', ')) : ''}
+      ${s.title ? row('칭호', esc(titleName(s.title))) : ''}
+      ${s.flags.dragonDefeated ? row('보스 각성 (처치한 단계)', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
       ${row('처치한 몬스터', s.stats.kills)}
       ${row('최고 연속 처치', s.stats.bestCombo)}
@@ -728,7 +758,7 @@ function renderMenu() {
       ${row('쓰러진 횟수', s.stats.deaths)}
       ${row('플레이 시간', fmtTime(s.stats.playMs))}
     </table>
-    <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p></div>`;
+    <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p>${titleHtml}</div>`;
   } else {
     const code = exportCode(s);
     const armed = confirmKey === 'reset';
@@ -961,7 +991,7 @@ function renderWaypoints() {
       : `<div class="row static"><span class="muted">??? <small>아직 가보지 않은 곳</small></span></div>`;
   }).join('');
   const deep = deepWaypoints(s.deepest)
-    .map((d) => `<button data-act="deep" data-d="${d}">지하 ${d}층</button>`)
+    .map((d) => `<button data-act="deep" data-d="${d}">지하 ${d}층${isRift(d) ? ' ✦균열' : ''}</button>`)
     .join('');
   const ret = s.portal
     ? `<p class="small">↩ 귀환 문이 열려 있습니다: <b>${esc(s.portal.map === 'deep' ? `시련의 굴 지하 ${s.portal.depth}층` : MAPS[s.portal.map as Exclude<MapId, 'deep'>].name)}</b> <span class="muted">(요새의 푸른 문)</span></p>`
@@ -1270,7 +1300,8 @@ const HELP =
   '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다. 훈련 5단계에 고유 기술, 레벨 30부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과\n' +
   '■ 오른쪽 위 가방: 메뉴 (장비 · 스킬 · 능력 · 도감 · 설정). ★이 뜨면 스킬 포인트가 남은 것\n' +
   '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열립니다 (움직이거나 맞으면 끊김)\n' +
-  '■ 길잡이 돌(요새의 푸른 룬 돌): 한 번 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동'
+  '■ 길잡이 돌(요새의 푸른 룬 돌): 한 번 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동\n' +
+  '■ 엔딩 뒤: 보스 다섯이 드래곤 급으로 각성합니다 (촌장에게서 단계 고르기). 시련의 굴 30층부터 5층마다 보스가 지키는 「봉인의 균열」';
 
 function talkElder() {
   const f = run.save.flags;
@@ -1285,41 +1316,61 @@ function talkElder() {
     : f.chiefDefeated
     ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
-  const aw = run.save.awaken;
   ui.dialog({
     speaker: '촌장 에드릭',
-    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석에서 드래곤의 숨결이 다시 느껴진다네. 쓰러질 때마다 더 강해져서 돌아오는 모양이야.` : text,
+    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
-      ...(f.dragonDefeated && aw.unlocked > 0 ? [{ label: `각성한 드래곤 단계 고르기 (지금 ${aw.pick} / ${aw.unlocked})`, action: () => pickAwaken() }] : []),
+      ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => pickAwakenBoss() }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: HELP, choices: [{ label: '확인', action: () => {} }] }) },
     ],
   });
 }
 
-/** 각성 단계 고르기: 낮추기 · 올리기를 눌러 가며 정한다 */
-function pickAwaken() {
+/** 각성: 어느 보스의 단계를 바꿀까 */
+function pickAwakenBoss() {
   const aw = run.save.awaken;
-  const sc = awakenScale(aw.pick);
-  const next = awakenScale(aw.pick + 1);
-  const set = (lv: number) => {
-    aw.pick = Math.max(1, Math.min(aw.unlocked, lv));
-    persist();
-    pickAwaken();
-  };
   ui.dialog({
-    title: `각성한 드래곤 · ${aw.pick}단계`,
+    title: '보스 각성 단계',
     text:
-      `다음에 「용의 둥지」에서 만날 드래곤의 강함입니다.\n\n` +
-      `■ 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)} · 방어 +${sc.def} · 공격 준비 ${Math.round((sc.pace - 1) * 100)}% 빨라짐\n` +
-      `■ 보상: 경험치 ×${sc.exp.toFixed(1)} · 골드 ×${sc.gold.toFixed(1)} · 전설 장비 +${sc.bonusItems}개\n\n` +
-      `열린 가장 높은 단계(${aw.unlocked})를 잡으면 다음 단계가 열립니다 (최대 ${AWAKEN_MAX}).` +
-      (aw.pick < AWAKEN_MAX ? `\n다음 단계는 체력 ×${next.hp.toFixed(1)} · 공격 ×${next.atk.toFixed(1)}.` : ''),
+      '보스마다 단계를 따로 고릅니다. 열린 가장 높은 단계를 잡으면 다음 단계가 열립니다.\n\n' +
+      `■ 각성 ${SIG_STAGE}단계 처치: 그 보스 무기의 고유 기술 해금\n` +
+      '■ 각성한 보스의 세트 조각은 「각성한」 장비: 초반 보스 것도 최종 장비만큼 강합니다\n' +
+      `■ 각성 3단계부터: 「봉인 수호자」 세트 조각\n` +
+      '■ 5단계 · 10단계: 칭호',
     choices: [
-      { label: '이 단계로 하겠습니다', action: () => {}, primary: true },
-      ...(aw.pick < aw.unlocked ? [{ label: `한 단계 올리기 (→ ${aw.pick + 1})`, action: () => set(aw.pick + 1) }] : []),
-      ...(aw.pick > 1 ? [{ label: `한 단계 낮추기 (→ ${aw.pick - 1})`, action: () => set(aw.pick - 1) }] : []),
-      ...(aw.pick !== aw.unlocked ? [{ label: `가장 높은 단계로 (→ ${aw.unlocked})`, action: () => set(aw.unlocked) }] : []),
+      ...BOSSES.map((b) => ({ label: `${b.short} · ${aw[b.id].pick === 0 ? '원래 모습' : `${aw[b.id].pick}단계`} (처치 ${clearedStage(aw, b.id)})`, action: () => pickAwaken(b.id) })),
+      { label: '닫기', action: () => {}, primary: true },
+    ],
+  });
+}
+
+/** 각성 단계 고르기: 낮추기 · 올리기를 눌러 가며 정한다 */
+function pickAwaken(id: BossId) {
+  const aw = run.save.awaken[id];
+  const b = BOSS_INFO[id];
+  const top = maxPick(aw);
+  const sc = awakenScale(aw.pick);
+  const set = (lv: number) => {
+    aw.pick = Math.max(0, Math.min(top, lv));
+    persist();
+    pickAwaken(id);
+  };
+  const st = aw.pick > 0 ? awakenedBoss(id, aw.pick) : null;
+  const sealed = sealedChance(aw.pick, false);
+  ui.dialog({
+    title: `${b.short} · ${aw.pick === 0 ? '원래 모습' : `각성 ${aw.pick}단계`}`,
+    text: st
+      ? `다음에 「${b.where}」에서 만날 때의 강함입니다.\n\n` +
+        `■ 체력 ${st.hp.toLocaleString('ko-KR')} · 공격 ${st.atk.toLocaleString('ko-KR')} · 방어 ${st.def} · 공격 준비 ${Math.round((sc.pace - 1) * 100)}% 빨라짐\n` +
+        `■ 보상: 경험치 ×${sc.exp.toFixed(1)} · 골드 ×${sc.gold.toFixed(1)} · 전설 장비 +${sc.bonusItems}개${sealed ? ` · 봉인 세트 조각 ${Math.round(sealed * 100)}%` : ''}\n\n` +
+        `지금 열린 단계: ${top} / ${AWAKEN_MAX}`
+      : `이야기에서 처음 만났을 때의 모습입니다. 쉽게 잡을 수 있지만 다음 단계는 열리지 않습니다.\n\n지금 열린 단계: ${top} / ${AWAKEN_MAX}`,
+    choices: [
+      { label: '이 단계로 하겠습니다', action: () => pickAwakenBoss(), primary: true },
+      ...(aw.pick < top ? [{ label: `한 단계 올리기 (→ ${aw.pick + 1})`, action: () => set(aw.pick + 1) }] : []),
+      ...(aw.pick > 0 ? [{ label: aw.pick === 1 ? '원래 모습으로' : `한 단계 낮추기 (→ ${aw.pick - 1})`, action: () => set(aw.pick - 1) }] : []),
+      ...(aw.pick < top - 1 ? [{ label: `가장 높은 단계로 (→ ${top})`, action: () => set(top) }] : []),
     ],
   });
 }

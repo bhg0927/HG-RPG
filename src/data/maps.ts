@@ -47,6 +47,8 @@ export interface MapDef {
   tint?: number;
   /** 카메라 바탕색 */
   bg?: number;
+  /** 봉인의 균열 (시련의 굴 보스 방) */
+  rift?: boolean;
   /** 안개: 플레이어 둘레만 보인다 */
   fog?: boolean;
 }

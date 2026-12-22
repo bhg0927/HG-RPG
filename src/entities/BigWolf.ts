@@ -39,7 +39,7 @@ export class BigWolf extends Enemy {
   }
 
   private get pace() {
-    return this.phase === 2 ? 1.3 : 1;
+    return (this.phase === 2 ? 1.3 : 1) * this.basePace;
   }
 
   private body2() {

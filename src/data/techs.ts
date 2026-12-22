@@ -4,6 +4,8 @@
  * - 룬은 「지금 쓰는 기술」에만 붙는다 (평타 · 능력치에는 영향 없음: 강화 예산 원칙).
  */
 import type { WeaponType } from './items';
+import type { SetId } from './sets';
+import type { BossId } from '../systems/awaken';
 
 export type TechId =
   | 'spin' // 검: 회전 베기
@@ -14,11 +16,16 @@ export type TechId =
   | 'throw' // 도끼: 투척 도끼
   | 'frost' // 지팡이: 서리 장판
   | 'fireball' // 지팡이: 화염구
-  | 'chain'; // 지팡이: 번개 사슬
+  | 'chain' // 지팡이: 번개 사슬
+  | SigTechId;
+
+/** 보스 무기 고유 기술 (그 보스의 무기를 들고, 그 보스 각성 3단계를 잡으면 열린다) */
+export type SigTechId = 'sigchief' | 'sigwolf' | 'siggolem' | 'sighydra' | 'sigwyrm';
 
 export interface TechDef {
   id: TechId;
-  weapon: WeaponType;
+  /** 무기 종류 (null = 보스 무기 고유 기술) */
+  weapon: WeaponType | null;
   name: string;
   desc: string;
   /** 열리는 레벨 */
@@ -87,7 +94,23 @@ export const TECHS: Record<TechId, TechDef> = {
     cooldown: 5500,
     icon: 'ico-chain',
   },
+  sigchief: { id: 'sigchief', weapon: null, name: '왕의 호령', desc: '발을 굴러 앞으로 뻗는 충격파 (공격력 330%, 0.7초 기절)', level: 1, cooldown: 5500, icon: 'ico-sigchief' },
+  sigwolf: { id: 'sigwolf', weapon: null, name: '송곳니 연격', desc: '가까운 적들 사이를 뛰어다니며 5번 뭅니다 (한 번 공격력 95%). 그동안 맞지 않습니다', level: 1, cooldown: 6000, icon: 'ico-sigwolf' },
+  siggolem: { id: 'siggolem', weapon: null, name: '심장석 파동', desc: '둘레로 파동이 두 번 퍼집니다 (한 번 공격력 190%, 두 번째는 더 넓고 0.8초 기절)', level: 1, cooldown: 6500, icon: 'ico-siggolem' },
+  sighydra: { id: 'sighydra', weapon: null, name: '맹독 분출', desc: '적이 있는 곳에 독을 터뜨립니다 (공격력 220%). 맞은 적은 4초간 중독 (초당 50%)', level: 1, cooldown: 6000, icon: 'ico-sighydra' },
+  sigwyrm: { id: 'sigwyrm', weapon: null, name: '용염 베기', desc: '앞쪽으로 넓게 용의 불길을 뿜습니다 (공격력 290%). 맞은 적은 3초간 화상 (초당 40%)', level: 1, cooldown: 5500, icon: 'ico-sigwyrm' },
 };
+
+/** 무기 세트(보스) → 고유 기술 */
+export const SIG_OF_SET: Partial<Record<SetId, { tech: SigTechId; boss: BossId; who: string }>> = {
+  chief: { tech: 'sigchief', boss: 'chief', who: '고블린 족장' },
+  wolf: { tech: 'sigwolf', boss: 'bigwolf', who: '거대 늑대' },
+  golem: { tech: 'siggolem', boss: 'golem', who: '골렘' },
+  hydra: { tech: 'sighydra', boss: 'hydra', who: '히드라' },
+  wyrm: { tech: 'sigwyrm', boss: 'dragon', who: '드래곤' },
+};
+/** 고유 기술이 열리는 각성 단계 */
+export const SIG_STAGE = 3;
 
 export const TECHS_OF: Record<WeaponType, TechId[]> = {
   sword: ['spin', 'lunge', 'parry'],
@@ -103,6 +126,11 @@ export const TECH_FX = {
   throw: { range: 110, radius: 12, speed: 260, mult: 1.9 },
   fireball: { range: 130, speed: 220, radius: 40, mult: 3.2, burnPerSec: 0.4, burnMs: 3000 },
   chain: { jumps: 5, range: 80, firstRange: 130, mult: 1.6, stunMs: 300 },
+  sigchief: { steps: [20, 42, 64], radius: 18, gapMs: 90, mult: 3.3, stunMs: 700 },
+  sigwolf: { bites: 5, gapMs: 110, range: 90, mult: 0.95 },
+  siggolem: { radii: [36, 58], gapMs: 320, mult: 1.9, stunMs: 800 },
+  sighydra: { range: 120, radius: 38, mult: 2.2, poisonPerSec: 0.5, poisonMs: 4000 },
+  sigwyrm: { reach: 62, halfAngle: 0.75, mult: 2.9, burnPerSec: 0.4, burnMs: 3000 },
 };
 
 // ---- 기술 룬 ----

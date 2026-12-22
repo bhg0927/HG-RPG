@@ -48,6 +48,8 @@ export interface BuildFx {
   hunt: boolean;
   poison: boolean;
   blast: boolean;
+  techPct: number;
+  sealWave: boolean;
 }
 
 export function buildFx(equipped: Item[], ember: EmberState, skillTaken = 0): BuildFx {
@@ -64,6 +66,8 @@ export function buildFx(equipped: Item[], ember: EmberState, skillTaken = 0): Bu
     hunt: !!sb.hunt,
     poison: !!sb.poison,
     blast: !!sb.blast,
+    techPct: sb.techPct ?? 0,
+    sealWave: !!sb.sealWave,
   };
 }
 

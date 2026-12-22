@@ -2,7 +2,9 @@
  * 무기 기술 변형 · 기술 룬 규칙 (순수 함수).
  */
 import type { WeaponType } from '../data/items';
-import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, runeMergeGold, TECHS, TECHS_OF, type RuneType, type TechId } from '../data/techs';
+import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, runeMergeGold, TECHS, TECHS_OF, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId, type TechId } from '../data/techs';
+import { SET_OF_BASE } from '../data/sets';
+import { clearedStage, type AwakenState } from './awaken';
 import type { Rng } from './loot';
 
 export type RuneBag = Record<string, number>;
@@ -10,6 +12,8 @@ export type RuneBag = Record<string, number>;
 export interface TechState {
   /** 무기별로 고른 기술 */
   pick: Partial<Record<WeaponType, TechId>>;
+  /** 보스 무기를 들면 고유 기술을 쓴다 */
+  sig: boolean;
   /** 끼운 룬 (칸 순서) */
   runes: (string | null)[];
   /** 가진 룬 */
@@ -17,15 +21,24 @@ export interface TechState {
 }
 
 export function newTechState(): TechState {
-  return { pick: {}, runes: [null, null], bag: {} };
+  return { pick: {}, sig: false, runes: [null, null], bag: {} };
 }
 
 export function techUnlocked(id: TechId, level: number): boolean {
   return level >= TECHS[id].level;
 }
 
+/** 든 무기의 고유 기술 (보스 무기가 아니면 null) */
+export function sigOf(baseId: string | undefined, awaken: AwakenState): { tech: SigTechId; who: string; open: boolean } | null {
+  const set = baseId ? SET_OF_BASE[baseId] : undefined;
+  const d = set ? SIG_OF_SET[set] : undefined;
+  if (!d) return null;
+  return { tech: d.tech, who: d.who, open: clearedStage(awaken, d.boss) >= SIG_STAGE };
+}
+
 /** 지금 무기에서 쓰는 기술 (고른 게 잠겨 있으면 기본 기술) */
-export function activeTech(st: TechState, weapon: WeaponType, level: number): TechId {
+export function activeTech(st: TechState, weapon: WeaponType, level: number, sig: SigTechId | null = null): TechId {
+  if (st.sig && sig) return sig;
   const p = st.pick[weapon];
   if (p && TECHS[p]?.weapon === weapon && techUnlocked(p, level)) return p;
   return TECHS_OF[weapon][0];
@@ -33,7 +46,10 @@ export function activeTech(st: TechState, weapon: WeaponType, level: number): Te
 
 export function pickTech(st: TechState, id: TechId, level: number): boolean {
   if (!techUnlocked(id, level)) return false;
-  st.pick[TECHS[id].weapon] = id;
+  const w = TECHS[id].weapon;
+  if (!w) return false;
+  st.pick[w] = id;
+  st.sig = false;
   return true;
 }
 
@@ -160,6 +176,7 @@ export function sanitizeTechs(raw: unknown): TechState {
     const id = pick[w];
     if (typeof id === 'string' && id in TECHS && TECHS[id as TechId].weapon === w) out.pick[w] = id as TechId;
   }
+  out.sig = r.sig === true;
   const bag = (r.bag ?? {}) as Record<string, unknown>;
   for (const [k, v] of Object.entries(bag)) {
     if (parseRune(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) out.bag[k] = Math.min(999, Math.floor(v));

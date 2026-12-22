@@ -30,10 +30,6 @@ export class Dragon extends Enemy {
   private dashHit = false;
   private breathTickAt = 0;
   private rageMeteorAt = 0;
-  /** 각성 단계 (0 = 처음 만남) */
-  awaken = 0;
-  /** 각성으로 빨라진 준비 동작 배율 */
-  basePace = 1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly bossHost: ChiefHost, stats: EnemyStats = DRAGON.stats) {
     super(scene, x, y, 'dragon', stats, bossHost);
