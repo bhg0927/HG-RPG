@@ -1,5 +1,5 @@
 /**
- * 스킬 트리. 레벨이 오를 때마다 스킬 포인트 1 (최대 39점).
+ * 스킬 트리. 40레벨까지 레벨마다 1점, 그 뒤 2레벨마다 1점 (60레벨에 49점).
  * 세 갈래: 공격 / 기술 / 생존. 전부 찍으려면 59점이 필요해서 고르는 재미가 있다.
  * 맨 아래 「핵심 특성」은 갈래마다 둘 중 하나만 고를 수 있고, 싸우는 방식을 바꾼다.
  */
@@ -39,7 +39,7 @@ export interface SkillDef {
 export const KEYSTONE_LEVEL = 20;
 
 export const SKILLS: SkillDef[] = [
-  { id: 'sharp', name: '날카로운 날', per: '공격력 +4%', max: 10, col: 0, row: 0 },
+  { id: 'sharp', name: '날카로운 날', per: '공격력 +3%', max: 10, col: 0, row: 0 },
   { id: 'precision', name: '급소 찌르기', per: '치명타 확률 +2%', max: 8, col: 0, row: 1, requires: { id: 'sharp', rank: 3 } },
   { id: 'finisher', name: '마무리 일격', per: '막타 피해 +25%', max: 5, col: 0, row: 2, requires: { id: 'precision', rank: 2 } },
   { id: 'spin_power', name: '기술 강화', per: '무기 기술 피해 +30%', max: 5, col: 1, row: 0 },

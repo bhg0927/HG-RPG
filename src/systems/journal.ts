@@ -2,6 +2,7 @@
  * 모험 수첩 (순수 함수): 지금 목표를 "소문"으로 흘리고, 원하면 더 자세한 "단서"를 보여 준다.
  * 보스를 처음 쓰러뜨렸을 때 열린 길의 대략적 방향(새 소식)도 여기서 정한다.
  */
+import { ZONE_LEVEL } from './levels';
 import type { ExitDef } from '../data/maps';
 import { eulReul } from './travel';
 
@@ -27,7 +28,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'chief',
       boss: 'chiefDefeated',
-      where: '초원 북쪽 끝 바위 동굴',
+      where: `초원 북쪽 끝 바위 동굴 · 권장 Lv ${ZONE_LEVEL.dungeon}`,
       title: '고블린 족장 (봉인석 파편 1 / 5)',
       rumor: '초원 북쪽 끝 바위 동굴이 옛 기사단 초소의 지하로 이어진다. 고블린 족장이 거기 눌러앉았다고 한다.',
       clue: '요새 북쪽 문 → 변경 초원 → 가운데 흙길을 따라 강의 다리를 건너 맨 위까지. 바위 사이 동굴이 「무너진 초소 지하」. 방의 몬스터를 모두 쓰러뜨리면 다음 철창이 열린다.',
@@ -37,7 +38,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'wolf',
       boss: 'wolfDefeated',
-      where: '초원 서쪽 → 검은 숲 맨 위 동굴',
+      where: `초원 서쪽 → 검은 숲 맨 위 동굴 · 권장 Lv ${ZONE_LEVEL.den}`,
       title: '늑대 우두머리 (봉인석 파편 2 / 5)',
       rumor: '초원 서쪽을 막던 가시덤불이 걷혔다. 그 너머 검은 숲, 늑대 무리의 우두머리가 두 번째 파편을 삼켰다고 한다.',
       clue: '변경 초원 왼쪽 끝(강 북쪽) → 「검은 숲」. 숲을 가로질러 맨 위로 가면 동굴 「늑대 굴」.',
@@ -47,7 +48,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'golem',
       boss: 'golemDefeated',
-      where: '검은 숲 서쪽 끝 갱도 → 광산 깊은 곳',
+      where: `검은 숲 서쪽 끝 갱도 → 광산 깊은 곳 · 권장 Lv ${ZONE_LEVEL.quarry}`,
       title: '광산의 골렘 (봉인석 파편 3 / 5)',
       rumor: '늑대가 사라진 뒤로, 검은 숲 서쪽 끝 무너졌던 갱도에서 쇠 부딪는 소리가 들린다고 한다.',
       clue: '검은 숲 왼쪽 끝 가운데쯤의 갱도 → 「버려진 광산」. 갱도는 미로처럼 이어지니 선로를 따라가다 맨 아래쪽 계단(▼)을 내려가면 채석장, 거기 골렘이 있다.',
@@ -57,7 +58,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'hydra',
       boss: 'hydraDefeated',
-      where: '초원 남동쪽 → 안개 늪 맨 위',
+      where: `초원 남동쪽 → 안개 늪 맨 위 · 권장 Lv ${ZONE_LEVEL.lair}`,
       title: '늪의 히드라 (봉인석 파편 4 / 5)',
       rumor: '초원 남동쪽, 강 아래쪽에서 물이 빠지며 안개 낀 늪으로 가는 길이 드러났다고 한다. 히드라가 파편을 삼켰다는 이야기다.',
       clue: '변경 초원에서 강을 건너 남쪽 → 오른쪽 끝 → 「안개 늪」. 다리를 건너며 계속 위로 올라가면 맨 위 동굴이 「히드라의 둥지」.',
@@ -67,7 +68,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     return {
       id: 'dragon',
       boss: 'dragonDefeated',
-      where: '초원 북동쪽 → 잿불 화산 꼭대기',
+      where: `초원 북동쪽 → 잿불 화산 꼭대기 · 권장 Lv ${ZONE_LEVEL.peak}`,
       title: '흑요 드래곤 (봉인석 파편 5 / 5)',
       rumor: '초원 북동쪽 끝, 용암이 식으며 화산으로 오르는 길이 열렸다. 꼭대기에서 드래곤이 깨어나려 한다.',
       clue: '변경 초원 강 북쪽 오른쪽 끝 → 「잿불 화산」. 화산 맨 위 계단을 오르면 「용의 둥지」.',
@@ -77,7 +78,7 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
     id: 'deep',
     where: '초원 북동쪽 시련의 굴',
     title: '시련의 굴 · 도감 채우기',
-    rumor: '드래곤은 다시 잠들었다. 하지만 초원 북동쪽의 「시련의 굴」은 여전히 끝을 알 수 없다.',
+    rumor: '드래곤은 다시 잠들었지만, 우두머리 다섯이 모두 드래곤만큼 강하게 깨어났다(촌장에게서 각성 단계 고르기). 초원 북동쪽 「시련의 굴」은 30층부터 5층마다 「봉인의 균열」이 길을 막는다.',
     clue: `변경 초원 위쪽 오른편 바위 굴이 「시련의 굴」. 들어갈 때마다 모양이 바뀐다. 최고 기록: ${deepest ? `지하 ${deepest}층` : '없음'} (길잡이 돌로 5층마다 바로 이동).`,
   };
 }
@@ -88,6 +89,8 @@ export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): s
   if (f.wolfDefeated && !o.mercOwned) out.push('용병대장 하르크가 요새에 와 있다. 돈을 내면 사냥터까지 함께 간다.');
   if (f.golemDefeated && !f.staffFound) out.push('안개 늪의 마녀들이 묘한 지팡이를 쓴다고 한다. 하나 빼앗아 볼까?');
   if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
+  if (o.level >= 25 && !f.dragonDefeated) out.push('무기 기술이 더 열렸다. 메뉴 → 스킬에서 싸우는 방식에 맞는 것을 골라 보자.');
+  if (f.dragonDefeated) out.push('각성한 우두머리를 3단계까지 쓰러뜨리면, 그 우두머리의 무기에 잠든 고유 기술이 깨어난다고 한다.');
   return out;
 }
 

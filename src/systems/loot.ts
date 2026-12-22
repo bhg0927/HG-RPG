@@ -69,6 +69,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
     const fits = (b: ItemBase) =>
       b.tier >= 1 &&
       (!b.bossOnly || opts.allowBoss) &&
+      !b.sealed &&
       (!opts.slot || b.slot === opts.slot) &&
       (!opts.weapon || (b.slot === 'weapon' && (b.weapon ?? 'sword') === opts.weapon));
     let candidates = ITEM_BASES.filter((b) => fits(b) && b.tier <= top && b.tier >= top - 1);

@@ -15,6 +15,7 @@
  *        M 상인   K 대장장이   E 촌장
  * 출구   지도마다 exits 에 정한 글자
  */
+import { ZONE_LEVEL } from '../systems/levels';
 export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
@@ -46,6 +47,8 @@ export interface MapDef {
   tint?: number;
   /** 카메라 바탕색 */
   bg?: number;
+  /** 봉인의 균열 (시련의 굴 보스 방) */
+  rift?: boolean;
   /** 안개: 플레이어 둘레만 보인다 */
   fog?: boolean;
   /** 새 그림(LPC 32×32)으로 그리는 지도 */
@@ -92,7 +95,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '변경 초원',
     floor: '.',
     tier: 1,
-    level: '권장 Lv 1~5',
+    level: `권장 Lv 1~${ZONE_LEVEL.dungeon - 1}`,
     art: 'lpc',
     exits: {
       v: { to: 'town', arrive: 'a' },
@@ -140,7 +143,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '무너진 초소 지하',
     floor: 'w',
     tier: 2,
-    level: '권장 Lv 4~7',
+    level: `보스 · 권장 Lv ${ZONE_LEVEL.dungeon}+`,
     exits: { '^': { to: 'field', arrive: 'd' } },
     rows: [
       'XXXXXXX^^^XXXXXXX',
@@ -187,7 +190,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '검은 숲',
     floor: '.',
     tier: 4,
-    level: '권장 Lv 8~12',
+    level: `권장 Lv ${ZONE_LEVEL.forest}~${ZONE_LEVEL.den}`,
     tint: 0x7d8cab,
     bg: 0x16241c,
     exits: {
@@ -244,7 +247,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '늑대 굴',
     floor: '.',
     tier: 5,
-    level: '보스 · 권장 Lv 11+',
+    level: `보스 · 권장 Lv ${ZONE_LEVEL.den}+`,
     tint: 0x6f7c9c,
     bg: 0x10180f,
     exits: { v: { to: 'forest', arrive: 'c' } },
@@ -274,7 +277,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '안개 늪',
     floor: '.',
     tier: 7,
-    level: '권장 Lv 20~25',
+    level: `권장 Lv ${ZONE_LEVEL.swamp}~${ZONE_LEVEL.lair}`,
     tint: 0x8fa890,
     bg: 0x0f1a16,
     fog: true,
@@ -332,7 +335,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '히드라의 둥지',
     floor: '.',
     tier: 7,
-    level: '보스 · 권장 Lv 23+',
+    level: `보스 · 권장 Lv ${ZONE_LEVEL.lair}+`,
     tint: 0x7f9a84,
     bg: 0x0c1410,
     exits: {
@@ -370,7 +373,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '잿불 화산',
     floor: 'w',
     tier: 8,
-    level: '권장 Lv 26~32',
+    level: `권장 Lv ${ZONE_LEVEL.volcano}~${ZONE_LEVEL.peak}`,
     tint: 0x8a7c7c,
     bg: 0x1a0806,
     exits: {
@@ -427,7 +430,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '용의 둥지',
     floor: 'w',
     tier: 8,
-    level: '최종 보스 · 권장 Lv 30+',
+    level: `최종 보스 · 권장 Lv ${ZONE_LEVEL.peak}+`,
     tint: 0x7c6e6e,
     bg: 0x140504,
     exits: {
@@ -467,7 +470,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '버려진 광산',
     floor: 'w',
     tier: 6,
-    level: '권장 Lv 14~18',
+    level: `권장 Lv ${ZONE_LEVEL.mine}~${ZONE_LEVEL.quarry}`,
     tint: 0xb4a894,
     bg: 0x140d0c,
     exits: {
@@ -523,7 +526,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     name: '광산 심층 · 무쇠 채굴장',
     floor: 'w',
     tier: 6,
-    level: '보스 · 권장 Lv 17+',
+    level: `보스 · 권장 Lv ${ZONE_LEVEL.quarry}+`,
     tint: 0xa89a90,
     bg: 0x100a0a,
     exits: { u: { to: 'mine', arrive: 'c' } },

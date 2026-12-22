@@ -783,10 +783,14 @@ function mineFolk(scene: Phaser.Scene) {
   // 용병 (코드 그림 → Kenney 시트가 있으면 덮어씀)
   pixelTexture(scene, 'merc-archer', GOBLIN_ROWS, { O: 0x2a1e1a, g: 0xf0c8a0, R: 0x3a2a20, N: 0xd09878, T: 0xf0c8a0, v: 0x3e7a3a, L: 0x5d4037, c: 0x4e342e, s: 0x8a6a40 });
   pixelTexture(scene, 'merc-warden', GOBLIN_ROWS, { O: 0x1a1a22, g: 0xa8b0bc, R: 0x2a2a30, N: 0x8a92a0, T: 0x8a92a0, v: 0x5a6aa0, L: 0x3a3a48, c: 0x2e2e3a, s: 0xc0c8d4 });
+  pixelTexture(scene, 'merc-healer', GOBLIN_ROWS, { O: 0x1a1a22, g: 0xf0d8c0, R: 0x2a2a30, N: 0xd0b8a0, T: 0xe8e8f0, v: 0xe8e8f0, L: 0xb0b0c0, c: 0x8a8a9a, s: 0xfff0a0 });
+  pixelTexture(scene, 'merc-mage', GOBLIN_ROWS, { O: 0x1a1422, g: 0xe0b898, R: 0x2a2030, N: 0xb89070, T: 0x6a3aa0, v: 0x6a3aa0, L: 0x3a2050, c: 0x2a1840, s: 0xff8a3a });
   pixelTexture(scene, 'npc-captain', GOBLIN_ROWS, { O: 0x1a1414, g: 0xd8a888, R: 0x3a2020, N: 0xa86848, T: 0xd8a888, v: 0x8a2a2a, L: 0x3a2a20, c: 0x2e2420, s: 0xb0b8c4 });
   const D = (key: string, frame: number) => fromSheet(scene, key, SHEETS.dungeon.key, frame);
   D('merc-archer', 99);
   D('merc-warden', 87);
+  D('merc-healer', 100);
+  D('merc-mage', 111);
   D('npc-captain', 96);
 }
 
@@ -1253,6 +1257,141 @@ function hudIcons(scene: Phaser.Scene) {
     '.......wO.......',
     '.......OO.......',
   ], { O: 0x1a3050, w: 0xe6f6ff, c: 0x8fd0ff });
+  // ---- 기술 변형 아이콘 ----
+  pixelTexture(scene, 'ico-lunge', [
+    '................',
+    '................',
+    '..........OO....',
+    '.........OwwO...',
+    '..O.O...OwwO....',
+    '.......OwwO.....',
+    'O.O...OwwO......',
+    '.....OwwO.......',
+    '.O..OwwO........',
+    '...OggO.........',
+    '..OgOgO.........',
+    '.OO..O..........',
+    '.r..............',
+    'rr..............',
+    '................',
+    '................',
+  ], { O: 0x1a1414, w: 0xfff3c4, g: 0xf2c14e, r: 0xe04848 });
+  pixelTexture(scene, 'ico-parry', [
+    '................',
+    '....OOOOOOOO....',
+    '...OccccccccO...',
+    '...OcwwwwwwcO...',
+    '...OcwOOOOwcO...',
+    '...OcwOccOwcO...',
+    '...OcwOccOwcO...',
+    '...OcwOOOOwcO...',
+    '....OcwwwwcO....',
+    '....OccwwccO....',
+    '.....OccccO.....',
+    '......OccO......',
+    '.......OO.......',
+    '.O..........O...',
+    '..O........O....',
+    '................',
+  ], { O: 0x1a3050, w: 0xe6f6ff, c: 0x6aa8ff });
+  pixelTexture(scene, 'ico-whirl', [
+    '................',
+    '....OOOOO.......',
+    '..OOwwwwwOO.....',
+    '.Ow.......wO....',
+    'Ow...OOOO...O...',
+    'Ow..Ow..wO..wO..',
+    'Ow.Ow.OO.wO.wO..',
+    'Ow.Ow.OyO.wOwO..',
+    '.Ow.Ow.OO.Ow.wO.',
+    '.Ow..OwwwwO..wO.',
+    '..Ow...OO...Ow..',
+    '...OOw.....wO...',
+    '.....OOwwwOO....',
+    '.......OOO......',
+    '................',
+    '................',
+  ], { O: 0x1a1414, w: 0xffc27a, y: 0x8a6a40 });
+  pixelTexture(scene, 'ico-throw', [
+    '................',
+    '.........OOO....',
+    '........OwwwO...',
+    '.......OwwwwwO..',
+    '......OOwwwwwO..',
+    '.....OyO.OwwO...',
+    '....OyO...OO....',
+    '...OyO..........',
+    '..OyO.....O.O...',
+    '.OyO.....O...O..',
+    '.OO.....O.....O.',
+    '........O.....O.',
+    '.........O...O..',
+    '..........O.O>..',
+    '................',
+    '................',
+  ], { O: 0x1a1414, w: 0xd8d8e0, y: 0x8a6a40, '>': 0xffc27a });
+  pixelTexture(scene, 'ico-fireball', [
+    '................',
+    '......O..O......',
+    '.....OyO.OyO....',
+    '....OyrO.OryO...',
+    '...OyrrOOrryO...',
+    '..OyrrrrrrrryO..',
+    '..OyrrwwwwrryO..',
+    '.OyrrwwwwwwrryO.',
+    '.OyrrwwwwwwrryO.',
+    '.OyrrwwwwwwrryO.',
+    '..OyrrwwwwrryO..',
+    '..OyrrrrrrrryO..',
+    '...OyyrrrryyO...',
+    '....OOyyyyOO....',
+    '......OOOO......',
+    '................',
+  ], { O: 0x3a1a0a, y: 0xff6a2a, r: 0xffa040, w: 0xffe8a0 });
+  pixelTexture(scene, 'ico-chain', [
+    '.........OO.....',
+    '........OwwO....',
+    '.......OwwO.....',
+    '......OwwO......',
+    '.....OwwOOOO....',
+    '....OwwwwwwO....',
+    '...OOOOOwwO.....',
+    '.......OwwO.....',
+    '......OwwO......',
+    '.....OwwOOOO....',
+    '....OwwwwwwO....',
+    '...OOOOOwwO.....',
+    '.......OwwO.....',
+    '......OwO.......',
+    '.....OO.........',
+    '................',
+  ], { O: 0x1a3050, w: 0xbfe6ff });
+  // 보스 무기 고유 기술: 같은 문장(발톱 자국 + 불꽃)을 보스 색으로
+  const SIG = [
+    '................',
+    '..O....O....O...',
+    '.OwO..OwO..OwO..',
+    '.OwyO.OwyO.OwyO.',
+    '.OwyO.OwyO.OwyO.',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '..OwyO.OwyO.OwyO',
+    '.OwyO.OwyO.OwyO.',
+    '.OwyO.OwyO.OwyO.',
+    '.OyO..OyO..OyO..',
+    '.OyO..OyO..OyO..',
+    '..O....O....O...',
+    '................',
+    '................',
+  ];
+  for (const [k, y, w, O] of [
+    ['chief', 0xd08a3a, 0xffd890, 0x3a2010],
+    ['wolf', 0x8a98b8, 0xf0f4ff, 0x20242e],
+    ['golem', 0xff7a30, 0xffd0a0, 0x33251c],
+    ['hydra', 0x5ab030, 0xd0ff90, 0x16300e],
+    ['wyrm', 0xff4a1a, 0xffe060, 0x3a0a0a],
+  ] as [string, number, number, number][]) pixelTexture(scene, `ico-sig${k}`, SIG, { O, w, y });
 }
 
 /** 길 표시: 이정표, 막힌 출구의 장애물 (가시덤불 · 잔해) */

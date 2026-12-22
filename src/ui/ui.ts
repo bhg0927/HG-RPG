@@ -9,6 +9,7 @@ import { MAPS, type MapId, type NpcId } from '../data/maps';
 import { deepWaypoints, entryArrive, WAYPOINT_IDS } from '../systems/travel';
 import { currentGoal, sideNotes } from '../systems/journal';
 import { POTION } from '../config';
+import { SHOP_GROUPS, shopGroups } from '../data/shop';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
 import { SKILL_COLUMNS, SKILLS, type SkillId } from '../data/skills';
 import { settings } from '../input/controls';
@@ -20,6 +21,7 @@ import {
   hasSave,
   addItem,
   INVENTORY_MAX,
+  weaponType,
   loadGame,
   persist,
   POTION_MAX,
@@ -37,8 +39,8 @@ import { canAfford, craftTier, pay, rerollAffixes } from '../systems/crafting';
 import { makeItem } from '../systems/loot';
 import { itemIcon, iconHtml } from './icons';
 import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex';
-import { MERC_IDS, MERC_TRAIN_MAX, MERCS, type MercId } from '../data/mercs';
-import { mercDamage, mercInterval, trainCost } from '../systems/mercs';
+import { MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERC_UNLOCK_TEXT, MERCS, type MercId } from '../data/mercs';
+import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../systems/mercs';
 import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
 import { computeStats, expToNext, MAX_LEVEL, type DerivedStats } from '../systems/progression';
 import { POWER_BY_ID } from '../data/powers';
@@ -47,10 +49,13 @@ import { GEM_MAX_GRADE, GEM_TYPES, GEMS, mergeGold, unsocketGold } from '../data
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem, returnGems, socketCount } from '../systems/gems';
 import { setCounts, setInfo, statBonus, buildFx } from '../systems/build';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../systems/ember';
+import { AWAKEN_MAX, awakenedBoss, awakenScale, BOSS_INFO, BOSSES, clearedStage, isRift, maxPick, RIFT_EVERY, RIFT_FROM, sealedChance, type BossId } from '../systems/awaken';
+import { earnedTitles, titleName, TITLES } from '../systems/titles';
+import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../data/techs';
+import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../systems/techs';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
-import { canAdvanceCycle, CYCLE_BOSSES, cycleScale } from '../systems/cycle';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
 
 export interface StartInfo {
@@ -408,7 +413,7 @@ function renderMenu() {
       return it
         ? `<button class="eq r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}">
             ${itemIcon(it)}<span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}${it.plus ? ` · +${it.plus}` : ''}</span>
-            <span class="eq-name r${it.rarity}">${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
+            <span class="eq-name r${it.rarity}">${it.awk ? '각성한 ' : ''}${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
           </button>`
         : `<button class="eq empty" disabled><span class="ico"></span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
     }).join('');
@@ -533,15 +538,103 @@ function renderMenu() {
         return `<div class="row static"><span>${esc(d.name)} <b>${n}</b><small class="muted">/${d.max}</small><br><small class="muted">${esc(d.per)}</small></span>
           <button data-act="ember" data-k="${k}" ${canInvest(e, k) ? '' : 'disabled'}>+1</button></div>`;
       }).join('');
-      ember = `<h4 class="ember-h">✦ 잔불 각인 <small class="muted">레벨 40 이후 경험치로 계속 성장</small></h4>
+      ember = `<h4 class="ember-h">✦ 잔불 각인 <small class="muted">레벨 ${MAX_LEVEL} 이후 경험치로 계속 성장</small></h4>
         <div class="sub small">남은 포인트 <b>${left}</b> · 다음 포인트 ${e.exp.toLocaleString('ko-KR')} / ${need.toLocaleString('ko-KR')}<br>
         돌파 ${emberBreaks(e)}회 (주는 피해 +${Math.round(emberBreaks(e) * EMBER_BREAK_DMG * 100)}%) · <b>다음 돌파까지 ${toBreak}점</b></div>
         <div class="list">${rows}</div>`;
     } else {
       ember = `<p class="muted small">✦ 레벨 ${MAX_LEVEL}이 되면 「잔불 각인」이 열려 끝없이 강해질 수 있습니다.</p>`;
     }
-    body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
-      <div class="ui-scroll"><div class="sk-grid">${cols}</div>
+    // ---- 무기 기술 (변형 · 룬) ----
+    const wt = weaponTypeOf(s.equip.weapon);
+    const sig = sigOf(s.equip.weapon?.base, s.awaken);
+    const cur = activeTech(s.techs, wt, s.level, sig?.open ? sig.tech : null);
+    const techCards = TECHS_OF[wt]
+      .map((id) => {
+        const t = TECHS[id];
+        const open = techUnlocked(id, s.level);
+        const on = id === cur;
+        return `<div class="skill tech ${on ? 'has' : ''} ${open ? '' : 'locked'}">
+          <div class="sk-name">${esc(t.name)}</div>
+          <div class="sk-per">${esc(t.desc)}</div>
+          <div class="sk-rank muted">대기 ${(t.cooldown / 1000).toFixed(1)}초</div>
+          ${on ? '<div class="sk-why"><b class="ks-on">사용 중</b></div>' : open ? `<button class="primary" data-act="tech" data-id="${id}">고르기</button>` : `<div class="sk-why">🔒 레벨 ${t.level}</div>`}
+        </div>`;
+      })
+      .join('');
+    // 보스 무기를 들었을 때만: 고유 기술
+    const sigCard = sig
+      ? `<div class="skill tech ${cur === sig.tech ? 'has' : ''} ${sig.open ? '' : 'locked'}">
+          <div class="sk-name">★ ${esc(TECHS[sig.tech].name)}</div>
+          <div class="sk-per">${esc(TECHS[sig.tech].desc)}</div>
+          <div class="sk-rank muted">대기 ${(TECHS[sig.tech].cooldown / 1000).toFixed(1)}초 · 이 무기의 고유 기술</div>
+          ${cur === sig.tech ? '<div class="sk-why"><b class="ks-on">사용 중</b></div>' : sig.open ? '<button class="primary" data-act="techsig">고르기</button>' : `<div class="sk-why">🔒 ${esc(sig.who)} 각성 ${SIG_STAGE}단계 처치</div>`}
+        </div>`
+      : '';
+    const slots = runeSlots(s.level);
+    const slotHtml = RUNE_SLOT_LEVELS.map((lv, i) => {
+      if (i >= slots) return `<div class="row static"><span class="muted">룬 ${i + 1}칸 · 🔒 레벨 ${lv}</span></div>`;
+      const k = s.techs.runes[i];
+      return k
+        ? `<div class="row static"><span><b style="color:${RUNES[parseRune(k)!.type].color}">✧ ${esc(runeName(k))}</b><br><small class="muted">${esc(runeDesc(k))}</small></span><button data-act="runeoff" data-i="${i}">빼기</button></div>`
+        : `<div class="row static"><span class="muted">룬 ${i + 1}칸 · 비어 있음</span></div>`;
+    }).join('');
+    const bagKeys = Object.keys(s.techs.bag).filter((k) => (s.techs.bag[k] ?? 0) > 0).sort();
+    const bagHtml = bagKeys.length
+      ? bagKeys
+          .map((k) => {
+            const n = s.techs.bag[k];
+            const r = parseRune(k)!;
+            const dup = s.techs.runes.some((x, i) => i < slots && parseRune(x)?.type === r.type);
+            const putBtns = slots === 0 ? '' : Array.from({ length: slots }, (_, i) => `<button data-act="runeon" data-k="${k}" data-i="${i}" ${dup && parseRune(s.techs.runes[i])?.type !== r.type ? 'disabled' : ''}>${slots > 1 ? `${i + 1}칸에` : '끼우기'}</button>`).join('');
+            const mg = n >= 3 && r.grade < RUNE_MAX_GRADE ? `<button data-act="runemerge" data-k="${k}" ${canMergeRune(s.techs.bag, k, s.gold) ? '' : 'disabled'}>합치기 ${runeMergeGold(r.grade)} G</button>` : '';
+            return `<div class="row static"><span><b style="color:${RUNES[r.type].color}">✧ ${esc(runeName(k))}</b> ×${n}<br><small class="muted">${esc(runeDesc(k))}</small></span><span class="btns-inline">${putBtns}${mg}</span></div>`;
+          })
+          .join('')
+      : `<p class="muted small">가진 룬이 없습니다. 25레벨 이상 지역의 보스는 반드시, 강화 몬스터 · 정예는 가끔 룬을 떨어뜨립니다.</p>`;
+    const nr = nextReward(s.level);
+    const techSection = `<div class="tech-wrap"><h4>⚔ 무기 기술 <small class="muted">${esc(WEAPON_LABEL[wt])} · 기술 버튼에 쓸 기술 하나</small></h4>
+      <div class="sk-grid">${techCards}${sigCard}</div>
+      <h4>✧ 기술 룬 <small class="muted">지금 쓰는 기술에만 · 같은 룬 3개 → 한 등급 위</small></h4>
+      <div class="list">${slotHtml}</div><div class="list">${bagHtml}</div>
+      ${nr ? `<p class="muted small">다음 구간 보상 · <b>Lv ${nr.level}</b>: ${esc(nr.text)}</p>` : ''}</div>`;
+    acts.tech = (el) => {
+      if (pickTech(s.techs, el.dataset.id as TechId, s.level)) {
+        persist();
+        ui.toast(`기술 「${TECHS[el.dataset.id as TechId].name}」`, 'good');
+      }
+      renderMenu();
+    };
+    acts.techsig = () => {
+      if (!sig?.open) return;
+      s.techs.sig = true;
+      persist();
+      ui.toast(`고유 기술 「${TECHS[sig.tech].name}」`, 'good');
+      renderMenu();
+    };
+    acts.runeon = (el) => {
+      if (equipRune(s.techs, Number(el.dataset.i), el.dataset.k!, s.level)) persist();
+      else ui.toast('같은 종류의 룬은 한 칸에만 끼울 수 있습니다', 'warn');
+      renderMenu();
+    };
+    acts.runeoff = (el) => {
+      unequipRune(s.techs, Number(el.dataset.i));
+      persist();
+      renderMenu();
+    };
+    acts.runemerge = (el) => {
+      const cost = mergeRune(s.techs.bag, el.dataset.k!, s.gold);
+      if (cost > 0) {
+        s.gold -= cost;
+        persist();
+        sfx('legend');
+        const r = parseRune(el.dataset.k!)!;
+        ui.toast(`✧ ${runeName(`${r.type}${r.grade + 1}`)}이(가) 되었습니다`, 'item', RUNES[r.type].color);
+      }
+      renderMenu();
+    };
+    body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 40까지 레벨마다 1점, 그 뒤 2레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
+      <div class="ui-scroll">${techSection}<div class="sk-grid">${cols}</div>
       <div class="ks-wrap"><h4>◆ 핵심 특성</h4><p class="muted small">레벨 ${KEYSTONE_LEVEL}부터 · 갈래마다 둘 중 하나만 · 싸우는 방식이 바뀝니다 (초기화로 다시 고를 수 있음)</p>${ksRows}</div>
       <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div>
       ${ember}</div>`;
@@ -648,45 +741,23 @@ function renderMenu() {
     const goal = (title: string, now: string, next: string) => `<div class="goal"><b>${esc(title)}</b><span>${now}</span><small class="muted">${next}</small></div>`;
     const growth = `<h4>성장 단계</h4><div class="goals">
       ${goal(`${WEAPON_LABEL[w]} 숙련 ${mlv}`, got.length ? esc(got.join(' · ')) : '해금 없음', nu ? `숙련 ${nu.lv}에 「${esc(nu.name)}」 · ${masteryKillsFor(nu.lv) - (s.mastery[w] ?? 0)}마리 남음` : '모두 해금')}
-      ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 맨 아래에서 선택' : '세 갈래 모두 선택')}
+      ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 아래쪽에서 선택' : '세 갈래 모두 선택')}
       ${goal('보스 세트', setRows.length ? setRows.join('<br>') : '없음', '보스를 쓰러뜨리면 세트 조각 (처음엔 반드시)')}
       ${goal('전설 장비', `고유 효과 ${bfx.powers.size}개 착용`, `${PITY_MAX - s.pity}개 안에 전설 확정`)}
       ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
       ${s.level >= MAX_LEVEL ? goal('잔불 각인', `${s.ember.earned}점 · 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}
     </div>`;
-    const cy = cycleScale(s.cycle);
-    const cyNext = cycleScale(s.cycle + 1);
-    const bossName: Record<string, string> = { chief: '족장', bigwolf: '늑대', golem: '골렘', hydra: '히드라', dragon: '드래곤' };
-    const bossList = CYCLE_BOSSES.map((b) => (s.cycleBosses.includes(b) ? `✔${bossName[b]}` : `·${bossName[b]}`)).join(' ');
-    const canNext = canAdvanceCycle(s.cycle, s.cycleBosses);
-    const cyArmed = confirmKey === 'cycle';
-    const pct = (v: number) => `+${Math.round((v - 1) * 100)}%`;
-    const cycleBox = `<h4>회차</h4><div class="goals">
-      ${goal(`${s.cycle}회차`, s.cycle > 1 ? `적 체력 ${pct(cy.hp)} · 공격 ${pct(cy.atk)} · 방어 +${cy.def} · 보상 ${pct(cy.reward)}` : '기본 난이도', `이번 회차 보스 ${s.cycleBosses.length}/5: ${bossList}`)}
-    </div>
-    ${
-      canNext
-        ? `${cyArmed ? `<p class="small lack">${s.cycle + 1}회차: 적 체력 ${pct(cyNext.hp)} · 공격 ${pct(cyNext.atk)} · 방어 +${cyNext.def}, 보상 ${pct(cyNext.reward)}. 보스는 더 빨리 광폭해집니다.<br>레벨·장비·스킬·열린 지역은 그대로이고, 되돌릴 수 없습니다.</p>` : ''}
-      <div class="btns"><button class="${cyArmed ? 'danger' : 'primary'}" data-act="cycle">${cyArmed ? `정말 ${s.cycle + 1}회차 시작` : `${s.cycle + 1}회차 시작하기`}</button></div>`
-        : `<p class="muted small">이번 회차의 보스 다섯을 모두 쓰러뜨리면 다음 회차가 열립니다. 회차가 오를수록 몬스터가 세지고 보상이 커집니다.</p>`
-    }`;
-    acts.cycle = () => {
-      if (!canAdvanceCycle(s.cycle, s.cycleBosses)) return;
-      if (confirmKey !== 'cycle') {
-        confirmKey = 'cycle';
-        renderMenu();
-        return;
-      }
-      confirmKey = null;
-      s.cycle++;
-      s.cycleBosses = [];
+    const titles = earnedTitles(s);
+    const titleHtml = `<h4>🏅 칭호 <small class="muted">${titles.length} / ${TITLES.length} · 화면 왼쪽 위에 표시 (능력치 변화 없음)</small></h4><div class="list">${TITLES.map((t) => {
+      const has = titles.includes(t.id);
+      return `<div class="row static"><span class="${has ? '' : 'muted'}">${has ? '' : '🔒 '}${esc(t.name)}<br><small class="muted">${esc(t.how)}</small></span>${has ? `<button data-act="title" data-id="${t.id}" class="${s.title === t.id ? 'on' : ''}">${s.title === t.id ? '떼기' : '달기'}</button>` : ''}</div>`;
+    }).join('')}</div>`;
+    acts.title = (el) => {
+      s.title = s.title === el.dataset.id ? '' : el.dataset.id!;
       persist();
-      ui.close();
-      sfx('phase');
-      ui.toast(`${s.cycle}회차가 시작되었습니다. 몬스터가 한층 강해졌습니다!`, 'danger');
-      ui.hooks.restartWorld({ map: 'town', arrive: 'a' });
+      renderMenu();
     };
-    body = `<div class="ui-scroll">${growth}${cycleBox}<table class="stats">
+    body = `<div class="ui-scroll">${growth}<table class="stats">
       ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
       ${bfx.dmgMult > 1 ? row('주는 피해', `+${Math.round((bfx.dmgMult - 1) * 100)}%`) : ''}
       ${bfx.takenMult < 1 ? row('받는 피해', `-${Math.round((1 - bfx.takenMult) * 100)}%`) : ''}
@@ -703,7 +774,9 @@ function renderMenu() {
       ${row('골드', `${s.gold} G`)}
       ${row('물약', `${s.potions} / ${POTION_MAX}`)}
       ${row('봉인석 파편', `${s.shards} / 5`)}
-      ${s.mercs.active ? row('동행 용병', `${MERCS[s.mercs.active].name} (훈련 ${s.mercs.train[s.mercs.active] ?? 0} · 피해 ${mercDamage(st.atk, s.mercs.active, s.mercs.train[s.mercs.active] ?? 0)})`) : ''}
+      ${s.mercs.party.length ? row('동행 용병', s.mercs.party.map((id) => `${MERCS[id].name} (훈련 ${s.mercs.train[id] ?? 0} · 피해 ${mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] })})`).join(', ')) : ''}
+      ${s.title ? row('칭호', esc(titleName(s.title))) : ''}
+      ${s.flags.dragonDefeated ? row('보스 각성 (처치한 단계)', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
       ${row('처치한 몬스터', s.stats.kills)}
       ${row('최고 연속 처치', s.stats.bestCombo)}
@@ -711,7 +784,7 @@ function renderMenu() {
       ${row('쓰러진 횟수', s.stats.deaths)}
       ${row('플레이 시간', fmtTime(s.stats.playMs))}
     </table>
-    <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p></div>`;
+    <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p>${titleHtml}</div>`;
   } else {
     const code = exportCode(s);
     const armed = confirmKey === 'reset';
@@ -838,16 +911,6 @@ function copyText(text: string) {
 // ---------------------------------------------------------------------------
 let shopTab: 'buy' | 'sell' = 'buy';
 
-function shopStock(): string[] {
-  const list = ['iron_sword', 'leather_armor', 'copper_ring'];
-  if (run.save.flags.chiefDefeated) list.push('goblin_cleaver', 'chain_mail', 'fang_necklace');
-  if (run.save.flags.wolfDefeated) list.push('woodsman_axe', 'wolfhide_armor', 'moon_pendant');
-  if (run.save.flags.golemDefeated) list.push('moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet');
-  if (run.save.flags.dragonDefeated) list.push('mistsilver_sword', 'bog_cleaver', 'swampwood_staff', 'scaled_mail', 'mist_charm');
-  if (run.save.flags.hydraDefeated) list.push('runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring');
-  return list;
-}
-
 function renderShop() {
   const s = run.save;
   const tabs = `<button class="tab ${shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
@@ -863,16 +926,18 @@ function renderShop() {
   if (shopTab === 'buy') {
     const potionRow = `<div class="row static"><span>물약 <small class="muted">최대 체력의 ${Math.round(POTION.healRatio * 100)}% 회복 · ${s.potions}/${POTION_MAX}</small></span>
       <button data-act="buyPotion" ${s.gold < POTION.price || s.potions >= POTION_MAX ? 'disabled' : ''}>${POTION.price} G</button></div>`;
-    const rows = shopStock()
-      .map((id) => {
-        const b = BASE_BY_ID[id];
-        const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
-        return `<div class="row static">${iconHtml(id)}<span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
-          <br><small>${deltaHtml(preview)}</small></span>
-          <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
-      })
+    const itemRow = (id: string) => {
+      const b = BASE_BY_ID[id];
+      const preview: Item = { uid: 'p', base: id, rarity: 0, tier: b.tier, affixes: [], plus: 0 };
+      return `<div class="row static">${iconHtml(id)}<span><span class="r0">${esc(b.name)}</span> <small class="muted">${esc(SLOT_LABEL[b.slot])} · ${esc(itemMini(preview))}</small>
+        <br><small>${deltaHtml(preview)}</small></span>
+        <button data-act="buy" data-id="${id}" ${s.gold < b.price ? 'disabled' : ''}>${b.price} G</button></div>`;
+    };
+    const rows = shopGroups(s.flags)
+      .map((g) => `<h4>${esc(MAPS[g.zone].name)} <small class="muted">${BASE_BY_ID[g.items[0]].tier}단계 장비</small></h4>${g.items.map(itemRow).join('')}`)
       .join('');
-    body = `<div class="ui-scroll list">${potionRow}${rows}</div>`;
+    const more = SHOP_GROUPS.some((g) => g.flag && !s.flags[g.flag]) ? '<p class="muted small">🔒 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다.</p>' : '';
+    body = `<div class="ui-scroll list">${potionRow}${more}${rows}</div>`;
     acts.buyPotion = () => {
       if (s.gold < POTION.price || s.potions >= POTION_MAX) return;
       s.gold -= POTION.price;
@@ -955,7 +1020,7 @@ function renderWaypoints() {
       : `<div class="row static"><span class="muted">??? <small>아직 가보지 않은 곳</small></span></div>`;
   }).join('');
   const deep = deepWaypoints(s.deepest)
-    .map((d) => `<button data-act="deep" data-d="${d}">지하 ${d}층</button>`)
+    .map((d) => `<button data-act="deep" data-d="${d}">지하 ${d}층${isRift(d) ? ' ✦균열' : ''}</button>`)
     .join('');
   const ret = s.portal
     ? `<p class="small">↩ 귀환 문이 열려 있습니다: <b>${esc(s.portal.map === 'deep' ? `시련의 굴 지하 ${s.portal.depth}층` : MAPS[s.portal.map as Exclude<MapId, 'deep'>].name)}</b> <span class="muted">(요새의 푸른 문)</span></p>`
@@ -1038,7 +1103,7 @@ function renderSmith() {
         <small>${costHtml(r)}</small></span>
         <button data-act="craft" data-id="${r.id}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div>`;
     }).join('');
-    body = `<p class="muted small">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 시련의 굴을 깊이 갈수록 오릅니다.</p>
+    body = `<p class="muted small">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 오릅니다.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.craft = (el) => {
       const r = RECIPES.find((x) => x.id === el.dataset.id);
@@ -1117,32 +1182,50 @@ function renderSmith() {
 }
 
 // ---------------------------------------------------------------------------
-function renderCaptain() {
+function renderCaptain(pickFor: MercId | null = null) {
   const s = run.save;
   const m = s.mercs;
   const atk = stats().atk;
+  const max = partyMax(s.level);
+  const w = weaponType();
+  if (pickFor) return renderMercGearPick(pickFor);
   const rows = MERC_IDS.map((id: MercId) => {
     const d = MERCS[id];
     const owned = m.owned.includes(id);
     const unlocked = !!s.flags[d.unlock];
     const lv = m.train[id] ?? 0;
     const head = `<span>${esc(d.name)} <small class="muted">${d.ranged ? '원거리' : '근접'} · ${esc(d.desc)}</small><br>`;
+    const skillLine = `<small class="${lv >= MERC_SKILL_TRAIN && owned ? '' : 'muted'}">✦ ${esc(d.skill.name)}: ${esc(d.skill.desc)} · ${(mercSkillCooldown(id, s.level) / 1000).toFixed(0)}초${lv >= MERC_SKILL_TRAIN && owned ? '' : ` (훈련 ${MERC_SKILL_TRAIN}단계에 열림)`}</small>`;
     if (!unlocked) {
-      return `<div class="row static">${head}<small class="muted">🔒 ${d.unlock === 'golemDefeated' ? '광산의 골렘을 쓰러뜨리면' : '거대 늑대를 쓰러뜨리면'} 합류</small></span></div>`;
+      return `<div class="row static">${head}<small class="muted">🔒 ${MERC_UNLOCK_TEXT[d.unlock]} 합류</small></span></div>`;
     }
     if (!owned) {
-      return `<div class="row static">${head}<small>피해 ${mercDamage(atk, id, 0)} · ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</small></span>
+      return `<div class="row static">${head}<small>피해 ${mercDamage(atk, id, 0)} · ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</small><br>${skillLine}</span>
         <button data-act="hire" data-id="${id}" ${s.gold < d.hire ? 'disabled' : ''}>고용 ${d.hire} G</button></div>`;
     }
-    const active = m.active === id;
+    const inParty = m.party.includes(id);
     const maxed = lv >= MERC_TRAIN_MAX;
     const cost = trainCost(lv);
     const bones = s.materials.bone ?? 0;
     const can = !maxed && s.gold >= cost.gold && bones >= (cost.materials.bone ?? 0);
-    return `<div class="row static">${head}<small>훈련 ${lv}/${MERC_TRAIN_MAX} · 피해 ${mercDamage(atk, id, lv)}${maxed ? '' : ` → ${mercDamage(atk, id, lv + 1)}`} · ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다</small>
-      ${maxed ? '' : `<br><small class="muted">훈련 비용: ${cost.gold} G · 뼛조각 ${cost.materials.bone} (보유 ${bones})</small>`}</span>
-      <span class="btns col"><button data-act="toggle" data-id="${id}" class="${active ? 'on' : ''}">${active ? '동행 중' : '데려가기'}</button>
-      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '최대' : '훈련'}</button></span></div>`;
+    const g = m.gear[id];
+    const gb = gearBonus(g);
+    const size = inParty ? m.party.length : Math.min(max, m.party.length + 1);
+    const dmg = (t: number) => mercDamage(atk, id, t, { partySize: size, gear: g });
+    const gearLine = g
+      ? `💍 <span class="r${g.rarity}">${esc(itemName(g))}</span> <small class="muted">(피해 +${gb.atk}${gb.crit ? ` · 치명 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? ` · 치료 +${gb.hp}` : ''})</small>`
+      : '<small class="muted">💍 장신구 칸 비어 있음</small>';
+    return `<div class="row static">${head}<small>훈련 ${lv}/${MERC_TRAIN_MAX} · 피해 ${dmg(lv)}${maxed ? '' : ` → ${dmg(lv + 1)}`} · ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다${size >= 2 ? ' <span class="muted">(2명 동행: 한 명 피해 절반)</span>' : ''}</small>
+      ${maxed ? '' : `<br><small class="muted">훈련 비용: ${cost.gold} G · 뼛조각 ${cost.materials.bone} (보유 ${bones})</small>`}<br>${skillLine}<br>${gearLine}</span>
+      <span class="btns col"><button data-act="toggle" data-id="${id}" class="${inParty ? 'on' : ''}">${inParty ? '동행 중' : '데려가기'}</button>
+      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '최대' : '훈련'}</button>
+      ${g ? `<button data-act="ungear" data-id="${id}" ${s.inventory.length >= INVENTORY_MAX ? 'disabled' : ''}>장신구 받기</button>` : `<button data-act="gear" data-id="${id}">장신구 맡기기</button>`}</span></div>`;
+  }).join('');
+  const on = new Set(activeCombos(m.party, w));
+  const combos = MERC_COMBOS.map((c) => {
+    const who = c.mercs.map((x) => MERCS[x].name.split(' ')[1]).join(' + ');
+    const wl = c.weapon ? ` + ${WEAPON_LABEL[c.weapon]}` : '';
+    return `<div class="${on.has(c.id) ? '' : 'muted'} small">${on.has(c.id) ? '✅' : '▫'} <b>${esc(c.name)}</b> <small>(${esc(who)}${wl})</small> — ${esc(c.desc)}</div>`;
   }).join('');
   const acts: Actions = {
     hire: (el) => {
@@ -1151,14 +1234,13 @@ function renderCaptain() {
       if (s.gold < d.hire || m.owned.includes(id)) return;
       s.gold -= d.hire;
       m.owned.push(id);
-      m.active = id;
+      toggleParty(m, id, s.level);
       persist();
       ui.toast(`${d.name}을(를) 고용했습니다! 사냥터에서 함께 싸웁니다`, 'good');
       renderCaptain();
     },
     toggle: (el) => {
-      const id = el.dataset.id as MercId;
-      m.active = m.active === id ? null : id;
+      toggleParty(m, el.dataset.id as MercId, s.level);
       persist();
       renderCaptain();
     },
@@ -1173,51 +1255,167 @@ function renderCaptain() {
       s.materials.bone = (s.materials.bone ?? 0) - need;
       m.train[id] = lv + 1;
       persist();
-      ui.toast(`${MERCS[id].name} 훈련 ${lv + 1}단계!`, 'good');
+      ui.toast(lv + 1 === MERC_SKILL_TRAIN ? `${MERCS[id].name}: 고유 기술 「${MERCS[id].skill.name}」을(를) 익혔습니다!` : `${MERCS[id].name} 훈련 ${lv + 1}단계!`, 'good');
+      renderCaptain();
+    },
+    gear: (el) => renderCaptain(el.dataset.id as MercId),
+    ungear: (el) => {
+      const id = el.dataset.id as MercId;
+      const g = m.gear[id];
+      if (!g || s.inventory.length >= INVENTORY_MAX) return;
+      s.inventory.push(g);
+      delete m.gear[id];
+      persist();
       renderCaptain();
     },
   };
+  const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병을 <b>두 명</b>까지 데려갈 수 있습니다 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 데려갈 수 있습니다 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
   show(
     `<div class="head"><div class="speaker">용병대장 하르크</div><div class="gold">${s.gold} G</div></div>
-     <p class="muted small">용병은 한 명만 데려갈 수 있고, 맞지 않습니다. 피해는 내 공격력에 비례합니다.</p>
-     <div class="ui-scroll list">${rows}</div>`,
+     <p class="muted small">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 남는 장신구를 맡기면 그 공격력의 3배가 용병 피해에 더해집니다.</p>
+     <div class="ui-scroll list">${rows}
+       <div class="row static"><span><b>조합 효과</b> <small class="muted">(지금 동행 · 지금 무기 기준)</small>${combos}</span></div>
+     </div>`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: 'captain' },
   );
 }
 
+/** 용병에게 맡길 장신구 고르기 */
+function renderMercGearPick(id: MercId) {
+  const s = run.save;
+  const list = s.inventory.filter((i) => getBase(i).slot === 'accessory');
+  const rows = list.length
+    ? list
+        .map((it) => {
+          const gb = gearBonus(it);
+          return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span><br><small class="muted">용병 피해 +${gb.atk}${gb.crit ? ` · 치명 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? ` · 치료 +${gb.hp}` : ''}</small></span>
+          <button data-act="put" data-uid="${esc(it.uid)}">맡기기</button></div>`;
+        })
+        .join('')
+    : '<p class="muted small">가방에 장신구가 없습니다.</p>';
+  show(
+    `<div class="head"><div class="speaker">${esc(MERCS[id].name)}에게 장신구 맡기기</div></div>
+     <p class="muted small">맡긴 장신구는 '장신구 받기'로 언제든 돌려받습니다. 강화 · 옵션 · 보석은 용병 능력에 들어가지만, 세트 · 전설 고유 능력은 적용되지 않습니다.</p>
+     <div class="ui-scroll list">${rows}</div>
+     <div class="btns"><button data-act="back">돌아가기</button></div>`,
+    {
+      put: (el) => {
+        const idx = s.inventory.findIndex((i) => i.uid === el.dataset.uid);
+        if (idx < 0) return;
+        const [it] = s.inventory.splice(idx, 1);
+        const old = s.mercs.gear[id];
+        if (old) s.inventory.push(old);
+        s.mercs.gear[id] = it;
+        persist();
+        ui.toast(`${MERCS[id].name}에게 ${itemName(it)}을(를) 맡겼습니다`, 'good');
+        renderCaptain();
+      },
+      back: () => renderCaptain(),
+    },
+    { closable: true, wide: true, cls: 'keep', view: 'captain' },
+  );
+}
+
 // ---------------------------------------------------------------------------
-const HELP =
-  '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
-  '■ 공격(큰 주황 버튼, 무기 그림): 길게 누르면 연속 공격 (가까운 적 자동 조준). 사람 옆에선 말풍선으로 바뀌어 대화\n' +
-  '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
-  '■ 기술(보라 버튼): 검 「회전 베기」 · 도끼 「대지 강타」(기절) · 지팡이 「서리 장판」(얼림)\n' +
-  '■ 마법 지팡이: 멀리서 마법탄을 쏩니다 (3번째 탄은 폭발)\n' +
-  '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
-  '■ 용병: 요새의 용병대장에게 고용하면 사냥터에서 함께 싸웁니다\n' +
-  '■ 오른쪽 위 가방: 메뉴 (장비 · 스킬 · 능력 · 도감 · 설정). ★이 뜨면 스킬 포인트가 남은 것\n' +
-  '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새에 떠났던 자리로 가는 푸른 문이 열립니다 (움직이거나 맞으면 끊김)\n' +
-  '■ 길잡이 돌(요새의 푸른 룬 돌): 한 번 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동'
+/** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
+function helpText(): string {
+  return (
+    '【조작】\n' +
+    '■ 이동: 화면 왼쪽 아무 데나 누르고 끌기\n' +
+    '■ 공격(큰 주황 버튼): 길게 누르면 연속 공격, 가까운 적 자동 조준. 사람 옆에선 말풍선으로 바뀌어 대화\n' +
+    '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
+    '■ 기술(보라 버튼): 무기마다 다른 강한 공격. 그림이 지금 고른 기술\n' +
+    '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
+    '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새의 푸른 문으로 떠났던 자리에 돌아갑니다\n\n' +
+    '【길 찾기】\n' +
+    '■ 가방 → 수첩: 지금 목표와 소문. 단서를 누르면 자세한 길\n' +
+    '■ 길잡이 돌(요새의 푸른 룬 돌): 가본 지역과 시련의 굴(1층 · 5층마다)로 바로 이동\n' +
+    '■ 지역 이름 옆 Lv가 나보다 높으면 주는 피해는 줄고 받는 피해는 늘어납니다. 너무 낮은 곳은 경험치가 줄어듭니다\n\n' +
+    '【강해지기】\n' +
+    '■ 가방 → 스킬: 스킬 포인트(★ 표시), 무기 기술 고르기(레벨 25 · 45에 하나씩 추가), 기술 룬(레벨 30 · 50에 한 칸씩)\n' +
+    '■ 상인: 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다\n' +
+    '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기\n' +
+    `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과` +
+    (run.save.flags.dragonDefeated
+      ? '\n\n【엔딩 뒤】\n' +
+        '■ 각성: 우두머리 다섯이 드래곤 급으로 강해집니다. 단계는 촌장에게서 고르기\n' +
+        `■ 각성 ${SIG_STAGE}단계를 잡으면 그 보스 무기의 고유 기술이 열리고, 「봉인 수호자」 세트 조각이 나옵니다\n` +
+        `■ 시련의 굴 ${RIFT_FROM}층부터 ${RIFT_EVERY}층마다 보스가 지키는 「봉인의 균열」\n` +
+        `■ 레벨 ${MAX_LEVEL} 뒤의 경험치는 「잔불 각인」으로\n` +
+        '■ 칭호: 가방 → 능력에서 달기'
+      : '')
+  );
+}
 
 function talkElder() {
   const f = run.save.flags;
   const text = f.dragonDefeated
-    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.'
+    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.\n\n화산에서 내려온 마법사 오르반이 용병대장 하르크 밑에 들어갔다네. 상인 브람도 안개 늪에서 구한 장비를 들여왔더군.'
     : f.hydraDefeated
-    ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n초원 북동쪽 끝, 용암이 식으며 「잿불 화산」으로 오르는 길이 열렸다네. 꼭대기 「용의 둥지」에 흑요 드래곤이 깨어나려 하고 있어.\n\n화산엔 불덩이를 쏘는 화염 정령과 불을 뿜는 드레이크가 있다네. 분화구가 붉게 달아오르면 피하게.\n\n드래곤은 불을 뿜고 나면 목의 열기 배출구가 드러난다고 하네. 그때를 노리게. 준비가 되면 가게, 기사여.'
+    ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n초원 북동쪽 끝, 용암이 식으며 「잿불 화산」으로 오르는 길이 열렸다네. 꼭대기 「용의 둥지」에 흑요 드래곤이 깨어나려 하고 있어.\n\n화산엔 불덩이를 쏘는 화염 정령과 불을 뿜는 드레이크가 있다네. 분화구가 붉게 달아오르면 피하게.\n\n드래곤은 불을 뿜고 나면 목의 열기 배출구가 드러난다고 하네. 그때를 노리게. 준비가 되면 가게, 기사여.\n\n늪에서 구해 낸 치유사 세린이 하르크에게 갔다더군. 다치면 치료해 줄 게야.'
     : f.golemDefeated
-    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
+    ? '세 번째 파편까지… 자네가 아니었으면 이 요새는 벌써 무너졌을 걸세.\n\n네 번째 파편은 「안개 늪」에 있다네. 초원 남동쪽 끝, 물이 빠지면서 늪으로 가는 길이 드러났다더군. 늪 깊은 곳 히드라가 파편을 삼켰다는 이야기야.\n\n늪은 안개가 짙어 멀리 보이지 않고, 초록 독 웅덩이는 밟기만 해도 아프다네. 늪 마녀들은 묘한 지팡이를 쓴다더군. 하나 빼앗아 써 보는 것도 좋겠지.\n\n광산에서 풀려난 방패병이 용병대장 하르크를 찾아갔다더군. 둘이 함께라면 든든할 게야.'
     : f.wolfDefeated
-    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 남서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
+    ? '두 번째 파편이로군… 검은 숲의 늑대들까지 날뛰었던 건 봉인이 흔들려서였어.\n\n세 번째 파편은 「버려진 광산」 깊은 곳에 있다네. 검은 숲 서쪽 끝에 무너졌던 갱도 입구가 늑대가 사라지면서 드러났다는군. 광산의 골렘이 심장에 파편을 품고 있다는 이야기가 있네.\n\n광산엔 쓰러져도 다시 일어나는 해골과 폭약을 놓고 도망치는 코볼트가 있다고 하니 조심하게. 바닥의 가시 함정도.\n\n요새에 용병대장 하르크가 왔다네. 혼자가 버겁다면 그를 찾아가 보게.\n\n(무기마다 숙련도가 쌓입니다. 메뉴 → 능력에서 확인하세요.)'
     : f.chiefDefeated
     ? '그 검은 파편… 봉인석이 틀림없네. 정말로 봉인이 깨지고 있는 게야.\n\n남은 파편은 검은 숲, 광산, 늪, 그리고 화산에 흩어져 있다고 전해지네. 그 길들은 아직 막혀 있지만… 때가 오면 자네가 가야 하네.\n\n초원 서쪽 가시덤불이 걷혔다네. 그 너머 「검은 숲」에 늑대 무리가 들끓는데, 무리의 우두머리가 두 번째 파편을 삼켰다는 소문이야. 늑대는 둘러싸고 번갈아 덤비니 조심하게.\n\n북동쪽 무너진 굴 「시련의 굴」도 다시 열렸네. 들어갈 때마다 모양이 바뀌고, 깊이 내려갈수록 강한 적과 좋은 장비가 기다릴 걸세.\n\n(레벨이 오르면 메뉴 → 스킬에서 포인트를 쓰고, 대장간에서 재료로 장비를 만들어 보세요.)'
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
   ui.dialog({
     speaker: '촌장 에드릭',
-    text,
+    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
-      { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: HELP, choices: [{ label: '확인', action: () => {} }] }) },
+      ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => pickAwakenBoss() }] : []),
+      { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
+    ],
+  });
+}
+
+/** 각성: 어느 보스의 단계를 바꿀까 */
+function pickAwakenBoss() {
+  const aw = run.save.awaken;
+  ui.dialog({
+    title: '보스 각성 단계',
+    text:
+      '보스마다 단계를 따로 고릅니다. 열린 가장 높은 단계를 잡으면 다음 단계가 열립니다.\n\n' +
+      `■ 각성 ${SIG_STAGE}단계 처치: 그 보스 무기의 고유 기술 해금\n` +
+      '■ 각성한 보스의 세트 조각은 「각성한」 장비: 초반 보스 것도 최종 장비만큼 강합니다\n' +
+      `■ 각성 3단계부터: 「봉인 수호자」 세트 조각\n` +
+      '■ 5단계 · 10단계: 칭호',
+    choices: [
+      ...BOSSES.map((b) => ({ label: `${b.short} · ${aw[b.id].pick === 0 ? '원래 모습' : `${aw[b.id].pick}단계`} (처치 ${clearedStage(aw, b.id)})`, action: () => pickAwaken(b.id) })),
+      { label: '닫기', action: () => {}, primary: true },
+    ],
+  });
+}
+
+/** 각성 단계 고르기: 낮추기 · 올리기를 눌러 가며 정한다 */
+function pickAwaken(id: BossId) {
+  const aw = run.save.awaken[id];
+  const b = BOSS_INFO[id];
+  const top = maxPick(aw);
+  const sc = awakenScale(aw.pick);
+  const set = (lv: number) => {
+    aw.pick = Math.max(0, Math.min(top, lv));
+    persist();
+    pickAwaken(id);
+  };
+  const st = aw.pick > 0 ? awakenedBoss(id, aw.pick) : null;
+  const sealed = sealedChance(aw.pick, false);
+  ui.dialog({
+    title: `${b.short} · ${aw.pick === 0 ? '원래 모습' : `각성 ${aw.pick}단계`}`,
+    text: st
+      ? `다음에 「${b.where}」에서 만날 때의 강함입니다.\n\n` +
+        `■ 체력 ${st.hp.toLocaleString('ko-KR')} · 공격 ${st.atk.toLocaleString('ko-KR')} · 방어 ${st.def} · 공격 준비 ${Math.round((sc.pace - 1) * 100)}% 빨라짐\n` +
+        `■ 보상: 경험치 ×${sc.exp.toFixed(1)} · 골드 ×${sc.gold.toFixed(1)} · 전설 장비 +${sc.bonusItems}개${sealed ? ` · 봉인 세트 조각 ${Math.round(sealed * 100)}%` : ''}\n\n` +
+        `지금 열린 단계: ${top} / ${AWAKEN_MAX}`
+      : `이야기에서 처음 만났을 때의 모습입니다. 쉽게 잡을 수 있지만 다음 단계는 열리지 않습니다.\n\n지금 열린 단계: ${top} / ${AWAKEN_MAX}`,
+    choices: [
+      { label: '이 단계로 하겠습니다', action: () => pickAwakenBoss(), primary: true },
+      ...(aw.pick < top ? [{ label: `한 단계 올리기 (→ ${aw.pick + 1})`, action: () => set(aw.pick + 1) }] : []),
+      ...(aw.pick > 0 ? [{ label: aw.pick === 1 ? '원래 모습으로' : `한 단계 낮추기 (→ ${aw.pick - 1})`, action: () => set(aw.pick - 1) }] : []),
+      ...(aw.pick < top - 1 ? [{ label: `가장 높은 단계로 (→ ${top})`, action: () => set(top) }] : []),
     ],
   });
 }
@@ -1247,10 +1445,6 @@ export const ui = {
     ui.onModalChange(false);
   },
 
-  /**
-   * 짧은 알림. 한 번에 하나씩 차례로 띄워 화면을 덮지 않는다.
-   * 위험(danger)은 줄 앞으로, 같은 문장은 한 번만, 밀리면 짧게 보여 준다.
-   */
   /** 알림을 화면 위쪽에 띄울지 (캐릭터가 화면 아래쪽에 있으면 위로 피한다) */
   toastSide(top: boolean) {
     init();
@@ -1262,6 +1456,10 @@ export const ui = {
     toastQueue.length = 0;
   },
 
+  /**
+   * 짧은 알림. 한 번에 하나씩 차례로 띄워 화면을 덮지 않는다.
+   * 위험(danger)은 줄 앞으로, 같은 문장은 한 번만, 밀리면 짧게 보여 준다.
+   */
   toast(text: string, kind: 'info' | 'good' | 'warn' | 'danger' | 'item' = 'info', color?: string) {
     init();
     if (toastNow === text || toastQueue.some((t) => t.text === text)) return;
@@ -1386,8 +1584,7 @@ export const ui = {
       show(
         `<h3>용의 잔불 — 끝</h3>
          <div class="ui-scroll"><table class="stats">${rows}</table>
-         <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p>
-         ${canAdvanceCycle(s.cycle, s.cycleBosses) ? `<p class="small"><b>${s.cycle + 1}회차</b>가 열렸습니다. 메뉴 → 능력에서 시작하면, 캐릭터는 그대로 두고 더 강한 몬스터와 더 큰 보상으로 다시 다섯 보스에 도전합니다.</p>` : ''}</div>
+         <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p></div>
          <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
         { done: () => { ui.close(); onDone(); } },
         { cls: 'dialog' },
@@ -1422,7 +1619,7 @@ export const ui = {
     let armed = false;
     const render = () => {
       const cont = saved
-        ? `<button class="primary big" data-act="cont">이어하기 <small>${saved.cycle > 1 ? `${saved.cycle}회차 · ` : ''}Lv ${saved.level} · ${saved.gold} G${saved.flags.chiefDefeated ? ' · 족장 처치' : ''}</small></button>`
+        ? `<button class="primary big" data-act="cont">이어하기 <small>Lv ${saved.level} · ${saved.gold} G${saved.flags.chiefDefeated ? ' · 족장 처치' : ''}</small></button>`
         : '';
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
       show(

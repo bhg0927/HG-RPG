@@ -1,0 +1,52 @@
+/**
+ * 칭호 (순수 함수). 저장 기록에서 바로 계산한다. 능력치에는 영향이 없다.
+ */
+import { BOSS_IDS, clearedStage, type AwakenState, type BossId } from './awaken';
+
+export interface TitleInput {
+  awaken: AwakenState;
+  deepest: number;
+  flags: { dragonDefeated: boolean };
+}
+
+export interface TitleDef {
+  id: string;
+  name: string;
+  how: string;
+  ok: (s: TitleInput) => boolean;
+}
+
+const boss = (id: BossId, stage: number, name: string, who: string): TitleDef => ({
+  id: `${id}${stage}`,
+  name,
+  how: `각성 ${stage}단계 ${who} 처치`,
+  ok: (s) => clearedStage(s.awaken, id) >= stage,
+});
+
+export const TITLES: TitleDef[] = [
+  { id: 'knight', name: '변경의 기사', how: '흑요 드래곤 처치', ok: (s) => s.flags.dragonDefeated },
+  boss('chief', 5, '고블린 왕의 천적', '고블린 족장'),
+  boss('bigwolf', 5, '잿빛 숲의 주인', '거대 늑대'),
+  boss('golem', 5, '무쇠를 부순 자', '골렘'),
+  boss('hydra', 5, '세 머리를 벤 자', '히드라'),
+  boss('dragon', 5, '용 사냥꾼', '드래곤'),
+  boss('dragon', 10, '용을 재운 자', '드래곤'),
+  { id: 'all5', name: '다섯 봉인의 수호자', how: '보스 다섯 모두 각성 5단계 처치', ok: (s) => BOSS_IDS.every((b) => clearedStage(s.awaken, b) >= 5) },
+  { id: 'all10', name: '잔불의 전설', how: '보스 다섯 모두 각성 10단계 처치', ok: (s) => BOSS_IDS.every((b) => clearedStage(s.awaken, b) >= 10) },
+  { id: 'deep31', name: '균열을 넘은 자', how: '시련의 굴 31층 도달', ok: (s) => s.deepest >= 31 },
+  { id: 'deep41', name: '심연의 순례자', how: '시련의 굴 41층 도달', ok: (s) => s.deepest >= 41 },
+  { id: 'deep51', name: '끝을 본 자', how: '시련의 굴 51층 도달', ok: (s) => s.deepest >= 51 },
+];
+
+export function earnedTitles(s: TitleInput): string[] {
+  return TITLES.filter((t) => t.ok(s)).map((t) => t.id);
+}
+
+export function titleName(id: string): string {
+  return TITLES.find((t) => t.id === id)?.name ?? '';
+}
+
+/** 저장된 칭호가 정말 얻은 것인지 확인 */
+export function sanitizeTitle(raw: unknown, s: TitleInput): string {
+  return typeof raw === 'string' && earnedTitles(s).includes(raw) ? raw : '';
+}

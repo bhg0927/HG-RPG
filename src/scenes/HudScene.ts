@@ -1,3 +1,4 @@
+import { titleName } from '../systems/titles';
 import Phaser from 'phaser';
 import { UI } from '../config';
 import { EV, type FloatKind } from '../events';
@@ -7,6 +8,8 @@ import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { pointsLeft } from '../systems/skills';
+import { TECHS } from '../data/techs';
+import { currentTech } from '../entities/Player';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
@@ -76,6 +79,7 @@ export class HudScene extends Phaser.Scene {
   private toastTop = false;
   private introP = { v: 0, lines: 0 };
   private powerText!: Phaser.GameObjects.Text;
+  private shownTitle = '';
   private comboText!: Phaser.GameObjects.Text;
   private comboSub!: Phaser.GameObjects.Text;
   private shownPower = -1;
@@ -423,9 +427,8 @@ export class HudScene extends Phaser.Scene {
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
-      const cyc = run.save.cycle > 1 ? `${run.save.cycle}회차 · ` : '';
-      this.bannerText.setText(world.map.name).setAlpha(0).setScale(1.25);
-      this.bannerSub.setText(world.map.level ? `${cyc}${world.map.level}` : cyc.replace(' · ', '')).setAlpha(0);
+      this.bannerText.setText(run.zoneLv > 0 && !run.elevated ? `${world.map.name} · Lv ${run.zoneLv}` : world.map.name).setAlpha(0).setScale(1.25);
+      this.bannerSub.setText(world.map.level ?? '').setAlpha(0);
       this.tweens.killTweensOf([this.bannerText, this.bannerSub]);
       this.tweens.add({ targets: this.bannerText, scale: 1, duration: 500, ease: 'Cubic.easeOut' });
       this.tweens.add({ targets: [this.bannerText, this.bannerSub], alpha: 1, duration: 450, yoyo: true, hold: 1500 });
@@ -482,11 +485,13 @@ export class HudScene extends Phaser.Scene {
 
     // 전투력: 오르면 바로 보이게
     const power = powerOf(st);
-    if (power !== this.shownPower) {
+    const title = titleName(s.title);
+    if (power !== this.shownPower || title !== this.shownTitle) {
+      this.shownTitle = title;
       const diff = power - this.shownPower;
       if (this.shownPower >= 0 && diff !== 0) this.powerPopup(diff);
       this.shownPower = power;
-      this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}`);
+      this.powerText.setText(`전투력 ${power.toLocaleString('ko-KR')}${title ? ` · ${title}` : ''}`);
     }
     this.powerText.setOrigin(1, 0).setPosition(x0 + w, this.top + 29);
 
@@ -513,7 +518,8 @@ export class HudScene extends Phaser.Scene {
 
     // 무기에 따라 공격·기술 아이콘
     const wt = weaponType();
-    const skillIcon = wt === 'staff' ? 'ico-frost' : wt === 'axe' ? 'ico-slam' : 'ico-spin';
+    const skillIcon = TECHS[currentTech()].icon;
+    void wt;
     if (skillIcon !== this.skillLabel) {
       this.skillLabel = skillIcon;
       this.skillBtn.icon.setTexture(skillIcon);

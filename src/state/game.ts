@@ -29,6 +29,10 @@ export const run = {
   hp: 100,
   /** 장비·레벨이 바뀔 때마다 증가 → 능력치 캐시 갱신 */
   version: 0,
+  /** 지금 지도의 몬스터 레벨 (0 = 안전 지대) */
+  zoneLv: 0,
+  /** 각성 보스 · 균열이 있는 지도 (레벨 차는 zoneLv 대신 각성 기준 레벨로) */
+  elevated: false,
 };
 
 let cachedVersion = -1;

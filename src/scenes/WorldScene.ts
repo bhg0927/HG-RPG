@@ -1,10 +1,11 @@
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TIER_SCALE, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, deepScale, type DropKind, type EnemyStats } from '../config';
+import { BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, type DropKind, type EnemyStats } from '../config';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
 import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
 import { blockedLook, canRecall, entryArrive, type PortalSave } from '../systems/travel';
 import { blockedAdvice, UNLOCK_NEWS, type BossFlag } from '../systems/journal';
+import { shopNews } from '../data/shop';
 import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
 import { BigWolf } from '../entities/BigWolf';
 import { Companion, type CompanionHost } from '../entities/Companion';
@@ -16,21 +17,28 @@ import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
 import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
 import { EV, type FloatKind } from '../events';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
-import { cycleScale, recordCycleBoss } from '../systems/cycle';
 import { newFx, type Fx } from '../fx/fx';
 import { addItem, addMasteryKill, build, codexKill, gainExp, INVENTORY_MAX, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AXE, SWORD_CAP_CRIT } from '../config';
 import { POWER_BY_ID, POWER_FX } from '../data/powers';
-import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS } from '../data/sets';
+import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS, type SetId } from '../data/sets';
 import { gemColor, gemName, returnGems, rollGem, type GemSource } from '../systems/gems';
 import { unlockAt } from '../systems/growth';
 import { emberLeft } from '../systems/ember';
+import { AWAKEN_LEVEL, awakenedBoss, awakenedExp, awakenScale, isRift, onBossKill, riftStage, sealedChance, type BossId } from '../systems/awaken';
+import { earnedTitles, titleName } from '../systems/titles';
+import { bossStats, deepLevel, levelGap, zoneScale } from '../systems/levels';
+import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
+import { RUNES, SIG_OF_SET, SIG_STAGE, TECHS } from '../data/techs';
+import { AWK_MULT, BASE_BY_ID } from '../data/items';
+import { pointsTotal } from '../systems/skills';
 import { addMaterials } from '../systems/crafting';
-import { generateDungeon } from '../systems/dungeonGen';
+import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { computeDamage, inSector, nearest } from '../systems/combat';
 import { itemName, sellPrice } from '../systems/items';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
-import { mercDamage, mercInterval } from '../systems/mercs';
+import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
+import type { ComboId, MercId } from '../data/mercs';
 import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
 import { lpcReady, LpcWorld } from './lpc';
 import { ui } from '../ui/ui';
@@ -69,10 +77,12 @@ const CAM_PAD = { top: 24, bottom: 80 };
 
 /** 시련의 굴 한 층을 새로 만든다 */
 export function makeDeepMap(depth: number, rng: () => number = Math.random): MapDef {
+  const rift = isRift(depth);
   return {
     id: 'deep',
-    name: `시련의 굴 지하 ${depth}층`,
-    level: `권장 Lv ${4 + depth}+`,
+    name: rift ? `봉인의 균열 · 지하 ${depth}층` : `시련의 굴 지하 ${depth}층`,
+    level: rift ? `보스 각성 ${riftStage(depth)}단계급` : `몬스터 Lv ${deepLevel(depth)}`,
+    ...(rift ? { rift: true, bg: 0x1a1030 } : {}),
     floor: 'w',
     tier: deepDropTier(depth),
     depth,
@@ -81,9 +91,12 @@ export function makeDeepMap(depth: number, rng: () => number = Math.random): Map
       '>': { to: 'deep', arrive: 'a', depth: depth + 1 },
       Z: { to: 'town', arrive: 'a' },
     },
-    rows: generateDungeon(depth, rng).rows,
+    rows: rift ? generateRift(rng).rows : generateDungeon(depth, rng).rows,
   };
 }
+
+/** 지도 글자 → 보스 */
+const BOSS_CHARS: Record<string, BossId> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon' };
 
 type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
 
@@ -136,7 +149,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private fog: Phaser.GameObjects.Image | null = null;
   /** 새 그림 지도의 배경 (예전 그림 지도면 null) */
   private lpc: LpcWorld | null = null;
-  private companion: Companion | null = null;
+  private companions: Companion[] = [];
+  private combos = new Set<ComboId>();
+  private comboWeapon = '';
   private pickups: Pickup[] = [];
   private portal: { x: number; y: number; gfx: Phaser.GameObjects.Ellipse } | null = null;
   /** 요새의 귀환 문 (떠났던 자리로) */
@@ -150,7 +165,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private hitStopUntil = 0;
   fx!: Fx;
   /** 지속 피해 (불씨·맹독) */
-  private dots: { e: Enemy; kind: 'fire' | 'poison'; until: number; next: number; perTick: number }[] = [];
+  private dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
   /** 불꽃 발자국 */
   private fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   private leechAcc = 0;
@@ -176,7 +191,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.poisonTickAt = 0;
     this.fog = null;
     this.lpc = null;
-    this.companion = null;
+    this.companions = [];
+    this.combos = new Set();
+    this.comboWeapon = '';
     this.pickups = [];
     this.chests = [];
     this.blocked = [];
@@ -196,6 +213,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     const id = this.startInfo.map;
     this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
+    run.zoneLv = this.map.safe ? 0 : this.tierScale().level;
+    run.elevated = false;
     this.solids = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
 
@@ -295,7 +314,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     if (this.map.depth) {
       if (this.map.depth > run.save.deepest) {
+        const titles = earnedTitles(run.save);
         run.save.deepest = this.map.depth;
+        this.newTitles(titles, 2500);
         if (this.map.depth > 1) this.time.delayedCall(700, () => ui.toast(`최고 기록: 지하 ${this.map.depth}층`, 'good'));
       }
       if (this.map.depth === 1) this.time.delayedCall(900, () => ui.toast('들어올 때마다 모양이 바뀝니다. 계단(▼)은 더 깊이, 푸른 문은 요새로'));
@@ -304,6 +325,18 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.entryCount++;
 
     if (this.startInfo.intro) this.time.delayedCall(400, () => this.playIntro());
+    if (run.save.migrated) {
+      const text = run.save.migrated;
+      run.save.migrated = '';
+      persist();
+      this.time.delayedCall(500, () => ui.dialog({ title: '업데이트 안내', text, choices: [{ label: '확인', action: () => {} }] }));
+    }
+    // 지역 레벨 안내: 내 레벨보다 높은 곳에 들어오면 알려 준다
+    if (run.zoneLv > 0 && !run.elevated) {
+      const d = run.zoneLv - run.save.level;
+      if (d >= 3) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (나보다 ${d} 높음: 주는 피해 −${Math.round((1 - levelGap(run.save.level, run.zoneLv).dealt) * 100)}%)`, 'warn'));
+      else if (d <= -6) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (너무 쉬운 곳: 경험치 ${Math.round(levelGap(run.save.level, run.zoneLv).exp * 100)}%)`));
+    }
   }
 
   private fitCamera() {
@@ -585,24 +618,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
           const img = this.add.image(x, ty * TILE + TILE, 'chest').setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
           this.addSolid(tx * TILE + 2, ty * TILE + 6, TILE - 4, TILE - 6);
           this.chests.push({ x, y: ty * TILE + 10, img, open: false });
-        } else if (ch === 'C') {
-          const st = { ...CHIEF.stats }; // 보스 수치는 단계 배율 없이 그대로
-          this.boss = new GoblinChief(this, x, y, this, st);
-          this.boss.room = -1;
-          if (this.gates.has('3')) this.boss.aggroRange = 0; // 철창이 열리면 깨어난다
-          this.enemies.add(this.boss);
-        } else if (ch === 'A') {
-          this.boss = new BigWolf(this, x, y, this, { ...BIGWOLF.stats });
-          this.enemies.add(this.boss);
-        } else if (ch === 'D') {
-          this.boss = new Dragon(this, x, y, this, { ...DRAGON.stats });
-          this.enemies.add(this.boss);
-        } else if (ch === 'V') {
-          this.boss = new Hydra(this, x, y, this, { ...HYDRA.stats });
-          this.enemies.add(this.boss);
-        } else if (ch === 'L') {
-          this.boss = new Golem(this, x, y, this, { ...GOLEM.stats });
-          this.enemies.add(this.boss);
+        } else if (BOSS_CHARS[ch]) {
+          this.spawnBoss(BOSS_CHARS[ch], x, y);
         } else if (NPC_CHARS[ch]) {
           if (NPC_CHARS[ch] === 'captain' && !run.save.flags.wolfDefeated) continue; // 늑대를 잡으면 요새에 온다
           this.addNpc(NPC_CHARS[ch], x, ty * TILE + TILE * 0.75);
@@ -612,8 +629,35 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
+  /** 보스 만들기: 원래 모습 · 각성(엔딩 뒤 고른 단계) · 균열(층에 따라) */
+  private spawnBoss(id: BossId, x: number, y: number) {
+    const rift = !!this.map.rift;
+    const lv = rift ? riftStage(this.map.depth!) : run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0;
+    const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats }[id];
+    const st = lv > 0 ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(base, this.map.id); // 보스 수치 = 1배 기준 × 지역 배율
+    const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon }[id];
+    const boss = new Cls(this, x, y, this, st);
+    boss.room = -1;
+    boss.awaken = lv;
+    boss.rift = rift;
+    boss.basePace = awakenScale(lv).pace;
+    if (id === 'chief' && this.gates.has('3')) boss.aggroRange = 0; // 철창이 열리면 깨어난다
+    if (lv > 0) {
+      boss.setBaseTint(0xd8b0ff);
+      run.zoneLv = AWAKEN_LEVEL;
+      run.elevated = true;
+      const sc = awakenScale(lv);
+      this.time.delayedCall(700, () =>
+        ui.toast(rift ? `봉인의 균열! ${st.name}이(가) 길을 막습니다. 쓰러뜨리면 창살이 열립니다 (각성 ${lv}단계급)` : `${st.name} (각성 1단계 = 드래곤 급 · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계는 촌장에게서 바꿀 수 있습니다`, 'warn'),
+      );
+    }
+    this.boss = boss;
+    this.enemies.add(boss);
+  }
+
+  /** 지금 지도의 몬스터 배율 (지역 레벨 기준, systems/levels.ts) */
   private tierScale() {
-    return this.map.depth ? deepScale(this.map.depth) : TIER_SCALE[this.map.tier] ?? TIER_SCALE[1];
+    return zoneScale(this.map.id, this.map.depth ?? 0);
   }
 
   private scaled(base: EnemyStats): EnemyStats {
@@ -622,8 +666,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
-  private makeEnemy(kind: NormalKind, x: number, y: number, canChampion = false): Enemy {
+  private makeEnemy(kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }): Enemy {
     let st = this.scaled({ slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind]);
+    if (boost) st = { ...st, hp: Math.round(st.hp * boost.hp), atk: Math.round(st.atk * boost.atk) };
     const trait = canChampion && Math.random() < this.championChance() ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
     if (trait) {
       st = {
@@ -750,7 +795,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);
     for (const obj of this.enemies.getChildren()) (obj as Enemy).tick(time, delta, this.player);
-    this.companion?.tick(time, delta, this.player);
+    if (this.companions.length) {
+      const w = weaponType();
+      if (w !== this.comboWeapon) {
+        this.comboWeapon = w;
+        this.combos = new Set(activeCombos(this.companions.map((c) => c.id), w));
+      }
+      for (const c of this.companions) c.tick(time, delta, this.player);
+    }
     this.updateTraps(time);
     this.lpc?.update(delta, this.player.x, this.player.y);
     this.updatePoison(time);
@@ -899,7 +951,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const b = build();
       const drop = rollDrop(DROPS.chest, Math.max(2, this.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });
       this.trackPity(drop);
-      drop.gold = Math.round(drop.gold * this.tierScale().exp * b.goldMult);
+      drop.gold = Math.round(drop.gold * this.tierScale().gold * b.goldMult);
       this.spawnDrop(drop, c.x, c.y + 6);
       ui.toast('보물 상자를 열었습니다!', 'good');
       sfx('chest');
@@ -1149,16 +1201,17 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
     const pk = perks();
     const w = weaponType();
-    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult;
+    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * levelGap(run.save.level, run.zoneLv || run.save.level).dealt;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
+    if (e.stunned && this.mercCombo('hammer')) m *= 1.2;
     const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
@@ -1166,6 +1219,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
     if (o.stunMs && e.alive) e.stun(o.stunMs);
     if (o.proc !== false) this.procs(e, dmg, crit);
+    o.onHit?.(e, dmg);
     return dmg;
   }
 
@@ -1187,7 +1241,20 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (crit && b.powers.has('chain')) this.chainLightning(e);
   }
 
-  private addDot(e: Enemy, kind: 'fire' | 'poison', perTick: number, ms: number) {
+  /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
+  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
+    this.addDot(e, kind, stats().atk * perSec * 0.5 * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, ms);
+  }
+
+  enemiesNear(x: number, y: number, range: number): Enemy[] {
+    return this.livingEnemies()
+      .map((e) => ({ e, d: Phaser.Math.Distance.Between(x, y, e.x, e.y) }))
+      .filter((o) => o.d <= range)
+      .sort((a, b) => a.d - b.d)
+      .map((o) => o.e);
+  }
+
+  private addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {
     const now = this.time.now;
     const d = this.dots.find((x) => x.e === e && x.kind === kind);
     if (d) {
@@ -1210,10 +1277,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (time < d.next) continue;
       d.next = time + 500;
       const amount = Math.max(1, Math.round(d.perTick * mult * (100 / (100 + d.e.stats.def))));
-      const color = d.kind === 'fire' ? 0xff8a3a : 0x8ee05a;
+      const color = d.kind === 'fire' ? 0xff8a3a : d.kind === 'bleed' ? 0xe04848 : 0x8ee05a;
       const p = this.add.image(d.e.x + Phaser.Math.Between(-3, 3), d.e.y - 4, 'px').setTint(color).setDepth(d.e.y + 2);
       this.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 380, onComplete: () => p.destroy() });
-      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : '#9eea6a');
+      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : d.kind === 'bleed' ? '#ff6a6a' : '#9eea6a');
     }
   }
 
@@ -1340,7 +1407,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     const sc = this.tierScale();
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
-    const bossTier = enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
+    const awakenLv = enemy.awaken; // 각성 · 균열 보스
+    const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
     const tier = bossTier || Math.max(1, this.map.tier);
     let table: DropTable = DROPS[kind];
     if (enemy.champion) {
@@ -1355,11 +1423,21 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       pity: run.save.pity,
     });
     this.trackPity(drop);
+    if (awakenLv > 0) {
+      const asc = awakenScale(awakenLv);
+      // 골드는 드래곤 기준 (초반 보스도 각성하면 드래곤 급이므로)
+      const dg = DROPS.dragon.gold;
+      drop.gold = Math.round((dg[0] + Math.random() * (dg[1] - dg[0])) * asc.gold);
+      for (let i = 0; i < asc.bonusItems; i++) drop.items.push(makeItem(8, Math.random, { minRarity: 3, allowBoss: true, luck: b.fortune }));
+      if (Math.random() < sealedChance(awakenLv, enemy.rift)) {
+        drop.items.push(this.setPiece('sealed', 8, b.fortune));
+        this.time.delayedCall(500, () => ui.toast('봉인 수호자 세트 조각이 떨어졌습니다!', 'item', '#b48aff'));
+      }
+    }
     const x = enemy.x;
     const y = enemy.y;
-    if (kind === 'goldslime') drop.gold = Math.round(drop.gold * sc.exp);
-    const cyc = cycleScale(run.save.cycle);
-    drop.gold = Math.round(drop.gold * b.goldMult * cyc.reward);
+    if (kind === 'goldslime') drop.gold = Math.round(drop.gold * sc.gold);
+    drop.gold = Math.round(drop.gold * b.goldMult);
     // 보석
     const gemSrc: GemSource = bossTier ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
@@ -1367,21 +1445,22 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) this.spawnPickup('gem', x, y, 1, undefined, undefined, g);
     }
+    // 기술 룬 (25레벨 지역부터: 보스 확정, 강화 몬스터 · 정예 가끔)
+    if (bossTier || enemy.champion || enemy.elite) {
+      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random);
+      if (rune) {
+        run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
+        this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)}을(를) 얻었습니다 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
+      }
+    }
     // 보스 세트 조각
     const setId = SET_OF_BOSS[enemy.kind];
     if (setId) {
       const firstKill = (run.save.codex.kills[enemy.kind] ?? 0) <= 1;
       if (firstKill || Math.random() < SET_DROP_CHANCE) {
-        const set = SET_BY_ID[setId];
-        const slots = (Object.keys(set.pieces) as (keyof typeof set.pieces)[]).filter((sl) => set.pieces[sl]?.length);
-        const owned = new Set([...run.save.inventory, ...Object.values(run.save.equip)].map((it) => it?.base));
-        // 아직 없는 조각을 먼저
-        const missing = slots.filter((sl) => !set.pieces[sl]!.some((id) => owned.has(id)));
-        const pool = missing.length ? missing : slots;
-        const slot = pool[Math.floor(Math.random() * pool.length)];
-        const ids = set.pieces[slot]!;
-        const item = makeItem(bossTier, Math.random, { baseId: ids[Math.floor(Math.random() * ids.length)], minRarity: 2, luck: b.fortune });
-        drop.items.push(item);
+        const piece = this.setPiece(setId, bossTier, b.fortune);
+        if (awakenLv > 0 && AWK_MULT[BASE_BY_ID[piece.base].tier]) piece.awk = true;
+        drop.items.push(piece);
       }
     }
     this.spawnDrop(drop, x, y, bossTier || kind === 'goldslime' ? 10 : enemy.champion ? 5 : 3);
@@ -1403,10 +1482,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
 
     const bonus = comboExpBonus(this.combo);
-    const exp = Math.round(drop.exp * sc.exp * (1 + bonus) * cyc.reward);
+    const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
+    const exp = Math.round(baseExp * (1 + bonus));
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
+    const lvBefore = run.save.level;
     const gained = gainExp(exp);
-    if (gained > 0) this.levelUp();
+    if (gained > 0) this.levelUp(lvBefore);
     if (lastEmberGain > 0) this.emberPoint();
 
     const mastery = addMasteryKill();
@@ -1418,24 +1499,66 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         this.bigMoment(0xffb070);
         ui.banner(`${name} 숙련 ${mastery} · 「${un.name}」 해금!`, un.desc, '#ffb070');
       } else {
-        ui.toast(`${name} 숙련도 ${mastery} 달성! 공격력 +1%${mastery % 5 === 0 ? ', 치명타 +1%' : ''}`, 'good');
+        ui.toast(`${name} 숙련도 ${mastery} 달성! 공격력 +0.6%${mastery % 5 === 0 ? ', 치명타 +1%' : ''}`, 'good');
       }
     }
 
     if (COMBO_MILESTONES.includes(this.combo)) this.comboMilestone();
 
-    if (enemy.kind === 'chief') this.onChiefDefeated(x, y);
-    if (enemy.kind === 'bigwolf') this.onWolfDefeated(x, y);
-    if (enemy.kind === 'golem') this.onGolemDefeated(x, y);
-    if (enemy.kind === 'hydra') this.onHydraDefeated(x, y);
-    const endingNow = enemy.kind === 'dragon' && !run.save.flags.dragonDefeated; // 엔딩 화면이 대신 안내한다
-    if (enemy.kind === 'dragon') this.onDragonDefeated(x, y);
-    if (bossTier && recordCycleBoss(run.save.cycleBosses, enemy.kind) && !endingNow) {
-      persist();
-      const c = run.save.cycle;
-      this.time.delayedCall(4200, () => ui.toast(`${c}회차의 보스를 모두 쓰러뜨렸습니다! 메뉴 → 능력에서 ${c + 1}회차를 시작할 수 있습니다`, 'good'));
+    if (enemy.rift) this.onRiftCleared();
+    else {
+      const titles = earnedTitles(run.save);
+      if (enemy.kind === 'chief') this.onChiefDefeated(x, y);
+      if (enemy.kind === 'bigwolf') this.onWolfDefeated(x, y);
+      if (enemy.kind === 'golem') this.onGolemDefeated(x, y);
+      if (enemy.kind === 'hydra') this.onHydraDefeated(x, y);
+      if (enemy.kind === 'dragon') this.onDragonDefeated(x, y, awakenLv);
+      else if (awakenLv > 0) this.stageUp(enemy.kind as BossId, awakenLv);
+      if (bossTier) this.newTitles(titles, 4500);
     }
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) this.onFirstStaff(x, y);
+  }
+
+  /** 세트 조각 하나 (아직 없는 부위를 먼저) */
+  private setPiece(setId: SetId, tier: number, luck: number): Item {
+    const set = SET_BY_ID[setId];
+    const slots = (Object.keys(set.pieces) as (keyof typeof set.pieces)[]).filter((sl) => set.pieces[sl]?.length);
+    const owned = new Set([...run.save.inventory, ...Object.values(run.save.equip)].map((it) => it?.base));
+    const missing = slots.filter((sl) => !set.pieces[sl]!.some((id) => owned.has(id)));
+    const pool = missing.length ? missing : slots;
+    const ids = set.pieces[pool[Math.floor(Math.random() * pool.length)]]!;
+    // 봉인 무기는 지금 쓰는 무기 종류로
+    const mine = ids.filter((id) => (BASE_BY_ID[id].weapon ?? 'sword') === weaponType());
+    const from = setId === 'sealed' && ids.length > 1 && mine.length ? mine : ids;
+    return makeItem(tier, Math.random, { baseId: from[Math.floor(Math.random() * from.length)], minRarity: 2, luck });
+  }
+
+  /** 각성 단계가 열리면 알린다 */
+  private stageUp(id: BossId, foughtLv: number): number | null {
+    const opened = onBossKill(run.save.awaken, id, foughtLv);
+    persist();
+    if (opened) {
+      const sig = Object.values(SIG_OF_SET).find((d) => d!.boss === id)!;
+      this.time.delayedCall(1800, () => ui.banner(`${sig.who} 각성 ${opened}단계가 열렸습니다`, '다음에 만나면 더 강합니다. 단계는 촌장에게서 바꿀 수 있어요', '#d8b0ff'));
+      if (foughtLv === SIG_STAGE) {
+        this.time.delayedCall(6500, () => ui.banner(`고유 기술 「${TECHS[sig.tech].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 고르세요`, '#ffb43a'));
+      }
+    }
+    return opened;
+  }
+
+  /** 새로 얻은 칭호 알림 */
+  private newTitles(before: string[], delay: number) {
+    const got = earnedTitles(run.save).filter((t) => !before.includes(t));
+    got.forEach((t, i) => this.time.delayedCall(delay + i * 1500, () => ui.toast(`🏅 새 칭호 「${titleName(t)}」 (메뉴 → 능력에서 달기)`, 'item', '#ffd27a')));
+  }
+
+  /** 균열의 보스를 쓰러뜨림: 창살이 열리고 계단과 상자가 나온다 */
+  private onRiftCleared() {
+    this.openGate('1');
+    this.cameras.main.flash(500, 200, 170, 255);
+    persist();
+    this.time.delayedCall(1200, () => ui.banner('균열이 닫혔습니다', '위쪽 창살이 열렸습니다. 상자를 열고 더 깊이 내려가세요', '#d8b0ff'));
   }
 
   /** 잔불 폭발 (장신구 고유 효과 · 흑요 용 세트): 쓰러진 적이 터진다 */
@@ -1532,7 +1655,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
-  private levelUp() {
+  private levelUp(from = run.save.level - 1) {
     const p = this.player;
     this.cameras.main.flash(160, 255, 240, 180);
     for (let i = 0; i < 14; i++) {
@@ -1544,7 +1667,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.tweens.add({ targets: ring, radius: 26, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
     this.floatAt(p.x, p.y - 22, 'LEVEL UP!', '#ffe680', 22);
     sfx('levelup');
-    ui.toast(`레벨 ${run.save.level}! 스킬 포인트 +1 (가방 메뉴 → 스킬)`, 'good');
+    const pts = pointsTotal(run.save.level) - pointsTotal(from);
+    ui.toast(`레벨 ${run.save.level}!${pts > 0 ? ` 스킬 포인트 +${pts} (가방 메뉴 → 스킬)` : ''}`, 'good');
+    // 구간 보상 (기술 변형 · 룬 칸 · 핵심 특성 …)
+    const news = rewardsBetween(from, run.save.level);
+    if (news.length) {
+      this.time.delayedCall(700, () => {
+        sfx('legend');
+        ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
+      });
+    }
     vibrate(60);
     persist();
   }
@@ -1571,6 +1703,17 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sfx('roar');
     ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 무리가 달려옵니다' : bk === 'hydra' ? '히드라의 포효! 늪에서 독두꺼비가 튀어나옵니다' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 드레이크가 날아듭니다' : bk === 'golem' ? '골렘이 땅을 울립니다! 광산 깊은 곳에서 무언가 기어 나옵니다' : '족장의 함성! 졸개들이 몰려옵니다', 'warn');
     const kinds: NormalKind[] = bk === 'bigwolf' ? ['wolf', 'wolf', 'wolf'] : bk === 'golem' ? ['skeleton', 'kobold', 'skeleton'] : bk === 'hydra' ? ['toad', 'toad', 'toad'] : bk === 'dragon' ? ['drake', 'spirit', 'drake'] : ['goblin', 'goblin', 'slime'];
+    // 각성한 보스의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
+    // 초반 지역 · 균열에서도 드래곤 급 졸개가 되도록 지금 지도 배율을 되돌려 맞춘다
+    const aw = this.boss && this.boss.awaken > 0 ? awakenScale(this.boss.awaken) : null;
+    const here = this.tierScale();
+    const peak = zoneScale('peak');
+    const deep = zoneScale('deep', 20);
+    const boostOf = (kind: NormalKind) => {
+      if (!aw) return undefined;
+      const t = kind === 'goblin' || kind === 'slime' ? deep : peak; // 고블린 · 슬라임은 기본 수치가 낮다
+      return { hp: (t.hp / here.hp) * Math.sqrt(aw.hp) * 1.5, atk: (t.atk / here.atk) * Math.sqrt(aw.atk) * 1.2 };
+    };
     kinds.forEach((kind, i) => {
       const ang = (Math.PI * 2 * i) / kinds.length + Math.random() * 0.5;
       const sx = Phaser.Math.Clamp(x + Math.cos(ang) * 34, 30, this.map.rows[0].length * TILE - 30);
@@ -1580,7 +1723,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(500, () => {
         portal.destroy();
         if (this.player.dead) return;
-        const e = this.makeEnemy(kind, sx, sy);
+        const e = this.makeEnemy(kind, sx, sy, false, boostOf(kind));
         e.room = -1;
         e.notice();
       });
@@ -1610,16 +1753,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.cameras.main.shake(250, 0.006);
   }
 
-  onBossEnrage(enemy: Enemy, byTime: boolean) {
+  onBossEnrage(enemy: Enemy) {
     sfx('roar');
     this.cameras.main.shake(400, 0.01);
     this.floatAt(enemy.x, enemy.y - 40, '광폭화!', '#ff4a3a', 18);
-    ui.toast(
-      byTime
-        ? '싸움이 길어지자 보스가 광폭해졌습니다! 더 빨라지고, 주위로 붉은 파동을 터뜨립니다'
-        : '보스가 광폭해졌습니다! 더 빨라지고, 주위로 붉은 파동을 터뜨립니다. 고리가 차오르면 굴러서 빠져나오세요',
-      'danger',
-    );
+    ui.toast('보스가 광폭해졌습니다! 붉은 고리가 차오르면 굴러서 빠져나오세요', 'danger');
   }
 
   onSkeletonDown(enemy: Enemy) {
@@ -1631,20 +1769,57 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // ---------------------------------------------------------------------------
 
   private spawnCompanion() {
-    const id = run.save.mercs.active;
-    if (!id || this.map.safe) return;
-    const lv = run.save.mercs.train[id] ?? 0;
-    this.companion = new Companion(this, this.player.x - 14, this.player.y, id, this as CompanionHost, mercInterval(id, lv));
+    const m = run.save.mercs;
+    if (this.map.safe || m.party.length === 0) return;
+    m.party.forEach((id, slot) => {
+      const lv = m.train[id] ?? 0;
+      const skillCd = mercSkillReady(lv) ? mercSkillCooldown(id, run.save.level) : 0;
+      this.companions.push(new Companion(this, this.player.x - 14 + slot * 28, this.player.y, id, this as CompanionHost, { interval: mercInterval(id, lv), skillCd, slot }));
+    });
+    this.comboWeapon = '';
   }
 
-  mercHit(enemy: Enemy, fromX: number, fromY: number, stunMs?: number) {
-    const id = run.save.mercs.active;
-    if (!id || !enemy.alive) return;
-    const base = mercDamage(stats().atk, id, run.save.mercs.train[id] ?? 0);
-    const dmg = computeDamage(base, enemy.exposed ? enemy.exposeMult : 1, enemy.exposed ? 0 : enemy.stats.def, false, Math.random());
+  mercCombo(id: ComboId): boolean {
+    return this.companions.length > 0 && this.combos.has(id);
+  }
+
+  onTechUsed() {
+    if (!this.combos.has('cover')) return;
+    for (const c of this.companions) c.coverShot();
+  }
+
+  /** 용병 한 번의 피해 (방어력 · 레벨 차 반영 전) */
+  private mercBase(id: MercId): number {
+    const m = run.save.mercs;
+    return mercDamage(stats().atk, id, m.train[id] ?? 0, { partySize: m.party.length, gear: m.gear[id], vanguard: this.combos.has('vanguard') });
+  }
+
+  mercHit(id: MercId, enemy: Enemy, fromX: number, fromY: number, stunMs?: number, mult = 1) {
+    if (!enemy.alive) return;
+    let m = mult * (enemy.exposed ? enemy.exposeMult : 1) * levelGap(run.save.level, run.zoneLv || run.save.level).dealt;
+    if (id === 'archer' && this.combos.has('icearrow') && enemy.stunned) m *= 1.6;
+    const crit = Math.random() < gearBonus(run.save.mercs.gear[id]).crit;
+    const dmg = computeDamage(this.mercBase(id), m, enemy.exposed ? 0 : enemy.stats.def, crit, Math.random());
     enemy.knockMult = 0.5;
-    enemy.takeHit(dmg, false, Math.atan2(enemy.y - fromY, enemy.x - fromX), false);
+    enemy.takeHit(dmg, crit, Math.atan2(enemy.y - fromY, enemy.x - fromX), false);
     if (stunMs && enemy.alive) enemy.stun(stunMs);
+  }
+
+  mercBlast(id: MercId, x: number, y: number, radius: number, mult: number, stunMs?: number): number {
+    const hit = this.enemiesNear(x, y, radius).filter((e) => !e.downed);
+    for (const e of hit) this.mercHit(id, e, x, y, stunMs, mult);
+    return hit.length;
+  }
+
+  healPlayer(id: MercId): number {
+    const p = this.player;
+    const max = stats().maxHp;
+    if (p.dead || p.hp >= max * 0.5) return 0;
+    const before = p.hp;
+    p.hp = Math.min(max, p.hp + healAmount(max, run.save.mercs.train[id] ?? 0, run.save.mercs.gear[id]));
+    const got = Math.round(p.hp - before);
+    if (got > 0) this.floatAt(p.x, p.y - 20, `+${got}`, '#9effb0', 11);
+    return got;
   }
 
   /** 독 웅덩이 (두꺼비·마녀·히드라가 남김) */
@@ -1808,10 +1983,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   /** 최종 보스 처치 → 엔딩 */
-  private onDragonDefeated(x: number, y: number) {
+  private onDragonDefeated(x: number, y: number, foughtLv: number) {
     const s = run.save;
     const first = !s.flags.dragonDefeated;
     s.flags.dragonDefeated = true;
+    const opened = first ? onBossKill(s.awaken, 'dragon', foughtLv) : foughtLv > 0 ? this.stageUp('dragon', foughtLv) : null;
     s.shards = Math.max(s.shards, 5);
     if (first) this.spawnPickup('item', x, y, 1, makeItem(8, Math.random, { minRarity: 3, allowBoss: true }));
     persist();
@@ -1820,7 +1996,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.openPortal(x, y);
     this.time.delayedCall(2200, () => {
       if (first) ui.ending(() => this.travel('town', 'a'));
-      else ui.toast('흑요 드래곤을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      else if (!opened) ui.toast('드래곤을 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
     });
   }
 
@@ -1874,6 +2050,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (!news) return;
     sfx('success');
     ui.banner('🗺 새 길이 열렸다', `${news} (메뉴 → 수첩)`, '#9fe0ff');
+    this.shopArrival(flag, 1500);
+  }
+
+  /** 상인에게 새 장비가 들어왔다는 알림 */
+  private shopArrival(flag: BossFlag, delay: number) {
+    const g = shopNews(flag);
+    if (g) this.time.delayedCall(delay, () => ui.toast(`🛒 상인 브람에게 「${MAPS[g.zone].name}」 장비가 들어왔습니다`, 'good'));
   }
 
   /** 보스를 잡으면 요새로 돌아가는 푸른 문 */

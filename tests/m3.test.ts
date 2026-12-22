@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DROPS, TIER_SCALE } from '../src/config';
+import { DROPS } from '../src/config';
+import { zoneScale } from '../src/systems/levels';
 import { BASE_BY_ID, ITEM_BASES } from '../src/data/items';
 import { MAPS, SOLID } from '../src/data/maps';
 import { RECIPES } from '../src/data/crafting';
@@ -63,9 +64,10 @@ describe('검은 숲 · 늑대 굴', () => {
   });
 
   it('지역이 깊어질수록 몬스터가 세진다', () => {
-    for (let i = 2; i < TIER_SCALE.length; i++) {
-      expect(TIER_SCALE[i].hp).toBeGreaterThan(TIER_SCALE[i - 1].hp);
-      expect(TIER_SCALE[i].atk).toBeGreaterThan(TIER_SCALE[i - 1].atk);
+    const order = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'];
+    for (let i = 1; i < order.length; i++) {
+      expect(zoneScale(order[i]).level).toBeGreaterThan(zoneScale(order[i - 1]).level);
+      expect(zoneScale(order[i]).atk).toBeGreaterThan(zoneScale(order[i - 1]).atk);
     }
   });
 });
@@ -126,7 +128,8 @@ describe('성장 체감', () => {
     expect(masteryLevel(masteryKillsFor(1))).toBe(1);
     expect(masteryLevel(masteryKillsFor(5) - 1)).toBe(4);
     expect(masteryKillsFor(10) - masteryKillsFor(9)).toBeGreaterThan(masteryKillsFor(2) - masteryKillsFor(1));
-    expect(masteryBonus(10)).toEqual({ atkPct: 0.1, critAdd: 0.02 });
+    expect(masteryBonus(10).atkPct).toBeCloseTo(0.06);
+    expect(masteryBonus(10).critAdd).toBeCloseTo(0.02);
   });
 
   it('숙련 보너스가 공격력·치명타에 반영된다', () => {

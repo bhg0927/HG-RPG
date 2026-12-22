@@ -1,0 +1,134 @@
+/**
+ * 지역 레벨과 레벨 차 보정 (순수 함수).
+ * - 지역마다 몬스터 레벨이 있다. 몬스터 강함은 그 레벨에서 계산한다.
+ * - 내가 지역보다 낮으면 버겁고(주는 피해 ↓ · 받는 피해 ↑), 높으면 숨통이 트인다.
+ * - 지역보다 너무 높으면 경험치가 줄어 쉬운 곳만 돌 이유가 없다.
+ */
+export type ZoneId = 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak';
+
+/** 지역 몬스터 레벨 (= 권장 레벨) */
+export const ZONE_LEVEL: Record<ZoneId, number> = {
+  field: 3,
+  dungeon: 7, // 고블린 족장
+  forest: 12,
+  den: 16, // 거대 늑대
+  mine: 20,
+  quarry: 25, // 골렘
+  swamp: 29,
+  lair: 34, // 히드라
+  volcano: 39,
+  peak: 44, // 드래곤
+};
+
+/** 시련의 굴: 1층 6레벨, 한 층에 2레벨씩 */
+export function deepLevel(depth: number): number {
+  return Math.min(199, 4 + 2 * Math.max(1, Math.floor(depth)));
+}
+
+export function zoneLevelOf(mapId: string, depth = 0): number {
+  if (depth > 0) return deepLevel(depth);
+  return ZONE_LEVEL[mapId as ZoneId] ?? 1;
+}
+
+/** 레벨 차 보정 상수 */
+export const GAP = {
+  /** 내가 낮을 때: 1레벨마다 주는 피해 −6%, 받는 피해 +6% (5레벨까지) */
+  underPer: 0.06,
+  underMax: 5,
+  /** 내가 높을 때: 1레벨마다 주는 피해 +2%, 받는 피해 −2% (10레벨까지) */
+  overPer: 0.02,
+  overMax: 10,
+};
+
+export function levelGap(playerLv: number, zoneLv: number): { dealt: number; taken: number; exp: number } {
+  const d = Math.floor(playerLv) - Math.floor(zoneLv);
+  if (d < 0) {
+    const n = Math.min(GAP.underMax, -d);
+    // 낮은 레벨로 버티면 경험치 조금 더 (레벨당 +5%, 최대 +25%)
+    return { dealt: 1 - GAP.underPer * n, taken: 1 + GAP.underPer * n, exp: 1 + 0.05 * n };
+  }
+  const n = Math.min(GAP.overMax, d);
+  const exp = d >= 10 ? 0.1 : d >= 6 ? 0.5 : 1;
+  return { dealt: 1 + GAP.overPer * n, taken: 1 - GAP.overPer * n, exp };
+}
+
+/**
+ * 지역별 몬스터 배율 (기본 수치에 곱함). npm run balance 로 맞춘 값:
+ * 기준 플레이어가 권장 레벨로 막 들어갔을 때 보통 몬스터 5~7대 · 7~9대 맞으면 위험.
+ * 초원 · 초소는 배우는 곳이라 3~4대로 순하게.
+ * (지역마다 몬스터 기본 수치가 달라서 곡선 하나가 아니라 표로 둔다)
+ */
+export const ZONE_SCALE: Record<ZoneId, { hp: number; atk: number }> = {
+  field: { hp: 2.3, atk: 1.0 },
+  dungeon: { hp: 6, atk: 2 },
+  forest: { hp: 13, atk: 4 },
+  den: { hp: 19, atk: 5 },
+  mine: { hp: 22, atk: 5.2 },
+  quarry: { hp: 28, atk: 6 },
+  swamp: { hp: 28, atk: 7.2 },
+  lair: { hp: 37, atk: 8.6 },
+  volcano: { hp: 31, atk: 9.4 },
+  peak: { hp: 28, atk: 10 },
+};
+
+/** 시련의 굴 레벨별 배율: 사이는 직선으로 잇고, 60레벨 뒤로는 레벨마다 ×1.025 (만렙이 60이라 가파르면 40층부터 한 대에 쓰러진다) */
+const DEEP_CURVE: [number, number, number][] = [
+  // [레벨, 체력, 공격]: 같은 레벨 이야기 지역의 "몬스터 실제 체력 · 공격"과 비슷하게 (슬라임·고블린·박쥐는 기본 수치가 낮아 배율이 크다)
+  [6, 5, 1.8],
+  [12, 13, 4.7],
+  [16, 18.5, 5.4],
+  [20, 26, 8.7],
+  [25, 33, 10],
+  [29, 42, 12.6],
+  [34, 49, 14.3],
+  [39, 58, 22],
+  [44, 64, 25],
+  [50, 79, 31],
+  [56, 97, 38],
+  [60, 111, 43],
+];
+
+function deepCurve(level: number): { hp: number; atk: number } {
+  const c = DEEP_CURVE;
+  if (level <= c[0][0]) return { hp: c[0][1], atk: c[0][2] };
+  const last = c[c.length - 1];
+  if (level >= last[0]) {
+    const k = Math.pow(1.025, level - last[0]);
+    return { hp: last[1] * k, atk: last[2] * k };
+  }
+  let i = 0;
+  while (c[i + 1][0] < level) i++;
+  const [l0, h0, a0] = c[i];
+  const [l1, h1, a1] = c[i + 1];
+  const t = (level - l0) / (l1 - l0);
+  return { hp: h0 + (h1 - h0) * t, atk: a0 + (a1 - a0) * t };
+}
+
+/** 경험치 · 골드 배율 (레벨만 보고 정한다) */
+export function rewardScale(level: number): { exp: number; gold: number } {
+  const L = Math.min(60, Math.max(1, level)) - 1;
+  // 60 뒤로는 몬스터도 완만하게 강해지므로 보상도 완만하게 (깊은 층이 지나친 지름길이 되지 않게)
+  const over = Math.max(0, level - 60);
+  return { exp: Math.pow(1.075, L) * Math.pow(1.04, over), gold: Math.pow(1.055, L) * Math.pow(1.03, over) };
+}
+
+export interface ZoneScale {
+  level: number;
+  hp: number;
+  atk: number;
+  exp: number;
+  gold: number;
+}
+
+/** 지금 지도의 몬스터 배율 */
+export function zoneScale(mapId: string, depth = 0): ZoneScale {
+  const level = zoneLevelOf(mapId, depth);
+  const base = depth > 0 ? deepCurve(level) : (ZONE_SCALE[mapId as ZoneId] ?? { hp: 1, atk: 1 });
+  return { level, ...base, ...rewardScale(level) };
+}
+
+/** 보스 수치: 기본 수치 × 보스 지역 배율 (보스 기본 수치는 config 에 1배 기준으로) */
+export function bossStats<T extends { hp: number; atk: number }>(base: T, mapId: string): T {
+  const sc = zoneScale(mapId);
+  return { ...base, hp: Math.round(base.hp * sc.hp), atk: Math.round(base.atk * sc.atk) };
+}

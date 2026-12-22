@@ -2,11 +2,16 @@ import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { AXE, FEEL, PLAYER, POTION, STAFF, type ComboStep } from '../config';
 import { POWER_FX } from '../data/powers';
+import { SEAL_FX } from '../data/sets';
 import { BASE_BY_ID } from '../data/items';
 import { controls, settings, vibrate } from '../input/controls';
-import { build, emberBreaksNow, perks, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { build, currentMasteryLevel, emberBreaksNow, perks, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { TECH_FX, TECHS, type TechId } from '../data/techs';
+import { activeTech, masteryTechFx, runeFx, sigOf } from '../systems/techs';
 import { computeDamage } from '../systems/combat';
 import { LpcSkin } from '../scenes/lpc';
+import { levelGap } from '../systems/levels';
+import type { ComboId } from '../data/mercs';
 import type { Enemy } from './Enemy';
 import { fxOf } from '../fx/fx';
 
@@ -24,6 +29,10 @@ export interface StrikeSpec {
   proc?: boolean;
   /** 연속 공격의 막타 */
   finisher?: boolean;
+  /** 기술로 맞힘 (룬 · 숙련 효과) */
+  tech?: boolean;
+  /** 맞힌 직후 (적, 피해) */
+  onHit?: (e: Enemy, dmg: number) => void;
   /** 반드시 치명타 */
   forceCrit?: boolean;
 }
@@ -39,6 +48,8 @@ export interface BlastSpec {
   forceCrit?: boolean;
   /** 이미 맞은 적 (구르기 공격처럼 한 번만 맞히기) */
   skip?: Set<Enemy>;
+  tech?: boolean;
+  onHit?: (e: Enemy, dmg: number) => void;
 }
 
 /** 숙련 해금에 따른 연속 공격 */
@@ -54,9 +65,15 @@ function moveset() {
   return { combo: comboFor(PLAYER.combo, PLAYER.thrust, pk.combo), resetMs: PLAYER.comboResetMs, skill: PLAYER.skill, knock: 1, tex: 'sword' };
 }
 
+/** 지금 쓰는 기술 (무기 · 고른 변형 · 레벨) */
+export function currentTech(): TechId {
+  const sig = sigOf(run.save.equip.weapon?.base, run.save.awaken);
+  return activeTech(run.save.techs, weaponType(), run.save.level, sig?.open ? sig.tech : null);
+}
+
 /** HUD 기술 버튼 이름 */
 export function currentSkillName() {
-  return moveset().skill.name;
+  return TECHS[currentTech()].name;
 }
 
 /** 플레이어가 지도 장면(WorldScene)에 요청하는 것들 */
@@ -73,6 +90,14 @@ export interface ArenaApi {
   spawnFire(x: number, y: number): void;
   /** 화면 알림 글자 */
   floatText(x: number, y: number, text: string, color: string, size: number): void;
+  /** 살아 있는 적 (가까운 순) */
+  enemiesNear(x: number, y: number, range: number): Enemy[];
+  /** 지속 피해: 초당 공격력 × perSec */
+  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
+  /** 지금 켜진 용병 조합 */
+  mercCombo(id: ComboId): boolean;
+  /** 내가 무기 기술을 썼다 (엄호 사격) */
+  onTechUsed(): void;
 }
 
 type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
@@ -91,6 +116,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dodgeReadyAt = 0;
   private dodgeDir = { x: 1, y: 0 };
   private skillReadyAt = 0;
+  /** 반격 자세: 이 시각까지 맞으면 반격 */
+  private parryUntil = 0;
+  /** 검 숙련 40: 기술 뒤 강해진 평타 */
+  private empowerLeft = 0;
+  private empowerUntil = 0;
+  /** 흡수의 룬: 한 번 쓸 때 회복 남은 횟수 */
+  private siphonLeft = 0;
   private skillCooldown: number = PLAYER.skill.cooldown;
   private invulnUntil = 0;
   private knockUntil = 0;
@@ -353,7 +385,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    const mult = (step.mult + (step.heavy ? skillFx().finisherMult : 0)) * (ambush ? POWER_FX.ambush.mult : 1);
+    let mult = (step.mult + (step.heavy ? skillFx().finisherMult : 0)) * (ambush ? POWER_FX.ambush.mult : 1);
+    if (this.empowerLeft > 0 && time < this.empowerUntil) {
+      this.empowerLeft--;
+      mult *= 1 + masteryTechFx(weaponType(), currentMasteryLevel()).empowerMult;
+      this.spark(0xfff0a0);
+    }
     const hits = this.arena.playerStrike({
       reach: step.reach,
       halfAngle: step.halfAngle,
@@ -521,12 +558,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private useSkill(time: number) {
     const w = weaponType();
     const fx = skillFx();
-    const base = w === 'staff' ? STAFF.skill : w === 'axe' ? AXE.skill : PLAYER.skill;
+    const tech = TECHS[currentTech()];
     const minCd = w === 'staff' ? 1500 : w === 'axe' ? 1200 : 1000;
-    this.skillCooldown = Math.max(minCd, base.cooldown - fx.spinCdMs);
+    const rf = runeFx(run.save.techs, run.save.level);
+    const mf = masteryTechFx(w, currentMasteryLevel());
+    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct - (this.arena.mercCombo('resonance') ? 0.1 : 0)));
     this.skillReadyAt = time + this.skillCooldown;
+    this.arena.onTechUsed();
+    if (mf.empowerHits > 0) {
+      this.empowerLeft = mf.empowerHits;
+      this.empowerUntil = time + 4000;
+    }
     this.castSkill(1);
-    if (build().powers.has('echo')) {
+    if (build().sealWave) this.sealWave(time);
+    // 메아리: 움직이는 기술(돌진 · 반격 자세)은 겹치면 어색해서 빼고
+    if (build().powers.has('echo') && tech.id !== 'lunge' && tech.id !== 'parry' && tech.id !== 'sigwolf') {
       this.scene.time.delayedCall(POWER_FX.echo.delayMs, () => {
         if (this.dead || !this.active) return;
         this.castSkill(POWER_FX.echo.mult);
@@ -535,11 +581,445 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private castSkill(power: number) {
+    const id = currentTech();
     const w = weaponType();
-    sfx(w === 'staff' ? 'frost' : w === 'axe' ? 'slam' : 'spin');
-    if (w === 'staff') this.frostField(power);
-    else if (w === 'axe') this.groundSlam(power);
-    else this.spinSlash(power);
+    const rf = runeFx(run.save.techs, run.save.level);
+    const mf = masteryTechFx(w, currentMasteryLevel());
+    const p = power * (1 + rf.dmgPct + mf.dmgPct + build().techPct);
+    this.siphonLeft = 5;
+    sfx(id === 'sigwyrm' || id === 'sighydra' ? 'blast' : id === 'sigchief' || id === 'siggolem' ? 'slam' : id === 'frost' ? 'frost' : id === 'fireball' ? 'blast' : id === 'chain' ? 'bolt' : w === 'axe' ? 'slam' : 'spin');
+    if (id === 'frost') this.frostField(p);
+    else if (id === 'slam') this.groundSlam(p);
+    else if (id === 'spin') this.spinSlash(p);
+    else if (id === 'lunge') this.lungeThrust(p);
+    else if (id === 'parry') this.parryStance(p);
+    else if (id === 'whirl') this.whirlwind(p);
+    else if (id === 'throw') this.throwAxe(p);
+    else if (id === 'fireball') this.fireball(p);
+    else if (id === 'sigchief') this.sigChief(p);
+    else if (id === 'sigwolf') this.sigWolf(p);
+    else if (id === 'siggolem') this.sigGolem(p);
+    else if (id === 'sighydra') this.sigHydra(p);
+    else if (id === 'sigwyrm') this.sigWyrm(p);
+    else this.chainBolt(p);
+  }
+
+  // ---- 보스 무기 고유 기술 ----
+
+  private aimNearest(range: number): Enemy | null {
+    const t = this.arena.nearestEnemy(this.x, this.y, range);
+    if (t) this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+    return t;
+  }
+
+  private lockFor(ms: number) {
+    const time = this.scene.time.now;
+    this.attackLockUntil = time + ms;
+    this.nextAttackAt = time + ms + 40;
+  }
+
+  private ringFx(x: number, y: number, r: number, color: number, ms = 300) {
+    const ring = this.scene.add.circle(x, y, 5, color, 0.25).setStrokeStyle(3, color, 1).setDepth(y + 1);
+    this.scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: ms, onComplete: () => ring.destroy() });
+  }
+
+  /** 족장 「왕의 호령」: 앞으로 뻗는 충격파 (적마다 한 번만) */
+  private sigChief(power: number) {
+    const c = TECH_FX.sigchief;
+    const k = this.techRange();
+    this.aimNearest(c.steps[2] * k + 20);
+    this.lockFor(320);
+    const skip = new Set<Enemy>();
+    const { x, y, facing } = this;
+    c.steps.forEach((d, i) =>
+      this.scene.time.delayedCall(i * c.gapMs, () => {
+        if (this.dead || !this.active) return;
+        const bx = x + Math.cos(facing) * d * k;
+        const by = y + Math.sin(facing) * d * k;
+        this.arena.playerBlast(bx, by, c.radius * k, { mult: c.mult * power, heavy: true, knock: 1, stunMs: this.techStun(c.stunMs), skip, tech: true, onHit: this.techHit });
+        this.ringFx(bx, by, c.radius * k, 0xffb060);
+        this.scene.cameras.main.shake(80, 0.005);
+      }),
+    );
+  }
+
+  /** 늑대 「송곳니 연격」: 가까운 적 사이를 뛰어다니며 문다 */
+  private sigWolf(power: number) {
+    const c = TECH_FX.sigwolf;
+    const total = c.bites * c.gapMs;
+    const time = this.scene.time.now;
+    this.lockFor(total);
+    this.invulnUntil = Math.max(this.invulnUntil, time + total + 120);
+    const range = c.range * this.techRange();
+    for (let i = 0; i < c.bites; i++) {
+      this.scene.time.delayedCall(i * c.gapMs, () => {
+        if (this.dead || !this.active) return;
+        const near = this.arena.enemiesNear(this.x, this.y, range).filter((e) => !e.downed);
+        if (!near.length) return;
+        const t = near[i % Math.min(3, near.length)];
+        // 벽 속으로 들어가지 않게: 막혀 있으면 자리는 그대로 두고 물기만 한다
+        const side = i % 2 ? 1 : -1;
+        const nx = t.x + side * (t.radius + 9);
+        if (!this.arena.solidAt(nx, t.y) && !this.arena.solidAt(nx, t.y - 6)) {
+          const look = this.skin ?? this;
+          const g = this.scene.add.image(look.x, look.y, look.texture.key, look.frame.name).setOrigin(look.originX, look.originY).setScale(look.scaleX, look.scaleY).setFlipX(look.flipX).setTint(0xc0d0ff).setAlpha(0.6).setDepth(this.y - 1);
+          this.scene.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+          (this.body as Phaser.Physics.Arcade.Body).reset(nx, t.y);
+        }
+        this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+        this.skin?.attack(c.gapMs, this.facing);
+        this.arena.playerBlast(t.x, t.y, 99, { mult: c.mult * power, heavy: false, knock: 0.2, tech: true, onHit: this.techHit }, t);
+        const s = this.scene.add.image(t.x, t.y - 4, 'slash').setRotation(this.facing).setScale(0.6).setTint(0xdfe8ff).setDepth(t.y + 2);
+        this.scene.tweens.add({ targets: s, alpha: 0, duration: 160, onComplete: () => s.destroy() });
+        sfx('spin');
+      });
+    }
+  }
+
+  /** 골렘 「심장석 파동」: 두 번 퍼진다 */
+  private sigGolem(power: number) {
+    const c = TECH_FX.siggolem;
+    this.lockFor(c.gapMs + 80);
+    c.radii.forEach((base, i) =>
+      this.scene.time.delayedCall(i * c.gapMs, () => {
+        if (this.dead || !this.active) return;
+        const r = base * this.techRange();
+        this.arena.playerBlast(this.x, this.y, r, { mult: c.mult * power, heavy: true, knock: i ? 1.2 : 0, stunMs: i ? this.techStun(c.stunMs) : undefined, tech: true, onHit: this.techHit });
+        this.ringFx(this.x, this.y, r, i ? 0xff7a30 : 0xffc060, 340);
+        this.scene.cameras.main.shake(120, 0.007);
+        if (i) sfx('slam');
+      }),
+    );
+  }
+
+  /** 히드라 「맹독 분출」 */
+  private sigHydra(power: number) {
+    const c = TECH_FX.sighydra;
+    const t = this.aimNearest(c.range * this.techRange());
+    this.lockFor(240);
+    const x = t ? t.x : this.x + Math.cos(this.facing) * 50;
+    const y = t ? t.y : this.y + Math.sin(this.facing) * 50;
+    const r = c.radius * this.techRange();
+    const onHit = (e: Enemy) => {
+      if (e.alive) this.arena.techDot(e, 'poison', c.poisonPerSec, c.poisonMs);
+      this.techHit(e);
+    };
+    this.arena.playerBlast(x, y, r, { mult: c.mult * power, heavy: true, knock: 0.3, tech: true, onHit });
+    this.ringFx(x, y, r, 0x8ae04a, 420);
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12;
+      const p = this.scene.add.image(x, y - 4, 'px').setTint(0xa8f060).setScale(2).setDepth(9000);
+      this.scene.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, alpha: 0, duration: 450, onComplete: () => p.destroy() });
+    }
+  }
+
+  /** 드래곤 「용염 베기」: 부채꼴 불길 */
+  private sigWyrm(power: number) {
+    const c = TECH_FX.sigwyrm;
+    const reach = c.reach * this.techRange();
+    this.aimNearest(reach + 20);
+    this.lockFor(300);
+    this.skin?.attack(300, this.facing);
+    const onHit = (e: Enemy) => {
+      if (e.alive) this.arena.techDot(e, 'fire', c.burnPerSec, c.burnMs);
+      this.techHit(e);
+    };
+    this.arena.playerStrike({ reach, halfAngle: c.halfAngle, mult: c.mult * power, angle: this.facing, heavy: true, knock: 0.8, tech: true, onHit });
+    for (let i = 0; i < 26; i++) {
+      const a = this.facing + (Math.random() * 2 - 1) * c.halfAngle;
+      const d = reach * (0.5 + Math.random() * 0.5);
+      const p = this.scene.add.circle(this.x, this.y - 4, 3, [0xff6a2a, 0xffa040, 0xffe08a][i % 3], 0.9).setDepth(9000);
+      this.scene.tweens.add({ targets: p, x: this.x + Math.cos(a) * d, y: this.y - 4 + Math.sin(a) * d, scale: 1.8, alpha: 0, duration: 320 + Math.random() * 160, onComplete: () => p.destroy() });
+    }
+  }
+
+  // ---- 봉인 수호자 3세트 ----
+  private sealShieldUntil = 0;
+  private sealReadyAt = 0;
+
+  private sealWave(time: number) {
+    this.arena.playerBlast(this.x, this.y, SEAL_FX.radius, { mult: SEAL_FX.mult, heavy: false, knock: 0.5, proc: false });
+    this.ringFx(this.x, this.y - 3, SEAL_FX.radius, 0xb48aff, 380);
+    if (time < this.sealReadyAt) return;
+    this.sealReadyAt = time + SEAL_FX.shieldCdMs;
+    this.sealShieldUntil = time + SEAL_FX.shieldMs;
+    const s = this.scene.add.circle(this.x, this.y - 5, 11).setStrokeStyle(2, 0xb48aff, 0.9).setDepth(this.y + 3);
+    const ev = this.scene.time.addEvent({
+      delay: 16,
+      loop: true,
+      callback: () => {
+        if (this.active && !this.dead && this.scene.time.now < this.sealShieldUntil) return void s.setPosition(this.x, this.y - 5).setDepth(this.y + 3);
+        ev.remove();
+        s.destroy();
+      },
+    });
+  }
+
+  /** 기술 범위 배율 (스킬 트리 + 룬 + 숙련) */
+  private techRange() {
+    return 1 + skillFx().spinRadiusPct + runeFx(run.save.techs, run.save.level).rangePct + masteryTechFx(weaponType(), currentMasteryLevel()).rangePct;
+  }
+
+  /** 기술 기절 시간 배율 (도끼 숙련 40) */
+  private techStun(ms: number) {
+    return Math.round(ms * (1 + masteryTechFx(weaponType(), currentMasteryLevel()).stunPct));
+  }
+
+  /** 기술로 맞힐 때 공통: 불길의 룬 · 흡수의 룬 · 마력 순환 */
+  private techHit = (e: Enemy) => {
+    const rf = runeFx(run.save.techs, run.save.level);
+    if (rf.burnPerSec > 0 && e.alive) this.arena.techDot(e, 'fire', rf.burnPerSec, 3000);
+    if (rf.siphonPct > 0 && this.siphonLeft > 0 && !this.dead) {
+      this.siphonLeft--;
+      const before = this.hp;
+      this.hp = Math.min(stats().maxHp, this.hp + stats().maxHp * rf.siphonPct);
+      if (this.hp > before) this.arena.onPlayerHealed(this.hp - before);
+    }
+    const kc = masteryTechFx(weaponType(), currentMasteryLevel()).killCdMs;
+    if (kc > 0 && !e.alive) this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - kc);
+  };
+
+  /** 검 「돌진 찌르기」: 앞으로 미끄러지며 길 위의 적을 꿰뚫고 출혈 */
+  private lungeThrust(power: number) {
+    const c = TECH_FX.lunge;
+    const time = this.scene.time.now;
+    const target = this.arena.nearestEnemy(this.x, this.y, c.length * this.techRange());
+    if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
+    const len = c.length * this.techRange();
+    const ms = (len / c.speed) * 1000;
+    this.lungeVec = { x: Math.cos(this.facing) * c.speed, y: Math.sin(this.facing) * c.speed };
+    this.lungeUntil = time + ms;
+    this.skin?.attack(ms + 60, this.facing);
+    this.attackLockUntil = time + ms + 120;
+    this.nextAttackAt = time + ms + 140;
+    this.invulnUntil = Math.max(this.invulnUntil, time + ms + 100);
+    const skip = new Set<Enemy>();
+    const onHit = (e: Enemy, dmg: number) => {
+      if (e.alive) this.arena.techDot(e, 'bleed', c.bleedPerSec, c.bleedMs);
+      this.techHit(e);
+      void dmg;
+    };
+    const scene = this.scene;
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1.4).setRotation(this.facing);
+    const ev = scene.time.addEvent({
+      delay: 30,
+      repeat: Math.ceil(ms / 30),
+      callback: () => {
+        if (this.dead || !this.active) return;
+        this.arena.playerBlast(this.x, this.y - 3, c.width, { mult: c.mult * power, heavy: true, knock: 0.8, skip, tech: true, onHit });
+        const g = scene.add.image(this.x, this.y - 4, 'slash').setRotation(this.facing).setScale(0.5).setTint(0xffe0e0).setAlpha(0.6).setDepth(this.y);
+        scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+      },
+    });
+    scene.time.delayedCall(ms + 60, () => {
+      ev.remove();
+      this.sword.setVisible(false);
+    });
+  }
+
+  /** 검 「반격 자세」: 막는 동안 맞으면 큰 반격, 아니면 가벼운 베기 */
+  private parryStance(power: number) {
+    const c = TECH_FX.parry;
+    const time = this.scene.time.now;
+    this.parryUntil = time + c.ms;
+    this.parryPower = power;
+    this.attackLockUntil = time + c.ms;
+    this.nextAttackAt = time + c.ms;
+    const scene = this.scene;
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1.3).setRotation(-Math.PI / 2 + 0.3);
+    const ring = scene.add.circle(this.x, this.y - 4, 12).setStrokeStyle(2, 0x9fe0ff, 0.9).setDepth(this.y + 2);
+    scene.tweens.add({ targets: ring, alpha: 0.3, yoyo: true, repeat: 2, duration: c.ms / 6, onUpdate: () => ring.setPosition(this.x, this.y - 4), onComplete: () => ring.destroy() });
+    scene.time.delayedCall(c.ms, () => {
+      if (this.parryUntil === 0 || this.dead) return; // 이미 반격함
+      this.parryUntil = 0;
+      this.sword.setVisible(false);
+      this.arena.playerStrike({ reach: 28 * this.techRange(), halfAngle: Math.PI / 2, mult: c.missMult * power, angle: this.facing, heavy: false, tech: true, onHit: this.techHit });
+      this.swingVisual(false, true, false);
+    });
+  }
+  private parryPower = 1;
+
+  /** 맞는 순간 반격 자세였으면 막고 반격 */
+  private tryParry(time: number, fromX: number, fromY: number): boolean {
+    if (time >= this.parryUntil) return false;
+    const c = TECH_FX.parry;
+    this.parryUntil = 0;
+    this.invulnUntil = time + c.invulnMs;
+    this.facing = Math.atan2(fromY - this.y, fromX - this.x);
+    sfx('legend');
+    this.scene.cameras.main.flash(120, 200, 240, 255);
+    this.arena.floatText(this.x, this.y - 20, '반격!', '#9fe0ff', 16);
+    this.arena.playerStrike({ reach: c.counterReach * this.techRange(), halfAngle: Math.PI, mult: c.counterMult * this.parryPower, angle: this.facing, heavy: true, forceCrit: true, knock: 1.4, tech: true, onHit: this.techHit });
+    const scene = this.scene;
+    scene.tweens.killTweensOf(this.sword);
+    this.sword.setVisible(true).setScale(1.6).setRotation(this.facing - 1.2);
+    this.skin?.spin(220);
+    scene.tweens.add({ targets: this.sword, rotation: this.facing + 1.2, duration: 160, onComplete: () => this.sword.setVisible(false) });
+    const ring = scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(3, 0x9fe0ff, 1).setDepth(this.y + 1);
+    scene.tweens.add({ targets: ring, radius: c.counterReach, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+    this.attackLockUntil = time + 200;
+    this.nextAttackAt = time + 220;
+    return true;
+  }
+
+  /** 도끼 「휩쓸기」: 세 바퀴, 마지막에 끌어당김 */
+  private whirlwind(power: number) {
+    const c = TECH_FX.whirl;
+    const time = this.scene.time.now;
+    const total = c.gapMs * c.spins;
+    this.attackLockUntil = time + total;
+    this.nextAttackAt = time + total + 40;
+    const scene = this.scene;
+    for (let i = 0; i < c.spins; i++) {
+      scene.time.delayedCall(i * c.gapMs, () => {
+        if (this.dead || !this.active) return;
+        const last = i === c.spins - 1;
+        this.skin?.spin(c.gapMs);
+        const r = c.reach * this.techRange();
+        this.arena.playerStrike({ reach: r, halfAngle: Math.PI, mult: c.mult * power, angle: this.facing, heavy: last, knock: last ? -1.1 : this.skillKnock(0.4), tech: true, onHit: this.techHit });
+        if (i > 0) sfx('spin');
+        scene.tweens.killTweensOf(this.sword);
+        this.sword.setVisible(true).setScale(1.5).setRotation(this.facing);
+        scene.tweens.add({ targets: this.sword, rotation: this.facing + Math.PI * 2, duration: c.gapMs - 20, onComplete: () => this.sword.setVisible(false) });
+        const ring = scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(3, last ? 0xff9a4a : 0xffc27a, 1).setDepth(this.y + 1);
+        scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+        this.dust(4);
+      });
+    }
+  }
+
+  /** 도끼 「투척 도끼」: 갈 때 한 번, 돌아올 때 한 번 */
+  private throwAxe(power: number) {
+    const c = TECH_FX.throw;
+    const time = this.scene.time.now;
+    const scene = this.scene;
+    const target = this.arena.nearestEnemy(this.x, this.y, c.range * this.techRange());
+    if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
+    this.attackLockUntil = time + 200;
+    this.nextAttackAt = time + 260;
+    const range = c.range * this.techRange();
+    const sx = this.x;
+    const sy = this.y - 5;
+    const tx = sx + Math.cos(this.facing) * range;
+    const ty = sy + Math.sin(this.facing) * range;
+    this.skin?.attack(200, this.facing);
+    const axe = scene.add.image(sx, sy, 'axe').setDepth(9000).setScale(1.3);
+    const outSkip = new Set<Enemy>();
+    const backSkip = new Set<Enemy>();
+    const hitAt = (skip: Set<Enemy>) => {
+      if (!axe.active || this.dead) return;
+      axe.rotation += 0.5;
+      this.arena.playerBlast(axe.x, axe.y + 4, c.radius, { mult: c.mult * power, heavy: true, knock: 0.6, skip, tech: true, onHit: this.techHit });
+    };
+    const outMs = (range / c.speed) * 1000;
+    scene.tweens.add({
+      targets: axe,
+      x: tx,
+      y: ty,
+      duration: outMs,
+      ease: 'Sine.easeOut',
+      onUpdate: () => hitAt(outSkip),
+      onComplete: () => {
+        if (!axe.active) return;
+        const back = { t: 0 };
+        const fx0 = axe.x;
+        const fy0 = axe.y;
+        scene.tweens.add({
+          targets: back,
+          t: 1,
+          duration: outMs,
+          ease: 'Sine.easeIn',
+          onUpdate: () => {
+            if (!axe.active) return;
+            axe.setPosition(fx0 + (this.x - fx0) * back.t, fy0 + (this.y - 5 - fy0) * back.t);
+            hitAt(backSkip);
+          },
+          onComplete: () => axe.destroy(),
+        });
+      },
+    });
+  }
+
+  /** 지팡이 「화염구」: 큰 불덩이가 터지며 화상 */
+  private fireball(power: number) {
+    const c = TECH_FX.fireball;
+    const time = this.scene.time.now;
+    const scene = this.scene;
+    const range = c.range * this.techRange();
+    const target = this.arena.nearestEnemy(this.x, this.y, range);
+    if (target) this.facing = Math.atan2(target.y - this.y, target.x - this.x);
+    this.attackLockUntil = time + 250;
+    this.nextAttackAt = time + 280;
+    const tx = target ? target.x : this.x + Math.cos(this.facing) * range * 0.7;
+    const ty = target ? target.y : this.y + Math.sin(this.facing) * range * 0.7;
+    const sx = this.x + Math.cos(this.facing) * 6;
+    const sy = this.y - 6;
+    const ball = scene.add.circle(sx, sy, 5, 0xff8a3a, 1).setStrokeStyle(2, 0xffe0a0, 1).setDepth(9000);
+    const dist = Math.hypot(tx - sx, ty - sy);
+    scene.tweens.add({
+      targets: ball,
+      x: tx,
+      y: ty - 4,
+      duration: Math.max(120, (dist / c.speed) * 1000),
+      onUpdate: () => {
+        const p = scene.add.image(ball.x, ball.y, 'px').setTint(0xffb050).setDepth(8999);
+        scene.tweens.add({ targets: p, alpha: 0, y: p.y - 4, duration: 200, onComplete: () => p.destroy() });
+      },
+      onComplete: () => {
+        ball.destroy();
+        if (this.dead || !this.active) return;
+        const r = c.radius * this.techRange();
+        sfx('blast');
+        scene.cameras.main.shake(140, 0.008);
+        const onHit = (e: Enemy) => {
+          if (e.alive) this.arena.techDot(e, 'fire', c.burnPerSec, c.burnMs);
+          this.techHit(e);
+        };
+        this.arena.playerBlast(tx, ty, r, { mult: c.mult * power, heavy: true, knock: 1, tech: true, onHit });
+        const ring = scene.add.circle(tx, ty, 6, 0xff8a3a, 0.5).setStrokeStyle(4, 0xffc27a, 1).setDepth(9001);
+        scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+      },
+    });
+  }
+
+  /** 지팡이 「번개 사슬」: 적 사이를 튄다 */
+  private chainBolt(power: number) {
+    const c = TECH_FX.chain;
+    const time = this.scene.time.now;
+    const scene = this.scene;
+    this.attackLockUntil = time + 220;
+    this.nextAttackAt = time + 260;
+    const range = c.range * this.techRange();
+    let cur = this.arena.nearestEnemy(this.x, this.y, c.firstRange * this.techRange());
+    if (!cur) {
+      this.arena.floatText(this.x, this.y - 18, '대상 없음', '#bfe6ff', 11);
+      return;
+    }
+    const hit = new Set<Enemy>();
+    let px = this.x;
+    let py = this.y - 8;
+    const jump = (n: number) => {
+      if (!cur || this.dead || !this.active) return;
+      const e = cur;
+      hit.add(e);
+      const g = scene.add.graphics().setDepth(9600);
+      g.lineStyle(2, 0xbfe6ff, 1);
+      g.beginPath();
+      g.moveTo(px, py);
+      for (let k = 1; k < 4; k++) g.lineTo(px + ((e.x - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((e.y - 4 - py) * k) / 4 + Phaser.Math.Between(-4, 4));
+      g.lineTo(e.x, e.y - 4);
+      g.strokePath();
+      scene.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+      this.arena.playerBlast(e.x, e.y, 99, { mult: c.mult * power, heavy: false, knock: 0.3, stunMs: this.techStun(c.stunMs), tech: true, onHit: this.techHit }, e);
+      px = e.x;
+      py = e.y - 4;
+      if (n + 1 >= c.jumps) return;
+      cur = this.arena.enemiesNear(e.x, e.y, range).find((x) => !hit.has(x)) ?? null;
+      if (cur) scene.time.delayedCall(70, () => jump(n + 1));
+    };
+    jump(0);
   }
 
   /** 소용돌이 특성이면 기술에 맞은 적을 끌어당긴다 */
@@ -551,8 +1031,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private spinSlash(power: number) {
     const fx = skillFx();
     const time = this.scene.time.now;
-    const radius = PLAYER.skill.radius * (1 + fx.spinRadiusPct);
-    this.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: (PLAYER.skill.mult + fx.spinMult) * power, angle: this.facing, heavy: true, knock: this.skillKnock(1) });
+    const radius = PLAYER.skill.radius * this.techRange();
+    this.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: (PLAYER.skill.mult + fx.spinMult) * power, angle: this.facing, heavy: true, knock: this.skillKnock(1), tech: true, onHit: this.techHit });
     this.attackLockUntil = time + 280;
     this.skin?.spin(340);
     this.nextAttackAt = time + 300;
@@ -609,7 +1089,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const fx = skillFx();
     const sk = STAFF.skill;
     const time = this.scene.time.now;
-    const radius = sk.radius * (1 + fx.spinRadiusPct);
+    const radius = sk.radius * this.techRange();
     this.attackLockUntil = time + 250;
     this.nextAttackAt = time + 260;
     const target = this.arena.nearestEnemy(this.x, this.y, sk.range);
@@ -628,7 +1108,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const tick = () => {
       n++;
       fxs.shards(x, y, radius * 0.9, 5);
-      this.arena.playerBlast(x, y, radius, { mult: (sk.mult + fx.spinMult * 0.25) * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: sk.stunMs });
+      this.arena.playerBlast(x, y, radius, { mult: (sk.mult + fx.spinMult * 0.25) * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: this.techStun(sk.stunMs), tech: true, onHit: this.techHit });
       for (let i = 0; i < 4; i++) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.random() * radius;
@@ -654,7 +1134,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const fx = skillFx();
     const sk = AXE.skill;
     const time = this.scene.time.now;
-    const radius = sk.radius * (1 + fx.spinRadiusPct);
+    const radius = sk.radius * this.techRange();
     this.attackLockUntil = time + 420;
     this.nextAttackAt = time + 440;
     const scene = this.scene;
@@ -662,7 +1142,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.sword.setVisible(true).setScale(1.5).setRotation(-Math.PI / 2 + (Math.cos(this.facing) < 0 ? -0.6 : 0.6));
     scene.tweens.add({ targets: this, scaleY: 1.2, duration: 110, yoyo: true });
     const shock = (r: number, mult: number, color: number) => {
-      this.arena.playerStrike({ reach: r, halfAngle: Math.PI, mult, angle: this.facing, heavy: true, knock: this.skillKnock(0.6), stunMs: sk.stunMs });
+      this.arena.playerStrike({ reach: r, halfAngle: Math.PI, mult, angle: this.facing, heavy: true, knock: this.skillKnock(0.6), stunMs: this.techStun(sk.stunMs), tech: true, onHit: this.techHit });
       scene.cameras.main.shake(160, 0.01);
       const ring = scene.add.circle(this.x, this.y, 6).setStrokeStyle(4, color, 1).setDepth(this.y + 1);
       scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
@@ -788,6 +1268,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   hurt(atk: number, fromX: number, fromY: number): boolean {
     if (this.dead || this.invulnerable) return false;
     const time = this.scene.time.now;
+    if (this.tryParry(time, fromX, fromY)) return false;
+    if (time < this.sealShieldUntil) {
+      this.sealShieldUntil = 0;
+      this.invulnUntil = time + 400;
+      sfx('dodge');
+      this.arena.floatText(this.x, this.y - 18, '봉인 보호막!', '#b48aff', 13);
+      return false;
+    }
     const b = build();
     if (b.powers.has('aegis') && time >= this.aegisReadyAt) {
       // 수호의 막: 한 번 막고 깨진다
@@ -799,7 +1287,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.arena.floatText(this.x, this.y - 18, '막음!', '#9fe0ff', 13);
       return false;
     }
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult));
+    const gap = levelGap(run.save.level, run.zoneLv || run.save.level).taken;
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
       this.undyingReadyAt = time + POWER_FX.undying.cooldownMs;

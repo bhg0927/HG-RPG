@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DROPS, HYDRA, STAFF, TIER_SCALE } from '../src/config';
+import { DROPS, GOLEM, HYDRA, STAFF } from '../src/config';
+import { bossStats, zoneScale } from '../src/systems/levels';
 import { BASE_BY_ID, ITEM_BASES } from '../src/data/items';
 import { MAPS, SOLID } from '../src/data/maps';
 import { RECIPES } from '../src/data/crafting';
@@ -62,8 +63,8 @@ describe('안개 늪 · 히드라의 둥지', () => {
   });
 
   it('7단계 몬스터가 6단계보다 세고 히드라는 골렘보다 튼튼하다', () => {
-    expect(TIER_SCALE[7].hp).toBeGreaterThan(TIER_SCALE[6].hp);
-    expect(HYDRA.stats.hp).toBeGreaterThan(2600);
+    expect(zoneScale('swamp').atk).toBeGreaterThan(zoneScale('mine').atk);
+    expect(bossStats(HYDRA.stats, 'lair').hp).toBeGreaterThan(bossStats(GOLEM.stats, 'quarry').hp);
   });
 });
 

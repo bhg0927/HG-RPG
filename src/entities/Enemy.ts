@@ -1,10 +1,8 @@
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, MONSTER_BUFF, PLAYER, RAGE, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, PLAYER, RAGE, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import { LpcSkin } from '../scenes/lpc';
-import { cycleScale, rageFor } from '../systems/cycle';
-import { run } from '../state/game';
 import { fxOf, KIND_COLOR } from '../fx/fx';
 import { settings } from '../input/controls';
 
@@ -23,7 +21,7 @@ export interface EnemyHost {
   /** 지속 피해 숫자 */
   onEnemyDot?(enemy: Enemy, amount: number, color: string): void;
   /** 보스 광폭화 시작 (안내용) */
-  onBossEnrage?(enemy: Enemy, byTime: boolean): void;
+  onBossEnrage?(enemy: Enemy): void;
 }
 
 /**
@@ -40,6 +38,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   aggroRange: number = ENEMY_AI.aggroRange;
   /** 던전 방 번호 (-1 = 방에 속하지 않음) */
   room = -1;
+  /** 각성 단계 (보스만, 0 = 원래 모습) */
+  awaken = 0;
+  /** 봉인의 균열에서 나온 보스 */
+  rift = false;
+  /** 각성으로 빨라진 준비 동작 배율 */
+  basePace = 1;
   /** 정예 (더 세고 전리품이 좋다) */
   elite = false;
   /** 강화 몬스터 특성 이름 (예: '흉포한') */
@@ -79,7 +83,6 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected enrageEnabled = false;
   /** 광폭화 중 */
   enraged = false;
-  private fightStartAt = 0;
   private nextWaveAt = 0;
   private wave: { x: number; y: number; r: number; at: number } | null = null;
   private rageGfx?: Phaser.GameObjects.Graphics;
@@ -97,14 +100,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     protected readonly host: EnemyHost,
   ) {
     super(scene, x, y, texture);
-    // 몬스터 전체 강화 + 회차 배율 (원본 데이터는 건드리지 않게 복사)
-    const cy = cycleScale(run.save.cycle);
-    this.stats = {
-      ...stats,
-      hp: Math.round(stats.hp * MONSTER_BUFF.hp * cy.hp),
-      atk: Math.round(stats.atk * cy.atk),
-      def: Math.round(stats.def * MONSTER_BUFF.def + MONSTER_BUFF.defAdd + cy.def),
-    };
+    // 광폭화가 공격력을 바꾸므로 원본 데이터는 건드리지 않게 복사
+    this.stats = { ...stats };
     this.hp = this.stats.hp;
     this.maxHp = this.stats.hp;
     scene.add.existing(this);
@@ -210,7 +207,6 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract think(time: number, delta: number, player: Player): void;
 
-  /** 플레이어를 알아챔: 머리 위에 '!' */
   /** 발 달린 몬스터가 걸을 때 통통 튄다 (모습만, 몸통 위치는 그대로) */
   private walkBob(time: number, delta: number) {
     if (this.skin || !WALKERS.has(this.kind) || !this.alive) return; // 새 그림은 걷는 동작이 따로 있다
@@ -226,24 +222,20 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 광폭화 중 행동 속도 배율 (보스의 pace 에 곱한다) */
+  /** 행동 속도: 각성 단계 × 광폭화. 각성이 높아도 예고를 보고 피할 수 있게 상한을 둔다 */
   protected get ragePace() {
-    return this.enraged ? RAGE.pace : 1;
+    return this.enraged ? Math.max(this.basePace, Math.min(RAGE.paceMax, this.basePace * RAGE.pace)) : this.basePace;
   }
 
   /** 보스 광폭화: 켜기 판단 + 광폭 파동 */
   private updateRage(time: number, player: Player) {
-    if (!this.fightStartAt) this.fightStartAt = time;
     if (!this.enraged) {
-      const rule = rageFor(run.save.cycle, this.kind);
-      const lowHp = this.hp / this.maxHp <= rule.hpBelow;
-      const longFight = time - this.fightStartAt >= rule.afterMs;
-      if (!lowHp && !longFight) return;
+      if (this.hp / this.maxHp > RAGE.hpBelow) return;
       this.enraged = true;
       (this.stats as { atk: number }).atk = Math.round(this.stats.atk * RAGE.atk);
       this.nextWaveAt = time + RAGE.firstWaveMs;
       this.rageGfx = this.scene.add.graphics();
-      this.host.onBossEnrage?.(this, longFight && !lowHp);
+      this.host.onBossEnrage?.(this);
     }
     // 붉은 기운 (발밑에서 맥박치듯) + 솟아오르는 붉은 불씨
     if (time - this.rageSparkAt > (settings.lowFx ? 260 : 70)) {
@@ -292,6 +284,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /** 플레이어를 알아챔: 머리 위에 '!' */
   notice() {
     if (this.aggro || !this.alive) return;
     this.aggro = true;

@@ -1,0 +1,84 @@
+/**
+ * 밸런스 표 출력: npm run balance
+ * 지역마다 "권장 레벨로 막 들어갔을 때"와 "3레벨 더 올리고 지역 장비를 맞췄을 때"를 비교한다.
+ */
+import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
+import { fight, refStats } from '../src/systems/balance';
+import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
+import { computeDamage } from '../src/systems/combat';
+import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
+import { deepLevel } from '../src/systems/levels';
+
+interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
+const ROWS: Row[] = [
+  { zone: 'field', name: '변경 초원', mobs: [SLIME.stats, GOBLIN.stats], gear: 1, prevGear: 0 },
+  { zone: 'dungeon', name: '초소 지하 · 족장', mobs: [GOBLIN.stats, BAT.stats], gear: 2, prevGear: 1, boss: CHIEF.stats },
+  { zone: 'forest', name: '검은 숲', mobs: [WOLF.stats, SLINGER.stats], gear: 4, prevGear: 3 },
+  { zone: 'den', name: '늑대 굴 · 거대 늑대', mobs: [WOLF.stats], gear: 5, prevGear: 4, boss: BIGWOLF.stats },
+  { zone: 'mine', name: '버려진 광산', mobs: [SKELETON.stats, KOBOLD.stats], gear: 6, prevGear: 5 },
+  { zone: 'quarry', name: '채굴장 · 골렘', mobs: [SKELETON.stats, KOBOLD.stats], gear: 6, prevGear: 5, boss: GOLEM.stats },
+  { zone: 'swamp', name: '안개 늪', mobs: [TOAD.stats, WITCH.stats], gear: 7, prevGear: 6 },
+  { zone: 'lair', name: '히드라 둥지', mobs: [TOAD.stats], gear: 7, prevGear: 6, boss: HYDRA.stats },
+  { zone: 'volcano', name: '잿불 화산', mobs: [SPIRIT.stats, DRAKE.stats], gear: 8, prevGear: 7 },
+  { zone: 'peak', name: '용의 둥지 · 드래곤', mobs: [DRAKE.stats], gear: 8, prevGear: 7, boss: DRAGON.stats },
+];
+
+const f1 = (n: number | undefined) => (n === undefined ? '-' : n.toFixed(1));
+const pct = (n: number | undefined) => (n === undefined ? '-' : `${Math.round(n * 100)}%`);
+
+function avgMob(r: Row, lv: number) {
+  const sc = zoneScale(r.zone);
+  const n = r.mobs.length;
+  return {
+    hp: r.mobs.reduce((s, m) => s + m.hp, 0) / n * sc.hp,
+    atk: r.mobs.reduce((s, m) => s + m.atk, 0) / n * sc.atk,
+    def: r.mobs.reduce((s, m) => s + m.def, 0) / n,
+  };
+}
+
+const lines: string[] = [];
+lines.push('| 지역 | 지역Lv | 상황 | 내 Lv | 공격 | 체력 | 몹 처치 타수 | 몹에게 버티는 타수 | 보스 시간(초) | 보스 한 방 |');
+lines.push('|---|---|---|---|---|---|---|---|---|---|');
+for (const r of ROWS) {
+  const zl = ZONE_LEVEL[r.zone];
+  const mob = avgMob(r, zl);
+  const need: string[] = [];
+  const boss = r.boss ? bossStats(r.boss, r.zone) : undefined;
+  const cases = [
+    { label: '막 진입', lv: zl, gear: r.prevGear, rarity: 1 as const, plus: 2 },
+    { label: '+3Lv·지역 장비', lv: zl + 3, gear: r.gear, rarity: 2 as const, plus: 4 },
+    { label: '−3Lv 무리', lv: zl - 3, gear: r.prevGear, rarity: 1 as const, plus: 2 },
+  ];
+  for (const c of cases) {
+    const st = refStats({ level: Math.max(1, c.lv), gearTier: c.gear, rarity: c.rarity, plus: c.plus, masteryLv: Math.floor(c.lv / 3), codexAtkPct: Math.min(14, c.lv / 3) * 0.005 });
+    const res = fight(st, c.lv, zl, mob, boss);
+    if (boss && c.label === '막 진입' && process.env.NEED) {
+      const tgt = { dungeon: [60, 0.15], den: [90, 0.2], quarry: [100, 0.22], lair: [110, 0.25], peak: [120, 0.3] }[r.zone as 'den']!;
+      const zs = zoneScale(r.zone);
+      const hpBase = (r.boss!.hp * tgt[0]) / res.bossSec! / zs.hp;
+      const atkBase = (r.boss!.atk * tgt[1]) / res.bossHitPct! / zs.atk;
+      need.push(`  → ${r.boss!.name}: 기본 체력 ${Math.round(hpBase * zs.hp / zs.hp)} (지역 배율 후 ${Math.round(hpBase * zs.hp)}), 기본 공격 ${atkBase.toFixed(1)}`);
+    }
+    lines.push(`| ${r.name} | ${zl} | ${c.label} | ${c.lv} | ${st.atk} | ${st.maxHp} | ${f1(res.hitsToKill)} | ${f1(res.hitsToDie)} | ${boss ? Math.round(res.bossSec!) : '-'} | ${pct(res.bossHitPct)} |`);
+  }
+  if (need.length) lines.push(...need);
+}
+void computeDamage;
+// 엔드게임: 60레벨 · 최종 장비(전설 +8)
+const endSt = refStats({ level: 60, gearTier: 8, rarity: 3, plus: 8, masteryLv: 30, codexAtkPct: 0.07 });
+const mob44 = avgMob(ROWS[ROWS.length - 1], 44);
+lines.push('', `| 각성 보스 (Lv60 · 공격 ${endSt.atk} · 체력 ${endSt.maxHp}) | ${BOSSES.map((b) => b.short).join(' | ')} |`, `|---|${BOSSES.map(() => '---').join('|')}|`);
+for (const aw of [1, 3, 5, 8, 12]) {
+  lines.push(`| 각성 ${aw}단계: 시간(초) / 한 방 | ${BOSSES.map((b) => {
+    const r = fight(endSt, 60, ZONE_LEVEL.peak, mob44, awakenedBoss(b.id, aw));
+    return `${Math.round(r.bossSec!)} / ${pct(r.bossHitPct)}`;
+  }).join(' | ')} |`);
+}
+lines.push('', '| 시련의 굴 | 몹 Lv | 몹 처치 타수 | 버티는 타수 | 경험치/타 | 균열 |', '|---|---|---|---|---|---|');
+for (const d of [20, 25, 28, 30, 35, 40, 45, 50, 60]) {
+  const z = zoneScale('deep', d);
+  const m = { hp: ((GOBLIN.stats.hp + BAT.stats.hp) / 2) * z.hp, atk: ((GOBLIN.stats.atk + BAT.stats.atk) / 2) * z.atk, def: 2 };
+  const r = fight(endSt, 60, deepLevel(d), m);
+  lines.push(`| ${d}층 | ${z.level} | ${f1(r.hitsToKill)} | ${f1(r.hitsToDie)} | ${f1(z.exp / r.hitsToKill)} | ${isRift(d) ? `각성 ${riftStage(d)}단계급` : '-'} |`);
+}
+console.log(lines.join('\n'));

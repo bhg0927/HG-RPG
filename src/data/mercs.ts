@@ -1,8 +1,19 @@
 /**
- * 용병 (요새의 용병대장에게 고용). 한 명이 따라다니며 자동으로 싸운다.
+ * 용병 (요새의 용병대장에게 고용). 따라다니며 자동으로 싸운다.
  * 맞지 않는 대신 플레이어 공격력에 비례해 피해를 준다 → 플레이어가 강해지면 같이 강해진다.
+ * v0.3 P3: 치유사 · 마법사, 레벨 30부터 2명 동행, 고유 기술(훈련 5단계), 장신구 1칸, 조합 효과.
  */
-export type MercId = 'archer' | 'warden';
+import type { WeaponType } from './items';
+
+export type MercId = 'archer' | 'warden' | 'healer' | 'mage';
+
+export type MercUnlock = 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated';
+
+export interface MercSkill {
+  name: string;
+  desc: string;
+  cooldown: number;
+}
 
 export interface MercDef {
   id: MercId;
@@ -10,7 +21,7 @@ export interface MercDef {
   desc: string;
   ranged: boolean;
   /** 고용 조건 (보스 처치) */
-  unlock: 'wolfDefeated' | 'golemDefeated';
+  unlock: MercUnlock;
   hire: number;
   /** 공격 거리 */
   range: number;
@@ -20,6 +31,10 @@ export interface MercDef {
   power: number;
   /** 맞은 적 기절 (ms) */
   stunMs?: number;
+  /** 평타가 주변까지 터지는 반경 (마법사) */
+  splash?: number;
+  /** 고유 기술 (훈련 5단계에 열림) */
+  skill: MercSkill;
 }
 
 export const MERCS: Record<MercId, MercDef> = {
@@ -33,6 +48,7 @@ export const MERCS: Record<MercId, MercDef> = {
     range: 110,
     interval: 1100,
     power: 0.5,
+    skill: { name: '화살비', desc: '적이 모인 곳에 1초 동안 화살을 쏟아붓습니다 (5번, 한 번에 용병 피해 80%)', cooldown: 12000 },
   },
   warden: {
     id: 'warden',
@@ -45,7 +61,70 @@ export const MERCS: Record<MercId, MercDef> = {
     interval: 950,
     power: 0.65,
     stunMs: 450,
+    skill: { name: '방패 강타', desc: '방패로 땅을 내리쳐 주변 적을 1.2초 기절시킵니다 (용병 피해 200%)', cooldown: 10000 },
+  },
+  healer: {
+    id: 'healer',
+    name: '치유사 세린',
+    desc: '빛의 구슬로 적을 맞히고, 내 체력이 낮아지면 치료합니다',
+    ranged: true,
+    unlock: 'hydraDefeated',
+    hire: 1200,
+    range: 100,
+    interval: 1300,
+    power: 0.3,
+    skill: { name: '치유의 빛', desc: '내 체력이 절반 아래로 떨어지면 최대 체력의 20%를 치료합니다 (훈련 1단계마다 +1%)', cooldown: 14000 },
+  },
+  mage: {
+    id: 'mage',
+    name: '마법사 오르반',
+    desc: '불꽃 구슬을 쏘아 맞은 적 주변까지 태웁니다',
+    ranged: true,
+    unlock: 'dragonDefeated',
+    hire: 2500,
+    range: 115,
+    interval: 1500,
+    power: 0.42,
+    splash: 18,
+    skill: { name: '얼음 고리', desc: '적이 모인 곳에 얼음 고리를 터뜨려 0.9초 얼립니다 (용병 피해 250%)', cooldown: 12000 },
   },
 };
 export const MERC_IDS = Object.keys(MERCS) as MercId[];
 export const MERC_TRAIN_MAX = 20;
+/** 고유 기술이 열리는 훈련 단계 */
+export const MERC_SKILL_TRAIN = 5;
+/** 2명 동행이 열리는 레벨 */
+export const MERC_PARTY2_LEVEL = 30;
+/** 2명이면 한 명의 피해 배율 (화면 속 용병 피해가 너무 많아지지 않게) */
+export const MERC_PARTY2_MULT = 0.5;
+/** 이 레벨부터 용병 고유 기술 대기 −30% */
+export const MERC_SKILL_CD_LEVEL = 55;
+
+export const MERC_UNLOCK_TEXT: Record<MercUnlock, string> = {
+  wolfDefeated: '거대 늑대를 쓰러뜨리면',
+  golemDefeated: '광산의 골렘을 쓰러뜨리면',
+  hydraDefeated: '늪의 히드라를 쓰러뜨리면',
+  dragonDefeated: '흑요 드래곤을 쓰러뜨리면',
+};
+
+// ---- 조합 효과 ----
+export type ComboId = 'hammer' | 'icearrow' | 'cover' | 'resonance' | 'formation' | 'vanguard';
+
+export interface MercCombo {
+  id: ComboId;
+  name: string;
+  desc: string;
+  /** 동행해야 하는 용병 */
+  mercs: MercId[];
+  /** 들고 있어야 하는 무기 (없으면 상관없음) */
+  weapon?: WeaponType;
+}
+
+export const MERC_COMBOS: MercCombo[] = [
+  { id: 'hammer', name: '망치와 모루', desc: '기절한 적에게 내 피해 +20% (브론의 방패가 기절시킵니다)', mercs: ['warden'], weapon: 'axe' },
+  { id: 'icearrow', name: '얼음 화살', desc: '얼거나 기절한 적에게 리나의 화살 피해 +60%', mercs: ['archer'], weapon: 'staff' },
+  { id: 'cover', name: '엄호 사격', desc: '내가 무기 기술을 쓰면 리나가 바로 화살을 쏩니다', mercs: ['archer'], weapon: 'sword' },
+  { id: 'resonance', name: '마력 공명', desc: '내 무기 기술 대기 −10%', mercs: ['mage'], weapon: 'staff' },
+  { id: 'formation', name: '수호 진형', desc: '받는 피해 −10%', mercs: ['warden', 'healer'] },
+  { id: 'vanguard', name: '전열과 후열', desc: '두 용병의 피해 +10%', mercs: ['archer', 'warden'] },
+];

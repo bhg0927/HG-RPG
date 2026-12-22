@@ -194,3 +194,29 @@ export function generateDungeon(depth: number, rng: Rng): GenResult {
 
   return { rows: g.map((r) => r.join('')), rooms, start, exit };
 }
+
+/** 균열 층의 보스 글자 (maps.ts 표시와 같음) */
+export const RIFT_BOSSES = ['C', 'A', 'L', 'V', 'D'];
+
+/**
+ * 봉인의 균열: 큰 방 하나에 무작위 보스 하나.
+ * 위쪽 창살('1') 뒤에 계단과 상자가 있고, 보스를 쓰러뜨려야 열린다. 아래쪽 문('Z')으로는 언제든 나갈 수 있다.
+ */
+export function generateRift(rng: Rng): { rows: string[]; boss: string } {
+  const W = 26;
+  const H = 28;
+  const g: string[][] = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x < 2 || x >= W - 2 || y < 6 || y >= H - 2 ? 'X' : 'w')));
+  // 보물 방
+  for (let y = 1; y < 5; y++) for (let x = 9; x < 17; x++) g[y][x] = 'w';
+  for (let x = 11; x < 15; x++) g[5][x] = '1';
+  g[2][13] = '>';
+  g[2][10] = '$';
+  g[2][15] = '$';
+  // 기둥: 몸을 숨길 곳 (자리는 조금씩 달라진다)
+  for (const [bx, by] of [[5, 10], [19, 10], [5, 19], [19, 19]]) g[by + randInt(rng, 0, 2)][bx + randInt(rng, 0, 1)] = 'P';
+  const boss = RIFT_BOSSES[Math.floor(rng() * RIFT_BOSSES.length)];
+  g[12][13] = boss;
+  g[H - 5][13] = 'a';
+  g[H - 3][3] = 'Z';
+  return { rows: g.map((r) => r.join('')), boss };
+}

@@ -8,8 +8,10 @@ export function rankOf(ranks: SkillRanks, id: SkillId): number {
 }
 
 /** 레벨 1에서 0, 레벨이 오를 때마다 1 */
+/** 40레벨까지는 레벨마다 1점, 그 뒤로는 2레벨마다 1점 (60레벨에 49점: 다 찍을 수는 없다) */
 export function pointsTotal(level: number): number {
-  return Math.max(0, level - 1);
+  const L = Math.max(1, Math.floor(level));
+  return L <= 40 ? L - 1 : 39 + Math.floor((L - 40) / 2);
 }
 
 export function pointsSpent(ranks: SkillRanks): number {
@@ -76,7 +78,7 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
   const r = (id: SkillId) => rankOf(ranks, id);
   const k = (id: SkillId) => r(id) > 0;
   return {
-    atkPct: 0.04 * r('sharp'),
+    atkPct: 0.03 * r('sharp'),
     critAdd: 0.02 * r('precision'),
     finisherMult: 0.25 * r('finisher') + (k('ks_executioner') ? 0.6 : 0),
     spinMult: 0.3 * r('spin_power'),

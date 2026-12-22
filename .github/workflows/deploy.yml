@@ -4,7 +4,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/peaceful-feynman-rpr6ho, claude/intelligent-faraday-a1dmpq, claude/exciting-turing-ibcsva, claude/charming-euler-0pu0nz]
+    branches: [main, claude/peaceful-feynman-rpr6ho, claude/intelligent-faraday-a1dmpq, claude/exciting-turing-ibcsva, claude/wonderful-shannon-fffrik, claude/charming-euler-0pu0nz]
   workflow_dispatch:
 
 permissions:

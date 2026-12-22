@@ -45,12 +45,12 @@ describe('지도', () => {
 
 describe('레벨', () => {
   it('필요 경험치는 점점 늘어난다', () => {
-    expect(expToNext(1)).toBe(20);
-    for (let lv = 1; lv < 10; lv++) expect(expToNext(lv + 1)).toBeGreaterThan(expToNext(lv));
+    expect(expToNext(1)).toBeGreaterThan(50);
+    for (let lv = 1; lv < MAX_LEVEL; lv++) expect(expToNext(lv + 1)).toBeGreaterThan(expToNext(lv));
   });
 
   it('경험치가 넘치면 여러 단계 오른다', () => {
-    const r = addExp(1, 0, 20 + 57 + 5);
+    const r = addExp(1, 0, expToNext(1) + expToNext(2) + 5);
     expect(r).toEqual({ level: 3, exp: 5, gained: 2 });
   });
 

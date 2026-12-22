@@ -2,6 +2,7 @@
  * 아이템 계산 (화면과 분리된 순수 함수).
  */
 import {
+  AWK_MULT,
   BASE_BY_ID,
   MAX_PLUS,
   PERCENT_STATS,
@@ -26,10 +27,15 @@ export function getBase(item: Item): ItemBase {
 /** 강화 1단계당 기본 능력치 +10% */
 export const PLUS_BONUS = 0.1;
 
+/** 각성한 세트 조각의 기본 능력치 배율 */
+function awkMult(item: Item): number {
+  return item.awk ? (AWK_MULT[getBase(item).tier] ?? 1) : 1;
+}
+
 /** 아이템 하나가 주는 능력치 합계 */
 export function itemStats(item: Item): StatMap {
   const base = getBase(item);
-  const mult = RARITIES[item.rarity].mult * (1 + PLUS_BONUS * item.plus);
+  const mult = RARITIES[item.rarity].mult * (1 + PLUS_BONUS * item.plus) * awkMult(item);
   const out: StatMap = {};
   for (const [k, v] of Object.entries(base.stats) as [StatKey, number][]) {
     out[k] = Math.round(v * mult);
@@ -44,7 +50,7 @@ export function itemStats(item: Item): StatMap {
 
 export function itemName(item: Item): string {
   const plus = item.plus > 0 ? `+${item.plus} ` : '';
-  return `${plus}${getBase(item).name}`;
+  return `${plus}${item.awk ? '각성한 ' : ''}${getBase(item).name}`;
 }
 
 export function rarityColor(item: Item): string {
@@ -59,7 +65,7 @@ export function formatStat(stat: StatKey, value: number): string {
 /** 표시용 능력치 줄 (기본 능력치 먼저, 옵션은 따로) */
 export function statLines(item: Item): { base: string[]; affix: string[] } {
   const base = getBase(item);
-  const mult = RARITIES[item.rarity].mult * (1 + PLUS_BONUS * item.plus);
+  const mult = RARITIES[item.rarity].mult * (1 + PLUS_BONUS * item.plus) * awkMult(item);
   return {
     base: (Object.entries(base.stats) as [StatKey, number][]).map(([k, v]) => formatStat(k, Math.round(v * mult))),
     affix: item.affixes.map((a) => formatStat(a.stat, a.value)),

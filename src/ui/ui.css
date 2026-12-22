@@ -505,3 +505,10 @@ textarea.code {
 .journal-clue b { color: #9fe0ff; margin-right: 4px; }
 .journal-notes { margin: 0; padding-left: 18px; font-size: 13.5px; }
 .journal-notes li { margin: 3px 0; }
+
+/* 무기 기술 · 기술 룬 */
+.tech-wrap { margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.tech-wrap > h4 { margin: 6px 0; color: #ffd27a; }
+.skill.tech .sk-per { min-height: 3.6em; }
+.btns-inline { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.btns-inline button { padding: 4px 8px; }

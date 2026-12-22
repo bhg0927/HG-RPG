@@ -29,10 +29,10 @@ export function masteryLevel(kills: number): number {
   return lv;
 }
 
-/** 숙련 보너스: 레벨마다 공격력 +1%, 5레벨마다 치명타 +1% */
+/** 숙련 보너스: 레벨마다 공격력 +0.6%, 5레벨마다 치명타 +1% */
 export function masteryBonus(level: number): { atkPct: number; critAdd: number } {
   const lv = Math.max(0, Math.min(MASTERY_MAX, Math.floor(level)));
-  return { atkPct: lv * 0.01, critAdd: Math.floor(lv / 5) * 0.01 };
+  return { atkPct: lv * 0.006, critAdd: Math.floor(lv / 5) * 0.01 };
 }
 
 export type Mastery = Partial<Record<WeaponType, number>>;
@@ -61,16 +61,22 @@ export const MASTERY_UNLOCKS: Record<WeaponType, MasteryUnlock[]> = {
     { lv: 5, name: '4연격', desc: '3번째 베기 뒤 강한 찌르기가 이어집니다' },
     { lv: 15, name: '검기', desc: '회전 베기가 사방으로 검기를 날립니다' },
     { lv: 30, name: '일섬', desc: '치명타 피해 1.5배 → 2.1배' },
+    { lv: 40, name: '연환', desc: '기술을 쓰면 다음 평타 3번의 피해 +40%' },
+    { lv: 50, name: '검성', desc: '검 기술 대기시간 −20%' },
   ],
   axe: [
     { lv: 5, name: '회전 내려찍기', desc: '2번째 공격 뒤 360도 내려찍기가 이어집니다' },
     { lv: 15, name: '여진', desc: '대지 강타 뒤 더 넓은 두 번째 충격이 옵니다' },
     { lv: 30, name: '분쇄', desc: '기절한 적에게 주는 피해 +70%' },
+    { lv: 40, name: '대지의 분노', desc: '도끼 기술의 기절 시간 +50%' },
+    { lv: 50, name: '거인', desc: '도끼 기술 피해 +30%' },
   ],
   staff: [
     { lv: 5, name: '관통탄', desc: '마법탄이 적 하나를 뚫고 더 날아갑니다' },
     { lv: 15, name: '서리 폭발', desc: '서리 장판이 끝날 때 폭발합니다 (공격력 250%)' },
     { lv: 30, name: '삼중탄', desc: '3번째 큰 마법탄이 세 갈래로 날아갑니다' },
+    { lv: 40, name: '마력 순환', desc: '지팡이 기술로 적을 쓰러뜨리면 대기 −1초' },
+    { lv: 50, name: '대마법사', desc: '지팡이 기술 범위 · 거리 +25%' },
   ],
 };
 
