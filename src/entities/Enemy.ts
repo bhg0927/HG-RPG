@@ -1438,6 +1438,7 @@ export class Witch extends Enemy {
 /** 불덩이 한 발: 직선으로 날아가 플레이어에 닿으면 피해 (벽은 무시, 사거리 끝에서 사라짐) */
 export function fireball(scene: Phaser.Scene, x: number, y: number, ang: number, dist: number, speed: number, hitR: number, atk: number, player: Player, tex = 'fireball') {
   const ball = scene.add.image(x, y, tex).setRotation(ang).setDepth(9000);
+  if (tex.startsWith('lpc-')) ball.setScale(0.55).setOrigin(0.7, 0.5);
   let hit = false;
   scene.tweens.add({
     targets: ball,
@@ -1486,6 +1487,7 @@ export class Spirit extends Enemy {
           this.s = 'aim';
           this.stateUntil = time + SPIRIT.aimMs;
           this.aim = Math.atan2(player.y - this.y, player.x - this.x);
+          this.skin?.attack(SPIRIT.aimMs + SPIRIT.shots * SPIRIT.shotGap, this.aim);
           this.halt();
           break;
         }
@@ -1514,7 +1516,7 @@ export class Spirit extends Enemy {
       case 'fire':
         this.halt();
         if (time >= this.stateUntil) {
-          fireball(this.scene, this.x, this.y - 6, this.aim, SPIRIT.range + 20, SPIRIT.speed, SPIRIT.hitRadius, this.stats.atk, player);
+          fireball(this.scene, this.x, this.y - 6, this.aim, SPIRIT.range + 20, SPIRIT.speed, SPIRIT.hitRadius, this.stats.atk, player, this.skin ? 'lpc-fireball' : 'fireball');
           this.shotsLeft--;
           this.stateUntil = time + SPIRIT.shotGap;
           if (this.shotsLeft <= 0) {
@@ -1565,12 +1567,14 @@ export class Drake extends Enemy {
           if (d <= DRAKE.breath.range) {
             this.s = 'breath';
             this.stateUntil = time + DRAKE.breath.windup;
+            this.skin?.attack(DRAKE.breath.windup * 1.7, this.aim);
             this.halt();
             break;
           }
           if (d <= DRAKE.dash.range) {
             this.s = 'dashWind';
             this.stateUntil = time + DRAKE.dash.windup;
+            this.skin?.face(this.aim);
             this.halt();
             break;
           }
@@ -1584,7 +1588,8 @@ export class Drake extends Enemy {
         if (time >= this.stateUntil) {
           this.telegraph.clear();
           if (inSector(this, this.aim, player, DRAKE.breath.reach, DRAKE.breath.halfAngle, 5)) player.hurt(this.stats.atk, this.x, this.y);
-          breathFx(this.scene, this.x, this.y - 4, this.aim, DRAKE.breath.reach, DRAKE.breath.halfAngle, 10);
+          if (this.skin) flameFx(this.scene, this.x + Math.cos(this.aim) * 15, this.y - 9 + Math.sin(this.aim) * 6, this.aim, DRAKE.breath.reach - 12, DRAKE.breath.halfAngle, 9);
+          else breathFx(this.scene, this.x, this.y - 4, this.aim, DRAKE.breath.reach, DRAKE.breath.halfAngle, 10);
           this.s = 'recover';
           this.stateUntil = time + DRAKE.recoverMs;
         }
@@ -1631,6 +1636,17 @@ export class Drake extends Enemy {
     this.telegraph.clear();
     this.s = 'chase';
     this.readyAt = Math.max(this.readyAt, this.scene.time.now + 700);
+  }
+}
+
+/** 새 그림의 불 뿜기: 입에서 나와 커지며 퍼지는 불꽃 */
+export function flameFx(scene: Phaser.Scene, x: number, y: number, ang: number, reach: number, half: number, n: number) {
+  for (let i = 0; i < n; i++) {
+    const a = ang + (Math.random() * 2 - 1) * half;
+    const r = reach * (0.55 + Math.random() * 0.45);
+    const p = scene.add.image(x, y, `lpc-puff${i % 3}`).setScale(0.3).setRotation(a + Math.PI / 2).setDepth(9000);
+    const s = 0.75 + Math.random() * 0.45;
+    scene.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, scale: s, alpha: { value: 0, ease: 'Cubic.easeIn' }, duration: 300 + Math.random() * 180, onComplete: () => p.destroy() });
   }
 }
 

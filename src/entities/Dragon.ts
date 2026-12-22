@@ -2,7 +2,7 @@ import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { DRAGON, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
-import { breathFx, Enemy } from './Enemy';
+import { breathFx, Enemy, flameFx } from './Enemy';
 import type { ChiefHost } from './GoblinChief';
 import type { Player } from './Player';
 
@@ -134,7 +134,10 @@ export class Dragon extends Enemy {
         this.halt();
         if (time >= this.breathTickAt) {
           this.breathTickAt = time + DRAGON.breath.tickMs;
-          breathFx(this.scene, this.x + Math.cos(cur) * 10, this.y - 10 + Math.sin(cur) * 10, cur, DRAGON.breath.reach, DRAGON.breath.halfAngle, 14);
+          if (this.skin) {
+            this.skin.face(cur);
+            this.mouthFire(cur);
+          } else breathFx(this.scene, this.x + Math.cos(cur) * 10, this.y - 10 + Math.sin(cur) * 10, cur, DRAGON.breath.reach, DRAGON.breath.halfAngle, 14);
           if (inSector(this, cur, player, DRAGON.breath.reach, DRAGON.breath.halfAngle, 5)) player.hurt(this.stats.atk * 0.9, this.x, this.y);
         }
         if (time >= this.stateUntil) {
@@ -212,6 +215,26 @@ export class Dragon extends Enemy {
         if (time >= this.stateUntil) this.enter('chase', time, 0);
         break;
     }
+    if (this.skin) this.skin.pose = this.poseNow(time);
+  }
+
+  /** 지금 상태에 맞는 장면 (null 이면 날갯짓) */
+  private poseNow(time: number): number | null {
+    const p = (ms: number) => Phaser.Math.Clamp(1 - (this.stateUntil - time) / ms, 0, 1);
+    if (this.s === 'claw') return Math.floor(p(DRAGON.claw.windup / this.pace) * 3.99);
+    if (this.s === 'breathWind') return p(DRAGON.breath.windup / this.pace) < 0.5 ? 1 : 2;
+    if (this.s === 'breathing') return 3 + (Math.floor(time / 90) % 3);
+    if (this.s === 'meteorWind' || this.s === 'roar') return 4;
+    if (this.s === 'vent') return 6;
+    if (this.s === 'diving') return 2;
+    return null;
+  }
+
+  /** 입에서 부채꼴 끝까지 불을 뿜는다 */
+  private mouthFire(ang: number) {
+    const mx = Math.cos(ang) * 30;
+    const my = Math.sin(ang) * 14 - 18;
+    flameFx(this.scene, this.x + mx, this.y + my, ang, DRAGON.breath.reach - 22, DRAGON.breath.halfAngle * 0.8, 12);
   }
 
   private enter(s: St, time: number, ms: number) {
@@ -238,6 +261,7 @@ export class Dragon extends Enemy {
     this.lastAttack = pick;
     this.sinceBreath = pick === 'breath' ? 0 : this.sinceBreath + 1;
     this.halt();
+    this.skin?.face(this.aim);
     if (pick === 'claw') this.enter('claw', time, DRAGON.claw.windup / this.pace);
     else if (pick === 'breath') this.enter('breathWind', time, DRAGON.breath.windup / this.pace);
     else if (pick === 'dive') this.enter('diveWind', time, DRAGON.dive.windup / this.pace);
@@ -273,7 +297,7 @@ export class Dragon extends Enemy {
         },
         onComplete: () => {
           g.destroy();
-          const m = scene.add.image(x - 30, y - 110, 'meteor').setDepth(y + 4).setRotation(Math.atan2(110, 30));
+          const m = (this.skin ? scene.add.image(x - 30, y - 110, 'lpc-meteor').setScale(0.6).setOrigin(0.77, 0.5) : scene.add.image(x - 30, y - 110, 'meteor')).setDepth(y + 4).setRotation(Math.atan2(110, 30));
           scene.tweens.add({
             targets: m,
             x,
@@ -295,6 +319,10 @@ export class Dragon extends Enemy {
   }
 
   private afterimage() {
+    if (this.skin) {
+      this.skin.ghost(0xff6040);
+      return;
+    }
     const img = this.scene.add.image(this.x, this.y, 'dragon').setOrigin(this.originX, this.originY).setFlipX(this.flipX).setAlpha(0.3).setTint(0xff6040).setDepth(this.y - 1);
     this.scene.tweens.add({ targets: img, alpha: 0, duration: 220, onComplete: () => img.destroy() });
   }

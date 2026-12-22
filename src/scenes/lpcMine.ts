@@ -27,6 +27,29 @@ export function isMine(map: MapDef) {
   return map.id === 'mine' || map.id === 'quarry';
 }
 
+/** 바위 윗면: 검은 속 + 둘레의 밝은 턱 (roof = 윗면이 있는 칸) */
+export function drawRoof(g: CanvasRenderingContext2D, scene: Phaser.Scene, W: number, H: number, pad: { top: number; bottom: number }, roof: (x: number, y: number) => boolean) {
+  const f = scene.textures.getFrame(ATLAS, 'roof');
+  const inner = scene.textures.getFrame(ATLAS, 'inner');
+  const img = f.source.image as HTMLImageElement;
+  const Q = PX / 2;
+  for (let y = -pad.top; y < H + pad.bottom; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!roof(x, y)) continue;
+      for (const qy of [0, 1]) {
+        for (const qx of [0, 1]) {
+          const h = roof(x + (qx ? 1 : -1), y);
+          const v = roof(x, y + (qy ? 1 : -1));
+          const d = roof(x + (qx ? 1 : -1), y + (qy ? 1 : -1));
+          const sx = h && v && !d ? inner.cutX + qx * PX + qx * Q : f.cutX + (h ? 1 : qx * 2) * PX + qx * Q;
+          const sy = h && v && !d ? inner.cutY + qy * PX + qy * Q : f.cutY + (v ? 1 : qy * 2) * PX + qy * Q;
+          g.drawImage(img, sx, sy, Q, Q, x * PX + qx * Q, (y + pad.top) * PX + qy * Q, Q, Q);
+        }
+      }
+    }
+  }
+}
+
 export class MineDecor {
   private readonly lamps: { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image | null; seed: number }[] = [];
   private readonly gems: { glow: Phaser.GameObjects.Image; seed: number }[] = [];
@@ -217,25 +240,7 @@ export class MineDecor {
 
     this.darkness(g, W * PX, full);
 
-    // 바위 윗면: 검은 속 + 둘레의 밝은 턱
-    const roof = (x: number, y: number) => x < 0 || x >= W || (this.solid(x, y) && !this.faces.has(`${x},${y}`));
-    const f = this.scene.textures.getFrame(ATLAS, 'roof');
-    const inner = this.scene.textures.getFrame(ATLAS, 'inner');
-    const img = f.source.image as HTMLImageElement;
-    const Q = PX / 2;
-    cells((x, y) => {
-      if (!roof(x, y)) return;
-      for (const qy of [0, 1]) {
-        for (const qx of [0, 1]) {
-          const h = roof(x + (qx ? 1 : -1), y);
-          const v = roof(x, y + (qy ? 1 : -1));
-          const d = roof(x + (qx ? 1 : -1), y + (qy ? 1 : -1));
-          const sx = h && v && !d ? inner.cutX + qx * PX + qx * Q : f.cutX + (h ? 1 : qx * 2) * PX + qx * Q;
-          const sy = h && v && !d ? inner.cutY + qy * PX + qy * Q : f.cutY + (v ? 1 : qy * 2) * PX + qy * Q;
-          g.drawImage(img, sx, sy, Q, Q, x * PX + qx * Q, Y(y) + qy * Q, Q, Q);
-        }
-      }
-    });
+    drawRoof(g, this.scene, W, H, pad, (x, y) => x < 0 || x >= W || (this.solid(x, y) && !this.faces.has(`${x},${y}`)));
     this.exits(g, Y);
   }
 

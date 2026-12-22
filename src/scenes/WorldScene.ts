@@ -273,7 +273,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -471,8 +471,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         if (tc !== 'x' && tc !== '*') continue;
         const vent = tc === '*';
         const cyc = vent ? VENT.cycleMs : TRAP.cycleMs;
-        const img = this.add.image(tx * TILE, ty * TILE, vent ? 'vent-down' : this.lpc ? 'lpc-spike-down' : 'spike-down').setOrigin(0, 0).setDepth(1.2);
-        if (this.lpc && !vent) img.setScale(0.5);
+        const img = this.add.image(tx * TILE, ty * TILE, `${this.lpc ? 'lpc-' : ''}${vent ? 'vent' : 'spike'}-down`).setOrigin(0, 0).setDepth(1.2);
+        if (this.lpc) img.setScale(0.5);
         this.traps.push({ img, vent, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, phase: ((tx * 5 + ty * 3) % 4) * (cyc / 4), hitCycle: -1 });
       }
     }
@@ -1105,7 +1105,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (e === this.boss) L.push({ x: e.x, y: e.y - 6, r: 56 });
       else if (e.aggro) L.push({ x: e.x, y: e.y - 3, r: 18 });
     }
-    for (const t of this.traps) if (t.vent && t.img.texture.key === 'vent-up') L.push({ x: t.x, y: t.y, r: 30 });
+    for (const t of this.traps) if (t.vent && t.img.texture.key.endsWith('vent-up')) L.push({ x: t.x, y: t.y, r: 30 });
     for (const pk of this.pickups) if (pk.glow || pk.beam) L.push({ x: pk.img.x, y: pk.img.y, r: 14 });
     for (const f of this.fires) L.push({ x: f.x, y: f.y, r: 14 });
     if (this.portal) L.push({ x: this.portal.x, y: this.portal.y, r: 28 });
@@ -2192,9 +2192,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const p = this.player;
     for (const t of this.traps) {
       const cfg = t.vent ? VENT : TRAP;
-      const spike = this.lpc ? 'lpc-spike' : 'spike';
-      const down = t.vent ? 'vent-down' : `${spike}-down`;
-      const upKey = t.vent ? 'vent-up' : `${spike}-up`;
+      const art = `${this.lpc ? 'lpc-' : ''}${t.vent ? 'vent' : 'spike'}`;
+      const down = `${art}-down`;
+      const upKey = `${art}-up`;
       const up0 = cfg.cycleMs - cfg.upMs;
       const warn0 = up0 - cfg.warnMs;
       const local = (time + t.phase) % cfg.cycleMs;

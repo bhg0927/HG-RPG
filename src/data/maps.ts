@@ -379,7 +379,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: 'w',
     tier: 8,
     level: `권장 Lv ${ZONE_LEVEL.volcano}~${ZONE_LEVEL.peak}`,
-    tint: 0x8a7c7c,
+    art: 'lpc',
     bg: 0x1a0806,
     exits: {
       u: { to: 'field', arrive: 'n' },
@@ -436,7 +436,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: 'w',
     tier: 8,
     level: `최종 보스 · 권장 Lv ${ZONE_LEVEL.peak}+`,
-    tint: 0x7c6e6e,
+    art: 'lpc',
     bg: 0x140504,
     exits: {
       u: { to: 'volcano', arrive: 'c' },

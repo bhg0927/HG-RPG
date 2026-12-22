@@ -245,3 +245,13 @@
 | hair/long/adult | JaidynReiman,Manuel Riecke (MrBeast)  | CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-expanded-hair |
 | hat/magic/wizard/base/adult, hat/magic/wizard/belt/adult | Michael Whitlock (bigbeargames),Tuomo Untinen (reemax),JaidynReiman  | CC-BY-SA 3.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-items-and-game-effects<br>https://opengameart.org/content/lpc-pointed-hats<br>https://opengameart.org/content/lpc-expanded-hats-facial-helmets |
 | weapon/magic/gnarled | bluecarrot16 | OGA-BY 3.0+ / CC-BY 4.0 / GPL 3.0 | https://opengameart.org/content/lpc-more-weapons |
+
+## 잿불 화산 · 용의 둥지
+
+바위 벽 · 바닥 · 바위 · 뼈는 위 `mine.png`, 용암은 `lava.png` (LPC Base Assets) 를 게임에서 색만 바꿔 씁니다. 돌다리 · 흑요석 기둥 · 분화구와 불기둥 · 불덩이 · 유성 · 금화 더미는 게임 코드로 그린 것입니다.
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| dragon | Buko Studios (http://www.buko-studios.com/), PlayCraft 의뢰작, ZaPaper 가 올림 | CC-BY 3.0 | [Red Dragon](https://opengameart.org/content/red-dragon) | 붉은 용을 흑요석 빛으로 바꾸고, 재로 부서지는 장면을 만들어 붙임 |
+| drake | 위와 같음 | CC-BY 3.0 | 위와 같음 | 절반 크기로 줄이고 색과 테두리를 다듬음, 부서지는 장면 추가 |
+| spirit | 이 게임을 위해 새로 그림 | - | - | - |

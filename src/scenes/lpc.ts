@@ -7,6 +7,7 @@ import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { FOREST_KEYS, ForestDecor, isForest, preloadForest } from './lpcForest';
 import { isMine, MINE_KEYS, MineDecor, preloadMine } from './lpcMine';
 import { drawPoison, isSwamp, preloadSwamp, SWAMP_KEYS, SwampDecor, swampMud, swampWater } from './lpcSwamp';
+import { isVolcano, makeVolcanoTextures, preloadVolcano, VOLCANO_KEYS, VolcanoDecor } from './lpcVolcano';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -36,12 +37,13 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadForest(scene);
   preloadMine(scene);
   preloadSwamp(scene);
+  preloadVolcano(scene);
   for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...SWAMP_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...SWAMP_KEYS, ...VOLCANO_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -257,6 +259,16 @@ export function makeLpcTextures(scene: Phaser.Scene) {
     g.fillStyle = edge;
     g.fillRect(0, 0, 180, 180);
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  // 화산: 가장자리가 벌겋게 어둡다
+  canvasTex(scene, 'hud-mood-volcano', 180, 320, (g) => {
+    g.scale(1, 320 / 180);
+    const edge = g.createRadialGradient(90, 88, 56, 90, 90, 132);
+    edge.addColorStop(0, 'rgba(40,8,4,0)');
+    edge.addColorStop(1, 'rgba(40,8,4,0.55)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, 180, 180);
+  }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  makeVolcanoTextures((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   goldSlimeSheet(scene);
   treasureGoblinSheet(scene);
 }
@@ -386,6 +398,10 @@ const SKINS = {
   witch: { tex: 'lpc-witch', cols: 9, foot: 94, mid: 72, head: 31, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
   // 공격 줄: 0 젖히기, 1~3 머리별 물기, 4 독 모으기, 5 뱉기, 6~7 머리가 땅에 박힘
   hydra: { tex: 'lpc-hydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 3, walk: { row: 0, from: 0, n: 6, fps: 8 }, idle: { row: 0, from: 0, n: 6, fps: 5 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 6 } },
+  spirit: { tex: 'lpc-spirit', cols: 8, foot: 72, mid: 46, head: 30, shadow: 0.8, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 10 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
+  // 늘 날갯짓하며 떠 있다 (foot 을 그림의 발보다 아래에 두어 그림자와 떨어지게)
+  drake: { tex: 'lpc-drake', cols: 8, foot: 76, mid: 48, head: 27, shadow: 1.3, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 9 }, attack: { row: 4, from: 1, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
+  dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -600,6 +616,8 @@ export class LpcWorld {
   readonly dungeon: DungeonDecor | null = null;
   /** 버려진 광산 · 무쇠 채굴장 */
   readonly mine: MineDecor | null = null;
+  /** 잿불 화산 · 용의 둥지 */
+  private readonly volcano: VolcanoDecor | null = null;
   /** 검은 숲 · 늑대 굴 · 안개 늪 · 히드라의 둥지 */
   readonly forest: ForestDecor | null = null;
   private readonly swamp: SwampDecor | null = null;
@@ -612,6 +630,10 @@ export class LpcWorld {
     this.W = map.rows[0].length;
     if (isMine(map)) {
       this.mine = new MineDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      return;
+    }
+    if (isVolcano(map)) {
+      this.volcano = new VolcanoDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), autoTile, src(scene, 'lava'), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;
     }
     if (map.floor === 'w') {
@@ -965,6 +987,7 @@ export class LpcWorld {
   update(delta: number, px: number, py: number) {
     this.dungeon?.update(this.scene.time.now);
     this.mine?.update(this.scene.time.now);
+    this.volcano?.update(this.scene.time.now);
     this.forest?.update(this.scene.time.now, delta);
     this.town?.update(this.scene.time.now, px, py);
     const width = this.W * TILE;
