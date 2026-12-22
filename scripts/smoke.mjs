@@ -507,7 +507,8 @@ async function deep() {
     return n;
   };
   // 들판 입구로 걸어 들어가면 층을 묻는다
-  await page.evaluate(() => { window.rpg.run.save.deepest = 47; });
+  // 체력을 채운다 (레벨만 올린 채라 1/8 뿐이면, 느린 컴퓨터에서 축복 창이 뜨기 전에 쓰러진다)
+  await page.evaluate(() => { window.rpg.run.save.deepest = 47; window.rpg.run.hp = 99999; });
   await go(page, 'field');
   await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.map.rows.forEach((r, y) => { const x = r.indexOf('Q'); if (x >= 0) w.player.body.reset(x * 16 + 8, y * 16 + 10); }); });
   await page.waitForSelector('.floors button', { timeout: 8000 }).catch(() => bad('입구에서 층을 안 물어봄'));
@@ -813,9 +814,11 @@ async function cinema(list) {
     const mid = await view();
     if (!mid.on || !mid.paused || mid.zoom <= zoom) bad('비추지 않음', mid);
     if (OUT) await shot(page, `boss-${kind}`);
-    await page.waitForTimeout(1700);
+    await settle().catch(() => {});
     const end = await view();
     if (end.on || end.paused || Math.abs(end.zoom - zoom) > 0.001) bad('안 끝남', end);
+    // 연출이 끝나면 보스가 다시 공격한다
+    await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); const b = w.boss; w.player.body.reset(b.x + 30, b.y + 20); return b.s !== 'chase'; }, null, { timeout: 8000 }).catch(() => bad('연출 뒤 공격하지 않음', end));
     // 절반 체력
     await page.evaluate(() => { const b = window.game.scene.getScene('world').boss; b.hp = Math.floor(b.maxHp * 0.45); });
     await page.waitForTimeout(900);
