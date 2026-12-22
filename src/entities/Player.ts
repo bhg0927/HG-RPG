@@ -104,10 +104,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.scene.time.now < this.cryUntil ? 1 + AUX_FX.cry.dmg : 1;
   }
 
-  /** HUD: 보조 기술 대기 (0 = 사용 가능) */
-  get auxCooldownRatio() {
-    return Phaser.Math.Clamp((this.auxReadyAt - this.scene.time.now) / this.auxCooldown, 0, 1);
-  }
 
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
   private refreshLook() {
@@ -181,12 +177,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.pstate === 'dodge' || this.pstate === 'dash' || this.scene.time.now < this.invulnUntil;
   }
   /** HUD 쿨타임 표시용 (0 = 사용 가능, 1 = 방금 씀) */
-  get dodgeCooldownRatio() {
-    const total = PLAYER.dodge.duration + PLAYER.dodge.cooldown;
-    return Phaser.Math.Clamp((this.dodgeReadyAt - this.scene.time.now) / total, 0, 1);
-  }
-  get skillCooldownRatio() {
-    return Phaser.Math.Clamp((this.skillReadyAt - this.scene.time.now) / this.skillCooldown, 0, 1);
+  /** HUD: 남은 대기시간 (ratio 0 = 바로 쓸 수 있음) */
+  cooldowns() {
+    const now = this.scene.time.now;
+    const of = (at: number, total: number) => ({ left: Math.max(0, at - now), ratio: Phaser.Math.Clamp((at - now) / total, 0, 1) });
+    return {
+      dodge: of(this.dodgeReadyAt, PLAYER.dodge.duration + PLAYER.dodge.cooldown),
+      skill: of(this.skillReadyAt, this.skillCooldown),
+      aux: of(this.auxReadyAt, this.auxCooldown),
+    };
   }
 
   tick(time: number, delta: number) {

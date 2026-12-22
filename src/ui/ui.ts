@@ -3,6 +3,7 @@
  * 게임 그림(Phaser)과 따로 움직이며, 창이 열리면 onModalChange 로 알린다.
  */
 import { audio, setIgnoreSilent, setSfxLevel, sfx } from '../audio/sfx';
+import './theme.css';
 import './ui.css';
 import { BASE_BY_ID, ITEM_BASES, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type Item, type Slot } from '../data/items';
 import { MAPS, type MapId, type NpcId } from '../data/maps';
@@ -60,6 +61,7 @@ import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
 import { gainExp, lastEmberGain, stashItem } from '../state/game';
 import { fillQuests, isDone, questHint, questReward, questTitle, QUEST_REGIONS, QUEST_STREAK, rerollCost } from '../systems/quests';
 import { BOSS_KINDS, bossRankLabel, bossRankReward, bossRankScale } from '../systems/bossRank';
+import { ULT_FX } from '../data/ult';
 import { AUX, AUX_IDS, auxUnlocked, auxUnlockedBetween } from '../data/aux';
 
 export interface StartInfo {
@@ -175,15 +177,18 @@ function powerGain(item: Item): number {
   return powerOf(next) - powerOf(cur);
 }
 
+/** 지금 장비와 나란히 비교하는 표 */
 function deltaHtml(item: Item): string {
   const slot = getBase(item).slot;
   const { cur, next } = statsWith(item);
-  const dp = powerOf(next) - powerOf(cur);
-  const powerHtml = dp === 0 ? '' : `<b class="${dp > 0 ? 'up' : 'down'}">전투력 ${dp > 0 ? '▲' : '▼'}${Math.abs(dp)}</b> `;
   const style =
     slot === 'weapon' && weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon)
       ? `<div class="muted small">싸우는 방식이 ${WEAPON_LABEL[weaponTypeOf(item)]}(으)로 바뀝니다</div>`
       : '';
+  const line = (label: string, a: number, b: number, pct = '', cls = '') => {
+    const d = b - a;
+    return `<tr class="${cls}"><td>${label}</td><td>${a.toLocaleString('ko-KR')}${pct}</td><td><b>${b.toLocaleString('ko-KR')}${pct}</b></td><td class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? '-' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toLocaleString('ko-KR')}`}</td></tr>`;
+  };
   const rows: [keyof DerivedStats, string, number][] = [
     ['atk', '공격력', 1],
     ['def', '방어력', 1],
@@ -192,15 +197,39 @@ function deltaHtml(item: Item): string {
     ['moveSpeed', '이동 속도', 100],
     ['attackSpeed', '공격 속도', 100],
   ];
-  const out = rows
-    .map(([k, label, mul]) => {
-      const d = Math.round((next[k] - cur[k]) * mul);
-      if (d === 0) return '';
-      const pct = mul === 100 ? '%' : '';
-      return `<span class="${d > 0 ? 'up' : 'down'}">${label} ${d > 0 ? '▲' : '▼'}${Math.abs(d)}${pct}</span>`;
-    })
-    .filter(Boolean);
-  return powerHtml + (out.length ? out.join(' ') : '<span class="muted">능력치 변화 없음</span>') + style;
+  const changedRows = rows.map(([k, label, mul]) => ({ label, a: Math.round(cur[k] * mul), b: Math.round(next[k] * mul), pct: mul === 100 ? '%' : '' })).filter((r) => r.a !== r.b);
+  return `<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${changedRows.map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
+}
+
+/** 등급 색 받침 위의 장비 그림 */
+function itemBox(item: Item): string {
+  return `<span class="gem-box r${item.rarity}">${itemIcon(item)}${item.plus ? `<span class="plus">+${item.plus}</span>` : ''}</span>`;
+}
+
+/** 장비창 위쪽: 내 모습 · 끼고 있는 장비 · 능력치 한 줄 */
+function dollHtml(): string {
+  const s = run.save;
+  const st = stats();
+  const wt = weaponTypeOf(s.equip.weapon);
+  const sets = SETS.map((set) => ({ set, n: setCounts(equippedItems())[set.id] ?? 0 })).filter((x) => x.n >= 2);
+  const legend = SLOTS.some((sl) => (s.equip[sl]?.rarity ?? 0) >= 3);
+  const slots = SLOTS.map((slot) => {
+    const it = s.equip[slot];
+    return it
+      ? `<button class="eq" data-act="sel" data-uid="${esc(it.uid)}">${itemBox(it)}<span class="eq-txt"><span class="eq-slot">${slot === 'weapon' ? WEAPON_LABEL[wt] : SLOT_LABEL[slot]}</span>
+          <span class="eq-name r${it.rarity}">${it.awk ? '각성한 ' : ''}${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span></button>`
+      : `<button class="eq" disabled><span class="gem-box empty">＋</span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
+  }).join('');
+  const cell = (label: string, v: string | number) => `<div><small>${label}</small><b>${v}</b></div>`;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  // 그림판: 128px 칸, 10번째 줄이 앞을 보고 서 있는 모습
+  return `<div class="doll">
+      <div class="hero ${sets.some((x) => x.n >= 3) ? 'set' : legend ? 'lit' : ''}"><div class="hero-img" style="background-image:url(assets/lpc/knight-${wt === 'sword' ? 'sword' : 'bare'}.png);background-position-y:${-128 * 10}px"></div>
+        <div class="hero-pw"><small>전투력</small><b>${powerOf(st).toLocaleString('ko-KR')}</b></div></div>
+      <div class="eqs">${slots}</div>
+    </div>
+    <div class="statbar">${cell('공격', st.atk)}${cell('방어', st.def)}${cell('체력', st.maxHp)}${cell('치명타', pct(st.crit))}${cell('공속', pct(st.attackSpeed))}${cell('이속', pct(st.moveSpeed))}</div>
+    ${sets.map((x) => `<div class="setline">◆ ${esc(x.set.name)} 세트 ${x.n}/3 · ${esc(x.n >= 3 ? x.set.three.desc : x.set.two.desc)}</div>`).join('')}`;
 }
 
 /** 보석 표시 점 (가방 칸처럼 좁은 곳). 넓은 곳은 lootHtml */
@@ -216,7 +245,7 @@ function itemPopup(item: Item, equipped: boolean, buttons: string): string {
   const lines = statLines(item);
   const slot = getBase(item).slot;
   const cur = run.save.equip[slot];
-  const vs = !equipped && cur ? `<div class="small muted">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span> · ${esc(itemMini(cur))}</div>` : '';
+  const vs = !equipped && cur ? `<div class="cmp-with">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span> · ${esc(itemMini(cur))}</div>` : '';
   const power = item.power ? `<div class="power">★ ${esc(POWER_BY_ID[item.power].name)} <span>${esc(POWER_BY_ID[item.power].desc)}</span></div>` : '';
   // 보석 홈
   const n = socketCount(item);
@@ -252,10 +281,10 @@ function itemPopup(item: Item, equipped: boolean, buttons: string): string {
       ${info.lines.map((l) => `<div class="${l.on ? 'on' : 'off'}">${l.need}세트: ${esc(l.desc)}</div>`).join('')}</div>`;
   }
   return `<div class="pop-bg" data-act="unsel"><div class="pop r${item.rarity}" data-act="noop">
-    <div class="pop-head">${itemIcon(item, 'big')}<div class="detail-title">${itemTitle(item)}</div></div>
+    <div class="pop-head">${itemBox(item)}<div class="detail-title">${itemTitle(item)}</div></div>
     <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
     ${power}${sockets}${setHtml}
-    ${equipped ? '<div class="muted small">장착 중</div>' : `<div class="delta">${deltaHtml(item)}</div>${vs}`}
+    ${equipped ? '<div class="muted small">장착 중</div>' : `${deltaHtml(item)}${vs}`}
     <div class="btns">${buttons}</div>
   </div></div>`;
 }
@@ -412,15 +441,6 @@ function renderMenu() {
   };
 
   if (menuTab === 'bag') {
-    const slotsHtml = SLOTS.map((slot) => {
-      const it = s.equip[slot];
-      return it
-        ? `<button class="eq r${it.rarity}" data-act="sel" data-uid="${esc(it.uid)}">
-            ${itemIcon(it)}<span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}${it.plus ? ` · +${it.plus}` : ''}</span>
-            <span class="eq-name r${it.rarity}">${it.awk ? '각성한 ' : ''}${esc(getBase(it).name)}${it.power ? ` <small class="pw">★${esc(POWER_BY_ID[it.power].name)}</small>` : ''}</span><span class="mini">${esc(itemMini(it))}</span></span>
-          </button>`
-        : `<button class="eq empty" disabled><span class="ico"></span><span class="eq-txt"><span class="eq-slot">${SLOT_LABEL[slot]}</span><span class="muted">비어 있음</span></span></button>`;
-    }).join('');
     const counts: Record<string, number> = { all: s.inventory.length };
     for (const it of s.inventory) counts[getBase(it).slot] = (counts[getBase(it).slot] ?? 0) + 1;
     const chips = (['all', ...SLOTS] as const)
@@ -457,11 +477,11 @@ function renderMenu() {
       );
     }
     body = `
-      <div class="eqs">${slotsHtml}</div>
+      ${dollHtml()}
       <div class="sub">가방 <b class="${s.inventory.length > INVENTORY_MAX ? 'lack' : ''}">${s.inventory.length}</b> / ${INVENTORY_MAX}${s.inventory.length >= INVENTORY_MAX ? ' <span class="lack small">가득 참 · 정리 필요</span>' : ''} <span class="muted">· 물약 ${s.potions} · ${s.gold.toLocaleString('ko-KR')} G</span>
         <span class="muted small hint">▲ = 지금보다 강해짐</span></div>
       <div class="chips">${chips}</div>
-      <div class="ui-scroll"><div class="grid">${tiles}</div>${shown.length ? '' : empty}</div>
+      <div class="ui-scroll"><div class="grid">${tiles}${bagFilter === 'all' ? '<span class="tile-empty"></span>'.repeat(Math.max(0, INVENTORY_MAX - shown.length)) : ''}</div>${shown.length ? '' : empty}</div>
       <div class="sub small mats">재료: ${matsHtml(s.materials)}</div>${pop}`;
     acts.sel = (el) => {
       selected = el.dataset.uid || null;
@@ -1430,6 +1450,7 @@ function helpText(): string {
     '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
     '■ 기술(보라 버튼): 무기마다 다른 강한 공격. 그림이 지금 고른 기술\n' +
     '■ 보조 기술(초록 버튼): 돌진 베기 · 수호 태세(Lv 8) · 화염병(Lv 14) · 전투 함성(Lv 20) 중 하나. 가방 → 스킬에서 고르기\n' +
+    `■ 필살기(타오르는 버튼, Lv ${ULT_FX.level}): 화면의 적을 한꺼번에 쓸어버립니다. 대기 ${ULT_FX.cooldownMs / 1000}초, 쓰는 동안 무적. 보스는 한 번에 최대 체력의 ${ULT_FX.bossCap * 100}%까지\n` +
     '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
     '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새의 푸른 문으로 떠났던 자리에 돌아갑니다\n\n' +
     '【길 찾기】\n' +
@@ -1551,6 +1572,12 @@ export const ui = {
   },
 
   /** 알림을 화면 위쪽에 띄울지 (캐릭터가 화면 아래쪽에 있으면 위로 피한다) */
+  /** 화면 요소를 얹는 바탕 (전투 화면 표시가 쓴다) */
+  root(): HTMLElement {
+    init();
+    return root;
+  },
+
   toastSide(top: boolean) {
     init();
     toasts.classList.toggle('top', top);
