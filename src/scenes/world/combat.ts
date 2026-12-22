@@ -5,13 +5,14 @@ import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
 import { ultHitDamage } from '../../data/ult';
+import { BLESS_FX } from '../../data/blessings';
 import { POWER_FX } from '../../data/powers';
 import type { Enemy } from '../../entities/Enemy';
 import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
 import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
-import { build, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { bless, build, perks, run, skillFx, stats, weaponType } from '../../state/game';
 import { computeDamage, inSector } from '../../systems/combat';
 import { levelGap } from '../../systems/levels';
 
@@ -99,7 +100,7 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
@@ -111,6 +112,15 @@ export class WorldCombat {
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
     if (b.powers.has('giantslayer') && (e.champion || e.elite)) m *= POWER_FX.giantslayer.mult;
+    const bl = bless().has;
+    if (bl.size) {
+      // 조건이 붙은 축복은 서로 더한 뒤 한 번만 곱한다 (여러 개 모아도 폭주하지 않게)
+      let add = this.w.player.heatDmg();
+      if (bl.has('opening') && e.hp > e.maxHp * BLESS_FX.opening.above) add += BLESS_FX.opening.dmg;
+      if (bl.has('crusher') && o.finisher) add += BLESS_FX.crusher.dmg;
+      if (bl.has('overload') && !o.ult) add += o.tech ? BLESS_FX.overload.tech : BLESS_FX.overload.basic;
+      m *= 1 + add;
+    }
     const weak = b.powers.has('weakspot') && !o.ult && o.proc !== false && this.weakHit(e);
     if (weak) m *= POWER_FX.weakspot.mult;
     const crit = !!o.forceCrit || weak || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
@@ -122,6 +132,7 @@ export class WorldCombat {
     fxOf(this.w).hitPal = HIT_PAL[w];
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
     fxOf(this.w).hitPal = 'steel';
+    if (bl.has('frost') && e.alive) e.slow(BLESS_FX.frost.slow, BLESS_FX.frost.ms);
     if (o.stunMs && e.alive) e.stun(o.stunMs);
     if (o.proc !== false) this.procs(e, dmg, crit);
     o.onHit?.(e, dmg);
@@ -138,10 +149,11 @@ export class WorldCombat {
   /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
   procs(e: Enemy, dmg: number, crit: boolean) {
     const b = build();
-    if (b.powers.size === 0 && !b.poison) return;
+    const leech = (b.powers.has('leech') ? POWER_FX.leech.ratio : 0) + (bless().has.has('blood') ? BLESS_FX.blood.leech : 0);
+    if (b.powers.size === 0 && !b.poison && !leech) return;
     const st = stats();
-    if (b.powers.has('leech') && !this.w.player.dead) {
-      this.leechAcc += dmg * POWER_FX.leech.ratio;
+    if (leech && !this.w.player.dead) {
+      this.leechAcc += dmg * leech;
       if (this.leechAcc >= 1) {
         const h = Math.floor(this.leechAcc);
         this.leechAcc -= h;
@@ -206,6 +218,13 @@ export class WorldCombat {
       py = ty;
     }
     if (others.length) sfx('bolt');
+  }
+
+  /** 플레이어에게서 적에게 번개 한 줄기 */
+  boltTo(e: Enemy, mult: number) {
+    const p = this.w.player;
+    fxOf(this.w).lightning(p.x, p.y - 8, e.x, e.y - 4);
+    this.hitEnemy(e, mult, { heavy: false, knock: 0.3, proc: false, fromX: p.x, fromY: p.y });
   }
 
   /** 불꽃 발자국: 구른 자리에 잠깐 남는 불 */

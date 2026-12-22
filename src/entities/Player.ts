@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { FEEL, PLAYER, POTION, STAFF } from '../config';
 import { AUX, AUX_FX, auxUnlocked } from '../data/aux';
+import { BLESS_FX } from '../data/blessings';
 import { BASE_BY_ID } from '../data/items';
 import { POWER_FX } from '../data/powers';
 import { SEAL_FX } from '../data/sets';
@@ -16,7 +17,7 @@ import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
 import { LpcSkin } from '../scenes/lpc';
-import { build, currentMasteryLevel, emberBreaksNow, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { bless, build, currentMasteryLevel, emberBreaksNow, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import { totalAttackSpeed } from '../systems/progression';
 import { levelGap } from '../systems/levels';
@@ -73,6 +74,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private extraRollAt = 0;
   private perfectReadyAt = 0;
   private afterglowUntil = 0;
+  // 시련의 굴 축복
+  private heatStacks = 0;
+  private heatUntil = 0;
+  private stormAt = 0;
+  private orbitAt = 0;
+  private meteorAt = 0;
+  private wardUsed = 0;
   /** 공명: 이번 기술로 맞힌 적 */
   private techTargets = new Set<Enemy>();
   private lastFireAt = 0;
@@ -151,9 +159,50 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   onKill(time: number) {
     const b = build();
     if (b.powers.has('frenzy')) this.frenzyUntil = time + POWER_FX.frenzy.ms;
+    const bl = bless().has;
+    if (bl.has('heat')) {
+      this.heatStacks = time < this.heatUntil ? Math.min(BLESS_FX.heat.max, this.heatStacks + 1) : 1;
+      this.heatUntil = time + BLESS_FX.heat.ms;
+    }
+    if (bl.has('harvest') && !this.dead) this.hp += Math.max(1, stats().maxHp * BLESS_FX.harvest.hp);
     if (b.hunt) this.huntUntil = time + 3000;
     const cd = skillFx().killCdMs;
     if (cd > 0) this.skillReadyAt = Math.max(time, this.skillReadyAt - cd);
+  }
+
+  /** 사냥의 열기로 더해지는 피해 */
+  heatDmg(): number {
+    return this.scene.time.now < this.heatUntil ? this.heatStacks * BLESS_FX.heat.per : 0;
+  }
+
+  /** 때마다 저절로 나가는 축복: 맴도는 칼날 · 별 떨어뜨리기 */
+  private blessTick(time: number) {
+    const has = bless().has;
+    if (!has.size) return;
+    const fx = fxOf(this.scene);
+    const o = BLESS_FX.orbit;
+    if (has.has('orbit') && time >= this.orbitAt) {
+      this.orbitAt = time + o.everyMs;
+      if (this.arena.enemiesNear(this.x, this.y, o.radius + 14).length) {
+        this.arena.playerBlast(this.x, this.y, o.radius, { mult: o.mult, heavy: false, knock: 0.2, proc: false });
+        fx.play('spin', 'ice', this.x, this.y - 4, { size: o.radius * 2.1, depth: this.y - 1, alpha: 0.8 });
+      }
+    }
+    const m = BLESS_FX.meteor;
+    if (has.has('meteor') && time >= this.meteorAt) {
+      const t = this.arena.nearestEnemy(this.x, this.y, m.range);
+      if (!t) return;
+      this.meteorAt = time + m.everyMs;
+      const { x, y } = t;
+      const star = this.scene.add.image(x + 40, y - 110, 'glow').setTint(0xffb060).setBlendMode(Phaser.BlendModes.ADD).setDepth(9001).setScale(0.9);
+      this.scene.tweens.add({ targets: star, x, y, duration: m.delayMs, ease: 'Quad.easeIn', onComplete: () => star.destroy() });
+      this.scene.time.delayedCall(m.delayMs, () => {
+        if (this.dead || !this.active) return;
+        sfx('explode');
+        this.arena.playerBlast(x, y, m.radius, { mult: m.mult, heavy: true, knock: 0.8, proc: false });
+        fx.explode(x, y, m.radius, 'fire', 0xffb060);
+      });
+    }
   }
 
   /** 필살기가 끝나는 때부터: 잔광 */
@@ -223,6 +272,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     this.recover(time);
+    this.blessTick(time);
 
     // ---- 버튼 입력 ----
     if (controls.dodgeQueued) {
@@ -387,7 +437,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const minCd = w === 'staff' ? 1500 : w === 'axe' ? 1200 : 1000;
     const rf = runeFx(run.save.techs, run.save.level);
     const mf = masteryTechFx(w, currentMasteryLevel());
-    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct - (this.arena.mercCombo('resonance') ? 0.1 : 0)));
+    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct - (this.arena.mercCombo('resonance') ? 0.1 : 0)) * (bless().has.has('overload') ? BLESS_FX.overload.cd : 1));
     this.skillReadyAt = time + this.skillCooldown;
     this.techTargets = new Set();
     this.arena.onTechUsed();
@@ -472,8 +522,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.pstate = 'dodge';
     this.dodgeHits = new Set();
     this.wakeHits = new Set();
+    const st = BLESS_FX.storm;
+    if (bless().has.has('storm') && time >= this.stormAt) {
+      const near = this.arena.enemiesNear(this.x, this.y, st.range).slice(0, st.count);
+      if (near.length) {
+        this.stormAt = time + st.cdMs;
+        for (const e of near) this.arena.boltTo(e, st.mult);
+        sfx('bolt');
+      }
+    }
     this.dodgeUntil = time + PLAYER.dodge.duration;
-    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct);
+    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1);
     this.attackLockUntil = 0;
     this.comboIndex = 0;
     this.setAlpha(0.65);
@@ -577,6 +636,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.arena.floatText(this.x, this.y - 18, '막음!', '#9fe0ff', 13);
       return false;
     }
+    if (bless().has.has('ward') && this.wardUsed < BLESS_FX.ward.hits) {
+      this.wardUsed++;
+      this.invulnUntil = time + 500;
+      sfx('dodge');
+      this.arena.floatText(this.x, this.y - 18, `결계! (${BLESS_FX.ward.hits - this.wardUsed})`, '#ffe08a', 13);
+      return false;
+    }
     const guarding = time < this.guardUntil;
     const gap = levelGap(run.save.level, run.zoneLv || run.save.level).taken;
     let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
@@ -589,6 +655,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       sfx('phase');
       this.scene.cameras.main.flash(260, 255, 150, 60);
       this.arena.floatText(this.x, this.y - 22, '불사!', '#ffb43a', 18);
+      return true;
+    }
+    const deep = run.save.deep;
+    if (this.hp - amount <= 0 && deep && !deep.reborn && bless().has.has('rebirth')) {
+      deep.reborn = true;
+      this.hp = stats().maxHp * BLESS_FX.rebirth.hp;
+      this.invulnUntil = time + 1500;
+      sfx('phase');
+      this.scene.cameras.main.flash(300, 255, 170, 70);
+      this.arena.floatText(this.x, this.y - 22, '부활의 불씨!', '#ffb43a', 18);
       return true;
     }
     this.hp = this.hp - amount;

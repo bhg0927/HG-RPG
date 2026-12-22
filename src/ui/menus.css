@@ -248,6 +248,13 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .list + .list, .paper + .paper { margin-top: 3px; }
 
 /* ---- 길잡이 돌 ---- */
+/* 시련의 굴 축복 고르기 */
+.ui-panel .bless-card { display: flex; align-items: center; gap: 11px; width: 100%; margin-bottom: 8px; padding: 11px 10px; text-align: left; min-height: 74px; }
+.ui-panel .bless-card.trade { background: linear-gradient(90deg, rgba(150, 44, 26, 0.45), rgba(40, 20, 14, 0.7)); }
+.b-main { flex: 1; min-width: 0; }
+.b-main b { display: block; font-size: 15.5px; color: var(--gold); }
+.b-main > span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; font-weight: 400; color: var(--ink-2); word-break: keep-all; }
+.floors small { display: block; }
 .floors { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 7px; }
 
 /* ---- 보스 각성 ---- */

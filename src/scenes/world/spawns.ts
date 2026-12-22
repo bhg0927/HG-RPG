@@ -3,7 +3,7 @@
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
-import { BAT, BIGWOLF, CHAMPION, CHIEF, DRAGON, DRAKE, ELITE, ENEMY_AI, type EnemyStats, GOBLIN, GOLD_SLIME, GOLEM, HYDRA, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TILE, TOAD, TREASURE_GOB, WITCH, WOLF } from '../../config';
+import { BAT, BIGWOLF, CHAMPION, CHIEF, DEEP_BODY, DRAGON, DRAKE, ELITE, ENEMY_AI, type EnemyStats, GOBLIN, GOLD_SLIME, GOLEM, HYDRA, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TILE, TOAD, TREASURE_GOB, WITCH, WOLF } from '../../config';
 import { GATES, NPC_CHARS, SOLID, roomIndex } from '../../data/maps';
 import { BigWolf } from '../../entities/BigWolf';
 import { Dragon } from '../../entities/Dragon';
@@ -130,7 +130,10 @@ export function scaled(world: WorldScene, base: EnemyStats): EnemyStats {
 
 /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
 export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }): Enemy {
-  let st = scaled(world, { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind]);
+  const body = world.map.depth ? DEEP_BODY[kind] : undefined;
+  const base = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind];
+  // 시련의 굴: 어느 지역 몬스터든 층에 맞는 몸집으로
+  let st = scaled(world, body ? { ...base, hp: body.hp, atk: body.atk, def: Math.min(4, base.def) } : base);
   if (boost) st = { ...st, hp: Math.round(st.hp * boost.hp), atk: Math.round(st.atk * boost.atk) };
   const trait = canChampion && Math.random() < championChance(world) ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
   if (trait) {

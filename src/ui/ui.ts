@@ -16,6 +16,7 @@ import { renderCaptain } from './npc/captain';
 import { talkElder } from './npc/elder';
 import { renderShop } from './npc/shop';
 import { renderSmith } from './npc/smith';
+import { renderBlessingPick, renderDeepGate } from './npc/deepGate';
 import { renderWaypoints } from './npc/waypoints';
 import { clearToasts, pushToast } from './toast';
 import { face } from './parts';
@@ -201,6 +202,16 @@ export const ui = {
       ui.dialog({ title: pages[i].title, text: pages[i].text, choices: [{ label: i < pages.length - 1 ? '다음' : '기록 보기', action: () => step(i + 1), primary: true }] });
     };
     step(0);
+  },
+
+  /** 시련의 굴 입구: 이어하기 · 시작 층 고르기 */
+  deepGate() {
+    renderDeepGate();
+  },
+
+  /** 축복 고르기 (남은 만큼) */
+  pickBlessings(onDone: () => void) {
+    renderBlessingPick(onDone);
   },
 
   openMenu(tab?: MenuTab) {

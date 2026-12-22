@@ -265,8 +265,106 @@ async function powers() {
   console.log(`  전설 효과 ${Object.values(r).filter((v) => !v[0] && v[1]).length}/${Object.keys(r).length}종 확인`);
   await page.close();
 }
+/** 시련의 굴: 입구에서 층 고르기 → 축복 셋 → 층마다 몬스터 → 축복 작동 → 요새 왕복 → 쓰러지면 끝 */
+async function deep() {
+  const page = await open('시련의 굴');
+  const bad = (m) => problems.push(`[시련의 굴] ${m}`);
+  const at = (map, depth) => page.waitForFunction(([m, d]) => { const w = window.game.scene.getScene('world'); return w.map?.id === m && (!d || w.map.depth === d) && w.player?.active && !w.leaving && window.game.scene.isActive('world') | window.game.scene.isPaused('world'); }, [map, depth], { timeout: 15000 });
+  const enter = async (depth) => { await page.evaluate((d) => { window.rpg.ui.close(); window.rpg.ui.hooks.restartWorld({ map: 'deep', arrive: 'a', depth: d }); }, depth); await at('deep', depth); };
+  /** 열린 축복 창에서 첫 번째를 계속 고른다. 고른 수 */
+  const pick = async () => {
+    await page.waitForSelector('.bless-card', { timeout: 8000 }).catch(() => bad('축복 창이 안 뜸'));
+    let n = 0;
+    while (await page.evaluate(() => { const b = document.querySelector('.bless-card'); b?.click(); return !!b; })) n++;
+    return n;
+  };
+  // 들판 입구로 걸어 들어가면 층을 묻는다
+  await page.evaluate(() => { window.rpg.run.save.deepest = 47; });
+  await go(page, 'field');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.map.rows.forEach((r, y) => { const x = r.indexOf('Q'); if (x >= 0) w.player.body.reset(x * 16 + 8, y * 16 + 10); }); });
+  await page.waitForSelector('.floors button', { timeout: 8000 }).catch(() => bad('입구에서 층을 안 물어봄'));
+  await shot(page, 'deep-gate');
+  await page.evaluate(() => document.querySelector('.floors [data-d="25"]').click());
+  await at('deep', 25);
+  await page.waitForSelector('.bless-card', { timeout: 8000 }).catch(() => {});
+  await shot(page, 'deep-bless');
+  const first = await pick();
+  if (first !== 3) bad(`25층 시작인데 축복 ${first}개`);
+  // 요새에 다녀와도 이어진다
+  await go(page, 'town');
+  const town = await page.evaluate(() => { const s = window.rpg.run.save; return [s.portal?.map, s.portal?.depth, s.deep?.picks.length, window.rpg.run.inDeep]; });
+  if (town.join() !== 'deep,25,3,false') bad(`요새에서 이어지지 않음: ${town}`);
+  await enter(25);
+  for (const d of [26, 27, 28]) await enter(d);
+  if ((await pick()) !== 1) bad('28층에서 축복 하나가 아님');
+  // 층마다 나오는 몬스터 (그림이 없는 몬스터가 없는지까지)
+  const kinds = new Set();
+  for (const d of [3, 8, 15, 25, 36, 47]) {
+    await enter(d);
+    const r = await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; return w.livingEnemies().map((e) => [e.kind, !!e.skin]); });
+    for (const [k, skin] of r) { kinds.add(k); if (!skin) bad(`${k} 새 그림 없음`); }
+    if (d >= 5) await pick();
+    await page.waitForTimeout(300);
+    await shot(page, `deep-${d}`);
+  }
+  // 축복마다 켜지는지
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run, controls } = window.rpg;
+    const p = w.player;
+    delete p.hurt;
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    run.save.equip = { weapon: { uid: 't', base: 'seal_blade', rarity: 2, tier: 8, affixes: [], plus: 0 } };
+    run.save.mercs.party = [];
+    const home = { x: p.x, y: p.y };
+    const es = [0, 1, 2].map((i) => window.__spawn.makeEnemy(w, 'goblin', p.x + 16, p.y + (i - 1) * 10));
+    for (const e of es) e.tick = () => {};
+    const hit = (e, o = {}) => { let s = 0; for (let i = 0; i < 200; i++) s += w.combat.hitEnemy(e, 1, { heavy: false, forceCrit: true, fromX: p.x, fromY: p.y, ...o }); return s; };
+    const both = async (id, f) => {
+      const out = [];
+      for (const on of [false, true]) {
+        run.save.deep.picks = on ? [id] : []; run.save.deep.reborn = false; run.version++;
+        p.pstate = 'normal'; p.body.reset(home.x, home.y);
+        p.dodgeReadyAt = p.invulnUntil = p.skillReadyAt = p.orbitAt = p.meteorAt = p.stormAt = p.wardUsed = p.heatUntil = 0;
+        es.forEach((e, i) => { e.body.reset(home.x + 16, home.y + (i - 1) * 10); e.maxHp = e.hp = 1e8; e.slowUntil = 0; });
+        p.healFull();
+        out.push(await f());
+      }
+      return out;
+    };
+    const more = (a, k) => a[1] / a[0] > k;
+    const hurt = () => es.some((e) => e.hp < 1e8);
+    const out = {};
+    const flag = async (id, f) => { const v = await both(id, f); out[id] = !v[0] && v[1]; };
+    await flag('storm', async () => { controls.dodgeQueued = true; await wait(80); const h = hurt(); await wait(300); return h; });
+    await flag('frost', async () => { hit(es[0]); return w.time.now < es[0].slowUntil; });
+    await flag('orbit', async () => { await wait(80); return hurt(); });
+    await flag('meteor', async () => { await wait(750); return hurt(); });
+    await flag('harvest', async () => { run.hp = 10; p.onKill(w.time.now); return run.hp > 10; });
+    await flag('ward', async () => !p.hurt(10, p.x + 5, p.y));
+    await flag('rebirth', async () => { run.hp = 1; const over = w.onPlayerDead; w.onPlayerDead = () => {}; p.hurt(1e5, p.x + 5, p.y); w.onPlayerDead = over; const ok = run.hp > 1 && p.pstate !== 'dead'; p.pstate = 'normal'; p.setAngle(0); return ok; });
+    out.heat = more(await both('heat', async () => { for (let i = 0; i < 12; i++) p.onKill(w.time.now); return hit(es[0]); }), 1.2);
+    out.opening = more(await both('opening', async () => hit(es[0])), 1.4);
+    out.crusher = more(await both('crusher', async () => hit(es[0], { finisher: true })), 1.25);
+    out.glass = more(await both('glass', async () => hit(es[0])), 1.2);
+    out.overload = more(await both('overload', async () => hit(es[0], { tech: true })), 1.5) && !more(await both('overload', async () => hit(es[0])), 0.95);
+    out.stone = !more(await both('stone', async () => { p.invulnUntil = 0; const b = run.hp; p.hurt(200, p.x + 5, p.y); return b - run.hp; }), 0.85);
+    out.greed = more(await both('greed', async () => hit(es[0])), 0.7) && !more(await both('greed', async () => hit(es[0])), 0.95);
+    await flag('blood', async () => { run.hp = 10; hit(es[0]); return run.hp > 10; });
+    out.gale = !more(await both('gale', async () => { const t = w.time.now; controls.dodgeQueued = true; await wait(60); const c = p.dodgeReadyAt - t; await wait(300); return c; }), 0.8);
+    return out;
+  });
+  for (const [k, ok] of Object.entries(r)) if (!ok) bad(`축복 ${k} 안 켜짐`);
+  // 쓰러지면 도전이 끝난다
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); window.rpg.run.save.deep.picks = []; window.rpg.run.version++; w.player.invulnUntil = 0; w.player.pstate = 'normal'; window.rpg.run.hp = 1; w.player.hurt(1e6, w.player.x + 5, w.player.y); });
+  if (await page.evaluate(() => window.rpg.run.save.deep !== null || window.rpg.run.save.deepest !== 47)) bad('쓰러졌는데 도전이 남거나 기록이 바뀜');
+  console.log(`  시련의 굴: 몬스터 ${kinds.size}종, 축복 ${Object.values(r).filter(Boolean).length}/${Object.keys(r).length}종 확인`);
+  if (kinds.size < 9) bad(`몬스터가 ${kinds.size}종뿐`);
+  await page.close();
+}
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers(), deep()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);

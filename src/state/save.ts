@@ -18,6 +18,7 @@ import { newAwaken, sanitizeAwaken, type AwakenState } from '../systems/awaken';
 import { sanitizeTitle } from '../systems/titles';
 import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
+import { type DeepRun, sanitizeDeepRun } from '../systems/deepRun';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
@@ -65,6 +66,8 @@ export interface SaveData {
   materials: Materials;
   /** 시련의 굴 최고 층 */
   deepest: number;
+  /** 시련의 굴에서 하던 도전 (없으면 null) */
+  deep: DeepRun | null;
   /** 무기별 처치 수 (숙련도) */
   mastery: Mastery;
   /** 용병 */
@@ -123,6 +126,7 @@ export function newSave(): SaveData {
     skills: {},
     materials: {},
     deepest: 0,
+    deep: null,
     mastery: {},
     mercs: newMercState(),
     codex: { kills: {}, items: ['rusty_sword', 'padded_armor'] },
@@ -266,6 +270,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     if (n > 0) d.materials[m] = n;
   }
   d.deepest = num(r.deepest, 0, 0, 999);
+  d.deep = sanitizeDeepRun(r.deep, d.deepest);
   d.title = sanitizeTitle(r.title, d);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
   d.mastery = {};

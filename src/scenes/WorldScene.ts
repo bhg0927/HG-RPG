@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
-import { CHAMPION, DEATH_GOLD_LOSS, DROPS, type DropKind, FOG, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
+import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
 import { auxUnlockedBetween } from '../data/aux';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
@@ -20,10 +20,11 @@ import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { DARKNESS, Darkness, type LightSpot } from './fx';
 import { LpcWorld, lpcReady } from './lpc';
 import { WorldCombat } from './world/combat';
-import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, codexKill, gainExp, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
+import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
 import { bossRankLabel, bossRankReward, rankDown, rankUp } from '../systems/bossRank';
 import { computeDamage, nearest } from '../systems/combat';
+import { enterFloor, picksDue } from '../systems/deepRun';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { emberLeft } from '../systems/ember';
 import { type GemSource, returnGems, rollGem } from '../systems/gems';
@@ -177,6 +178,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   leaving = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
+  /** 굴 입구에서 이미 물어봤나 */
+  deepAsked = false;
+
   constructor() {
     super('world');
   }
@@ -203,6 +207,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.blocked = [];
     this.portal = null;
     this.returnGate = null;
+    this.deepAsked = false;
     this.recall = null;
     this.boss = null;
     this.combo = 0;
@@ -219,6 +224,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     const id = this.startInfo.map;
     this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
+    // 시련의 굴: 하던 도전을 잇거나 새로 시작한다. 축복은 굴 안에서만 켜진다
+    if (this.map.depth) {
+      run.save.deep = enterFloor(run.save.deep, this.map.depth, Math.random() * 1e9);
+      run.save.deepest = Math.max(run.save.deepest, 1);
+    }
+    if (run.inDeep || this.map.depth) {
+      run.inDeep = !!this.map.depth;
+      changed();
+    }
     run.zoneLv = this.map.safe ? 0 : tierScale(this).level;
     run.elevated = false;
     this.solids = this.physics.add.staticGroup();
@@ -297,7 +311,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역이 새겨졌습니다: ${this.map.name}`, 'good'));
     }
     if (pos && run.save.portal) run.save.portal = null;
-    if (this.map.id === 'town') spawnReturnGate(this);
+    if (this.map.id === 'town') {
+      // 굴에서 껐거나 푸른 문으로 나왔어도 하던 층으로 돌아갈 수 있게
+      const dr = run.save.deep;
+      if (dr && (!run.save.portal || run.save.portal.map === 'deep')) run.save.portal = { map: 'deep', depth: dr.floor, x: 0, y: 0 };
+      spawnReturnGate(this);
+    }
     if (this.map.id === 'forest' && !run.save.flags.forestVisited) {
       run.save.flags.forestVisited = true;
       this.time.delayedCall(800, () => ui.toast('늑대는 무리 지어 둘러쌉니다. 한 마리씩 달려드는 순간(직선 예고)을 노려 구르세요', 'warn'));
@@ -336,6 +355,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         if (this.map.depth > 1) this.time.delayedCall(700, () => ui.toast(`최고 기록: 지하 ${this.map.depth}층`, 'good'));
       }
       if (this.map.depth === 1) this.time.delayedCall(900, () => ui.toast('들어올 때마다 모양이 바뀝니다. 계단(▼)은 더 깊이, 푸른 문은 요새로'));
+      this.askBlessings();
     }
     persist();
     this.entryCount++;
@@ -353,6 +373,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (d >= 3) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (나보다 ${d} 높음: 주는 피해 −${Math.round((1 - levelGap(run.save.level, run.zoneLv).dealt) * 100)}%)`, 'warn'));
       else if (d <= -6) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (너무 쉬운 곳: 경험치 ${Math.round(levelGap(run.save.level, run.zoneLv).exp * 100)}%)`));
     }
+  }
+
+  /** 고를 축복이 있으면 고르게 한다 (고르는 동안 게임은 멈춘다) */
+  private askBlessings() {
+    if (!run.save.deep || picksDue(run.save.deep) <= 0) return;
+    this.time.delayedCall(450, () => {
+      if (this.player.dead || this.leaving) return;
+      resetControls();
+      ui.pickBlessings(() => {
+        this.bigMoment(0xffd27a);
+        ui.toast('축복을 받았습니다 (메뉴 → 능력에서 다시 볼 수 있습니다)', 'good', '#ffd27a');
+      });
+    });
   }
 
   private fitCamera() {
@@ -595,6 +628,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return this.combat.playerBlast(x, y, radius, spec, only);
   }
 
+  boltTo(e: Enemy, mult: number) {
+    this.combat.boltTo(e, mult);
+  }
+
   playerUlt(mult: number, last: boolean): number {
     return this.combat.playerUlt(mult, last);
   }
@@ -675,11 +712,18 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const r = rankDown(s.bossRank, this.boss.kind);
       rankNote = `\n보스의 다시 도전 단계가 한 단계 내려갔습니다 (${r > 0 ? bossRankLabel(r) : '기본'}).`;
     }
+    // 굴에서 쓰러지면 도전이 끝난다
+    let deepNote = '';
+    if (this.map.depth && s.deep) {
+      deepNote = `\n\n이번 도전: 지하 ${s.deep.start}층 → ${s.deep.floor}층, 축복 ${s.deep.picks.length}개. 축복은 사라졌지만 최고 기록(${s.deepest}층)은 남습니다.`;
+      s.deep = null;
+      if (s.portal?.map === 'deep') s.portal = null;
+    }
     persist();
     this.time.delayedCall(900, () => {
       ui.dialog({
         title: '쓰러졌다…',
-        text: `정신을 잃은 당신을 순찰병이 요새로 데려왔습니다.${lost > 0 ? `\n치료비로 ${lost} G를 냈습니다.` : ''}${rankNote}`,
+        text: `정신을 잃은 당신을 순찰병이 요새로 데려왔습니다.${lost > 0 ? `\n치료비로 ${lost} G를 냈습니다.` : ''}${rankNote}${deepNote}`,
         choices: [{ label: '요새에서 다시 일어나기', action: () => this.travel('town', 'a') }],
       });
     });
@@ -718,6 +762,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
     const tier = bossTier || Math.max(1, this.map.tier);
     let table: DropTable = DROPS[kind];
+    const body = this.map.depth ? DEEP_BODY[kind] : undefined;
+    if (body) table = { ...table, exp: 10 * body.reward, gold: [4 * body.reward, 8 * body.reward], itemChance: Math.max(0.1, table.itemChance) };
     if (enemy.champion) {
       const k = CHAMPION.rewardMult;
       table = { ...table, exp: table.exp * k, gold: [table.gold[0] * k, table.gold[1] * k], itemChance: 1, minRarity: Math.max(1, table.minRarity ?? 0) as 1 };

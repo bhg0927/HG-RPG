@@ -6,10 +6,11 @@
  * 기준 플레이어: 모든 칸에 그 단계 장비 · 옵션과 보석은 평균값 · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
  * 세트 · 전설 고유 효과 · 룬 · 용병 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
  */
-import { PLAYER } from '../config';
+import { ASPD_CAP, PLAYER } from '../config';
 import { GEMS } from '../data/gems';
 import { affixAverage, AFFIXES, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { socketCount } from './gems';
+import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { TECHS } from '../data/techs';
@@ -159,8 +160,15 @@ export function powerGain(st: DerivedStats, powers: Iterable<PowerId>, o: { targ
   return powerDps(st, new Set(powers), o) / base;
 }
 
-function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: number; danger?: boolean }): number {
+/** 시련의 굴 축복을 켰을 때 초당 피해가 몇 배가 되나 (추정. 전설 효과를 낀 상태에서 견준다) */
+export function blessGain(st: DerivedStats, picks: Iterable<BlessingId>, o: { targets: number; powers?: Iterable<PowerId> }): number {
+  const powers = new Set(o.powers ?? []);
+  return powerDps(st, powers, o, new Set(picks)) / powerDps(st, powers, o);
+}
+
+function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: number; danger?: boolean }, bl: ReadonlySet<BlessingId> = new Set()): number {
   const F = POWER_FX;
+  const B = BLESS_FX;
   const n = o.targets;
   const crit = critAvg(st);
   const roll = 4;
@@ -169,13 +177,17 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   if (has.has('frenzy') && n > 1) aspd += F.frenzy.aspd;
   if (has.has('laststand') && o.danger) aspd += F.laststand.aspd;
   if (has.has('afterglow')) aspd += (F.afterglow.aspd * F.afterglow.ms) / ULT_FX.cooldownMs;
+  aspd = Math.min(aspd, ASPD_CAP.total);
   const finishers = aspd / comboSec;
   // 매 초 적 하나에게 들어가는 배율 (모든 항은 치명타 평균을 곱한다)
   const basic = comboMult * finishers;
   const techCd = TECHS.spin.cooldown - (has.has('resonant') && n >= F.resonant.targets ? F.resonant.refundMs : 0);
-  let tech = (PLAYER.skill.mult * 1000) / techCd;
+  let tech = (PLAYER.skill.mult * 1000) / techCd / (bl.has('overload') ? B.overload.cd : 1);
   if (has.has('echo')) tech *= 1 + F.echo.mult;
-  let hits = basic + tech;
+  // 조건이 붙은 축복: 무리와 싸울 때 열기는 평균 6번 쌓이고, 첫 일격은 다섯 대 중 한 대
+  const cond = (bl.has('heat') && n > 1 ? B.heat.per * 6 : 0) + (bl.has('opening') && n > 1 ? B.opening.dmg / 5 : 0);
+  const heavyShare = PLAYER.combo.reduce((s, c) => s + (c.heavy ? c.mult : 0), 0) / comboMult;
+  let hits = basic * (1 + cond + (bl.has('crusher') ? B.crusher.dmg * heavyShare : 0) + (bl.has('overload') ? B.overload.basic : 0)) + tech * (1 + cond + (bl.has('overload') ? B.overload.tech : 0));
   if (has.has('weakspot')) hits *= 1 + ((F.weakspot.mult * st.critDmg) / crit - 1) / F.weakspot.every;
   let sum = hits + (AUX_FX.dash.mult * 1000) / (AUX.dash.cooldown * (has.has('quickaux') ? 1 - F.quickaux.cdPct : 1)) + (ULT_FX.mult * 1000) / ULT_FX.cooldownMs;
   if (has.has('ambush')) sum += (SWORD_AVG_MULT * ((F.ambush.mult * st.critDmg) / crit - 1)) / roll;
@@ -184,7 +196,10 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   if (has.has('chain') && n > 1) sum += (F.chain.mult * st.crit * 3 * finishers * Math.min(F.chain.count, n - 1)) / n;
   if (has.has('thorns')) sum += F.thorns.mult / 6;
   if (has.has('corpseblast') && n > 1) sum += (F.corpseblast.mult * (n - 1)) / n / 3;
-  let out = sum * crit;
+  if (bl.has('orbit')) sum += (B.orbit.mult * 1000) / B.orbit.everyMs;
+  if (bl.has('storm')) sum += (B.storm.mult * Math.min(B.storm.count, n)) / n / roll;
+  if (bl.has('meteor')) sum += (B.meteor.mult * 1000) / B.meteor.everyMs;
+  let out = sum * crit * (1 + (bl.has('glass') ? B.glass.dmg : 0) + (bl.has('greed') ? B.greed.dmg : 0));
   // 지속 피해는 치명타가 없다
   if (has.has('ignite')) out += F.ignite.perSec;
   if (has.has('flametrail')) out += (F.flametrail.mult * F.flametrail.lifeMs) / F.flametrail.tickMs / 2 / roll;

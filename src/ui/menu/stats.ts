@@ -1,6 +1,7 @@
 /**
  * 메뉴 「능력」 탭: 내 능력치 · 성장 목표 · 칭호
  */
+import { blessingList } from '../npc/deepGate';
 import { view, esc, fmtTime, type Actions } from '../panel';
 import { ASPD_CAP } from '../../config';
 import { WEAPON_LABEL, type WeaponType } from '../../data/items';
@@ -57,6 +58,7 @@ function me(): string {
       ${cell('체력', num(st.maxHp), `지금 ${num(run.hp)}`)}${cell('공격력', num(st.atk), fx.dmgMult > 1 ? `피해 +${pct(fx.dmgMult - 1)}` : '')}${cell('방어력', num(st.def), fx.takenMult < 1 ? `받는 피해 -${pct(1 - fx.takenMult)}` : '')}
       ${cell('치명타', pct(st.crit), `피해 ${pct(st.critDmg)}`)}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
     </div>
+    ${blessingList()}
     <h4 class="sect">기록</h4><table class="stats">
       ${party ? row('동행 용병', party) : ''}
       ${row('골드', goldHtml(s.gold))}${row('물약', `${s.potions} / ${POTION_MAX}`)}${row('봉인석 파편', `${s.shards} / 5`)}

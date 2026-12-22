@@ -319,9 +319,29 @@ export const ELITE = { name: '고블린 정예', hp: 3, atk: 1.4, def: 2 };
 
 /** 시련의 굴 전리품 단계 */
 export function deepDropTier(depth: number) {
+  if (depth >= 30) return 8;
+  if (depth >= 20) return 7;
   return Math.min(6, 2 + Math.floor((Math.max(1, depth) - 1) / 2));
 }
 
+/**
+ * 시련의 굴 몬스터의 몸집: 지역마다 다른 기본 수치 대신 층 배율(DEEP_CURVE)에 맞춘 값을 쓴다.
+ * 여러 종이 섞여도 층의 평균이 체력 34 · 공격 12 근처가 되게 (예전 고블린 · 박쥐 평균과 같다).
+ * reward 는 경험치 · 골드 (1 = 경험치 10)
+ */
+export const DEEP_BODY: Partial<Record<DropKind, { hp: number; atk: number; reward: number }>> = {
+  slime: { hp: 30, atk: 12, reward: 0.7 },
+  goblin: { hp: 48, atk: 14, reward: 1.1 },
+  bat: { hp: 20, atk: 10, reward: 0.9 },
+  wolf: { hp: 32, atk: 12, reward: 1 },
+  slinger: { hp: 32, atk: 12, reward: 1.1 },
+  skeleton: { hp: 36, atk: 12, reward: 1.2 },
+  kobold: { hp: 38, atk: 14, reward: 1.1 },
+  toad: { hp: 40, atk: 12, reward: 1.1 },
+  witch: { hp: 36, atk: 13, reward: 1.3 },
+  spirit: { hp: 32, atk: 12, reward: 1.1 },
+  drake: { hp: 46, atk: 14, reward: 1.4 },
+};
 export const CHIEF = {
   stats: { name: '고블린 족장', hp: 690, atk: 18, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
   cleave: { range: 36, reach: 40, halfAngle: deg(75), windup: 700, windup2: 520 },

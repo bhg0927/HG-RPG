@@ -27,11 +27,14 @@ export interface GenResult {
 
 /** 깊이별 몬스터 구성 가중치 */
 export function enemyWeights(depth: number): { ch: string; w: number }[] {
-  return [
-    { ch: 's', w: Math.max(1, 4 - depth * 0.4) },
-    { ch: 'g', w: 3 + depth * 0.3 },
-    { ch: 'b', w: depth >= 2 ? 1.5 + depth * 0.4 : 0.6 },
-  ];
+  const mix = (o: Record<string, number>) => Object.entries(o).map(([ch, w]) => ({ ch, w }));
+  // s 슬라임 g 고블린 b 박쥐 f 늑대 k 투석병 z 해골 o 코볼트 t 두꺼비 m 마녀 i 정령 y 드레이크
+  if (depth <= 5) return mix({ s: Math.max(1, 4 - depth * 0.4), g: 3 + depth * 0.3, b: depth >= 2 ? 1.5 + depth * 0.4 : 0.6 });
+  if (depth <= 10) return mix({ s: 1, g: 2, b: 2, f: 3, k: 2 });
+  if (depth <= 20) return mix({ z: 3, o: 2, f: 1.5, b: 2, k: 1 });
+  if (depth <= 30) return mix({ t: 3, m: 2, z: 2, b: 2, k: 1 });
+  if (depth <= 40) return mix({ i: 3, y: 2, o: 1.5, b: 2, m: 1 });
+  return mix({ y: 2, i: 2, m: 2, z: 2, f: 1.5, t: 1, b: 2 });
 }
 
 export function generateDungeon(depth: number, rng: Rng): GenResult {

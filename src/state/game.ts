@@ -10,6 +10,7 @@ import { weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/progression';
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
 import { addEmberExp, emberBreaks } from '../systems/ember';
+import { type BlessFx, blessFx, NO_BLESS } from '../systems/deepRun';
 import { skillEffects, type SkillEffects } from '../systems/skills';
 import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
@@ -33,12 +34,15 @@ export const run = {
   zoneLv: 0,
   /** 각성 보스 · 균열이 있는 지도 (레벨 차는 zoneLv 대신 각성 기준 레벨로) */
   elevated: false,
+  /** 시련의 굴 안인가 (축복은 굴 안에서만 켜진다) */
+  inDeep: false,
 };
 
 let cachedVersion = -1;
 let cachedStats: DerivedStats = computeStats(1, []);
 let cachedFx: SkillEffects = skillEffects({});
 let cachedBuild: BuildFx | null = null;
+let cachedBless: BlessFx = NO_BLESS;
 let cachedPerks: MasteryPerks = masteryPerks(0);
 
 export function equippedItems(save: SaveData = run.save): Item[] {
@@ -51,6 +55,12 @@ export function stats(): DerivedStats {
     cachedStats = computeStats(run.save.level, eq, run.save.skills, currentMasteryLevel(), statBonus(codexBonus(run.save.codex), eq, run.save.ember));
     cachedFx = skillEffects(run.save.skills);
     cachedBuild = buildFx(eq, run.save.ember, cachedFx.dmgTaken);
+    cachedBless = run.inDeep && run.save.deep ? blessFx(run.save.deep.picks) : NO_BLESS;
+    const bl = cachedBless;
+    if (bl.has.size) {
+      cachedStats = { ...cachedStats, maxHp: Math.round(cachedStats.maxHp * bl.hp), moveSpeed: cachedStats.moveSpeed * bl.move };
+      cachedBuild = { ...cachedBuild, dmgMult: cachedBuild.dmgMult + bl.dmg, takenMult: cachedBuild.takenMult * bl.taken, goldMult: cachedBuild.goldMult * bl.gold, fortune: cachedBuild.fortune * bl.fortune };
+    }
     cachedPerks = masteryPerks(currentMasteryLevel());
     cachedVersion = run.version;
   }
@@ -90,6 +100,12 @@ export function skillFx(): SkillEffects {
 export function build(): BuildFx {
   stats();
   return cachedBuild!;
+}
+
+/** 지금 켜진 시련의 굴 축복 (굴 밖에서는 비어 있다) */
+export function bless(): BlessFx {
+  stats();
+  return cachedBless;
 }
 
 /** 잔불 각인 돌파 횟수 */

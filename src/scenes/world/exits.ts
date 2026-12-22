@@ -7,6 +7,7 @@ import { TILE } from '../../config';
 import { GATES, MAPS, type MapId, NPC_CHARS, SOLID, tileAt } from '../../data/maps';
 import { controls } from '../../input/controls';
 import { run } from '../../state/game';
+import { HEAD_START_FROM } from '../../systems/deepRun';
 import { type BossFlag, blockedAdvice } from '../../systems/journal';
 import { blockedLook, canRecall, entryArrive } from '../../systems/travel';
 import { ui } from '../../ui/ui';
@@ -162,7 +163,10 @@ export function checkExits(world: WorldScene) {
   }
   const ch = tileAt(world.map, Math.floor(p.x / TILE), Math.floor(p.y / TILE));
   const exit = world.map.exits[ch];
-  if (!exit) return;
+  if (!exit) {
+    world.deepAsked = false;
+    return;
+  }
   if (exit.requires && !run.save.flags[exit.requires]) {
     // 보스를 잡기 전엔 막혀 있다: 왔던 쪽으로 밀어낸다
     const cx = Math.floor(p.x / TILE) * TILE + TILE / 2;
@@ -175,6 +179,15 @@ export function checkExits(world: WorldScene) {
       world.lockWarnedAt = world.time.now;
       const adv = blockedAdvice(exit.requires, run.save.flags, run.save.deepest);
       ui.toast(`${blockedLook(exit.to)}. ${adv.later.replace('🔒 ', '')} ${adv.next}`, 'warn');
+    }
+    return;
+  }
+  // 굴 입구: 고를 것이 있으면 묻는다 (닫으면 입구에서 벗어났다 다시 들어올 때까지 안 묻는다)
+  if (exit.to === 'deep' && !world.map.depth && (run.save.deep || run.save.deepest >= HEAD_START_FROM)) {
+    if (!world.deepAsked) {
+      world.deepAsked = true;
+      controls.moveX = controls.moveY = 0;
+      ui.deepGate();
     }
     return;
   }

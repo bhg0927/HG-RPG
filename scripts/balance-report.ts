@@ -3,7 +3,9 @@
  * 지역마다 "권장 레벨로 막 들어갔을 때"와 "3레벨 더 올리고 지역 장비를 맞췄을 때"를 비교한다.
  */
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
-import { bestPowers, fight, gauge, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
+import { BLESSINGS } from '../src/data/blessings';
+import { seededRng } from '../src/systems/loot';
+import { bestPowers, blessGain, fight, gauge, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
 import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
@@ -94,4 +96,13 @@ for (const [name, o] of [['보스 하나', { targets: 1 }], ['무리 넷', { tar
   const all = bestPowers(maxSt, SLOTS, o);
   lines.push(`| ${name} | ×${bestPowers(maxSt, OLD, o).gain.toFixed(2)} | ×${all.gain.toFixed(2)} | ${all.powers.filter((p) => powerGain(maxSt, [p], o) > 1.001).map((p) => POWER_BY_ID[p].name).join(' · ')} |`);
 }
+const legend = bestPowers(maxSt, SLOTS, { targets: 4 }).powers;
+lines.push('', '| 시련의 굴 축복 | 초당 피해 (무리 넷, 전설 효과를 낀 상태에서) |', '|---|---|');
+for (const b of BLESSINGS) lines.push(`| ${b.name} | ×${blessGain(maxSt, [b.id], { targets: 4, powers: legend }).toFixed(2)} |`);
+const sample = (n: number) => {
+  const rng = seededRng(7);
+  const g = Array.from({ length: 3000 }, () => blessGain(maxSt, BLESSINGS.map((b) => ({ id: b.id, k: rng() })).sort((a, b) => a.k - b.k).slice(0, n).map((x) => x.id), { targets: 4, powers: legend })).sort((a, b) => a - b);
+  return `평균 ×${(g.reduce((a, b) => a + b, 0) / g.length).toFixed(2)} · 최고 ×${g[g.length - 1].toFixed(2)}`;
+};
+lines.push(`| 아무거나 3개 | ${sample(3)} |`, `| 아무거나 8개 | ${sample(8)} |`);
 console.log(lines.join('\n'));

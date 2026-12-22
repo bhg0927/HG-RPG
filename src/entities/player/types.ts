@@ -67,4 +67,6 @@ export interface ArenaApi {
   onUltStart(name: string, color: number, ms: number): void;
   /** 내가 무기 기술을 썼다 (엄호 사격) */
   onTechUsed(): void;
+  /** 번개 한 줄기 (천둥 구르기) */
+  boltTo(e: Enemy, mult: number): void;
 }
