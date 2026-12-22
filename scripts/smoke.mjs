@@ -129,6 +129,22 @@ async function ult() {
   if (!(b.boss > 0.02 && b.boss <= 0.121)) problems.push(`[필살기] 보스 피해 이상: ${JSON.stringify(b)}`);
   await page.close();
 }
+/** 창 안의 갈래 단추를 차례로 눌러 본다 (오류 · 화면 밖으로 넘치는 글) */
+async function insides(page, name) {
+  const n = await page.evaluate(() => document.querySelectorAll('.ui-panel .chip[data-act=sub], .ui-panel .npc-head ~ .head .tab').length);
+  for (let i = 0; i < Math.max(1, n); i++) {
+    const bad = await page.evaluate((i) => {
+      document.querySelectorAll('.ui-panel .chip[data-act=sub], .ui-panel .npc-head ~ .head .tab')[i]?.click();
+      const r = document.querySelector('.ui-panel')?.getBoundingClientRect();
+      if (!r) return '창이 닫힘';
+      const e = [...document.querySelectorAll('.ui-panel *:not(.hero-img)')].find((x) => { const b = x.getBoundingClientRect(); return b.width && (b.right > r.right + 1 || b.left < r.left - 1); });
+      return e ? `넘침: ${e.className} ${e.textContent.slice(0, 20)}` : '';
+    }, i);
+    if (bad) problems.push(`${name} ${i + 1}번째 화면 ${bad}`);
+    if (n) await shot(page, `${name}-${i + 1}`);
+  }
+}
+
 async function menus() {
   const page = await open('메뉴');
   await go(page, 'town');
@@ -136,12 +152,15 @@ async function menus() {
     await page.evaluate((t) => { window.rpg.ui.close(); window.rpg.ui.openMenu(t); }, t);
     await page.waitForTimeout(150);
     await shot(page, `menu-${t}`);
+    await insides(page, `menu-${t}`);
   }
   await page.evaluate(() => window.rpg.ui.close());
   for (const n of ['merchant', 'smith', 'elder', 'captain', 'waypoint', 'board']) {
     await page.evaluate((n) => window.rpg.ui.talk(n), n);
     await page.waitForTimeout(150);
     await shot(page, `npc-${n}`);
+    if (['merchant', 'smith', 'captain'].includes(n)) await page.evaluate(() => document.querySelector('.ui-panel [data-act=c0]')?.click());
+    await insides(page, `npc-${n}`);
     await page.evaluate(() => window.rpg.ui.close());
   }
   await page.close();

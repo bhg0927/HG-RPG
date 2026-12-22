@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bindIcons } from '../ui/pixelIcons';
 import { ui } from '../ui/ui';
 import { makeFxArt } from '../fx/art';
 import { makeLpcTextures, preloadLpc } from './lpc';
@@ -19,6 +20,7 @@ export class BootScene extends Phaser.Scene {
     makeTextures(this);
     makeLpcTextures(this);
     makeFxArt(this);
+    bindIcons(this.textures);
     ui.showTitle((start) => {
       this.scene.start('world', start);
     });

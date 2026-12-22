@@ -34,6 +34,10 @@ export const view = {
   sock: null as { uid: string; i: number } | null,
   shopTab: 'buy' as 'buy' | 'sell',
   smithTab: 'enhance' as 'enhance' | 'craft' | 'reroll' | 'gem',
+  /** 탭 안의 작은 갈래 */
+  skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
+  codexSub: 'mon' as 'mon' | 'item',
+  statsSub: 'me' as 'me' | 'grow' | 'title',
   /** 불러오기 확인 중인 저장 코드 */
   importDraft: '',
   importPreview: '',

@@ -1,97 +1,120 @@
 /**
- * 메뉴 「능력」 탭
+ * 메뉴 「능력」 탭: 내 능력치 · 성장 목표 · 칭호
  */
-import { esc, fmtTime, type Actions } from '../panel';
+import { view, esc, fmtTime, type Actions } from '../panel';
 import { ASPD_CAP } from '../../config';
-import { WEAPON_LABEL } from '../../data/items';
+import { WEAPON_LABEL, type WeaponType } from '../../data/items';
 import { MERCS } from '../../data/mercs';
 import { SETS } from '../../data/sets';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../../data/skills';
-import { POTION_MAX, equippedItems, persist, run, stats } from '../../state/game';
+import { equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
 import { BOSSES, clearedStage } from '../../systems/awaken';
 import { buildFx, setCounts } from '../../systems/build';
 import { EMBER_BREAK_EVERY, emberBreaks, emberSpent } from '../../systems/ember';
 import { gemName, parseGem } from '../../systems/gems';
-import { MASTERY_MAX, MASTERY_UNLOCKS, masteryKillsFor, masteryLevel, nextUnlock, powerOf } from '../../systems/growth';
+import { MASTERY_MAX, MASTERY_UNLOCKS, masteryBonus, masteryKillsFor, masteryLevel, nextUnlock, powerOf } from '../../systems/growth';
 import { weaponTypeOf } from '../../systems/items';
 import { PITY_MAX } from '../../systems/loot';
 import { mercDamage } from '../../systems/mercs';
-import { MAX_LEVEL, expToNext } from '../../systems/progression';
+import { expToNext, MAX_LEVEL } from '../../systems/progression';
 import { keystoneOf, skillEffects } from '../../systems/skills';
-import { TITLES, earnedTitles, titleName } from '../../systems/titles';
+import { earnedTitles, titleName, TITLES } from '../../systems/titles';
+import { iconHtml, lootHtml } from '../icons';
+import { goldHtml, meter, subTabs } from '../parts';
 import { renderMenu } from './index';
+
+const num = (n: number) => n.toLocaleString('ko-KR');
 
 export function statsTab(acts: Actions): string {
   const s = run.save;
-  const st = stats();
-  const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
-  const mRow = (w: 'sword' | 'axe' | 'staff') => {
-    const kills = s.mastery[w] ?? 0;
-    const lv = masteryLevel(kills);
-    const next = lv >= MASTERY_MAX ? '최대' : `다음까지 ${masteryKillsFor(lv + 1) - kills}마리`;
-    return row(`${WEAPON_LABEL[w]} 숙련`, `${lv}  (공격력 +${lv}% · ${next})`);
+  acts.sub = (el) => {
+    view.statsSub = el.dataset.id as typeof view.statsSub;
+    renderMenu();
   };
+  const tabs = subTabs(view.statsSub, [
+    { id: 'me', label: '능력치' },
+    { id: 'grow', label: '성장' },
+    { id: 'title', label: `칭호 ${earnedTitles(s).length}/${TITLES.length}` },
+  ]);
+  return `${tabs}<div class="ui-scroll">${{ me, grow, title }[view.statsSub](acts)}</div>`;
+}
+
+const fxNow = () => buildFx(equippedItems(), run.save.ember, skillEffects(run.save.skills).dmgTaken);
+
+function me(): string {
+  const s = run.save;
+  const st = stats();
+  const fx = fxNow();
+  const need = expToNext(s.level);
+  const cell = (k: string, v: string, note = '') => `<div><small>${k}</small><b>${v}</b>${note ? `<i>${note}</i>` : ''}</div>`;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
+  const party = s.mercs.party.map((id) => `${esc(MERCS[id].name)} <small class="muted">피해 ${num(mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] }))}</small>`).join('<br>');
+  return `<div class="me-top"><div class="me-lv"><small>레벨</small><b>${s.level}</b></div>
+      <div class="me-mid">${s.title ? `<div class="me-title">${esc(titleName(s.title))}</div>` : ''}<div class="me-pw"><small>전투력</small><b>${num(powerOf(st))}</b></div>
+      ${s.level >= MAX_LEVEL ? '<small class="muted">최고 레벨</small>' : meter(s.exp / need, 'var(--exp)', `${num(s.exp)} / ${num(need)}`)}</div></div>
+    <div class="cells">
+      ${cell('체력', num(st.maxHp), `지금 ${num(run.hp)}`)}${cell('공격력', num(st.atk), fx.dmgMult > 1 ? `피해 +${pct(fx.dmgMult - 1)}` : '')}${cell('방어력', num(st.def), fx.takenMult < 1 ? `받는 피해 -${pct(1 - fx.takenMult)}` : '')}
+      ${cell('치명타', pct(st.crit))}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
+    </div>
+    <h4 class="sect">기록</h4><table class="stats">
+      ${party ? row('동행 용병', party) : ''}
+      ${row('골드', goldHtml(s.gold))}${row('물약', `${s.potions} / ${POTION_MAX}`)}${row('봉인석 파편', `${s.shards} / 5`)}
+      ${s.flags.dragonDefeated ? row('각성 처치 단계', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
+      ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}${row('처치한 몬스터', num(s.stats.kills))}${row('최고 연속 처치', num(s.stats.bestCombo))}
+      ${row('주운 전설 장비', num(s.stats.legendaries))}${row('쓰러진 횟수', num(s.stats.deaths))}${row('플레이 시간', fmtTime(s.stats.playMs))}
+    </table><p class="note">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p>`;
+}
+
+const MASTERY_ART: Record<WeaponType, string> = { sword: 'iron_sword', axe: 'woodsman_axe', staff: 'apprentice_staff' };
+
+function grow(): string {
+  const s = run.save;
   const w = weaponTypeOf(s.equip.weapon);
-  const mlv = masteryLevel(s.mastery[w] ?? 0);
-  const nu = nextUnlock(w, mlv);
-  const got = MASTERY_UNLOCKS[w].filter((u) => u.lv <= mlv).map((u) => u.name);
+  const shown: WeaponType[] = ['sword'];
+  if (s.flags.wolfDefeated || s.mastery.axe || w === 'axe') shown.push('axe');
+  if (s.flags.staffFound || s.mastery.staff || w === 'staff') shown.push('staff');
+  const mastery = shown.map((k) => {
+    const kills = s.mastery[k] ?? 0;
+    const lv = masteryLevel(kills);
+    const from = masteryKillsFor(lv);
+    const to = masteryKillsFor(lv + 1);
+    const b = masteryBonus(lv);
+    const nu = nextUnlock(k, lv);
+    const got = MASTERY_UNLOCKS[k].filter((u) => u.lv <= lv).map((u) => u.name);
+    return `<div class="card ${k === w ? 'on' : ''}"><span class="gem-box">${iconHtml(MASTERY_ART[k])}</span><div class="c-main"><div class="c-title">${WEAPON_LABEL[k]} 숙련 ${lv}<small>공격력 +${(b.atkPct * 100).toFixed(1)}%${b.critAdd ? `, 치명타 +${Math.round(b.critAdd * 100)}%` : ''}</small></div>
+      ${lv >= MASTERY_MAX ? meter(1, '#e0b04a', '최대') : meter((kills - from) / (to - from), '#e0b04a', `다음까지 ${num(to - kills)}마리`)}
+      <p>${got.length ? `익힌 동작: ${esc(got.join(', '))}` : ''}${got.length && nu ? '<br>' : ''}${nu ? `숙련 ${nu.lv}에 「${esc(nu.name)}」 ${esc(nu.desc)}` : ''}</p></div></div>`;
+  }).join('');
   const eqs = equippedItems();
-  const bfx = buildFx(eqs, s.ember, skillEffects(s.skills).dmgTaken);
   const counts = setCounts([...eqs]);
-  const ownedBases = new Set([...s.inventory, ...eqs].map((i) => i.base));
-  const setRows = SETS.filter((set) => Object.values(set.pieces).some((ids) => ids?.some((id) => ownedBases.has(id))))
-    .map((set) => {
-      const have = Object.values(set.pieces).filter((ids) => ids?.some((id) => ownedBases.has(id))).length;
-      return `${esc(set.name)} ${have}/3${(counts[set.id] ?? 0) >= 2 ? ` (착용 ${counts[set.id]})` : ''}`;
-    });
+  const owned = new Set([...s.inventory, ...eqs].map((i) => i.base));
+  const setRows = SETS.map((set) => ({ set, have: Object.values(set.pieces).filter((ids) => ids?.some((id) => owned.has(id))).length }))
+    .filter((r) => r.have > 0)
+    .map(({ set, have }) => `${esc(set.name)} ${have}/3${(counts[set.id] ?? 0) >= 2 ? ` (착용 ${counts[set.id]})` : ''}`);
   const keys = [0, 1, 2].map((c) => keystoneOf(s.skills, c)).filter(Boolean).map((id) => SKILL_BY_ID[id!].name);
   const gemBest = Object.keys(s.gems).sort((a, b) => parseGem(b)!.grade - parseGem(a)!.grade)[0];
-  const goal = (title: string, now: string, next: string) => `<div class="goal"><b>${esc(title)}</b><span>${now}</span><small class="muted">${next}</small></div>`;
-  const growth = `<h4>성장 단계</h4><div class="goals">
-    ${goal(`${WEAPON_LABEL[w]} 숙련 ${mlv}`, got.length ? esc(got.join(' · ')) : '해금 없음', nu ? `숙련 ${nu.lv}에 「${esc(nu.name)}」 · ${masteryKillsFor(nu.lv) - (s.mastery[w] ?? 0)}마리 남음` : '모두 해금')}
-    ${goal('핵심 특성', keys.length ? esc(keys.join(' · ')) : '없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열림` : keys.length < 3 ? '스킬 창 아래쪽에서 선택' : '세 갈래 모두 선택')}
-    ${goal('보스 세트', setRows.length ? setRows.join('<br>') : '없음', '보스를 쓰러뜨리면 세트 조각 (처음엔 반드시)')}
-    ${goal('전설 장비', `고유 효과 ${bfx.powers.size}개 착용`, `${PITY_MAX - s.pity}개 안에 전설 확정`)}
-    ${goal('보석', gemBest ? `최고: ${esc(gemName(gemBest))}` : '없음', '같은 보석 3개 → 대장간에서 상위 보석')}
-    ${s.level >= MAX_LEVEL ? goal('잔불 각인', `${s.ember.earned}점 · 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}
-  </div>`;
-  const titles = earnedTitles(s);
-  const titleHtml = `<h4>🏅 칭호 <small class="muted">${titles.length} / ${TITLES.length} · 화면 왼쪽 위에 표시 (능력치 변화 없음)</small></h4><div class="list">${TITLES.map((t) => {
-    const has = titles.includes(t.id);
-    return `<div class="row static"><span class="${has ? '' : 'muted'}">${has ? '' : '🔒 '}${esc(t.name)}<br><small class="muted">${esc(t.how)}</small></span>${has ? `<button data-act="title" data-id="${t.id}" class="${s.title === t.id ? 'on' : ''}">${s.title === t.id ? '떼기' : '달기'}</button>` : ''}</div>`;
-  }).join('')}</div>`;
+  const goal = (icon: string, title: string, now: string, next: string) => `<div class="card"><span class="gem-box">${icon}</span><div class="c-main"><div class="c-title">${title}</div><div>${now}</div><p>${next}</p></div></div>`;
+  return `<h4 class="sect">무기 숙련 <small>그 무기로 잡은 만큼 영원히</small></h4><div class="list">${mastery}</div>
+    <h4 class="sect">더 강해지는 길</h4><div class="list">
+    ${goal(iconHtml('seal_core'), '핵심 특성', keys.length ? esc(keys.join(', ')) : '아직 없음', s.level < KEYSTONE_LEVEL ? `레벨 ${KEYSTONE_LEVEL}에 열립니다` : keys.length < 3 ? '스킬 → 특성 아래쪽에서 고르세요' : '세 갈래 모두 골랐습니다')}
+    ${goal(iconHtml('alpha_mantle'), '보스 세트', setRows.length ? setRows.join('<br>') : '아직 없음', '보스를 쓰러뜨리면 세트 조각이 나옵니다 (처음엔 반드시)')}
+    ${goal(iconHtml('wyrm_fang'), '전설 장비', `고유 효과 ${fxNow().powers.size}개 착용`, `${PITY_MAX - s.pity}개 안에 전설 확정`)}
+    ${goal(lootHtml(gemBest ?? 'ruby1'), '보석', gemBest ? `최고 ${esc(gemName(gemBest))}` : '아직 없음', '같은 보석 3개를 대장간에서 합치면 한 등급 위')}
+    ${s.level >= MAX_LEVEL ? goal(iconHtml('ember_ring'), '잔불 각인', `${s.ember.earned}점, 돌파 ${emberBreaks(s.ember)}회`, `다음 돌파까지 ${EMBER_BREAK_EVERY - (emberSpent(s.ember) % EMBER_BREAK_EVERY)}점`) : ''}</div>`;
+}
+
+function title(acts: Actions): string {
+  const s = run.save;
+  const got = earnedTitles(s);
   acts.title = (el) => {
     s.title = s.title === el.dataset.id ? '' : el.dataset.id!;
     persist();
     renderMenu();
   };
-  const body = `<div class="ui-scroll">${growth}<table class="stats">
-    ${row('전투력', powerOf(st).toLocaleString('ko-KR'))}
-    ${bfx.dmgMult > 1 ? row('주는 피해', `+${Math.round((bfx.dmgMult - 1) * 100)}%`) : ''}
-    ${bfx.takenMult < 1 ? row('받는 피해', `-${Math.round((1 - bfx.takenMult) * 100)}%`) : ''}
-    ${row('레벨', `${s.level}  (경험치 ${s.exp} / ${expToNext(s.level)})`)}
-    ${mRow('sword')}
-    ${s.flags.wolfDefeated || s.mastery.axe || weaponTypeOf(s.equip.weapon) === 'axe' ? mRow('axe') : ''}
-    ${s.flags.staffFound || s.mastery.staff || weaponTypeOf(s.equip.weapon) === 'staff' ? mRow('staff') : ''}
-    ${row('체력', `${run.hp} / ${st.maxHp}`)}
-    ${row('공격력', st.atk)}
-    ${row('방어력', st.def)}
-    ${row('치명타 확률', `${Math.round(st.crit * 100)}%`)}
-    ${row('이동 속도', `${Math.round(st.moveSpeed * 100)}%`)}
-    ${row('공격 속도', `${Math.round(st.attackSpeed * 100)}%${st.attackSpeed >= ASPD_CAP.base ? ' (최대)' : ''}`)}
-    ${row('골드', `${s.gold} G`)}
-    ${row('물약', `${s.potions} / ${POTION_MAX}`)}
-    ${row('봉인석 파편', `${s.shards} / 5`)}
-    ${s.mercs.party.length ? row('동행 용병', s.mercs.party.map((id) => `${MERCS[id].name} (훈련 ${s.mercs.train[id] ?? 0} · 피해 ${mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] })})`).join(', ')) : ''}
-    ${s.title ? row('칭호', esc(titleName(s.title))) : ''}
-    ${s.flags.dragonDefeated ? row('보스 각성 (처치한 단계)', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
-    ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
-    ${row('처치한 몬스터', s.stats.kills)}
-    ${row('최고 연속 처치', s.stats.bestCombo)}
-    ${row('주운 전설 장비', s.stats.legendaries)}
-    ${row('쓰러진 횟수', s.stats.deaths)}
-    ${row('플레이 시간', fmtTime(s.stats.playMs))}
-  </table>
-  <p class="muted small">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p>${titleHtml}</div>`;
-  return body;
+  return `<p class="note">고른 칭호는 화면 왼쪽 위 이름표에 보입니다. 능력치는 바뀌지 않습니다.</p><div class="list">${TITLES.map((t) => {
+    const has = got.includes(t.id);
+    const on = s.title === t.id;
+    return `<div class="card ${on ? 'on' : ''} ${has ? '' : 'lock'}"><div class="c-main"><div class="c-title ${has ? 'gold-t' : ''}">${esc(t.name)}</div><p>${esc(t.how)}</p></div><div class="c-side">${has ? `<button data-act="title" data-id="${t.id}">${on ? '떼기' : '달기'}</button>` : '<small class="lock">🔒</small>'}</div></div>`;
+  }).join('')}</div>`;
 }

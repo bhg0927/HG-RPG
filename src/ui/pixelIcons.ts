@@ -4,6 +4,12 @@
 import type Phaser from 'phaser';
 
 const cache = new Map<string, string>();
+let textures: Phaser.Textures.TextureManager;
+
+/** 게임이 켜질 때 한 번: 그림을 꺼내 올 곳 */
+export function bindIcons(t: Phaser.Textures.TextureManager) {
+  textures = t;
+}
 
 function canvas(n: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -52,8 +58,8 @@ function shade(img: ImageData, n: number) {
     }
 }
 
-function smooth(scene: Phaser.Scene, key: string): string {
-  const src = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+function smooth(key: string): string {
+  const src = textures.get(key).getSourceImage() as HTMLCanvasElement;
   const n = src.width;
   const [, g] = canvas(n);
   g.drawImage(src, 0, 0);
@@ -65,11 +71,11 @@ function smooth(scene: Phaser.Scene, key: string): string {
 }
 
 /** 필살기 그림: 전투 효과와 같은 그림으로 만든다 */
-function ultIcon(scene: Phaser.Scene, key: string): string {
+function ultIcon(key: string): string {
   const [c, g] = canvas(64);
   g.imageSmoothingEnabled = true;
   const put = (tex: string, frame: number, x: number, y: number, w: number, rot = 0) => {
-    const f = scene.textures.getFrame(tex, frame);
+    const f = textures.getFrame(tex, frame);
     const h = (w * f.cutHeight) / f.cutWidth;
     g.save();
     g.translate(x, y);
@@ -95,10 +101,10 @@ function ultIcon(scene: Phaser.Scene, key: string): string {
 }
 
 /** 그림 이름 → 버튼에 넣을 주소 */
-export function pixelIcon(scene: Phaser.Scene, key: string): string {
+export function pixelIcon(key: string): string {
   let url = cache.get(key);
   if (!url) {
-    url = key.startsWith('ico-ult-') ? ultIcon(scene, key) : smooth(scene, key);
+    url = key.startsWith('ico-ult-') ? ultIcon(key) : smooth(key);
     cache.set(key, url);
   }
   return url;

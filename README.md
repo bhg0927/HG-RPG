@@ -98,7 +98,11 @@ npm run build    # 배포용 빌드 (dist/)
 | 광산의 바위 벽 · 등불 · 수정 · 선로 | `src/scenes/lpcMine.ts` (소품 자리는 `src/data/town.ts` 의 `MINE_PROPS`) |
 | 초소 지하의 벽 · 횃불 · 어둠 | `src/scenes/lpcDungeon.ts` (소품 자리는 `src/data/town.ts` 의 `DUNGEON_PROPS`) |
 | 요새의 집 · 소품 · 주민 모습 | `src/scenes/lpcTown.ts` (소품 자리는 지도의 `Y` 칸과 짝) |
-| 대사·메뉴·도움말 | `src/ui/ui.ts` |
+| 메뉴 탭 (장비 · 스킬 · 수첩 · 능력 · 도감 · 설정) | `src/ui/menu/` |
+| 마을 사람 화면 (상점 · 대장간 · 용병 · 의뢰 · 길잡이 돌 · 촌장과 도움말) | `src/ui/npc/` |
+| 대화창 · 제목 · 엔딩 | `src/ui/ui.ts` (창 바탕은 `panel.ts`, 함께 쓰는 조각은 `parts.ts`) |
+| 화면 색 · 테두리 | `src/ui/theme.css`, 메뉴 모양은 `menus.css` |
+| 몬스터 · 주민 초상화 | `public/assets/lpc/portraits.png` (순서표는 `src/ui/parts.ts`) |
 | 수첩 (목표 · 소문) | `src/systems/journal.ts` |
 
 > 이전 2인용 숫자 퍼즐 「풍선 숫자 대전」은 git 커밋 `3ed2794`에 남아 있습니다.

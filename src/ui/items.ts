@@ -79,6 +79,18 @@ export function deltaHtml(item: Item): string {
   return `<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${changedRows.map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
 }
 
+/** 좁은 목록용 한 줄 비교: 전투력이 얼마나 오르내리나 */
+export function gainTag(item: Item): string {
+  const d = powerGain(item);
+  if (weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon) && getBase(item).slot === 'weapon') return `<span class="gain-tag other">${WEAPON_LABEL[weaponTypeOf(item)]}</span>`;
+  return d === 0 ? '<span class="gain-tag">전투력 그대로</span>' : `<span class="gain-tag ${d > 0 ? 'up' : 'down'}">전투력 ${d > 0 ? '▲' : '▼'}${Math.abs(d).toLocaleString('ko-KR')}</span>`;
+}
+
+/** 목록 한 칸: 장비 그림 · 이름 · 설명 줄 · 오른쪽 단추 */
+export function itemCard(item: Item, lines: string, right: string): string {
+  return `<div class="card">${itemBox(item)}<div class="c-main"><div class="c-title r${item.rarity}">${esc(itemName(item))}</div><p>${lines}</p></div><div class="c-side">${right}</div></div>`;
+}
+
 /** 등급 색 받침 위의 장비 그림 */
 export function itemBox(item: Item): string {
   return `<span class="gem-box r${item.rarity}">${itemIcon(item)}${item.plus ? `<span class="plus">+${item.plus}</span>` : ''}</span>`;
@@ -211,8 +223,8 @@ export function giveBackGems(it: Item) {
 }
 
 export function matsHtml(m: Materials): string {
-  const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span style="color:${MATERIALS[id].color}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${m[id]}</span>`);
-  return parts.length ? parts.join(' · ') : '<span class="muted">재료 없음</span>';
+  const parts = MATERIAL_IDS.filter((id) => (m[id] ?? 0) > 0).map((id) => `<span class="nw" style="color:${MATERIALS[id].color}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${m[id]}</span>`);
+  return parts.length ? parts.join(' ') : '<span class="muted">재료 없음</span>';
 }
 
 /** 제작법 비용: 가진 양 / 필요한 양 */
@@ -221,8 +233,8 @@ export function costHtml(r: Recipe): string {
   const mats = MATERIAL_IDS.filter((id) => r.cost[id]).map((id) => {
     const have = s.materials[id] ?? 0;
     const need = r.cost[id]!;
-    return `<span class="${have >= need ? '' : 'lack'}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${have}/${need}</span>`;
+    return `<span class="nw ${have >= need ? '' : 'lack'}">${lootHtml(id, 'mini-i')}${MATERIALS[id].name} ${have}/${need}</span>`;
   });
   mats.push(`<span class="${s.gold >= r.gold ? '' : 'lack'}">${r.gold} G</span>`);
-  return mats.join(' · ');
+  return mats.join('  ');
 }

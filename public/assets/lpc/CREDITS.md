@@ -263,3 +263,7 @@
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
 | bat | Charles Sanchez (CharlesGabriel), bagzie, bluecarrot16 | **CC-BY-SA 3.0** / GPL 3.0 | [LPC Monsters](https://opengameart.org/content/lpc-monsters) | 어두운 굴에서 보이게 밝히고 1.5배로 키움 (같은 라이선스로 공개) |
+
+## 메뉴 초상화
+
+`portraits.png` 는 이 문서에 적힌 몬스터 · 용병 · 주민 그림(`slime`, `goblin`, `bat`, `wolf`, `slinger`, `skeleton`, `kobold`, `toad`, `witch`, `spirit`, `drake`, `chief`, `bigwolf`, `golem`, `hydra`, `dragon`, `merc-*`, `npc`)에서 한 장면씩 잘라 64×64 칸에 모은 것입니다. 작가와 라이선스는 각 원본과 같고, CC-BY-SA 그림이 섞여 있으므로 이 파일은 **CC-BY-SA 3.0** 으로 공개합니다.

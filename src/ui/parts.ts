@@ -1,0 +1,51 @@
+/**
+ * 화면들이 함께 쓰는 조각: 초상화, 사람 머리말, 작은 갈래 단추, 막대, 켜고 끄기 단추, 골드.
+ */
+import type { NpcId } from '../data/maps';
+import type { MercId } from '../data/mercs';
+import { run } from '../state/game';
+import { esc } from './panel';
+import { pixelIcon } from './pixelIcons';
+
+/** 초상화 그림판(portraits.png)에 놓인 순서: 64×64 칸, 한 줄에 9개. 원본 그림의 출처는 assets/lpc/CREDITS.md */
+const FACES = [
+  'slime', 'goblin', 'bat', 'elite', 'goldslime', 'treasure', 'wolf', 'slinger', 'skeleton',
+  'kobold', 'toad', 'witch', 'spirit', 'drake', 'chief', 'bigwolf', 'golem', 'hydra',
+  'dragon', 'archer', 'warden', 'healer', 'mage', 'merchant', 'smith', 'elder', 'captain',
+] as const;
+const FACE_COLS = 9;
+if (typeof Image !== 'undefined') new Image().src = 'assets/lpc/portraits.png';
+
+/** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
+export function face(id: string | MercId | NpcId, cls = ''): string {
+  const i = FACES.indexOf(id as (typeof FACES)[number]);
+  if (i < 0) return `<span class="face ${cls}"></span>`;
+  return `<span class="face ${cls}"><i style="--c:${i % FACE_COLS};--r:${Math.floor(i / FACE_COLS)}"></i></span>`;
+}
+
+/** 전투 버튼과 같은 기술 그림 */
+export function techIcon(key: string, color: 'violet' | 'green' | 'fire', cls = ''): string {
+  return `<span class="tico ${color} ${cls}"><img src="${pixelIcon(key)}" alt=""></span>`;
+}
+
+export const goldHtml = (n: number) => `${n.toLocaleString('ko-KR')} G`;
+
+/** 사람 앞 화면의 머리말: 얼굴 · 이름 · 한마디 · 가진 골드 */
+export function npcHead(id: NpcId, name: string, line: string): string {
+  return `<div class="npc-head">${face(id)}<div class="npc-who"><b>${esc(name)}</b><small>${line}</small></div><div class="purse">${goldHtml(run.save.gold)}</div></div>`;
+}
+
+/** 탭 안의 작은 갈래 단추 줄 (동작 이름: sub) */
+export function subTabs<T extends string>(now: T, items: { id: T; label: string; badge?: number | string }[]): string {
+  return `<div class="chips">${items.map((t) => `<button class="chip ${now === t.id ? 'on' : ''}" data-act="sub" data-id="${t.id}">${esc(t.label)}${t.badge ? `<span class="badge">${t.badge}</span>` : ''}</button>`).join('')}</div>`;
+}
+
+/** 채워지는 막대. color 는 CSS 색 */
+export function meter(ratio: number, color: string, text = ''): string {
+  return `<div class="bar meter"><i class="fill" style="width:${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%;--c:${color}"></i>${text ? `<span>${text}</span>` : ''}</div>`;
+}
+
+/** 켜고 끄는 단추가 있는 설정 한 줄 */
+export function switchRow(act: string, on: boolean, title: string, note = ''): string {
+  return `<div class="opt"><span>${esc(title)}${note ? `<small>${esc(note)}</small>` : ''}</span><button class="switch ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${on}" aria-label="${esc(title)}"><i></i></button></div>`;
+}

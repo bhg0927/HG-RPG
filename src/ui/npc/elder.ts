@@ -1,14 +1,15 @@
 /**
  * 촌장: 이야기 안내 · 조작법 · 보스 각성
  */
-import {  } from '../panel';
 import { MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN } from '../../data/mercs';
 import { SIG_STAGE } from '../../data/techs';
 import { ULT_FX } from '../../data/ult';
 import { persist, run } from '../../state/game';
-import { AWAKEN_MAX, BOSSES, BOSS_INFO, type BossId, RIFT_EVERY, RIFT_FROM, awakenScale, awakenedBoss, clearedStage, maxPick, sealedChance } from '../../systems/awaken';
+import { AWAKEN_MAX, BOSSES, type BossId, RIFT_EVERY, RIFT_FROM, awakenScale, awakenedBoss, clearedStage, maxPick, sealedChance } from '../../systems/awaken';
 import { MAX_LEVEL } from '../../systems/progression';
 import { ui } from '../ui';
+import { show, esc } from '../panel';
+import { face } from '../parts';
 
 /** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
 function helpText(): string {
@@ -61,56 +62,43 @@ export function talkElder() {
     text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
-      ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => pickAwakenBoss() }] : []),
+      ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => renderAwaken() }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
     ],
   });
 }
 
-/** 각성: 어느 보스의 단계를 바꿀까 */
-function pickAwakenBoss() {
+/** 각성: 보스마다 다음에 만날 단계를 고른다 */
+function renderAwaken() {
   const aw = run.save.awaken;
-  ui.dialog({
-    title: '보스 각성 단계',
-    text:
-      '보스마다 단계를 따로 고릅니다. 열린 가장 높은 단계를 잡으면 다음 단계가 열립니다.\n\n' +
-      `■ 각성 ${SIG_STAGE}단계 처치: 그 보스 무기의 고유 기술 해금\n` +
-      '■ 각성한 보스의 세트 조각은 「각성한」 장비: 초반 보스 것도 최종 장비만큼 강합니다\n' +
-      `■ 각성 3단계부터: 「봉인 수호자」 세트 조각\n` +
-      '■ 5단계 · 10단계: 칭호',
-    choices: [
-      ...BOSSES.map((b) => ({ label: `${b.short} · ${aw[b.id].pick === 0 ? '원래 모습' : `${aw[b.id].pick}단계`} (처치 ${clearedStage(aw, b.id)})`, action: () => pickAwaken(b.id) })),
-      { label: '닫기', action: () => {}, primary: true },
-    ],
-  });
-}
-
-/** 각성 단계 고르기: 낮추기 · 올리기를 눌러 가며 정한다 */
-function pickAwaken(id: BossId) {
-  const aw = run.save.awaken[id];
-  const b = BOSS_INFO[id];
-  const top = maxPick(aw);
-  const sc = awakenScale(aw.pick);
-  const set = (lv: number) => {
-    aw.pick = Math.max(0, Math.min(top, lv));
-    persist();
-    pickAwaken(id);
-  };
-  const st = aw.pick > 0 ? awakenedBoss(id, aw.pick) : null;
-  const sealed = sealedChance(aw.pick, false);
-  ui.dialog({
-    title: `${b.short} · ${aw.pick === 0 ? '원래 모습' : `각성 ${aw.pick}단계`}`,
-    text: st
-      ? `다음에 「${b.where}」에서 만날 때의 강함입니다.\n\n` +
-        `■ 체력 ${st.hp.toLocaleString('ko-KR')} · 공격 ${st.atk.toLocaleString('ko-KR')} · 방어 ${st.def} · 공격 준비 ${Math.round((sc.pace - 1) * 100)}% 빨라짐\n` +
-        `■ 보상: 경험치 ×${sc.exp.toFixed(1)} · 골드 ×${sc.gold.toFixed(1)} · 전설 장비 +${sc.bonusItems}개${sealed ? ` · 봉인 세트 조각 ${Math.round(sealed * 100)}%` : ''}\n\n` +
-        `지금 열린 단계: ${top} / ${AWAKEN_MAX}`
-      : `이야기에서 처음 만났을 때의 모습입니다. 쉽게 잡을 수 있지만 다음 단계는 열리지 않습니다.\n\n지금 열린 단계: ${top} / ${AWAKEN_MAX}`,
-    choices: [
-      { label: '이 단계로 하겠습니다', action: () => pickAwakenBoss(), primary: true },
-      ...(aw.pick < top ? [{ label: `한 단계 올리기 (→ ${aw.pick + 1})`, action: () => set(aw.pick + 1) }] : []),
-      ...(aw.pick > 0 ? [{ label: aw.pick === 1 ? '원래 모습으로' : `한 단계 낮추기 (→ ${aw.pick - 1})`, action: () => set(aw.pick - 1) }] : []),
-      ...(aw.pick < top - 1 ? [{ label: `가장 높은 단계로 (→ ${top})`, action: () => set(top) }] : []),
-    ],
-  });
+  const num = (n: number) => n.toLocaleString('ko-KR');
+  const rows = BOSSES.map((b) => {
+    const a = aw[b.id];
+    const top = maxPick(a);
+    const sc = awakenScale(a.pick);
+    const st = a.pick > 0 ? awakenedBoss(b.id, a.pick) : null;
+    const sealed = sealedChance(a.pick, false);
+    const info = st
+      ? `<span>체력 <b>${num(st.hp)}</b></span><span>공격 <b>${num(st.atk)}</b></span><span>방어 <b>${num(st.def)}</b></span>
+         <span>경험치 <b>×${sc.exp.toFixed(1)}</b></span><span>골드 <b>×${sc.gold.toFixed(1)}</b></span><span>전설 <b>+${sc.bonusItems}개</b></span>
+         <span>공격 빠르기 <b>+${Math.round((sc.pace - 1) * 100)}%</b></span>${sealed ? `<span>봉인 세트 <b>${Math.round(sealed * 100)}%</b></span>` : ''}`
+      : '';
+    return `<div class="awk ${a.pick > 0 ? 'up2' : ''}"><div class="awk-top">${face(b.id)}<div class="c-main"><div class="c-title">${esc(b.short)}</div><p>처치 ${clearedStage(aw, b.id)}단계<br>열린 단계 ${top} / ${AWAKEN_MAX}</p></div>
+      <div class="stepper"><button data-act="step" data-id="${b.id}" data-d="-1" aria-label="낮추기" ${a.pick <= 0 ? 'disabled' : ''}>−</button><b>${a.pick}</b><button data-act="step" data-id="${b.id}" data-d="1" aria-label="올리기" ${a.pick >= top ? 'disabled' : ''}>+</button></div></div>
+      ${a.pick < top - 1 ? `<div class="btns"><button class="wide-btn" data-act="step" data-id="${b.id}" data-d="${top - a.pick}">가장 높은 ${top}단계로</button></div>` : ''}${info ? `<div class="awk-info">${info}</div>` : ''}</div>`;
+  }).join('');
+  show(
+    `<h3>보스 각성</h3>
+     <p class="note">열린 가장 높은 단계를 잡으면 다음 단계가 열립니다. 0단계는 이야기에서 만난 원래 모습입니다. 각성한 보스의 세트 조각은 최종 장비만큼 강합니다.<br><b>${SIG_STAGE}단계</b> 처치: 그 보스 무기의 고유 기술, 「봉인 수호자」 세트 조각. <b>5 · 10단계</b>: 칭호</p>
+     <div class="ui-scroll list">${rows}</div>`,
+    {
+      step: (el) => {
+        const a = aw[el.dataset.id as BossId];
+        a.pick = Math.max(0, Math.min(maxPick(a), a.pick + Number(el.dataset.d)));
+        persist();
+        renderAwaken();
+      },
+    },
+    { closable: true, wide: true, cls: 'keep', view: 'awaken' },
+  );
 }

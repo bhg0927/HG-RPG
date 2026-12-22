@@ -106,7 +106,7 @@ export class HudScene extends Phaser.Scene {
 
   /** 16px 도트 그림을 다듬어 버튼에 넣는다 */
   private icon(id: BtnId, key: string) {
-    this.view.icon(id, key, () => `<img src="${pixelIcon(this, key)}" alt="">`);
+    this.view.icon(id, key, () => `<img src="${pixelIcon(key)}" alt="">`);
   }
 
   private toggle(b: Button, on: boolean) {

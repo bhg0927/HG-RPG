@@ -5,6 +5,7 @@
 import { view, esc, nl, root, panel, toasts, show, hide, init, isOpen, onTitle, fmtTime, type Actions, type MenuTab } from './panel';
 import './theme.css';
 import './ui.css';
+import './menus.css';
 import type { MapId, NpcId } from '../data/maps';
 import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
@@ -17,6 +18,7 @@ import { renderShop } from './npc/shop';
 import { renderSmith } from './npc/smith';
 import { renderWaypoints } from './npc/waypoints';
 import { clearToasts, pushToast } from './toast';
+import { face } from './parts';
 
 export interface StartInfo {
   map: MapId;
@@ -29,6 +31,9 @@ interface Choice {
   action: () => void;
   primary?: boolean;
 }
+
+/** 말하는 사람 이름 → 얼굴 */
+const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder' };
 
 export const ui = {
   /** 창이 열리고 닫힐 때 (main.ts 에서 게임을 멈추고 다시 움직이는 데 쓴다) */
@@ -99,7 +104,7 @@ export const ui = {
       };
     });
     show(
-      `${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.speaker ? `<div class="speaker">${esc(d.speaker)}</div>` : ''}
+      `${d.title ? `<h3>${esc(d.title)}</h3>` : ''}${d.speaker ? `<div class="npc-head talk">${SPEAKER_FACE[d.speaker] ? face(SPEAKER_FACE[d.speaker]) : ''}<div class="npc-who"><b>${esc(d.speaker)}</b></div></div>` : ''}
        <div class="ui-scroll text">${nl(d.text)}</div><div class="btns col">${choices}</div>`,
       acts,
       { cls: 'dialog' },
@@ -183,8 +188,8 @@ export const ui = {
         .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
         .join('');
       show(
-        `<h3>용의 잔불 — 끝</h3>
-         <div class="ui-scroll"><table class="stats">${rows}</table>
+        `<h3>용의 잔불, 끝</h3>
+         <div class="ui-scroll"><div class="trail">${['chief', 'bigwolf', 'golem', 'hydra', 'dragon'].map((b) => `<div class="done">${face(b)}</div>`).join('')}</div><table class="stats">${rows}</table>
          <p class="muted small">여기까지 함께해 주셔서 고맙습니다.<br>모험은 계속됩니다: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p></div>
          <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
         { done: () => { ui.close(); onDone(); } },

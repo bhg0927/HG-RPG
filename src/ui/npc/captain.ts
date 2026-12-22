@@ -7,8 +7,9 @@ import { MERCS, MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC
 import { INVENTORY_MAX, persist, run, stats, weaponType } from '../../state/game';
 import { getBase, itemName } from '../../systems/items';
 import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../../systems/mercs';
-import { itemIcon } from '../icons';
 import { ui } from '../ui';
+import { itemBox, itemCard } from '../items';
+import { goldHtml, face, meter, npcHead } from '../parts';
 
 export function renderCaptain(pickFor: MercId | null = null) {
   const s = run.save;
@@ -22,14 +23,12 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const owned = m.owned.includes(id);
     const unlocked = !!s.flags[d.unlock];
     const lv = m.train[id] ?? 0;
-    const head = `<span>${esc(d.name)} <small class="muted">${d.ranged ? '원거리' : '근접'} · ${esc(d.desc)}</small><br>`;
-    const skillLine = `<small class="${lv >= MERC_SKILL_TRAIN && owned ? '' : 'muted'}">✦ ${esc(d.skill.name)}: ${esc(d.skill.desc)} · ${(mercSkillCooldown(id, s.level) / 1000).toFixed(0)}초${lv >= MERC_SKILL_TRAIN && owned ? '' : ` (훈련 ${MERC_SKILL_TRAIN}단계에 열림)`}</small>`;
-    if (!unlocked) {
-      return `<div class="row static">${head}<small class="muted">🔒 ${MERC_UNLOCK_TEXT[d.unlock]} 합류</small></span></div>`;
-    }
+    const skillOn = lv >= MERC_SKILL_TRAIN && owned;
+    const card = (cls: string, lines: string, foot: string) => `<div class="merc ${cls}"><div class="m-top">${face(id, unlocked ? '' : 'unknown')}<div class="c-main"><div class="c-title">${unlocked ? esc(d.name) : '???'}<small>${d.ranged ? '원거리' : '근접'}</small></div>${lines}</div></div>${foot}</div>`;
+    const skillLine = `<div class="m-skill ${skillOn ? 'on' : ''}"><b>${esc(d.skill.name)}</b><small>${skillOn ? `대기 ${(mercSkillCooldown(id, s.level) / 1000).toFixed(0)}초` : `훈련 ${MERC_SKILL_TRAIN}단계에 열림`}</small><p>${esc(d.skill.desc)}</p></div>`;
+    if (!unlocked) return card('lock', `<p>${MERC_UNLOCK_TEXT[d.unlock]} 합류</p>`, '');
     if (!owned) {
-      return `<div class="row static">${head}<small>피해 ${mercDamage(atk, id, 0)} · ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</small><br>${skillLine}</span>
-        <button data-act="hire" data-id="${id}" ${s.gold < d.hire ? 'disabled' : ''}>고용 ${d.hire} G</button></div>`;
+      return card('', `<p>${esc(d.desc)}</p><p>피해 ${mercDamage(atk, id, 0)}, ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</p>`, `${skillLine}<div class="btns"><button class="primary" data-act="hire" data-id="${id}" ${s.gold < d.hire ? 'disabled' : ''}>고용 ${goldHtml(d.hire)}</button></div>`);
     }
     const inParty = m.party.includes(id);
     const maxed = lv >= MERC_TRAIN_MAX;
@@ -41,19 +40,20 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const size = inParty ? m.party.length : Math.min(max, m.party.length + 1);
     const dmg = (t: number) => mercDamage(atk, id, t, { partySize: size, gear: g });
     const gearLine = g
-      ? `💍 <span class="r${g.rarity}">${esc(itemName(g))}</span> <small class="muted">(피해 +${gb.atk}${gb.crit ? ` · 치명 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? ` · 치료 +${gb.hp}` : ''})</small>`
-      : '<small class="muted">💍 장신구 칸 비어 있음</small>';
-    return `<div class="row static">${head}<small>훈련 ${lv}/${MERC_TRAIN_MAX} · 피해 ${dmg(lv)}${maxed ? '' : ` → ${dmg(lv + 1)}`} · ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다${size >= 2 ? ' <span class="muted">(2명 동행: 한 명 피해 절반)</span>' : ''}</small>
-      ${maxed ? '' : `<br><small class="muted">훈련 비용: ${cost.gold} G · 뼛조각 ${cost.materials.bone} (보유 ${bones})</small>`}<br>${skillLine}<br>${gearLine}</span>
-      <span class="btns col"><button data-act="toggle" data-id="${id}" class="${inParty ? 'on' : ''}">${inParty ? '동행 중' : '데려가기'}</button>
-      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '최대' : '훈련'}</button>
-      ${g ? `<button data-act="ungear" data-id="${id}" ${s.inventory.length >= INVENTORY_MAX ? 'disabled' : ''}>장신구 받기</button>` : `<button data-act="gear" data-id="${id}">장신구 맡기기</button>`}</span></div>`;
+      ? `<div class="m-gear">${itemBox(g)}<span><b class="r${g.rarity}">${esc(itemName(g))}</b><small>피해 +${gb.atk}${gb.crit ? `, 치명타 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? `, 치료 +${gb.hp}` : ''}</small></span><button data-act="ungear" data-id="${id}" ${s.inventory.length >= INVENTORY_MAX ? 'disabled' : ''}>돌려받기</button></div>`
+      : `<div class="m-gear"><span class="gem-box empty">+</span><span><small>장신구를 맡기면 더 세집니다</small></span><button data-act="gear" data-id="${id}">맡기기</button></div>`;
+    return card(
+      inParty ? 'on' : '',
+      `${meter(lv / MERC_TRAIN_MAX, '#d9a441', `훈련 ${lv} / ${MERC_TRAIN_MAX}`)}<p>피해 <b>${dmg(lv)}</b>${maxed ? '' : ` → <b class="up">${dmg(lv + 1)}</b>`}, ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다${size >= 2 ? ' <small>(2명 동행: 절반)</small>' : ''}</p>`,
+      `${skillLine}${gearLine}<div class="btns"><button data-act="toggle" data-id="${id}" class="${inParty ? 'on' : 'primary'}">${inParty ? '동행 중' : '데려가기'}</button>
+      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '훈련 완료' : `훈련<small>${goldHtml(cost.gold)}, 뼛조각 ${bones}/${cost.materials.bone}</small>`}</button></div>`,
+    );
   }).join('');
   const on = new Set(activeCombos(m.party, w));
   const combos = MERC_COMBOS.map((c) => {
     const who = c.mercs.map((x) => MERCS[x].name.split(' ')[1]).join(' + ');
     const wl = c.weapon ? ` + ${WEAPON_LABEL[c.weapon]}` : '';
-    return `<div class="${on.has(c.id) ? '' : 'muted'} small">${on.has(c.id) ? '✅' : '▫'} <b>${esc(c.name)}</b> <small>(${esc(who)}${wl})</small> — ${esc(c.desc)}</div>`;
+    return `<div class="combo ${on.has(c.id) ? 'on' : ''}"><b>${esc(c.name)}</b><small>${esc(who)}${wl}</small><p>${esc(c.desc)}</p></div>`;
   }).join('');
   const acts: Actions = {
     hire: (el) => {
@@ -99,10 +99,10 @@ export function renderCaptain(pickFor: MercId | null = null) {
   };
   const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병을 <b>두 명</b>까지 데려갈 수 있습니다 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 데려갈 수 있습니다 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
   show(
-    `<div class="head"><div class="speaker">용병대장 하르크</div><div class="gold">${s.gold} G</div></div>
-     <p class="muted small">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 남는 장신구를 맡기면 그 공격력의 3배가 용병 피해에 더해집니다.</p>
+    `${npcHead('captain', '용병대장 하르크', `동행 ${m.party.length} / ${max}명`)}
+     <p class="note">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 맡긴 장신구 공격력의 3배가 용병 피해에 더해집니다.</p>
      <div class="ui-scroll list">${rows}
-       <div class="row static"><span><b>조합 효과</b> <small class="muted">(지금 동행 · 지금 무기 기준)</small>${combos}</span></div>
+       <h4 class="sect">조합 효과 <small>지금 동행과 무기 기준</small></h4><div class="combos">${combos}</div>
      </div>`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: 'captain' },
@@ -117,16 +117,15 @@ function renderMercGearPick(id: MercId) {
     ? list
         .map((it) => {
           const gb = gearBonus(it);
-          return `<div class="row static">${itemIcon(it)}<span><span class="r${it.rarity}">${esc(itemName(it))}</span><br><small class="muted">용병 피해 +${gb.atk}${gb.crit ? ` · 치명 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? ` · 치료 +${gb.hp}` : ''}</small></span>
-          <button data-act="put" data-uid="${esc(it.uid)}">맡기기</button></div>`;
+          return itemCard(it, `용병 피해 +${gb.atk}${gb.crit ? `, 치명타 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? `, 치료 +${gb.hp}` : ''}`, `<button class="primary" data-act="put" data-uid="${esc(it.uid)}">맡기기</button>`);
         })
         .join('')
-    : '<p class="muted small">가방에 장신구가 없습니다.</p>';
+    : '<div class="empty-note">가방에 장신구가 없습니다.</div>';
   show(
-    `<div class="head"><div class="speaker">${esc(MERCS[id].name)}에게 장신구 맡기기</div></div>
-     <p class="muted small">맡긴 장신구는 '장신구 받기'로 언제든 돌려받습니다. 강화 · 옵션 · 보석은 용병 능력에 들어가지만, 세트 · 전설 고유 능력은 적용되지 않습니다.</p>
+    `<div class="npc-head">${face(id)}<div class="npc-who"><b>${esc(MERCS[id].name)}</b><small>맡길 장신구 고르기</small></div></div>
+     <p class="note">맡긴 장신구는 언제든 돌려받습니다. 강화 · 옵션 · 보석은 용병 능력에 들어가지만, 세트 · 전설 고유 능력은 적용되지 않습니다.</p>
      <div class="ui-scroll list">${rows}</div>
-     <div class="btns"><button data-act="back">돌아가기</button></div>`,
+     <div class="btns"><button class="wide-btn" data-act="back">돌아가기</button></div>`,
     {
       put: (el) => {
         const idx = s.inventory.findIndex((i) => i.uid === el.dataset.uid);

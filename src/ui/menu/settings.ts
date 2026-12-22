@@ -6,6 +6,7 @@ import { audio, setIgnoreSilent, setSfxLevel, sfx } from '../../audio/sfx';
 import { settings } from '../../input/controls';
 import { eraseSave, persist, run, startNewGame, useSave } from '../../state/game';
 import { exportCode, importCode } from '../../state/save';
+import { switchRow } from '../parts';
 import { renderMenu } from './index';
 import { ui } from '../ui';
 
@@ -16,46 +17,40 @@ export function settingsTab(acts: Actions): string {
   const s = run.save;
   const code = exportCode(s);
   const armed = view.confirm === 'reset';
+  const block = (title: string, inner: string) => `<h4 class="sect">${title}</h4><div class="opts">${inner}</div>`;
   const body = `<div class="ui-scroll">
-    <div class="set-row"><span>자동 공격 <small class="muted">(가까운 적을 알아서 공격)</small></span>
-      <button class="toggle ${settings.autoAttack ? 'on' : ''}" data-act="auto">${settings.autoAttack ? '켬' : '끔'}</button></div>
-    <div class="set-row"><span>효과음</span><span class="seg">${['끔', '작게', '보통', '크게']
-      .map((l, i) => `<button class="toggle ${audio.level === i ? 'on' : ''}" data-act="sfx" data-v="${i}">${l}</button>`)
-      .join('')}</span></div>
-    ${
-      HAS_AUDIO_SESSION
-        ? `<div class="set-row"><span>무음 모드에서도 소리 <small class="muted">(아이폰 옆 무음 스위치를 켜 둬도 재생)</small></span>
-      <button class="toggle ${audio.ignoreSilent ? 'on' : ''}" data-act="silent">${audio.ignoreSilent ? '켬' : '끔'}</button></div>`
-        : '<p class="muted small">아이폰은 무음 모드(옆 스위치)를 켜면 효과음이 들리지 않습니다.</p>'
-    }
-    ${
-      CAN_VIBRATE
-        ? `<div class="set-row"><span>진동</span>
-      <button class="toggle ${settings.vibrate ? 'on' : ''}" data-act="vib">${settings.vibrate ? '켬' : '끔'}</button></div>`
-        : '<p class="muted small">진동: 이 기기의 브라우저는 진동을 지원하지 않습니다 (아이폰은 크롬·사파리 모두 미지원).</p>'
-    }
-    <div class="set-row"><span>효과 줄이기 <small class="muted">(폰이 버벅이면 켜기: 입자·화면 흔들림·공기 효과를 줄임)</small></span>
-      <button class="toggle ${settings.lowFx ? 'on' : ''}" data-act="lowfx">${settings.lowFx ? '켬' : '끔'}</button></div>
-    <h4>저장</h4>
-    <p class="muted small">게임은 이 브라우저에 자동 저장됩니다 (마지막 저장: ${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}).
-    브라우저 데이터를 지우거나 다른 브라우저·홈 화면 앱으로 옮기면 저장이 따로 놀 수 있으니, 가끔 <b>저장 코드</b>를 복사해 메모장에 보관하세요.</p>
-    <textarea class="code" readonly rows="3">${esc(code)}</textarea>
-    <div class="btns"><button data-act="copy">저장 코드 복사</button></div>
-    <h4>저장 코드로 불러오기</h4>
-    <textarea class="code" id="import-code" rows="3" placeholder="EMBER1: 로 시작하는 코드를 붙여넣기">${esc(view.importDraft)}</textarea>
-    ${view.confirm === 'import' ? `<p class="small lack">불러올 저장: ${esc(view.importPreview)}<br>지금 진행(Lv ${s.level} · ${s.gold.toLocaleString('ko-KR')} G)은 덮어써져 사라집니다. 먼저 위의 저장 코드를 복사해 두세요.</p>` : ''}
-    <div class="btns"><button class="${view.confirm === 'import' ? 'danger' : ''}" data-act="import">${view.confirm === 'import' ? '정말 덮어쓰고 불러오기' : '불러오기'}</button></div>
-    <h4>처음부터</h4>
-    <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="reset">${armed ? '정말 지우고 처음부터' : '모든 진행 지우기'}</button></div>
-    <p class="muted small">조작: 왼쪽 화면 드래그 = 이동 · 공격 버튼 길게 = 연속 공격 · PC는 WASD / J 공격 / K 구르기 / L 기술 / Q 물약 / E 대화 / I 메뉴</p>
-    <h4>그림 출처</h4>
-    <p class="muted small">Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
+    ${block(
+      '게임',
+      switchRow('auto', settings.autoAttack, '자동 공격', '가까운 적을 알아서 공격') +
+        switchRow('lowfx', settings.lowFx, '효과 줄이기', '폰이 버벅이면 켜세요. 입자와 화면 흔들림이 줄어듭니다') +
+        (CAN_VIBRATE ? switchRow('vib', settings.vibrate, '진동') : '<div class="opt off"><span>진동<small>이 기기의 브라우저는 지원하지 않습니다 (아이폰은 모두 미지원)</small></span></div>'),
+    )}
+    ${block(
+      '소리',
+      `<div class="opt"><span>효과음</span><span class="seg">${['끔', '작게', '보통', '크게'].map((l, i) => `<button class="${audio.level === i ? 'on' : ''}" data-act="sfx" data-v="${i}">${l}</button>`).join('')}</span></div>` +
+        (HAS_AUDIO_SESSION
+          ? switchRow('silent', audio.ignoreSilent, '무음 모드에서도 소리', '아이폰 옆 무음 스위치를 켜 둬도 재생')
+          : '<p class="note">아이폰은 무음 모드(옆 스위치)를 켜면 효과음이 들리지 않습니다.</p>'),
+    )}
+    ${block(
+      '저장',
+      `<p class="note">이 브라우저에 자동 저장됩니다 (마지막 ${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}). 브라우저 데이터를 지우거나 다른 기기로 옮기면 사라지니, 가끔 저장 코드를 복사해 메모장에 보관하세요.</p>
+      <textarea class="code" readonly rows="2">${esc(code)}</textarea>
+      <button class="wide-btn primary" data-act="copy">저장 코드 복사</button>
+      <textarea class="code" id="import-code" rows="2" placeholder="EMBER1: 로 시작하는 저장 코드를 붙여넣기">${esc(view.importDraft)}</textarea>
+      ${view.confirm === 'import' ? `<p class="small lack">불러올 저장: ${esc(view.importPreview)}<br>지금 진행(Lv ${s.level} · ${s.gold.toLocaleString('ko-KR')} G)은 덮어써져 사라집니다. 먼저 위의 저장 코드를 복사해 두세요.</p>` : ''}
+      <button class="wide-btn ${view.confirm === 'import' ? 'danger' : ''}" data-act="import">${view.confirm === 'import' ? '정말 덮어쓰고 불러오기' : '저장 코드로 불러오기'}</button>
+      <button class="wide-btn ${armed ? 'danger' : 'quiet'}" data-act="reset">${armed ? '정말 지우고 처음부터' : '모든 진행 지우고 처음부터'}</button>`,
+    )}
+    ${block('도움말', `<details><summary>PC 키보드 조작</summary><p>WASD 이동, J 공격, K 구르기, L 무기 기술, F 보조 기술, U 필살기, Q 물약, E 대화, I 메뉴</p></details>
+      <details><summary>그림 출처</summary><p>Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
     장비 · 재료 · 보석 아이콘 — 7Soul1 (CC0)<br>
     Liberated Pixel Cup (LPC) — Lanea Zimmerman (Sharm), Stephen Challener (Redshrike), William.Thompsonj, Charles Sanchez (CharlesGabriel), bluecarrot16, Johannes Sjölund (wulax), Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), JaidynReiman, ElizaWy, Benjamin K. Smith (BenCreating), Reemax (Tuomo Untinen), Casper Nilsson, Daniel Armstrong (HughSpectrum), Xenodora, Hyptosis, Guido Bos, Daniel Eddeland (daneeklu), DarkwallLKE, Nila122, Sander Frenken (castelonia), Jetrel, Zabin, Surt, Buch, Johann Charlot, Gaurav Munjal, Ivan Voirol (Silver IV), Yar, Paulina Riva (PauR), ansimuz, Leonard Pabin, Chris Phillips, Barbara Rivera, Pierre Vigier (pvigier), Joe White, Luke Mehl, Manuel Riecke (MrBeast), Napsio (Vitruvian Studio), TheraHedwig, Evert, MuffinElZangano, Durrani, Dr. Jamgo, Ahmad3366, kheftel, Puffolotti, Buko Studios, bagzie 외<br>
-    라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener" style="color:#ffd98a">그림별 작가·라이선스·원본 주소</a></p>
+    라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener">그림별 작가·라이선스·원본 주소</a></p></details>`)}
   </div>`;
   acts.auto = () => {
     settings.autoAttack = !settings.autoAttack;
+    persist();
     renderMenu();
   };
   acts.sfx = (el) => {
@@ -71,6 +66,7 @@ export function settingsTab(acts: Actions): string {
   };
   acts.vib = () => {
     settings.vibrate = !settings.vibrate;
+    persist();
     renderMenu();
   };
   acts.lowfx = () => {
