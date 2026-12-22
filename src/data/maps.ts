@@ -12,7 +12,7 @@
  *        t 독두꺼비   m 늪 마녀   V 늪의 히드라   % 독 웅덩이 (밟을 수 있지만 독)
  *        i 화염 정령   y 드레이크   D 흑요 드래곤   & 용암 (막힘)   * 분화구 (주기적으로 불기둥)
  *        $  보물 상자
- *        M 상인   K 대장장이   E 촌장
+ *        M 상인   K 대장장이   E 촌장   ! 의뢰 게시판
  * 출구   지도마다 exits 에 정한 글자
  */
 import { ZONE_LEVEL } from '../systems/levels';
@@ -70,7 +70,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       '#T..HHHH...::...HHHH..T#',
       '#...HHHH...::...HHHH...#',
       '#...HHHH..Y::Y..HHHH...#',
-      '#.....:....::.....:....#',
+      '#.....:....::.!...:....#',
       '#.,...:::::::::::::..,.#',
       '#..........::..........#',
       '#.HHH...,..::...WW..,..#',
@@ -198,7 +198,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     bg: 0x16241c,
     art: 'lpc',
     exits: {
-      y: { to: 'field', arrive: 'e' },
+      '<': { to: 'field', arrive: 'e' },
       O: { to: 'den', arrive: 'a' },
       U: { to: 'mine', arrive: 'a', requires: 'wolfDefeated' },
     },
@@ -238,8 +238,8 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'TTTTTTTT...s....::...........$..TTTT',
       'TTTTTT.........::....B...........TTT',
       'TTTT....B.....::.................TTT',
-      'TTTT.........::::::::::::::::::::a.y',
-      'TTTTT.....s.....................TTTy',
+      'TTTT.........::::::::::::::::::::a.<',
+      'TTTTT.....s.....................TTT<',
       'TTTTTTT........g......f.....TTTTTTTT',
       'TTTTTTTTTTT.................TTTTTTTT',
       'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
@@ -567,8 +567,8 @@ export const GATES = ['1', '2', '3'];
 export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n'];
 /** 밟을 수 있는 장식 (선로, 함정) */
 export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
-export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint' };
-export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint';
+export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
+export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board';
 /** 바닥으로 그리는 표시 글자 */
 export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);

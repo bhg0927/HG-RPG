@@ -41,7 +41,7 @@ import { itemIcon, iconHtml } from './icons';
 import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../systems/codex';
 import { MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERC_UNLOCK_TEXT, MERCS, type MercId } from '../data/mercs';
 import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../systems/mercs';
-import { canLearn, learn, pointsLeft, rankOf, resetCost } from '../systems/skills';
+import { canLearn, learn, pointsLeft, pointsTotal, rankOf, resetCost } from '../systems/skills';
 import { computeStats, expToNext, MAX_LEVEL, type DerivedStats } from '../systems/progression';
 import { POWER_BY_ID } from '../data/powers';
 import { SET_OF_BASE, SETS } from '../data/sets';
@@ -52,11 +52,15 @@ import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS,
 import { AWAKEN_MAX, awakenedBoss, awakenScale, BOSS_INFO, BOSSES, clearedStage, isRift, maxPick, RIFT_EVERY, RIFT_FROM, sealedChance, type BossId } from '../systems/awaken';
 import { earnedTitles, titleName, TITLES } from '../systems/titles';
 import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../data/techs';
-import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../systems/techs';
+import { activeTech, canMergeRune, equipRune, mergeRune, nextReward, rewardsBetween, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../systems/techs';
 import { MASTERY_UNLOCKS, nextUnlock } from '../systems/growth';
 import { keystoneOf, skillEffects } from '../systems/skills';
 import { PITY_MAX } from '../systems/loot';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../data/skills';
+import { gainExp, lastEmberGain, stashItem } from '../state/game';
+import { fillQuests, isDone, questHint, questReward, questTitle, QUEST_REGIONS, QUEST_STREAK, rerollCost } from '../systems/quests';
+import { BOSS_KINDS, bossRankLabel, bossRankReward, bossRankScale } from '../systems/bossRank';
+import { AUX, AUX_IDS, auxUnlocked, auxUnlockedBetween } from '../data/aux';
 
 export interface StartInfo {
   map: MapId;
@@ -545,6 +549,13 @@ function renderMenu() {
     } else {
       ember = `<p class="muted small">✦ 레벨 ${MAX_LEVEL}이 되면 「잔불 각인」이 열려 끝없이 강해질 수 있습니다.</p>`;
     }
+    const auxRows = AUX_IDS.map((id) => {
+      const d = AUX[id];
+      const on = s.aux === id;
+      const ok = auxUnlocked(id, s.level);
+      return `<div class="row static"><span>${esc(d.name)} <small class="muted">대기 ${d.cooldown / 1000}초</small><br><small class="muted">${esc(d.desc)}</small></span>
+        ${ok ? `<button data-act="aux" data-id="${id}" class="${on ? 'on' : ''}">${on ? '끼는 중' : '끼기'}</button>` : `<small class="muted">🔒 Lv ${d.level}</small>`}</div>`;
+    }).join('');
     // ---- 무기 기술 (변형 · 룬) ----
     const wt = weaponTypeOf(s.equip.weapon);
     const sig = sigOf(s.equip.weapon?.base, s.awaken);
@@ -634,7 +645,7 @@ function renderMenu() {
       renderMenu();
     };
     body = `<div class="sub">남은 포인트 <b>${skPts}</b> <span class="muted">· 40까지 레벨마다 1점, 그 뒤 2레벨마다 1점 · 다 찍을 수 없으니 골라서</span></div>
-      <div class="ui-scroll">${techSection}<div class="sk-grid">${cols}</div>
+      <div class="ui-scroll">${techSection}<h4>◇ 보조 기술 <small class="muted">초록 버튼 · 무기와 상관없이 하나만</small></h4><div class="list">${auxRows}</div><div class="sk-grid">${cols}</div>
       <div class="ks-wrap"><h4>◆ 핵심 특성</h4><p class="muted small">레벨 ${KEYSTONE_LEVEL}부터 · 갈래마다 둘 중 하나만 · 싸우는 방식이 바뀝니다 (초기화로 다시 고를 수 있음)</p>${ksRows}</div>
       <div class="btns"><button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${cost} G)` : `스킬 초기화 ${cost} G`}</button></div>
       ${ember}</div>`;
@@ -648,6 +659,13 @@ function renderMenu() {
         sfx('legend');
         ui.banner(`핵심 특성 「${def.name}」`, def.per, '#ffd27a');
       }
+      renderMenu();
+    };
+    acts.aux = (el) => {
+      const id = el.dataset.id as (typeof AUX_IDS)[number];
+      if (!auxUnlocked(id, s.level)) return;
+      s.aux = id;
+      persist();
       renderMenu();
     };
     acts.ember = (el) => {
@@ -1318,6 +1336,90 @@ function renderMercGearPick(id: MercId) {
 }
 
 // ---------------------------------------------------------------------------
+/** 의뢰 게시판: 짧은 목표 3개 + 보상, 보스 다시 도전 단계 */
+function renderBoard() {
+  const s = run.save;
+  const qs = s.quests;
+  fillQuests(qs, s.flags, Math.random);
+  const cost = rerollCost(s.level);
+  const rows = qs.list
+    .map((q) => {
+      const done = isDone(q);
+      const rw = questReward(q, s.level, () => 0.99);
+      const pct = Math.round((q.have / q.need) * 100);
+      return `<div class="row static quest ${done ? 'done' : ''}"><span><b>${esc(questTitle(q))}</b> <small class="muted">${q.have} / ${q.need}</small>
+        <div class="qbar"><i style="width:${pct}%"></i></div>
+        <small class="muted">${esc(questHint(q))}</small><br>
+        <small>보상: ${rw.gold.toLocaleString('ko-KR')} G · 경험치 ${rw.exp.toLocaleString('ko-KR')} · 물약 ${rw.potions}${q.kind === 'boss' ? ' · 보석' : ' · 보석(확률)'}</small></span>
+        ${done ? `<button class="primary" data-act="claim" data-id="${q.id}">보상 받기</button>` : `<button data-act="reroll" data-id="${q.id}" ${s.gold < cost ? 'disabled' : ''}>바꾸기<br><small>${cost} G</small></button>`}</div>`;
+    })
+    .join('');
+  const toStreak = QUEST_STREAK - (qs.done % QUEST_STREAK);
+  const ranks = s.flags.dragonDefeated ? '' : BOSS_KINDS.filter((k) => (s.codex.kills[k] ?? 0) > 0)
+    .map((k) => {
+      const r = s.bossRank[k] ?? 0;
+      const sc = bossRankScale(r);
+      const rw = bossRankReward(r);
+      const name = CODEX_MONSTERS.find((m) => m.kind === k)?.name ?? k;
+      return `<div class="row static"><span>${esc(name)} <b>${r > 0 ? bossRankLabel(r) : '기본'}</b><br><small class="muted">체력 +${Math.round((sc.hp - 1) * 100)}% · 보상 +${Math.round((rw.exp - 1) * 100)}%${rw.bonusItem === 3 ? ' · 전설 확정' : rw.bonusItem === 2 ? ' · 희귀 장비 덤' : ''}</small></span></div>`;
+    })
+    .join('');
+  const acts: Actions = {
+    claim: (el) => {
+      const i = qs.list.findIndex((q) => q.id === el.dataset.id);
+      if (i < 0 || !isDone(qs.list[i])) return;
+      const q = qs.list[i];
+      const rw = questReward(q, s.level, Math.random);
+      qs.list.splice(i, 1);
+      qs.done++;
+      s.gold += rw.gold;
+      s.potions = Math.min(POTION_MAX, s.potions + rw.potions);
+      if (rw.gem) s.gems[rw.gem] = (s.gems[rw.gem] ?? 0) + 1;
+      const from = s.level;
+      const lv = gainExp(rw.exp);
+      sfx('success');
+      ui.toast(`의뢰 보상: ${rw.gold} G · 경험치 ${rw.exp}${rw.gem ? ` · ${gemName(rw.gem)}` : ''}`, 'good', '#ffe08a');
+      if (lv > 0) {
+        sfx('levelup');
+        const pts = pointsTotal(s.level) - pointsTotal(from);
+        ui.toast(`레벨 ${s.level}!${pts > 0 ? ` 스킬 포인트 +${pts}` : ''}`, 'good');
+        const news = [...rewardsBetween(from, s.level), ...auxUnlockedBetween(from, s.level).map((d) => `보조 기술 「${d.name}」`)];
+        if (news.length) ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
+      }
+      if (lastEmberGain > 0) ui.toast(`잔불 각인 포인트 +${lastEmberGain}`, 'good');
+      if (qs.done % QUEST_STREAK === 0) {
+        const tier = Math.max(...QUEST_REGIONS.filter((r) => !r.needs || s.flags[r.needs as keyof typeof s.flags]).map((r) => r.tier));
+        const item = makeItem(tier, Math.random, { minRarity: 2 });
+        if (addItem(item) || stashItem(item)) {
+          sfx('rare');
+          ui.banner(`📜 의뢰 ${qs.done}회 달성!`, `[${RARITIES[item.rarity].name}] ${itemName(item)} 을(를) 받았습니다`, RARITIES[item.rarity].color);
+        }
+      }
+      fillQuests(qs, s.flags, Math.random);
+      changed();
+      persist();
+      renderBoard();
+    },
+    reroll: (el) => {
+      const i = qs.list.findIndex((q) => q.id === el.dataset.id);
+      if (i < 0 || s.gold < cost) return;
+      s.gold -= cost;
+      qs.list.splice(i, 1);
+      fillQuests(qs, s.flags, Math.random);
+      persist();
+      renderBoard();
+    },
+  };
+  show(
+    `<div class="head"><div class="speaker">📜 의뢰 게시판</div><div class="gold">${s.gold} G</div></div>
+     <p class="muted small">끝낸 의뢰는 여기서 보상을 받습니다. ${QUEST_STREAK}개마다 희귀 이상 장비 (다음까지 <b>${toStreak}</b>개 · 지금까지 ${qs.done}개)</p>
+     <div class="ui-scroll list">${rows}
+     ${ranks ? `<h4>보스 다시 도전 단계</h4><p class="muted small">잡을 때마다 한 단계 올라 세지고 보상이 커집니다 (최대 ★10). 그 보스에게 쓰러지면 한 단계 내려갑니다.</p>${ranks}` : ''}</div>`,
+    acts,
+    { closable: true, wide: true, cls: 'keep', view: 'board' },
+  );
+}
+
 /** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
 function helpText(): string {
   return (
@@ -1326,6 +1428,7 @@ function helpText(): string {
     '■ 공격(큰 주황 버튼): 길게 누르면 연속 공격, 가까운 적 자동 조준. 사람 옆에선 말풍선으로 바뀌어 대화\n' +
     '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
     '■ 기술(보라 버튼): 무기마다 다른 강한 공격. 그림이 지금 고른 기술\n' +
+    '■ 보조 기술(초록 버튼): 돌진 베기 · 수호 태세(Lv 8) · 화염병(Lv 14) · 전투 함성(Lv 20) 중 하나. 가방 → 스킬에서 고르기\n' +
     '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
     '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새의 푸른 문으로 떠났던 자리에 돌아갑니다\n\n' +
     '【길 찾기】\n' +
@@ -1334,6 +1437,7 @@ function helpText(): string {
     '■ 지역 이름 옆 Lv가 나보다 높으면 주는 피해는 줄고 받는 피해는 늘어납니다. 너무 낮은 곳은 경험치가 줄어듭니다\n\n' +
     '【강해지기】\n' +
     '■ 가방 → 스킬: 스킬 포인트(★ 표시), 무기 기술 고르기(레벨 25 · 45에 하나씩 추가), 기술 룬(레벨 30 · 50에 한 칸씩)\n' +
+    '■ 의뢰 게시판(요새 북쪽): 짧은 목표를 끝내고 보상 받기. 사냥터엔 가끔 몬스터 무리와 보물 고블린이 나타납니다\n' +
     '■ 상인: 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다\n' +
     '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기\n' +
     `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과` +
@@ -1508,7 +1612,9 @@ export const ui = {
   },
 
   talk(npc: NpcId) {
-    if (npc === 'waypoint') {
+    if (npc === 'board') {
+      renderBoard();
+    } else if (npc === 'waypoint') {
       renderWaypoints();
     } else if (npc === 'elder') {
       talkElder();

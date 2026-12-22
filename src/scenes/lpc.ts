@@ -244,6 +244,62 @@ export function makeLpcTextures(scene: Phaser.Scene) {
     g.fillRect(0, 0, 180, 180);
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
   goldSlimeSheet(scene);
+  treasureGoblinSheet(scene);
+}
+
+/** 보물 고블린: 고블린 시트의 옷을 금빛으로 하고 등에 금화 자루를 멘다 */
+function treasureGoblinSheet(scene: Phaser.Scene) {
+  const img = scene.textures.get('lpc-goblin').getSourceImage() as HTMLImageElement;
+  const F = 64;
+  const sack = (g: CanvasRenderingContext2D, x: number, y: number) => {
+    const blob = (r: number, c: string, dx = 0, dy = 0) => {
+      g.fillStyle = c;
+      for (let yy = -r; yy <= r; yy++) {
+        const w = Math.round(Math.sqrt(r * r - yy * yy + r));
+        g.fillRect(x + dx - w, y + dy + yy, w * 2, 1);
+      }
+    };
+    blob(10, '#3a2410');
+    blob(9, '#9a6a2c');
+    blob(7, '#b98438', -1, -1);
+    blob(3, '#d8a850', -3, -4);
+    g.fillStyle = '#3a2410';
+    g.fillRect(x - 4, y - 14, 8, 5);
+    g.fillStyle = '#ffd54a';
+    g.fillRect(x - 3, y - 13, 6, 3);
+    g.fillStyle = '#fff2a8';
+    g.fillRect(x - 2, y - 13, 2, 1);
+    g.fillStyle = '#ffd54a'; // 자루에 그린 금화
+    g.fillRect(x - 2, y - 1, 5, 5);
+    g.fillStyle = '#7a4a10';
+    g.fillRect(x, y, 1, 3);
+  };
+  const t = canvasTex(scene, 'lpc-goblin-treasure', img.width, img.height, (g) => {
+    g.imageSmoothingEnabled = false;
+    for (let r = 0; r < Math.floor(img.height / F); r++) {
+      for (let c = 0; c < 7; c++) {
+        const x = c * F;
+        const y = r * F;
+        g.save();
+        g.beginPath();
+        g.rect(x, y, F, F);
+        g.clip();
+        const body = () => g.drawImage(img, x, y, F, F, x, y, F, F);
+        const dir = r % 4; // 위 · 왼쪽 · 아래 · 오른쪽
+        const bob = c % 2;
+        if (r >= 8) body(); // 쓰러질 땐 자루가 터져 없다
+        else if (dir === 0) {
+          body();
+          sack(g, x + 32, y + 41 + bob);
+        } else {
+          sack(g, x + (dir === 1 ? 43 : dir === 3 ? 21 : 43), y + (dir === 2 ? 34 : 39) + bob);
+          body();
+        }
+        g.restore();
+      }
+    }
+  });
+  for (let r = 0; r < Math.floor(img.height / F); r++) for (let c = 0; c < 7; c++) t.add(r * 7 + c, 0, c * F, r * F, F, F);
 }
 
 /** 초록 슬라임 시트를 금빛으로 */
@@ -312,6 +368,7 @@ const SKINS = {
   skeleton: { tex: 'lpc-skeleton', cols: 9, foot: 94, mid: 72, head: 26, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
   kobold: { tex: 'lpc-kobold', cols: 9, foot: 94, mid: 76, head: 23, shadow: 0.9, walk: { row: 0, from: 1, n: 8, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 13 } },
   golem: { tex: 'lpc-golem', cols: 7, foot: 135, mid: 96, head: 46, shadow: 2.2, walk: { row: 0, from: 1, n: 6, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 6 } },
+  treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
 } as const satisfies Record<string, SkinDef>;

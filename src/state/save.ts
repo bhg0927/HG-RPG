@@ -19,6 +19,9 @@ import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { rollPower } from '../systems/loot';
+import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
+import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
+import { sanitizeAux, type AuxId } from '../data/aux';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -87,6 +90,12 @@ export interface SaveData {
   migrated: string;
   /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
   journalSeen: string;
+  /** 의뢰 게시판 */
+  quests: QuestState;
+  /** 보스 다시 도전 단계 */
+  bossRank: BossRanks;
+  /** 끼고 있는 보조 기술 */
+  aux: AuxId;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean; lowFx: boolean };
   savedAt: number;
@@ -123,6 +132,9 @@ export function newSave(): SaveData {
     rules: RULES_VERSION,
     migrated: '',
     journalSeen: '',
+    quests: newQuestState(),
+    bossRank: {},
+    aux: 'dash',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false, lowFx: false },
     savedAt: 0,
@@ -228,6 +240,16 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 300) : '';
   if (d.rules < 2) migrateRules2(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
+  d.quests = sanitizeQuests(r.quests);
+  d.bossRank = sanitizeBossRanks(r.bossRank);
+  if (r.bossRank === undefined) {
+    // 다시 도전 단계가 생기기 전 저장: 잡은 횟수로 가볍게 (최대 2단계)
+    for (const k of ['chief', 'bigwolf', 'golem', 'hydra', 'dragon'] as const) {
+      const n = Math.min(2, d.codex.kills[k] ?? 0);
+      if (n > 0) d.bossRank[k] = n;
+    }
+  }
+  d.aux = sanitizeAux(r.aux);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
   for (const m of MATERIAL_IDS) {

@@ -1,6 +1,6 @@
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { BAT, ENEMY_AI, FEEL, PLAYER, RAGE, GOBLIN, GOLD_SLIME, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
+import { BAT, ENEMY_AI, FEEL, PLAYER, RAGE, GOBLIN, GOLD_SLIME, TREASURE_GOB, DRAKE, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TOAD, WITCH, WOLF, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import { LpcSkin } from '../scenes/lpc';
 import { fxOf, KIND_COLOR } from '../fx/fx';
@@ -28,7 +28,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -78,6 +78,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected knockUntil = 0;
   private hpBarUntil = 0;
   alive = true;
+  /** 몬스터 무리 습격으로 나온 적 */
+  horde = false;
+  /** 보스 다시 도전 단계 (엔딩 전 ★) */
+  rank = 0;
 
   /** 보스 광폭화를 쓰는가 (보스 클래스가 켠다) */
   protected enrageEnabled = false;
@@ -1624,5 +1628,68 @@ export function breathFx(scene: Phaser.Scene, x: number, y: number, ang: number,
     const r = reach * (0.5 + Math.random() * 0.5);
     const p = scene.add.image(x, y, 'px').setTint(i % 3 === 0 ? 0xffe060 : i % 3 === 1 ? 0xff8a30 : 0xd03a20).setScale(2).setDepth(9000);
     scene.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, alpha: 0, scale: 0.5, duration: 260 + Math.random() * 140, onComplete: () => p.destroy() });
+  }
+}
+
+/** 보물 고블린: 자루를 메고 도망친다. 때릴 때마다 금화가 떨어지고, 잡으면 큰 보상. 시간이 지나면 문을 열고 사라진다 */
+export class TreasureGoblin extends Enemy {
+  readonly kind = 'treasure';
+  private vanishAt = Number.POSITIVE_INFINITY;
+  private nextSparkle = 0;
+  private turn = Math.random() < 0.5 ? 1 : -1;
+  onEscape?: () => void;
+  /** 맞을 때마다 (금화 떨어뜨리기) */
+  onStruck?: () => void;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = TREASURE_GOB.stats) {
+    super(scene, x, y, 'treasuregob', stats, host);
+    this.aggroRange = 100;
+    this.setTitle('보물 고블린', '#ffd54a');
+  }
+
+  /** 남은 시간 (0~1). 알아채기 전엔 1 */
+  get timeLeft() {
+    if (!Number.isFinite(this.vanishAt)) return 1;
+    return Phaser.Math.Clamp((this.vanishAt - this.scene.time.now) / TREASURE_GOB.lifeMs, 0, 1);
+  }
+
+  tick(time: number, delta: number, player: Player) {
+    if (!this.alive) return;
+    if (time >= this.nextSparkle) {
+      this.nextSparkle = time + 140;
+      const p = this.scene.add.image(this.x + Phaser.Math.Between(-5, 5), this.y - Phaser.Math.Between(2, 12), 'px').setTint(0xffd54a).setDepth(this.y + 2);
+      this.scene.tweens.add({ targets: p, y: p.y - 6, alpha: 0, duration: 420, onComplete: () => p.destroy() });
+    }
+    if (this.aggro && !Number.isFinite(this.vanishAt)) this.vanishAt = time + TREASURE_GOB.lifeMs;
+    if (time >= this.vanishAt) {
+      this.escape();
+      return;
+    }
+    super.tick(time, delta, player);
+  }
+
+  protected think(time: number, _delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    // 멀어지면 숨을 고른다 (따라잡을 기회)
+    const speed = this.stats.speed * (d > 120 ? 0.45 : 1);
+    const away = Math.atan2(this.y - player.y, this.x - player.x) + Math.sin(time * 0.004) * 0.8;
+    const ang = body.blocked.none ? away : away + this.turn * (Math.PI / 2);
+    if (!body.blocked.none && Math.random() < 0.03) this.turn *= -1;
+    body.setVelocity(Math.cos(ang) * speed, Math.sin(ang) * speed);
+    this.setFlipX(Math.cos(ang) < 0);
+  }
+
+  protected onHurt() {
+    this.onStruck?.();
+  }
+
+  private escape() {
+    this.alive = false;
+    (this.body as Phaser.Physics.Arcade.Body).enable = false;
+    this.onEscape?.();
+    const portal = this.scene.add.ellipse(this.x, this.y + 2, 4, 2, 0xffd54a, 0.8).setDepth(1.5);
+    this.scene.tweens.add({ targets: portal, width: 20, height: 9, duration: 250, yoyo: true, hold: 250, onComplete: () => portal.destroy() });
+    this.scene.tweens.add({ targets: this, alpha: 0, scaleY: 0.2, duration: 400, delay: 200, onComplete: () => this.destroy() });
   }
 }

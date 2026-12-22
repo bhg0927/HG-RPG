@@ -512,3 +512,8 @@ textarea.code {
 .skill.tech .sk-per { min-height: 3.6em; }
 .btns-inline { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .btns-inline button { padding: 4px 8px; }
+/* 의뢰 게시판 */
+.quest .qbar { height: 5px; background: rgba(0,0,0,0.45); border-radius: 3px; margin: 4px 0 3px; overflow: hidden; max-width: 220px; }
+.quest .qbar i { display: block; height: 100%; background: #c9a24a; }
+.quest.done .qbar i { background: #7dff9a; }
+.quest.done b { color: #c8ffb0; }

@@ -21,6 +21,51 @@ export function preloadTown(scene: Phaser.Scene) {
 
 export const TOWN_KEYS = [ATLAS, NPCS];
 
+/** 의뢰 게시판: 지붕 달린 나무 판에 붙은 의뢰 종이 (직접 그린 그림) */
+function boardTex(scene: Phaser.Scene): string {
+  const key = 'lpc-board';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, 60, 62)!;
+  const g = t.context;
+  const r = (c: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  for (const x of [6, 48]) {
+    r('#2e1c10', x, 8, 6, 54);
+    r('#7a5230', x + 1, 9, 4, 52);
+    r('#a07442', x + 1, 9, 1, 52);
+    r('#4e331c', x + 4, 9, 1, 52);
+  }
+  r('#2e1c10', 4, 14, 52, 34);
+  for (let i = 0; i < 4; i++) {
+    r(i % 2 ? '#8a5e36' : '#94683c', 5, 15 + i * 8, 50, 8);
+    r('#b08450', 5, 15 + i * 8, 50, 1);
+    r('#5a3a20', 5, 22 + i * 8, 50, 1);
+    r('#6e4828', 12 + i * 9, 18 + i * 8, 9, 1);
+  }
+  for (let i = 0; i < 6; i++) {
+    // 지붕 (아래로 갈수록 넓게)
+    r('#2e1c10', 9 - i * 1.5, 3 + i * 2, 42 + i * 3, 3);
+    r(i % 2 ? '#8a3a2c' : '#a4483a', 10 - i * 1.5, 3 + i * 2, 40 + i * 3, 2);
+  }
+  r('#2e1c10', 1, 15, 58, 1);
+  const paper = (x: number, y: number, w: number, h: number, seal: string) => {
+    r('#3a2412', x + 1, y + 1, w, h);
+    r('#efe2c0', x, y, w, h);
+    r('#cdb98c', x, y + h - 1, w, 1);
+    for (let k = 3; k < h - 3; k += 2) r('#8a7654', x + 2, y + k, w - 4 - ((k * 3) % 4), 1);
+    r(seal, x + Math.floor(w / 2) - 1, y - 1, 2, 2);
+  };
+  paper(8, 20, 12, 15, '#d04a3a');
+  paper(24, 18, 14, 18, '#e8c04a');
+  paper(41, 21, 11, 13, '#4a8ad0');
+  paper(12, 38, 11, 8, '#d04a3a');
+  paper(35, 39, 13, 7, '#e8c04a');
+  t.refresh();
+  return key;
+}
+
 const NPC_ROW: Partial<Record<NpcId, number>> = { merchant: 0, smith: 1, elder: 2, captain: 3 };
 
 /** 성벽을 바닥 그림에 그린다. top = 지도 위로 더 그린 칸 수 */
@@ -195,6 +240,10 @@ export class TownDecor {
       this.stone = this.scene.add.image(x, y - 27, 'glow').setTint(0x58b8ff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.5).setDepth(y + 1);
       const gem = this.scene.add.rectangle(x, y - 28, 4, 4, 0xbfe8ff).setStrokeStyle(1, 0x2a78d8).setAngle(45).setDepth(y + 1);
       this.scene.tweens.add({ targets: [gem, this.stone], y: '-=2.5', duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      return true;
+    }
+    if (id === 'board') {
+      this.scene.add.image(x, y + 5, boardTex(this.scene)).setOrigin(0.5, 1).setScale(K).setDepth(y);
       return true;
     }
     const row = NPC_ROW[id];

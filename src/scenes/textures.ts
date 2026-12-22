@@ -61,6 +61,209 @@ export function makeTextures(scene: Phaser.Scene) {
   volcanoFolk(scene);
   hudIcons(scene);
   wayMarks(scene);
+  m5b(scene);
+}
+
+/** 의뢰 게시판 · 보물 고블린 · 보조 기술 아이콘 · 조명 · 바닥 장식 */
+function m5b(scene: Phaser.Scene) {
+  const O = 0x1a1414;
+  // 보물 고블린: 고블린 + 등에 멘 금화 자루
+  pixelTexture(scene, 'treasuregob', [
+    '................',
+    '.....OOOOOO.YY..',
+    'OO..OggggggOyyY.',
+    'OgOOggggggggOyyY',
+    '.OggRRggggRRgOyY',
+    '..OggggNNggggOY.',
+    '...OgTTTTTTgOyyY',
+    '....OOOOOOOOyyyY',
+    '...OvvvvvvvOyWyY',
+    '..gOvvvvvvvOyyyY',
+    '..gOvvLLLLvvOYY.',
+    '...OvvvvvvvvO...',
+    '....OccOOccO....',
+    '....OccO.OccO...',
+    '...OOOO..OOOO...',
+    '................',
+  ], { O: 0x3f2631, g: 0xa0c040, R: 0xffd040, N: 0x6a8a2f, T: 0xf5f5dc, v: 0x8a5a30, L: 0x3e2723, c: 0x4e342e, Y: 0x8a5a10, y: 0xf2c14e, W: 0xfff4c0 });
+  // 의뢰 게시판: 나무 판에 종이 쪽지
+  pixelTexture(scene, 'npc-board', [
+    '................',
+    '.OOOOOOOOOOOOOO.',
+    '.ObbbbbbbbbbbbO.',
+    '.ObwwbbbpppbbbO.',
+    '.ObwlbwwbplpbbO.',
+    '.ObwwbwlbpppbbO.',
+    '.ObbbbwwbbbwwbO.',
+    '.ObpppbbbwwblwO.',
+    '.ObplpbbbwlbwwO.',
+    '.ObpppbbbwwbbbO.',
+    '.OOOOOOOOOOOOOO.',
+    '...Od......dO...',
+    '...Od......dO...',
+    '...Od......dO...',
+    '..OOdO....OdOO..',
+    '................',
+  ], { O: 0x2a1a10, b: 0x8a5a34, d: 0x6a4224, w: 0xf2ead2, l: 0x8a7a6a, p: 0xffe08a });
+  // 보조 기술 아이콘 (16x16, 흰 선)
+  const W = 0xffffff;
+  pixelTexture(scene, 'ico-dash', [
+    '................',
+    '................',
+    '.........OO.....',
+    '..OOOO...OwO....',
+    '.OwwwwO..OwwO...',
+    '..OOOO.OOOwwwO..',
+    '.OOOOOOwwwwwwwO.',
+    'OwwwwwwwwwwwwwwO',
+    '.OOOOOOwwwwwwwO.',
+    '..OOOO.OOOwwwO..',
+    '.OwwwwO..OwwO...',
+    '..OOOO...OwO....',
+    '.........OO.....',
+    '................',
+    '................',
+    '................',
+  ], { O, w: W });
+  pixelTexture(scene, 'ico-guard', [
+    '................',
+    '...OOOOOOOOOO...',
+    '..OwwwwwwwwwwO..',
+    '..OwyyyyyyyywO..',
+    '..OwyyyyyyyywO..',
+    '..OwyyywwyyywO..',
+    '..OwyyywwyyywO..',
+    '..OwywwwwwwywO..',
+    '..OwyyywwyyywO..',
+    '...OwyywwyywO...',
+    '...OwyyyyyywO...',
+    '....OwyyyywO....',
+    '.....OwyywO.....',
+    '......OwwO......',
+    '.......OO.......',
+    '................',
+  ], { O, w: W, y: 0xd8b040 });
+  pixelTexture(scene, 'ico-bomb', [
+    '..........y.....',
+    '.........yry....',
+    '..........y.....',
+    '.........O......',
+    '........OO......',
+    '......OOkkOO....',
+    '.....OwkkkkkO...',
+    '....OwkkkkkkkO..',
+    '....OkkkkkkkkO..',
+    '...OkkkkkkkkkkO.',
+    '...OkkkkkkkkkkO.',
+    '...OkkkkkkkkkkO.',
+    '....OkkkkkkkkO..',
+    '.....OkkkkkkO...',
+    '......OOOOOO....',
+    '................',
+  ], { O, w: W, k: 0x5a4a6a, y: 0xffe060, r: 0xff5020 });
+  pixelTexture(scene, 'ico-cry', [
+    '................',
+    '..O.........O...',
+    '.OwO.......OwO..',
+    '..OwO.OOO.OwO...',
+    '...O.OwwwO.O....',
+    '....OwwwwwO.....',
+    '.OO.OwOwOwO.OO..',
+    'OwwOOwwwwwOOwwO.',
+    '.OO.OwOOOwO.OO..',
+    '....OwwrwwO.....',
+    '...O.OwwwO.O....',
+    '..OwO.OOO.OwO...',
+    '.OwO.......OwO..',
+    '..O.........O...',
+    '................',
+    '................',
+  ], { O, w: W, r: 0xff5a4a });
+  // 화염병 (날아가는 것)
+  pixelTexture(scene, 'bomb-proj', ['..y...', '.yry..', '..O...', '.OkkO.', 'OkkkkO', 'OkkkkO', '.OOOO.'], { O, k: 0x5a4a6a, y: 0xffe060, r: 0xff5020 });
+  // 벽 횃불
+  pixelTexture(scene, 'torch', [
+    '...yy...',
+    '..yrry..',
+    '..yrRry.',
+    '..yrRr..',
+    '...yr...',
+    '..OkkO..',
+    '...Ok...',
+    '...Ok...',
+    '..OOkO..',
+    '...Ok...',
+  ], { O: 0x2a1a10, k: 0x7a5030, y: 0xffe060, r: 0xff9a30, R: 0xfff4c0 });
+  pixelTexture(scene, 'torch-w', [
+    '....y...',
+    '...yry..',
+    '..yrRry.',
+    '..yrRry.',
+    '...yry..',
+    '..OkkO..',
+    '...Ok...',
+    '...Ok...',
+    '..OOkO..',
+    '...Ok...',
+  ], { O: 0x2a1a10, k: 0x7a5030, y: 0xffe060, r: 0xff9a30, R: 0xfff4c0 });
+  // 조명: 가운데가 밝은 원 (어둠을 지우는 데 쓴다)
+  const size = 64;
+  const lt = scene.textures.createCanvas('light', size, size)!;
+  const ctx = lt.context;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.8)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  lt.refresh();
+  // 벽 아래 그늘 (위에서 내려오는 어두운 띠)
+  drawTexture(scene, 'ao-top', 16, 6, (g) => {
+    for (let y = 0; y < 6; y++) g.fillStyle(0x000000, 0.32 * (1 - y / 6)).fillRect(0, y, 16, 1);
+  });
+  drawTexture(scene, 'ao-left', 4, 16, (g) => {
+    for (let x = 0; x < 4; x++) g.fillStyle(0x000000, 0.2 * (1 - x / 4)).fillRect(x, 0, 1, 16);
+  });
+  drawTexture(scene, 'ao-right', 4, 16, (g) => {
+    for (let x = 0; x < 4; x++) g.fillStyle(0x000000, 0.2 * (x / 4)).fillRect(x, 0, 1, 16);
+  });
+  // 바닥 장식 (16x16, 투명 바탕)
+  pixelTexture(scene, 'dec-tuft', [
+    '................', '................', '................', '................',
+    '................', '................', '........l.......', '...l...lgl......',
+    '..lgl...gg..l...', '..gg.l..g..lgl..', '...g.gl.....gg..', '.....g.......g..',
+    '................', '................', '................', '................',
+  ], { l: 0x8fd06a, g: 0x4f8a3a });
+  pixelTexture(scene, 'dec-pebbles', [
+    '................', '................', '................', '....OO..........',
+    '...OssO.........', '....OO.....O....', '..........OsO...', '...........O....',
+    '................', '.....O..........', '....OsO.....OO..', '.....O.....OssO.',
+    '............OO..', '................', '................', '................',
+  ], { O: 0x4a4440, s: 0x9a948a });
+  pixelTexture(scene, 'dec-leaves', [
+    '................', '................', '..r.............', '.rr........o....',
+    '..........oo....', '................', '......o.........', '.....oo.....r...',
+    '...........rr...', '................', '..o.............', '.oo........o....',
+    '..........oo....', '................', '................', '................',
+  ], { r: 0xb0502a, o: 0xd8902a });
+  pixelTexture(scene, 'dec-crack', [
+    '................', '................', '......O.........', '.......O........',
+    '.......O........', '......O.O.......', '.....O...O......', '....O.....OO....',
+    '...O.......O....', '...........O....', '................', '................',
+    '................', '................', '................', '................',
+  ], { O: 0x000000 });
+  pixelTexture(scene, 'dec-bones', [
+    '................', '................', '................', '................',
+    '.....w..w.......', '......ww........', '......ww........', '.....w..w.......',
+    '..........ww....', '.........wddw...', '..........ww....', '................',
+    '................', '................', '................', '................',
+  ], { w: 0xd8d2bc, d: 0x9a9480 });
+  pixelTexture(scene, 'dec-moss', [
+    '................', '................', '...gg...........', '..gggg..........',
+    '...gGg..........', '................', '................', '..........gg....',
+    '.........gGgg...', '..........gg....', '................', '................',
+    '................', '................', '................', '................',
+  ], { g: 0x3a6a3a, G: 0x5a9a4a });
 }
 
 /** 글자 지도를 n배로 키운다 */
