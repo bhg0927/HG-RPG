@@ -9,6 +9,7 @@ import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { swingVisual } from './attack';
 import { currentTech } from './moveset';
+import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { build, currentMasteryLevel, perks, run, skillFx, weaponType } from '../../state/game';
 import { masteryTechFx, runeFx } from '../../systems/techs';
@@ -23,11 +24,6 @@ export function lockFor(pl: Player, ms: number) {
   const time = pl.scene.time.now;
   pl.attackLockUntil = time + ms;
   pl.nextAttackAt = time + ms + 40;
-}
-
-export function ringFx(pl: Player, x: number, y: number, r: number, color: number, ms = 300) {
-  const ring = pl.scene.add.circle(x, y, 5, color, 0.25).setStrokeStyle(3, color, 1).setDepth(y + 1);
-  pl.scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: ms, onComplete: () => ring.destroy() });
 }
 
 export function castSkill(pl: Player, power: number) {
@@ -68,7 +64,7 @@ export function sigChief(pl: Player, power: number) {
       const bx = x + Math.cos(facing) * d * k;
       const by = y + Math.sin(facing) * d * k;
       pl.arena.playerBlast(bx, by, c.radius * k, { mult: c.mult * power, heavy: true, knock: 1, stunMs: techStun(c.stunMs), skip, tech: true, onHit: pl.techHit });
-      ringFx(pl, bx, by, c.radius * k, 0xffb060);
+      fxOf(pl.scene).groundHit(bx, by, c.radius * k, 'gold', { crack: 'earth', debris: 0xb08a5a });
       pl.scene.cameras.main.shake(80, 0.005);
     }),
   );
@@ -100,8 +96,9 @@ export function sigWolf(pl: Player, power: number) {
       pl.facing = Math.atan2(t.y - pl.y, t.x - pl.x);
       pl.skin?.attack(c.gapMs, pl.facing);
       pl.arena.playerBlast(t.x, t.y, 99, { mult: c.mult * power, heavy: false, knock: 0.2, tech: true, onHit: pl.techHit }, t);
-      const s = pl.scene.add.image(t.x, t.y - 4, 'slash').setRotation(pl.facing).setScale(0.6).setTint(0xdfe8ff).setDepth(t.y + 2);
-      pl.scene.tweens.add({ targets: s, alpha: 0, duration: 160, onComplete: () => s.destroy() });
+      const fxs = fxOf(pl.scene);
+      fxs.play('slash', 'blood', t.x - Math.cos(pl.facing) * 10, t.y - 5, { size: 46, rot: pl.facing - 0.35, depth: t.y + 2 });
+      fxs.play('slash', 'steel', t.x - Math.cos(pl.facing) * 10, t.y - 5, { size: 40, rot: pl.facing + 0.35, flip: true, depth: t.y + 3 });
       sfx('spin');
     });
   }
@@ -116,7 +113,7 @@ export function sigGolem(pl: Player, power: number) {
       if (pl.dead || !pl.active) return;
       const r = base * techRange();
       pl.arena.playerBlast(pl.x, pl.y, r, { mult: c.mult * power, heavy: true, knock: i ? 1.2 : 0, stunMs: i ? techStun(c.stunMs) : undefined, tech: true, onHit: pl.techHit });
-      ringFx(pl, pl.x, pl.y, r, i ? 0xff7a30 : 0xffc060, 340);
+      fxOf(pl.scene).groundHit(pl.x, pl.y, r, i ? 'fire' : 'earth', { crack: i ? 'fire' : 'earth', debris: 0x8a7a6a });
       pl.scene.cameras.main.shake(120, 0.007);
       if (i) sfx('slam');
     }),
@@ -136,11 +133,11 @@ export function sigHydra(pl: Player, power: number) {
     pl.techHit(e);
   };
   pl.arena.playerBlast(x, y, r, { mult: c.mult * power, heavy: true, knock: 0.3, tech: true, onHit });
-  ringFx(pl, x, y, r, 0x8ae04a, 420);
-  for (let i = 0; i < 12; i++) {
-    const a = (Math.PI * 2 * i) / 12;
-    const p = pl.scene.add.image(x, y - 4, 'px').setTint(0xa8f060).setScale(2).setDepth(9000);
-    pl.scene.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, alpha: 0, duration: 450, onComplete: () => p.destroy() });
+  const fxs = fxOf(pl.scene);
+  fxs.explode(x, y, r, 'poison', 0x9ae04a);
+  for (let i = 0; i < (fxs.low ? 2 : 5); i++) {
+    const a = (Math.PI * 2 * i) / 5 + Math.random();
+    pl.scene.time.delayedCall(60 + i * 60, () => fxs.play('blast', 'poison', x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.5, { size: r * 0.8 }));
   }
 }
 
@@ -156,11 +153,17 @@ export function sigWyrm(pl: Player, power: number) {
     pl.techHit(e);
   };
   pl.arena.playerStrike({ reach, halfAngle: c.halfAngle, mult: c.mult * power, angle: pl.facing, heavy: true, knock: 0.8, tech: true, onHit });
-  for (let i = 0; i < 26; i++) {
-    const a = pl.facing + (Math.random() * 2 - 1) * c.halfAngle;
-    const d = reach * (0.5 + Math.random() * 0.5);
-    const p = pl.scene.add.circle(pl.x, pl.y - 4, 3, [0xff6a2a, 0xffa040, 0xffe08a][i % 3], 0.9).setDepth(9000);
-    pl.scene.tweens.add({ targets: p, x: pl.x + Math.cos(a) * d, y: pl.y - 4 + Math.sin(a) * d, scale: 1.8, alpha: 0, duration: 320 + Math.random() * 160, onComplete: () => p.destroy() });
+  const fxs = fxOf(pl.scene);
+  fxs.play('cleave', 'fire', pl.x, pl.y - 4, { size: reach * 2.1, rot: pl.facing, ms: 340 });
+  fxs.play('slash', 'gold', pl.x, pl.y - 4, { size: reach * 1.5, rot: pl.facing, flip: true });
+  // 부채꼴을 따라 불길이 번져 나간다
+  const n = fxs.low ? 3 : 7;
+  for (let i = 0; i < n; i++) {
+    const a = pl.facing + ((i / (n - 1)) * 2 - 1) * c.halfAngle * 0.85;
+    const d = reach * (0.55 + (i % 2) * 0.3);
+    const x = pl.x + Math.cos(a) * d;
+    const y = pl.y - 6 + Math.sin(a) * d;
+    pl.scene.time.delayedCall(50 + (i % 3) * 45, () => fxs.play('blast', 'fire', x, y, { size: 30 + (i % 3) * 7 }));
   }
 }
 
@@ -197,14 +200,14 @@ export function lungeThrust(pl: Player, power: number) {
   const scene = pl.scene;
   scene.tweens.killTweensOf(pl.sword);
   pl.sword.setVisible(true).setScale(1.4).setRotation(pl.facing);
+  fxOf(scene).play('thrust', 'blood', pl.x + Math.cos(pl.facing) * len * 0.6, pl.y - 4 + Math.sin(pl.facing) * len * 0.6, { size: len * 1.3, rot: pl.facing, ms: ms + 140 });
   const ev = scene.time.addEvent({
     delay: 30,
     repeat: Math.ceil(ms / 30),
     callback: () => {
       if (pl.dead || !pl.active) return;
       pl.arena.playerBlast(pl.x, pl.y - 3, c.width, { mult: c.mult * power, heavy: true, knock: 0.8, skip, tech: true, onHit });
-      const g = scene.add.image(pl.x, pl.y - 4, 'slash').setRotation(pl.facing).setScale(0.5).setTint(0xffe0e0).setAlpha(0.6).setDepth(pl.y);
-      scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+      if (pl.skin) pl.skin.ghost(0xffb0b0);
     },
   });
   scene.time.delayedCall(ms + 60, () => {
@@ -231,7 +234,7 @@ export function parryStance(pl: Player, power: number) {
     pl.parryUntil = 0;
     pl.sword.setVisible(false);
     pl.arena.playerStrike({ reach: 28 * techRange(), halfAngle: Math.PI / 2, mult: c.missMult * power, angle: pl.facing, heavy: false, tech: true, onHit: pl.techHit });
-    swingVisual(pl, false, true, false);
+    swingVisual(pl, { heavy: false, hit: true, reach: 28 * techRange() });
   });
 }
 
@@ -251,8 +254,11 @@ export function tryParry(pl: Player, time: number, fromX: number, fromY: number)
   pl.sword.setVisible(true).setScale(1.6).setRotation(pl.facing - 1.2);
   pl.skin?.spin(220);
   scene.tweens.add({ targets: pl.sword, rotation: pl.facing + 1.2, duration: 160, onComplete: () => pl.sword.setVisible(false) });
-  const ring = scene.add.circle(pl.x, pl.y - 3, 6).setStrokeStyle(3, 0x9fe0ff, 1).setDepth(pl.y + 1);
-  scene.tweens.add({ targets: ring, radius: c.counterReach, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+  const fxs = fxOf(scene);
+  const cr = c.counterReach * techRange();
+  fxs.play('spin', 'gold', pl.x, pl.y - 4, { size: cr * 2.2, rot: pl.facing });
+  fxs.play('shock', 'ice', pl.x, pl.y, { size: cr * 2.2, depth: 1.8 });
+  fxs.play('impact', 'gold', (pl.x + fromX) / 2, (pl.y + fromY) / 2 - 4, { size: 60 });
   pl.attackLockUntil = time + 200;
   pl.nextAttackAt = time + 220;
   return true;
@@ -277,8 +283,9 @@ export function whirlwind(pl: Player, power: number) {
       scene.tweens.killTweensOf(pl.sword);
       pl.sword.setVisible(true).setScale(1.5).setRotation(pl.facing);
       scene.tweens.add({ targets: pl.sword, rotation: pl.facing + Math.PI * 2, duration: c.gapMs - 20, onComplete: () => pl.sword.setVisible(false) });
-      const ring = scene.add.circle(pl.x, pl.y - 3, 6).setStrokeStyle(3, last ? 0xff9a4a : 0xffc27a, 1).setDepth(pl.y + 1);
-      scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+      const fxs = fxOf(scene);
+      fxs.play('spin', last ? 'fire' : 'earth', pl.x, pl.y - 3, { size: r * 2.15, rot: pl.facing + i * 2, ms: c.gapMs + 90 });
+      if (last) fxs.play('shock', 'earth', pl.x, pl.y, { size: r * 2.2, depth: 1.8 });
       pl.dust(4);
     });
   }
@@ -300,11 +307,16 @@ export function throwAxe(pl: Player, power: number) {
   const ty = sy + Math.sin(pl.facing) * range;
   pl.skin?.attack(200, pl.facing);
   const axe = scene.add.image(sx, sy, 'axe').setDepth(9000).setScale(1.3);
+  let trailAt = 0;
   const outSkip = new Set<Enemy>();
   const backSkip = new Set<Enemy>();
   const hitAt = (skip: Set<Enemy>) => {
     if (!axe.active || pl.dead) return;
     axe.rotation += 0.5;
+    if (scene.time.now > trailAt) {
+      trailAt = scene.time.now + 55;
+      fxOf(scene).play('spin', 'earth', axe.x, axe.y, { size: 40, rot: axe.rotation, depth: 8999, ms: 150, alpha: 0.85 });
+    }
     pl.arena.playerBlast(axe.x, axe.y + 4, c.radius, { mult: c.mult * power, heavy: true, knock: 0.6, skip, tech: true, onHit: pl.techHit });
   };
   const outMs = (range / c.speed) * 1000;
@@ -350,7 +362,8 @@ export function fireball(pl: Player, power: number) {
   const ty = target ? target.y : pl.y + Math.sin(pl.facing) * range * 0.7;
   const sx = pl.x + Math.cos(pl.facing) * 6;
   const sy = pl.y - 6;
-  const ball = scene.add.circle(sx, sy, 5, 0xff8a3a, 1).setStrokeStyle(2, 0xffe0a0, 1).setDepth(9000);
+  pl.skin?.attack(260, pl.facing);
+  const ball = fxOf(scene).orb('fire', sx, sy, Math.atan2(ty - 4 - sy, tx - sx), 46);
   const dist = Math.hypot(tx - sx, ty - sy);
   scene.tweens.add({
     targets: ball,
@@ -358,6 +371,7 @@ export function fireball(pl: Player, power: number) {
     y: ty - 4,
     duration: Math.max(120, (dist / c.speed) * 1000),
     onUpdate: () => {
+      if (fxOf(scene).low) return;
       const p = scene.add.image(ball.x, ball.y, 'px').setTint(0xffb050).setDepth(8999);
       scene.tweens.add({ targets: p, alpha: 0, y: p.y - 4, duration: 200, onComplete: () => p.destroy() });
     },
@@ -372,8 +386,8 @@ export function fireball(pl: Player, power: number) {
         pl.techHit(e);
       };
       pl.arena.playerBlast(tx, ty, r, { mult: c.mult * power, heavy: true, knock: 1, tech: true, onHit });
-      const ring = scene.add.circle(tx, ty, 6, 0xff8a3a, 0.5).setStrokeStyle(4, 0xffc27a, 1).setDepth(9001);
-      scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+      fxOf(scene).explode(tx, ty, r, 'fire', 0xffa040);
+      fxOf(scene).crack(tx, ty, r * 1.7, 'fire', 1000);
     },
   });
 }
@@ -385,6 +399,7 @@ export function chainBolt(pl: Player, power: number) {
   const scene = pl.scene;
   pl.attackLockUntil = time + 220;
   pl.nextAttackAt = time + 260;
+  pl.skin?.attack(240, pl.facing);
   const range = c.range * techRange();
   let cur = pl.arena.nearestEnemy(pl.x, pl.y, c.firstRange * techRange());
   if (!cur) {
@@ -398,14 +413,8 @@ export function chainBolt(pl: Player, power: number) {
     if (!cur || pl.dead || !pl.active) return;
     const e = cur;
     hit.add(e);
-    const g = scene.add.graphics().setDepth(9600);
-    g.lineStyle(2, 0xbfe6ff, 1);
-    g.beginPath();
-    g.moveTo(px, py);
-    for (let k = 1; k < 4; k++) g.lineTo(px + ((e.x - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((e.y - 4 - py) * k) / 4 + Phaser.Math.Between(-4, 4));
-    g.lineTo(e.x, e.y - 4);
-    g.strokePath();
-    scene.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+    fxOf(scene).lightning(px, py, e.x, e.y - 4, 1.2);
+    fxOf(scene).play('impact', 'arcane', e.x, e.y - 4, { size: 40 });
     pl.arena.playerBlast(e.x, e.y, 99, { mult: c.mult * power, heavy: false, knock: 0.3, stunMs: techStun(c.stunMs), tech: true, onHit: pl.techHit }, e);
     px = e.x;
     py = e.y - 4;
@@ -441,24 +450,10 @@ export function spinSlash(pl: Player, power: number) {
     ease: 'Sine.easeOut',
     onComplete: () => pl.sword.setVisible(false),
   });
-  const ring = scene.add.circle(pl.x, pl.y - 3, 6).setStrokeStyle(3, power < 1 ? 0xffd27a : 0xfff3c4, 1).setDepth(pl.y + 1);
-  scene.tweens.add({ targets: ring, radius, alpha: 0, duration: 280, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-  // 회전 잔상: 칼날 자국 네 개가 함께 돈다 + 둘레에서 불꽃
   const fxs = fxOf(scene);
-  for (let i = 0; i < 4; i++) {
-    const a0 = pl.facing + (Math.PI / 2) * i;
-    const sl = scene.add.image(pl.x, pl.y - 3, 'slash').setScale(0.75).setAlpha(0.8).setTint(0xfff3c4).setDepth(pl.y + 1.5).setBlendMode(Phaser.BlendModes.ADD);
-    const st = { a: a0 };
-    scene.tweens.add({
-      targets: st,
-      a: a0 + Math.PI * 1.5,
-      duration: 260,
-      ease: 'Sine.easeOut',
-      onUpdate: () => sl.setPosition(pl.x + Math.cos(st.a) * radius * 0.55, pl.y - 3 + Math.sin(st.a) * radius * 0.45).setRotation(st.a + Math.PI / 2),
-      onComplete: () => sl.destroy(),
-    });
-    scene.tweens.add({ targets: sl, alpha: 0, duration: 260, ease: 'Cubic.easeIn' });
-  }
+  fxs.play('spin', 'gold', pl.x, pl.y - 3, { size: radius * 2.15, rot: pl.facing });
+  fxs.play('spin', 'steel', pl.x, pl.y - 3, { size: radius * 1.5, rot: pl.facing + Math.PI, ms: 260 });
+  fxs.play('shock', 'gold', pl.x, pl.y, { size: radius * 2, depth: 1.8, alpha: 0.7 });
   scene.time.delayedCall(120, () => fxs.ringBurst(pl.x, pl.y - 3, radius * 0.8, 0xfff0b0, 16));
 
   if (perks().skill) {
@@ -472,7 +467,7 @@ export function spinSlash(pl: Player, power: number) {
     });
     for (let i = 0; i < 8; i++) {
       const a = (Math.PI * 2 * i) / 8;
-      const sl = scene.add.image(x0, y0, 'slash').setRotation(a).setScale(0.6).setDepth(pl.y + 2).setTint(0xfff3c4);
+      const sl = scene.add.sprite(x0, y0, fxKey('slash', 'gold'), 1).setRotation(a).setScale(0.4).setDepth(pl.y + 2);
       scene.tweens.add({ targets: sl, x: x0 + Math.cos(a) * wv.radius, y: y0 + Math.sin(a) * wv.radius, alpha: 0, duration: 300, ease: 'Cubic.easeOut', onComplete: () => sl.destroy() });
     }
   }
@@ -495,13 +490,15 @@ export function frostField(pl: Player, power: number) {
   const fxs = fxOf(scene);
   fxs.ring(x, y, radius, 0xd8f4ff, 300, 2);
   fxs.burst(x, y - 2, 0xbfe6ff, 10, 70);
+  pl.skin?.attack(300, pl.facing);
   pl.sword.setVisible(true).setScale(1.2).setRotation(-Math.PI / 2);
   scene.time.delayedCall(220, () => pl.sword.setVisible(false));
   const burst = perks().skill;
   let n = 0;
   const tick = () => {
     n++;
-    fxs.shards(x, y, radius * 0.9, 5);
+    fxs.play('ice', 'ice', x, y - 6, { size: radius * 1.9, depth: y + 3, flip: false });
+    fxs.shards(x, y, radius * 0.9, 3);
     pl.arena.playerBlast(x, y, radius, { mult: (sk.mult + fx.spinMult * 0.25) * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: techStun(sk.stunMs), tech: true, onHit: pl.techHit });
     for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -514,8 +511,9 @@ export function frostField(pl: Player, power: number) {
       if (burst && !pl.dead) {
         sfx('blast');
         pl.arena.playerBlast(x, y, radius * 1.2, { mult: STAFF.frostBurst * power * (1 + fx.spinMult * 0.3), heavy: true, knock: 1 });
-        const ring = scene.add.circle(x, y, 6).setStrokeStyle(4, 0xbfe6ff, 1).setDepth(9001);
-        scene.tweens.add({ targets: ring, radius: radius * 1.2, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+        fxs.play('shock', 'ice', x, y, { size: radius * 2.6, depth: 1.8 });
+        fxs.play('ice', 'ice', x, y - 8, { size: radius * 2.6 });
+        fxs.flash(x, y, 0xbfe6ff, 0.7, 2);
       }
     }
   };
@@ -538,32 +536,8 @@ export function groundSlam(pl: Player, power: number) {
   const shock = (r: number, mult: number, color: number) => {
     pl.arena.playerStrike({ reach: r, halfAngle: Math.PI, mult, angle: pl.facing, heavy: true, knock: skillKnock(0.6), stunMs: techStun(sk.stunMs), tech: true, onHit: pl.techHit });
     scene.cameras.main.shake(160, 0.01);
-    const ring = scene.add.circle(pl.x, pl.y, 6).setStrokeStyle(4, color, 1).setDepth(pl.y + 1);
-    scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-    // 바닥이 갈라지고 흙·돌이 튄다
-    const crack = scene.add.graphics().setDepth(1.6);
-    crack.lineStyle(1.5, 0x2a1a10, 0.85);
-    for (let i = 0; i < 7; i++) {
-      let a = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
-      let cx = pl.x;
-      let cy = pl.y;
-      crack.beginPath();
-      crack.moveTo(cx, cy);
-      for (let k = 0; k < 3; k++) {
-        a += (Math.random() - 0.5) * 0.8;
-        const seg = (r * 0.75) / 3;
-        cx += Math.cos(a) * seg;
-        cy += Math.sin(a) * seg * 0.7;
-        crack.lineTo(cx, cy);
-      }
-      crack.strokePath();
-    }
-    crack.fillStyle(0x6b4a2a, 0.3).fillEllipse(pl.x, pl.y, r * 1.1, r * 0.75);
-    scene.tweens.add({ targets: crack, alpha: 0, duration: 900, delay: 300, onComplete: () => crack.destroy() });
-    const fxs = fxOf(scene);
-    fxs.debris(pl.x, pl.y, r * 0.6, 0x8a6a4a, 18);
-    fxs.dust(pl.x, pl.y, 14);
-    fxs.flash(pl.x, pl.y, color, 0.6, 2);
+    const strong = color === 0xffc27a;
+    fxOf(scene).groundHit(pl.x, pl.y, r, strong ? 'earth' : 'fire', { crack: strong ? 'earth' : 'fire', debris: 0x8a6a4a });
   };
   scene.tweens.add({
     targets: pl.sword,

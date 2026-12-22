@@ -1012,11 +1012,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   private setupKeyboard() {
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,F,E,Q,R,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,F,U,E,Q,R,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.keys.K.on('down', () => (controls.dodgeQueued = true));
     this.keys.SHIFT.on('down', () => (controls.dodgeQueued = true));
     this.keys.L.on('down', () => (controls.skillQueued = true));
     this.keys.F.on('down', () => (controls.auxQueued = true));
+    this.keys.U.on('down', () => (controls.ultQueued = true));
     this.keys.Q.on('down', () => (controls.potionQueued = true));
     this.keys.R.on('down', () => (controls.recallQueued = true));
     this.keys.I.on('down', () => ui.openMenu());
@@ -1446,6 +1447,23 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number {
     return this.combat.playerBlast(x, y, radius, spec, only);
+  }
+
+  playerUlt(mult: number, last: boolean): number {
+    return this.combat.playerUlt(mult, last);
+  }
+
+  onUltStart(name: string, color: number, ms: number) {
+    this.combat.ultStagger(ms);
+    this.game.events.emit(EV.ult, name, color, ms);
+  }
+
+  /** 두 높이 사이에 닫힌 철창이 있는가 (필살기가 다음 방까지 닿지 않게) */
+  gateBetween(y0: number, y1: number): boolean {
+    const lo = Math.min(y0, y1);
+    const hi = Math.max(y0, y1);
+    for (const g of this.gates.values()) if (!g.open && g.zones.some((z) => z.y > lo && z.y < hi)) return true;
+    return false;
   }
 
   playerStrike(spec: StrikeSpec): number {

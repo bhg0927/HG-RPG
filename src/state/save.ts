@@ -1,6 +1,7 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
+import { ULT_FX } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
 import { AWK_MULT, BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
@@ -29,7 +30,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
 export const INVENTORY_HARD_MAX = 60;
 
@@ -96,6 +97,8 @@ export interface SaveData {
   bossRank: BossRanks;
   /** 끼고 있는 보조 기술 */
   aux: AuxId;
+  /** 필살기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
+  ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean; lowFx: boolean };
   savedAt: number;
@@ -135,6 +138,7 @@ export function newSave(): SaveData {
     quests: newQuestState(),
     bossRank: {},
     aux: 'dash',
+    ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false, lowFx: false },
     savedAt: 0,
@@ -239,6 +243,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
   d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 300) : '';
   if (d.rules < 2) migrateRules2(d);
+  if (d.rules < 3) migrateRules3(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -250,6 +255,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     }
   }
   d.aux = sanitizeAux(r.aux);
+  d.ultCd = num(r.ultCd, 0, 0, ULT_FX.cooldownMs);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
   for (const m of MATERIAL_IDS) {
@@ -297,6 +303,15 @@ function migrateRules2(d: SaveData) {
     '■ 잔불 각인은 이제 60레벨부터 열립니다.' +
     (pts > 0 ? `\n■ 모아 둔 각인 ${pts}점은 경험치로 돌려받았습니다: 레벨 ${before} → ${d.level}` : '') +
     '\n■ 회차는 없어지고, 드래곤을 잡으면 보스마다 단계를 올리는 「각성」으로 바뀌었습니다.\n■ 보스와 몬스터가 강해졌습니다. 막히면 레벨을 올리거나 장비를 바꿔 보세요.';
+}
+
+/** 공격 속도 조정 · 필살기 추가 안내 */
+function migrateRules3(d: SaveData) {
+  d.rules = 3;
+  const text =
+    '■ 공격이 조금 느려진 대신 한 방이 강해졌습니다. 공격 속도 보너스는 서로 더해지고, 가장 빠를 때가 기본의 1.6배입니다.\n' +
+    `■ 필살기가 생겼습니다 (레벨 ${ULT_FX.level}부터, 대기 ${ULT_FX.cooldownMs / 1000}초). 화면의 적을 한꺼번에 쓸어버립니다.`;
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 
 export function parseSave(json: string | null): SaveData | null {

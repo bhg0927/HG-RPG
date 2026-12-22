@@ -4,7 +4,10 @@
  * 설정의 "효과 줄이기"가 켜지면 입자 수를 줄이고 공기 효과는 끈다.
  */
 import Phaser from 'phaser';
+import type { WeaponType } from '../data/items';
 import { settings } from '../input/controls';
+
+import { fxKey, fxMs, type FxPal, type FxShape } from './art';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -95,14 +98,181 @@ export class Fx {
     return this.low ? Math.max(1, Math.ceil(count * 0.35)) : count;
   }
 
+  // ---------------------------------------------------------------------------
+  // 여러 장짜리 그림 효과 (art.ts)
+  // ---------------------------------------------------------------------------
+
+  /** 지금 들어가는 공격의 타격 색 */
+  hitPal: FxPal = 'steel';
+  /** 다 쓴 그림은 모아 두고 다시 쓴다 */
+  private readonly pool: Phaser.GameObjects.Sprite[] = [];
+
+  /**
+   * 효과 그림 한 번 재생. size = 화면에서의 가로 크기(게임 단위), 없으면 그림 원래 크기의 절반.
+   * 땅에 깔리는 효과는 depth 2 아래로: 적의 빨간 공격 예고(depth 2)를 가리지 않는다.
+   */
+  play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean } = {}) {
+    const key = fxKey(shape, pal);
+    const sp = this.pool.pop() ?? this.scene.add.sprite(0, 0, key);
+    sp.setTexture(key, 0).setActive(true).setVisible(true).setPosition(x, y);
+    const k = o.size ? o.size / sp.frame.realWidth : 0.5;
+    sp.setScale(k, o.flip ? -k : k)
+      .setRotation(o.rot ?? 0)
+      .setAlpha(o.alpha ?? 1)
+      .setDepth(o.depth ?? 9050)
+      .setBlendMode(o.glow ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+    sp.play({ key, duration: o.ms ?? fxMs(shape) });
+    sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      sp.setActive(false).setVisible(false);
+      this.pool.push(sp);
+    });
+    return sp;
+  }
+
+  /** 날아가는 탄 (직접 움직이고 직접 지운다) */
+  orb(pal: FxPal, x: number, y: number, rot: number, size: number) {
+    const sp = this.scene.add.sprite(x, y, fxKey('orb', pal)).setRotation(rot).setDepth(9000);
+    return sp.setScale(size / sp.frame.realWidth).play(fxKey('orb', pal));
+  }
+
+  /** 갈라진 땅: 잠깐 남았다가 옅어진다 */
+  crack(x: number, y: number, size: number, pal: 'earth' | 'fire' = 'earth', ms = 900) {
+    const c = this.scene.add.image(x, y, fxKey('crack', pal), 0).setDepth(1.6).setFlipX(Math.random() < 0.5).setFlipY(Math.random() < 0.5);
+    c.setScale((size / c.frame.realWidth) * 0.6);
+    if (pal === 'earth') c.setTint(0x5a4030);
+    this.scene.tweens.add({ targets: c, scale: size / c.frame.realWidth, duration: 90, ease: 'Cubic.easeOut' });
+    this.scene.tweens.add({ targets: c, alpha: 0, duration: ms * 0.6, delay: ms * 0.4, onComplete: () => c.destroy() });
+  }
+
+  /** 충격파 + 갈라진 땅 + 흙 (크기 r = 판정 반지름) */
+  groundHit(x: number, y: number, r: number, pal: FxPal, o: { crack?: 'earth' | 'fire'; debris?: number } = {}) {
+    if (o.crack) this.crack(x, y, r * 2.1, o.crack);
+    this.play('shock', pal, x, y, { size: r * 2.2, depth: 1.8 });
+    this.flash(x, y, 0xffe0b0, 0.45, Math.min(2.4, r / 20));
+    if (o.debris) {
+      this.debris(x, y, r * 0.7, o.debris, Math.round(r / 2.6));
+      this.dust(x, y, 10);
+    }
+  }
+
+  /** 폭발 (크기 r = 판정 반지름) */
+  explode(x: number, y: number, r: number, pal: FxPal, light: number) {
+    this.play('blast', pal, x, y - r * 0.18, { size: r * 2.3 });
+    this.play('shock', pal === 'fire' || pal === 'earth' ? pal : pal === 'violet' ? 'violet' : 'arcane', x, y, { size: r * 2.1, depth: 1.8, alpha: pal === 'poison' ? 0 : 0.8 });
+    this.flash(x, y, light, 0.7, Math.min(2.6, r / 16));
+    this.burst(x, y, light, 12, 130);
+  }
+
+  /** 번개 줄기: 푸른 빛 → 흰 심지, 곁가지 */
+  lightning(x0: number, y0: number, x1: number, y1: number, width = 1) {
+    const g = this.scene.add.graphics().setDepth(9600).setBlendMode(Phaser.BlendModes.ADD);
+    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 9));
+    const px = -(y1 - y0);
+    const py = x1 - x0;
+    const len = Math.hypot(px, py) || 1;
+    const pts = Array.from({ length: n + 1 }, (_, i) => {
+      const j = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 11;
+      return { x: x0 + ((x1 - x0) * i) / n + (px / len) * j, y: y0 + ((y1 - y0) * i) / n + (py / len) * j };
+    });
+    const line = (w: number, color: number, alpha: number) => {
+      g.lineStyle(w * width, color, alpha).beginPath();
+      pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+      g.strokePath();
+    };
+    line(6, 0x3a5ad0, 0.4);
+    line(3, 0x7ab4ff, 0.8);
+    if (!this.low) {
+      g.lineStyle(1 * width, 0x9fd0ff, 0.8);
+      for (let i = 1; i < n; i += 2) g.lineBetween(pts[i].x, pts[i].y, pts[i].x + (Math.random() - 0.5) * 22, pts[i].y + (Math.random() - 0.5) * 22);
+    }
+    line(1.2, 0xffffff, 1);
+    this.scene.tweens.add({ targets: g, alpha: 0, duration: 240, ease: 'Cubic.easeIn', onComplete: () => g.destroy() });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 필살기
+  // ---------------------------------------------------------------------------
+
+  /** 힘 모으기: 땅이 어두워지고 빛이 몰려든다 */
+  ultCharge(x: number, y: number, color: number, ms: number, total: number) {
+    const v = this.scene.cameras.main.worldView;
+    const dim = this.scene.add.rectangle(v.centerX, v.centerY, v.width * 2.5, v.height * 2.5, 0x05040c, 1).setDepth(1.55).setAlpha(0);
+    this.scene.tweens.add({ targets: dim, alpha: 0.62, duration: ms * 0.6, hold: total - ms * 0.6, yoyo: true, onComplete: () => dim.destroy() });
+    const glow = this.scene.add.image(x, y, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(0.3).setAlpha(0.9).setDepth(9000);
+    this.scene.tweens.add({ targets: glow, scale: 2.4, duration: ms, ease: 'Cubic.easeIn', onComplete: () => glow.destroy() });
+    const n = this.n(26);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 40 + Math.random() * 50;
+      const p = this.scene.add.image(x + Math.cos(a) * d, y + Math.sin(a) * d, 'px').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0).setDepth(9001);
+      this.scene.tweens.add({ targets: p, x, y, alpha: 1, scale: 0.5, duration: ms * 0.6, delay: Math.random() * ms * 0.35, ease: 'Cubic.easeIn', onComplete: () => p.destroy() });
+    }
+  }
+
+  /** 필살기 한 물결. spots = 맞는 적 자리 (모자라면 화면 안 아무 데나) */
+  ultWave(w: WeaponType, x: number, y: number, spots: { x: number; y: number }[], i: number, last: boolean) {
+    const v = this.scene.cameras.main.worldView;
+    const count = this.low ? 3 : last ? 9 : 6;
+    const at = Array.from({ length: count }, (_, k) => {
+      const s = k < Math.min(spots.length, count - 2) ? spots[(k + i * 3) % spots.length] : null;
+      return s ? { x: s.x, y: s.y } : { x: v.x + v.width * (0.06 + Math.random() * 0.88), y: v.y + v.height * (0.1 + Math.random() * 0.7) };
+    });
+    const cam = this.scene.cameras.main;
+    if (!this.low || last) cam.shake(last ? 420 : 130, (last ? 0.014 : 0.005) * (this.low ? 0.5 : 1));
+    if (w === 'axe') {
+      this.groundHit(x, y, last ? 130 : 46 + i * 18, last ? 'fire' : 'earth', { crack: last ? 'fire' : 'earth', debris: 0x8a6a4a });
+      for (const p of at) {
+        this.crack(p.x, p.y, 40 + Math.random() * 30, 'fire', 1100);
+        this.play('blast', last ? 'fire' : 'earth', p.x, p.y - 8, { size: last ? 62 : 44 });
+        this.debris(p.x, p.y, 10, 0xb08a5a, 5);
+      }
+      return;
+    }
+    const sword = w === 'sword';
+    for (const p of at) {
+      // 비스듬히(유성) 또는 곧게(검) 떨어져 꽂힌다. 피해는 이미 들어갔으므로 아주 빠르게
+      const dx = sword ? 0 : 46;
+      const dy = sword ? -90 : -84;
+      const obj = sword ? this.scene.add.image(p.x, p.y + dy, fxKey('blade', 'gold'), 0).setOrigin(0.5, 0.95).setScale(last ? 0.8 : 0.55) : this.orb(Math.random() < 0.5 ? 'violet' : 'fire', p.x + dx, p.y + dy, Math.atan2(-dy, -dx), last ? 52 : 38);
+      obj.setDepth(9200);
+      this.scene.tweens.add({
+        targets: obj,
+        x: p.x,
+        y: p.y,
+        duration: 90 + Math.random() * 70,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          if (sword) {
+            this.play('impact', 'gold', p.x, p.y, { size: last ? 56 : 38 });
+            this.play('shock', 'gold', p.x, p.y, { size: last ? 60 : 40, depth: 1.8 });
+            this.scene.tweens.add({ targets: obj, alpha: 0, duration: 260, delay: 60, onComplete: () => obj.destroy() });
+          } else {
+            obj.destroy();
+            this.play('blast', obj.texture.key.endsWith('fire') ? 'fire' : 'violet', p.x, p.y - 6, { size: last ? 74 : 50 });
+            this.crack(p.x, p.y, 34, 'fire', 700);
+          }
+        },
+      });
+    }
+    if (sword) this.play('spin', 'gold', x, y - 4, { size: last ? 190 : 80 + i * 14, rot: i * 1.3, flip: i % 2 === 1 });
+    if (last) {
+      this.flash(x, y, sword ? 0xffe9a0 : 0xc8a8ff, 1, 6);
+      if (!this.low) {
+        const white = this.scene.add.rectangle(v.centerX, v.centerY, v.width * 1.5, v.height * 1.5, sword ? 0xfff0c0 : 0xe8dcff, 0.38).setDepth(9700);
+        this.scene.tweens.add({ targets: white, alpha: 0, duration: 260, onComplete: () => white.destroy() });
+      }
+    }
+  }
+
   /** 타격: 맞은 방향으로 불꽃이 튄다. 치명타는 더 크게 + 번쩍 */
   hit(x: number, y: number, angle: number, crit: boolean, heavy: boolean) {
+    const pal = this.hitPal;
     const deg = Phaser.Math.RadToDeg(angle);
     this.spark.setEmitterAngle({ min: deg - 45, max: deg + 45 });
     this.spark.setParticleTint(crit ? 0xffe066 : 0xfff4d8);
     this.spark.explode(this.n(crit ? 12 : heavy ? 9 : 5), x, y);
-    if (crit || heavy) this.flash(x, y, crit ? 0xffd040 : 0xffffff, crit ? 0.75 : 0.45);
-    if (crit && !this.low) this.ring(x, y, 14, 0xffe680, 180, 2);
+    this.play('impact', crit ? 'gold' : pal, x, y, { size: crit ? 40 : heavy ? 30 : 21, rot: angle + (Math.random() - 0.5) * 0.8 });
+    if (crit || heavy) this.flash(x, y, crit ? 0xffd040 : 0xffffff, crit ? 0.75 : 0.4);
   }
 
   /** 쓰러짐: 몬스터 색 조각 + 연기. big = 보스 */

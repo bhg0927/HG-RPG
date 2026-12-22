@@ -15,6 +15,8 @@ export const controls = {
   skillQueued: false,
   /** 보조 기술 */
   auxQueued: false,
+  /** 필살기 */
+  ultQueued: false,
   potionQueued: false,
   /** 귀환 버튼 */
   recallQueued: false,
@@ -33,6 +35,7 @@ export function resetControls() {
     dodgeQueued: false,
     skillQueued: false,
     auxQueued: false,
+    ultQueued: false,
     potionQueued: false,
     recallQueued: false,
     interactQueued: false,

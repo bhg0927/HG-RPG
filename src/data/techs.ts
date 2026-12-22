@@ -4,6 +4,7 @@
  * - 룬은 「지금 쓰는 기술」에만 붙는다 (평타 · 능력치에는 영향 없음: 강화 예산 원칙).
  */
 import type { WeaponType } from './items';
+import { ULT_FX } from './ult';
 import type { SetId } from './sets';
 import type { BossId } from '../systems/awaken';
 
@@ -166,6 +167,7 @@ export function runeMergeGold(grade: number): number {
 
 /** 레벨 구간 보상 (레벨이 오를 때 알려 주고, 스킬 창에 다음 보상을 보여 준다) */
 export const LEVEL_REWARDS: { level: number; text: string }[] = [
+  { level: ULT_FX.level, text: '필살기: 화면의 적을 한꺼번에 (대기 60초)' },
   { level: 20, text: '핵심 특성 (스킬 트리 맨 아래)' },
   { level: 25, text: '기술 변형 ①: 무기마다 두 번째 기술' },
   { level: 30, text: '기술 룬 첫째 칸 · 용병 2명 동행' },

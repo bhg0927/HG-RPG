@@ -10,13 +10,15 @@ import type { Enemy } from './Enemy';
 import { attack } from './player/attack';
 import { auxBomb, auxCry, auxDash, auxGuard } from './player/aux';
 import { currentTech, moveset } from './player/moveset';
-import { castSkill, ringFx, tryParry } from './player/techs';
+import { useUlt } from './player/ult';
+import { castSkill, tryParry } from './player/techs';
 import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
 import { LpcSkin } from '../scenes/lpc';
 import { build, currentMasteryLevel, emberBreaksNow, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
+import { totalAttackSpeed } from '../systems/progression';
 import { levelGap } from '../systems/levels';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
@@ -132,13 +134,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 지금 공격 속도 (광란·사냥 본능·배수진 포함) */
   aspd(time: number): number {
-    let m = stats().attackSpeed;
     const b = build();
-    if (time < this.frenzyUntil) m *= 1 + POWER_FX.frenzy.aspd;
-    if (time < this.huntUntil) m *= 1.3;
-    if (time < this.cryUntil) m *= 1 + AUX_FX.cry.aspd;
-    if (b.powers.has('laststand') && run.hp < stats().maxHp * POWER_FX.laststand.below) m *= 1 + POWER_FX.laststand.aspd;
-    return m;
+    const buffs: number[] = [];
+    if (time < this.frenzyUntil) buffs.push(POWER_FX.frenzy.aspd);
+    if (time < this.huntUntil) buffs.push(0.3);
+    if (time < this.cryUntil) buffs.push(AUX_FX.cry.aspd);
+    if (b.powers.has('laststand') && run.hp < stats().maxHp * POWER_FX.laststand.below) buffs.push(POWER_FX.laststand.aspd);
+    return totalAttackSpeed(stats().attackSpeed, buffs);
   }
 
   /** 적을 쓰러뜨림: 광란·사냥 본능·기술 순환 */
@@ -206,6 +208,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (controls.auxQueued) {
       controls.auxQueued = false;
       if (time >= this.auxReadyAt && this.pstate === 'normal') this.useAux(time);
+    }
+    if (run.save.ultCd > 0) run.save.ultCd = Math.max(0, run.save.ultCd - delta);
+    if (controls.ultQueued) {
+      controls.ultQueued = false;
+      if (this.pstate === 'normal') useUlt(this, time);
     }
     if (controls.potionQueued) {
       controls.potionQueued = false;
@@ -362,7 +369,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private sealWave(time: number) {
     this.arena.playerBlast(this.x, this.y, SEAL_FX.radius, { mult: SEAL_FX.mult, heavy: false, knock: 0.5, proc: false });
-    ringFx(this, this.x, this.y - 3, SEAL_FX.radius, 0xb48aff, 380);
+    fxOf(this.scene).play('shock', 'violet', this.x, this.y, { size: SEAL_FX.radius * 2.1, depth: 1.8 });
     if (time < this.sealReadyAt) return;
     this.sealReadyAt = time + SEAL_FX.shieldCdMs;
     this.sealShieldUntil = time + SEAL_FX.shieldMs;

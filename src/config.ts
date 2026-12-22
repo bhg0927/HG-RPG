@@ -19,6 +19,12 @@ export interface ComboStep {
   heavy: boolean; // 막타(화면 흔들림, 긴 타격 멈춤)
 }
 
+/**
+ * 공격 속도 상한. 보너스는 곱하지 않고 모두 더한다 (예전엔 곱해서 이론상 4배까지 빨라졌다).
+ * base: 장비 · 특성만으로 / total: 광란 · 함성 같은 잠깐 효과까지
+ */
+export const ASPD_CAP = { base: 1.35, total: 1.6 };
+
 /** 공격력·방어력·체력은 레벨과 장비로 정해진다 (systems/progression.ts) */
 export const PLAYER = {
   speed: 82,
@@ -26,13 +32,13 @@ export const PLAYER = {
   attackMoveFactor: 0.35, // 공격 중 이동 속도 비율
   autoAimRange: 70, // 자동 조준 범위
   combo: [
-    { reach: 22, halfAngle: deg(70), mult: 1.0, interval: 250, lunge: 4, heavy: false },
-    { reach: 22, halfAngle: deg(70), mult: 1.1, interval: 250, lunge: 4, heavy: false },
-    { reach: 28, halfAngle: deg(100), mult: 1.8, interval: 430, lunge: 8, heavy: true },
+    { reach: 22, halfAngle: deg(70), mult: 1.1, interval: 320, lunge: 4, heavy: false },
+    { reach: 22, halfAngle: deg(70), mult: 1.2, interval: 320, lunge: 4, heavy: false },
+    { reach: 28, halfAngle: deg(100), mult: 2.0, interval: 540, lunge: 8, heavy: true },
   ] as ComboStep[],
-  comboResetMs: 550,
+  comboResetMs: 780,
   /** 검 숙련 5: 4번째 찌르기 */
-  thrust: { reach: 32, halfAngle: deg(32), mult: 2.3, interval: 480, lunge: 12, heavy: true } as ComboStep,
+  thrust: { reach: 32, halfAngle: deg(32), mult: 2.5, interval: 600, lunge: 12, heavy: true } as ComboStep,
   /** 검 숙련 15: 회전 베기 검기 */
   waves: { radius: 74, mult: 0.8 },
   dodge: { duration: 260, speed: 230, cooldown: 650 },
@@ -44,12 +50,12 @@ export const PLAYER = {
 /** 양손 도끼: 느리지만 넓고 세게, 적을 크게 밀어낸다 */
 export const AXE = {
   combo: [
-    { reach: 30, halfAngle: deg(100), mult: 1.45, interval: 480, lunge: 5, heavy: false },
-    { reach: 34, halfAngle: deg(125), mult: 2.5, interval: 680, lunge: 10, heavy: true },
+    { reach: 30, halfAngle: deg(100), mult: 1.5, interval: 530, lunge: 5, heavy: false },
+    { reach: 34, halfAngle: deg(125), mult: 2.65, interval: 750, lunge: 10, heavy: true },
   ] as ComboStep[],
-  comboResetMs: 800,
+  comboResetMs: 980,
   /** 도끼 숙련 5: 360도 내려찍기 */
-  spin: { reach: 34, halfAngle: Math.PI, mult: 2.6, interval: 720, lunge: 4, heavy: true } as ComboStep,
+  spin: { reach: 34, halfAngle: Math.PI, mult: 2.75, interval: 790, lunge: 4, heavy: true } as ComboStep,
   /** 도끼 숙련 15: 여진 */
   aftershock: { delayMs: 500, radiusMult: 1.45, mult: 0.7 },
   /** 도끼 숙련 30: 기절한 적 피해 */
@@ -61,11 +67,11 @@ export const AXE = {
 /** 마법 지팡이: 멀리서 마법탄. 3타째는 터지는 큰 탄. 근접 무기보다 한 방이 약하다 */
 export const STAFF = {
   combo: [
-    { reach: 112, halfAngle: 0, mult: 0.85, interval: 340, lunge: 0, heavy: false },
-    { reach: 112, halfAngle: 0, mult: 0.85, interval: 340, lunge: 0, heavy: false },
-    { reach: 112, halfAngle: 0, mult: 1.6, interval: 560, lunge: 0, heavy: true },
+    { reach: 112, halfAngle: 0, mult: 0.9, interval: 375, lunge: 0, heavy: false },
+    { reach: 112, halfAngle: 0, mult: 0.9, interval: 375, lunge: 0, heavy: false },
+    { reach: 112, halfAngle: 0, mult: 1.7, interval: 615, lunge: 0, heavy: true },
   ] as ComboStep[],
-  comboResetMs: 700,
+  comboResetMs: 850,
   autoAimRange: 120,
   bolt: { speed: 260, hitRadius: 6, blastRadius: 20 },
   /** 서리 장판: 적 발밑에 깔려 여러 번 피해 + 얼림(잠깐 멈춤) */
@@ -489,8 +495,12 @@ export const DEATH_GOLD_LOSS = 0.1;
 export const FEEL = {
   hitStopMs: 40,
   heavyHitStopMs: 75,
+  critHitStopMs: 60,
+  /** 타격 멈춤은 이 비율 이상 화면을 붙잡지 않는다 (빠르게 때려도 적이 얼어붙지 않게) */
+  hitStopShare: 0.3,
   enemyKnockback: 120,
   shakeHeavy: { ms: 90, intensity: 0.006 },
+  shakeCrit: { ms: 70, intensity: 0.0035 },
   shakeHurt: { ms: 140, intensity: 0.01 },
   vibrateHitMs: 12,
   vibrateHurtMs: 45,

@@ -6,7 +6,9 @@
  * 기준 플레이어: 지역 장비(희귀 · 강화) · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
  * 세트 · 보석 · 전설 고유 효과 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
  */
+import { PLAYER } from '../config';
 import { BASE_BY_ID, ITEM_BASES, type Item, type Slot } from '../data/items';
+import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
 import { computeDamage } from './combat';
@@ -67,9 +69,10 @@ export function refStats(p: RefPlayer): DerivedStats {
   return computeStats(p.level, eq, refSkills(p.level), p.masteryLv, { atkPct: p.codexAtkPct });
 }
 
-/** 검 3연타 평균 배율과 초당 배율 */
-const SWORD_AVG_MULT = (1 + 1.1 + 1.8) / 3;
-const SWORD_MULT_PER_SEC = (1 + 1.1 + 1.8) / 0.93;
+/** 검 3연타 평균 배율과 초당 배율 (config 값을 그대로 쓴다) */
+const comboMult = PLAYER.combo.reduce((s, c) => s + c.mult, 0);
+const SWORD_AVG_MULT = comboMult / PLAYER.combo.length;
+const SWORD_MULT_PER_SEC = comboMult / (PLAYER.combo.reduce((s, c) => s + c.interval, 0) / 1000);
 /** 보스전에서 실제로 때리는 시간 비율 (피하고 · 다가가고) */
 export const BOSS_UPTIME = 0.5;
 
@@ -89,6 +92,17 @@ function avgHit(st: DerivedStats, def: number, dealt: number): number {
   return computeDamage(st.atk, SWORD_AVG_MULT * dealt * critAvg, def, false, 0.5);
 }
 
+/** 보스 예상 시간: 필살기는 준비될 때마다 (시작할 때 한 번, 그 뒤 대기시간마다) */
+function bossSeconds(hp: number, dps: number, ult: number): number {
+  const cd = ULT_FX.cooldownMs / 1000;
+  let left = hp;
+  for (let t = 0; ; t += cd) {
+    left -= ult;
+    if (left <= dps * cd) return t + Math.max(0, left) / dps;
+    left -= dps * cd;
+  }
+}
+
 export function fight(
   st: DerivedStats,
   playerLv: number,
@@ -103,7 +117,7 @@ export function fight(
   if (boss) {
     const per = computeDamage(st.atk, g.dealt * (1 + st.crit * 0.5), boss.def, false, 0.5);
     const dps = per * SWORD_MULT_PER_SEC * st.attackSpeed * BOSS_UPTIME;
-    out.bossSec = boss.hp / dps;
+    out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? Math.min(per * ULT_FX.mult, boss.hp * ULT_FX.bossCap) : 0);
     out.bossHitPct = (computeDamage(boss.atk, 1, st.def, false, 0.5) * g.taken) / st.maxHp;
   }
   return out;

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ui } from '../ui/ui';
+import { makeFxArt } from '../fx/art';
 import { makeLpcTextures, preloadLpc } from './lpc';
 import { makeTextures, SHEETS } from './textures';
 
@@ -17,6 +18,7 @@ export class BootScene extends Phaser.Scene {
   create() {
     makeTextures(this);
     makeLpcTextures(this);
+    makeFxArt(this);
     ui.showTitle((start) => {
       this.scene.start('world', start);
     });

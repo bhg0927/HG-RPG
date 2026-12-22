@@ -16,6 +16,8 @@ export type SfxName =
   | 'slam'
   | 'frost'
   | 'bolt'
+  | 'ultCharge'
+  | 'ultEnd'
   | 'blast'
   | 'potion'
   | 'coin'
@@ -189,9 +191,10 @@ const SOUNDS: Record<SfxName, () => void> = {
   },
   hit: () => {
     noise({ dur: 0.07, f: 1600, q: 0.8, vol: 0.28 });
-    tone({ f: 190, to: 90, dur: 0.09, type: 'square', vol: 0.12 });
+    tone({ f: 190, to: 70, dur: 0.1, type: 'square', vol: 0.13 });
   },
   crit: () => {
+    tone({ f: 120, to: 45, dur: 0.18, type: 'sine', vol: 0.3 });
     noise({ dur: 0.1, f: 2400, q: 0.9, vol: 0.32 });
     tone({ f: 260, to: 110, dur: 0.12, type: 'square', vol: 0.16 });
     tone({ f: 1760, to: 1320, dur: 0.12, type: 'triangle', vol: 0.12, at: 0.01 });
@@ -212,6 +215,16 @@ const SOUNDS: Record<SfxName, () => void> = {
   slam: () => {
     tone({ f: 110, to: 40, dur: 0.4, type: 'sine', vol: 0.4 });
     noise({ dur: 0.3, f: 300, to: 80, q: 0.7, vol: 0.3, type: 'lowpass' });
+  },
+  ultCharge: () => {
+    tone({ f: 80, to: 520, dur: 0.5, type: 'sawtooth', vol: 0.12, attack: 0.2 });
+    noise({ dur: 0.5, f: 300, to: 4000, q: 1.5, vol: 0.16 });
+    notes([523, 784, 1046], 0.12, { dur: 0.3, type: 'triangle', vol: 0.1 });
+  },
+  ultEnd: () => {
+    tone({ f: 120, to: 28, dur: 0.9, type: 'sine', vol: 0.5 });
+    noise({ dur: 0.9, f: 900, to: 50, q: 0.5, vol: 0.42, type: 'lowpass' });
+    noise({ dur: 0.25, f: 3000, to: 600, q: 0.8, vol: 0.2 });
   },
   frost: () => notes([1320, 1760, 2093, 2637], 0.04, { dur: 0.25, type: 'triangle', vol: 0.08 }),
   bolt: () => tone({ f: 900, to: 1600, dur: 0.12, type: 'triangle', vol: 0.1 }),

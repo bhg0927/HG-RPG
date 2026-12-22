@@ -61,6 +61,10 @@ export interface ArenaApi {
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
   /** 지금 켜진 용병 조합 */
   mercCombo(id: ComboId): boolean;
+  /** 필살기 한 타: 화면에 보이는 적 전부 */
+  playerUlt(mult: number, last: boolean): number;
+  /** 필살기 시작 연출 */
+  onUltStart(name: string, color: number, ms: number): void;
   /** 내가 무기 기술을 썼다 (엄호 사격) */
   onTechUsed(): void;
 }

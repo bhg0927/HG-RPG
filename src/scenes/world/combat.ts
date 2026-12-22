@@ -4,14 +4,19 @@
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
+import { ultHitDamage } from '../../data/ult';
 import { POWER_FX } from '../../data/powers';
 import type { Enemy } from '../../entities/Enemy';
 import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
+import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
 import { build, perks, run, skillFx, stats, weaponType } from '../../state/game';
 import { computeDamage, inSector } from '../../systems/combat';
 import { levelGap } from '../../systems/levels';
+
+/** 무기마다 다른 타격 불꽃 색 */
+const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
 
 export class WorldCombat {
   /** 지속 피해 (불씨·맹독) */
@@ -19,6 +24,9 @@ export class WorldCombat {
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   leechAcc = 0;
+  private nextHitStopAt = 0;
+  /** 방금 공격에 치명타가 있었나 (타격감용) */
+  private critHit = false;
   hitStopUntil = 0;
 
   constructor(private readonly w: WorldScene) {}
@@ -43,6 +51,7 @@ export class WorldCombat {
   }
 
   playerStrike(spec: StrikeSpec): number {
+    this.critHit = false;
     const p = this.w.player;
     let hits = 0;
     for (const obj of [...this.w.enemies.getChildren()]) {
@@ -53,18 +62,42 @@ export class WorldCombat {
       hits++;
     }
     if (hits > 0) {
-      this.hitStop(spec.heavy ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
+      this.hitStop(spec.heavy ? FEEL.heavyHitStopMs : this.critHit ? FEEL.critHitStopMs : FEEL.hitStopMs);
       vibrate(FEEL.vibrateHitMs);
       if (spec.heavy) this.w.cameras.main.shake(FEEL.shakeHeavy.ms, FEEL.shakeHeavy.intensity);
+      else if (this.critHit) this.w.cameras.main.shake(FEEL.shakeCrit.ms, FEEL.shakeCrit.intensity);
     }
     return hits;
+  }
+
+  /** 필살기가 닿는 적: 화면에 보이고, 닫힌 철창 너머가 아닌 */
+  private ultTargets(): Enemy[] {
+    // 화면이 흔들려도 가장자리 적을 놓치지 않게 조금 넉넉히
+    const v = Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(this.w.cameras.main.worldView), 14, 14);
+    return this.w.livingEnemies().filter((e) => !e.untargetable && Phaser.Geom.Rectangle.Contains(v, e.x, e.y) && !this.w.gateBetween(this.w.player.y, e.y));
+  }
+
+  /** 필살기를 모으는 동안 보통 몬스터는 굳는다 (보스는 그대로) */
+  ultStagger(ms: number) {
+    for (const e of this.ultTargets()) e.stun(ms);
+  }
+
+  playerUlt(mult: number, last: boolean): number {
+    const p = this.w.player;
+    const list = this.ultTargets();
+    for (const e of list) this.hitEnemy(e, mult, { heavy: true, knock: last ? 1.4 : 0.1, proc: false, ult: true, fromX: p.x, fromY: p.y });
+    if (list.length) {
+      this.hitStop(last ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
+      vibrate(last ? FEEL.vibrateHurtMs : FEEL.vibrateHitMs);
+    }
+    return list.length;
   }
 
   /** 플레이어가 적 하나를 때림: 모든 피해 보정이 여기서 합쳐진다 */
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
@@ -77,9 +110,13 @@ export class WorldCombat {
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
     const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
-    const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
+    const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
+    const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;
+    if (crit) this.critHit = true;
     e.knockMult = o.knock ?? 1;
+    fxOf(this.w).hitPal = HIT_PAL[w];
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
+    fxOf(this.w).hitPal = 'steel';
     if (o.stunMs && e.alive) e.stun(o.stunMs);
     if (o.proc !== false) this.procs(e, dmg, crit);
     o.onHit?.(e, dmg);
@@ -149,16 +186,9 @@ export class WorldCombat {
     let px = from.x;
     let py = from.y - 4;
     for (const e of others) {
-      const g = this.w.add.graphics().setDepth(9600);
-      g.lineStyle(1.5, 0xbfe6ff, 1);
-      g.beginPath();
-      g.moveTo(px, py);
       const tx = e.x;
       const ty = e.y - 4;
-      for (let k = 1; k < 4; k++) g.lineTo(px + ((tx - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((ty - py) * k) / 4 + Phaser.Math.Between(-4, 4));
-      g.lineTo(tx, ty);
-      g.strokePath();
-      this.w.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+      fxOf(this.w).lightning(px, py, tx, ty);
       this.hitEnemy(e, c.mult, { heavy: false, knock: 0.3, proc: false, fromX: px, fromY: py });
       px = tx;
       py = ty;
@@ -195,7 +225,10 @@ export class WorldCombat {
   }
 
   hitStop(ms: number) {
-    this.hitStopUntil = Math.max(this.hitStopUntil, this.w.time.now + ms);
+    const now = this.w.time.now;
+    if (now < this.nextHitStopAt) return;
+    this.nextHitStopAt = now + ms / FEEL.hitStopShare;
+    this.hitStopUntil = Math.max(this.hitStopUntil, now + ms);
     if (!this.w.physics.world.isPaused) this.w.physics.world.pause();
   }
 
@@ -206,8 +239,7 @@ export class WorldCombat {
       if (this.w.player.dead || this.w.leaving) return;
       const r = c.radius * (big ? 1.3 : 1);
       sfx('explode');
-      const boom = this.w.add.image(x, y - 2, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.4).setDepth(9500);
-      this.w.tweens.add({ targets: boom, scale: r / 12, alpha: 0, duration: 260, onComplete: () => boom.destroy() });
+      fxOf(this.w).explode(x, y - 2, r, 'fire', 0xff7a2a);
       this.playerBlast(x, y, r, { mult: c.mult * (big ? 1.4 : 1), heavy: false, knock: 1, proc: false });
     });
   }

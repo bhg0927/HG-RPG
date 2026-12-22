@@ -1,11 +1,11 @@
 /**
  * 보조 기술 (돌진 베기 · 수호 태세 · 화염병 · 전투 함성). Player.ts 에서 부른다.
  */
-import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { AUX_FX } from '../../data/aux';
 import type { Player } from '../Player';
 import { swingVisual } from './attack';
+import { fxOf } from '../../fx/fx';
 import { controls } from '../../input/controls';
 
 export function auxDash(pl: Player, time: number) {
@@ -23,15 +23,15 @@ export function auxDash(pl: Player, time: number) {
   pl.setAlpha(0.85);
   sfx('dodge');
   sfx('heavy');
-  swingVisual(pl, true, true);
+  swingVisual(pl, { heavy: true, hit: true, reach: 26, thrust: true });
   pl.dust(5);
 }
 
 export function auxGuard(pl: Player, time: number) {
   pl.guardUntil = time + AUX_FX.guard.ms;
   sfx('success');
-  const burst = pl.scene.add.circle(pl.x, pl.y - 5, 6).setStrokeStyle(3, 0xffd86a, 1).setDepth(pl.y + 3);
-  pl.scene.tweens.add({ targets: burst, radius: 22, alpha: 0, duration: 320, onComplete: () => burst.destroy() });
+  fxOf(pl.scene).play('shock', 'gold', pl.x, pl.y, { size: 56, depth: 1.8 });
+  fxOf(pl.scene).flash(pl.x, pl.y - 5, 0xffd86a, 0.7, 1.4);
   pl.arena.floatText(pl.x, pl.y - 20, '수호 태세', '#ffd86a', 13);
 }
 
@@ -64,10 +64,8 @@ export function auxBomb(pl: Player) {
       sfx('explode');
       scene.cameras.main.shake(140, 0.006);
       pl.arena.playerBlast(tx, ty, fx.radius, { mult: fx.mult, heavy: true, knock: 1 });
-      const boom = scene.add.image(tx, ty - 2, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.5).setDepth(9500);
-      scene.tweens.add({ targets: boom, scale: fx.radius / 10, alpha: 0, duration: 300, onComplete: () => boom.destroy() });
-      const ring = scene.add.circle(tx, ty, 4).setStrokeStyle(3, 0xffb060, 1).setDepth(9001);
-      scene.tweens.add({ targets: ring, radius: fx.radius, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+      fxOf(scene).explode(tx, ty, fx.radius, 'fire', 0xffa040);
+      fxOf(scene).crack(tx, ty, fx.radius * 1.6, 'fire', 900);
       for (let i = 0; i < fx.fires; i++) {
         const a = (Math.PI * 2 * i) / fx.fires;
         pl.arena.spawnFire(tx + Math.cos(a) * 10, ty + Math.sin(a) * 7);
@@ -81,9 +79,8 @@ export function auxCry(pl: Player, time: number) {
   pl.cryUntil = time + AUX_FX.cry.ms;
   sfx('roar');
   pl.scene.cameras.main.shake(160, 0.004);
-  for (let k = 0; k < 2; k++) {
-    const ring = pl.scene.add.circle(pl.x, pl.y - 4, 4).setStrokeStyle(3, 0xff5a4a, 1).setDepth(pl.y + 5);
-    pl.scene.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 450, delay: k * 120, onComplete: () => ring.destroy() });
-  }
+  const fx = fxOf(pl.scene);
+  for (let k = 0; k < 2; k++) pl.scene.time.delayedCall(k * 130, () => fx.play('shock', 'fire', pl.x, pl.y, { size: 70 + k * 20, depth: 1.8 }));
+  fx.flash(pl.x, pl.y - 5, 0xff5a4a, 0.6, 1.6);
   pl.arena.floatText(pl.x, pl.y - 22, '전투 함성!', '#ff8a7a', 15);
 }

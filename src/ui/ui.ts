@@ -8,7 +8,7 @@ import { BASE_BY_ID, ITEM_BASES, RARITIES, SLOT_LABEL, SLOTS, WEAPON_LABEL, type
 import { MAPS, type MapId, type NpcId } from '../data/maps';
 import { deepWaypoints, entryArrive, WAYPOINT_IDS } from '../systems/travel';
 import { currentGoal, sideNotes } from '../systems/journal';
-import { POTION } from '../config';
+import { ASPD_CAP, POTION } from '../config';
 import { SHOP_GROUPS, shopGroups } from '../data/shop';
 import { MATERIAL_IDS, MATERIALS, RECIPES, REROLL, type Materials, type Recipe } from '../data/crafting';
 import { SKILL_COLUMNS, SKILLS, type SkillId } from '../data/skills';
@@ -788,7 +788,7 @@ function renderMenu() {
       ${row('방어력', st.def)}
       ${row('치명타 확률', `${Math.round(st.crit * 100)}%`)}
       ${row('이동 속도', `${Math.round(st.moveSpeed * 100)}%`)}
-      ${row('공격 속도', `${Math.round(st.attackSpeed * 100)}%`)}
+      ${row('공격 속도', `${Math.round(st.attackSpeed * 100)}%${st.attackSpeed >= ASPD_CAP.base ? ' (최대)' : ''}`)}
       ${row('골드', `${s.gold} G`)}
       ${row('물약', `${s.potions} / ${POTION_MAX}`)}
       ${row('봉인석 파편', `${s.shards} / 5`)}

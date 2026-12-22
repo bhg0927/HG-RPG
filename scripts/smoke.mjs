@@ -82,13 +82,51 @@ async function techs(list) {
       window.rpg.controls.skillQueued = true;
       const before = es.reduce((s, e) => s + e.hp, 0);
       await new Promise((r) => setTimeout(r, 260));
-      await new Promise((r) => setTimeout(r, 1500));
+      // 컴퓨터가 바쁘면 게임이 느리게 흐른다: 피해가 들어올 때까지 최대 6초 기다린다
+      for (let i = 0; i < 60 && es.reduce((s, e) => s + e.hp, 0) === before; i++) await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 900));
       const d = before - es.reduce((s, e) => s + e.hp, 0);
       return d;
     }, [weapon, tech]);
     if (!(dealt > 0)) problems.push(`[기술] ${weapon}/${tech}: 피해 없음`);
     else console.log(`  기술 ${weapon}/${tech}: 피해 ${dealt}`);
   }
+  await page.close();
+}
+/** 필살기: 화면의 적 전부가 맞는지, 보스는 최대 체력 12%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
+async function ult() {
+  const page = await open('필살기');
+  const use = (weapon) => page.evaluate(async (weapon) => {
+    const w = window.game.scene.getScene('world');
+    const run = window.rpg.run;
+    run.save.equip.weapon = { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 };
+    run.version++;
+    run.save.ultCd = 0;
+    w.player.hurt = () => false;
+    const v = w.cameras.main.worldView;
+    const seen = w.livingEnemies().filter((e) => !e.untargetable && v.contains(e.x, e.y) && !w.gateBetween(w.player.y, e.y));
+    for (const e of seen) { e.tick = () => {}; if (e !== w.boss) e.maxHp = e.hp = 1e7; }
+    const b = w.boss && seen.includes(w.boss) ? { hp: w.boss.hp, max: w.boss.maxHp } : null;
+    window.rpg.controls.ultQueued = true;
+    for (let i = 0; i < 80 && (run.save.ultCd === 0 || run.save.ultCd > 60000 - 1500); i++) await new Promise((r) => setTimeout(r, 100));
+    return { seen: seen.length, missed: seen.filter((e) => e !== w.boss && e.hp >= 1e7).length, cd: run.save.ultCd, boss: b && (b.hp - w.boss.hp) / b.max };
+  }, weapon);
+  for (const weapon of ['seal_blade', 'seal_axe', 'seal_staff']) {
+    await go(page, 'field');
+    const r = await use(weapon);
+    console.log(`  필살기 ${weapon}: 화면의 적 ${r.seen}마리, 빗나감 ${r.missed}`);
+    if (!r.seen || r.missed || !(r.cd > 50000)) problems.push(`[필살기] ${weapon}: ${JSON.stringify(r)}`);
+    await shot(page, `ult-${weapon}`);
+  }
+  await go(page, 'dungeon');
+  const kept = await page.evaluate(() => window.rpg.run.save.ultCd);
+  if (!(kept > 40000 && kept < 60000)) problems.push(`[필살기] 지도를 옮기면 대기시간이 사라짐: ${kept}`);
+  await go(page, 'peak');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.boss.tick = () => {}; w.player.body.reset(w.boss.x, w.boss.y + 40); });
+  await page.waitForTimeout(900);
+  const b = await use('seal_blade');
+  console.log(`  필살기 → 보스: 최대 체력의 ${(b.boss * 100).toFixed(1)}%`);
+  if (!(b.boss > 0.02 && b.boss <= 0.121)) problems.push(`[필살기] 보스 피해 이상: ${JSON.stringify(b)}`);
   await page.close();
 }
 async function menus() {
@@ -109,7 +147,7 @@ async function menus() {
   await page.close();
 }
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), menus()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);

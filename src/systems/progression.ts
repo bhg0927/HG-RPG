@@ -1,6 +1,7 @@
 /**
  * 레벨과 능력치 계산 (순수 함수).
  */
+import { ASPD_CAP } from '../config';
 import type { Item } from '../data/items';
 import type { SkillRanks } from '../data/skills';
 import { itemStats } from './items';
@@ -33,6 +34,11 @@ export function addExp(level: number, exp: number, gain: number): { level: numbe
   }
   if (lv >= MAX_LEVEL) e = 0;
   return { level: lv, exp: e, gained };
+}
+
+/** 잠깐 효과(광란 · 함성 …)까지 더한 공격 속도. 배율이 아니라 더하기 */
+export function totalAttackSpeed(base: number, buffs: number[]): number {
+  return Math.min(ASPD_CAP.total, buffs.reduce((a, b) => a + b, base));
 }
 
 export interface DerivedStats {
@@ -93,6 +99,6 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     def: b.def + def + fx.defAdd + (bonus.defAdd ?? 0),
     crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd + (bonus.critAdd ?? 0)),
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100 + fx.movePct + (bonus.movePct ?? 0)),
-    attackSpeed: Math.min(SPEED_CAP, 1 + aspd / 100 + fx.aspdPct + (bonus.aspdPct ?? 0)),
+    attackSpeed: Math.min(ASPD_CAP.base, 1 + aspd / 100 + fx.aspdPct + (bonus.aspdPct ?? 0)),
   };
 }

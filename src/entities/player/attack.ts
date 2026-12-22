@@ -8,6 +8,7 @@ import { POWER_FX } from '../../data/powers';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { moveset } from './moveset';
+import type { FxPal } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { settings } from '../../input/controls';
 import { build, currentMasteryLevel, perks, skillFx, weaponType } from '../../state/game';
@@ -54,9 +55,9 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
   };
   pl.lungeUntil = time + lungeTime;
 
-  swingVisual(pl, step.heavy, hits > 0, ms.tex === 'axe');
-  sfx(step.heavy || ms.tex === 'axe' ? 'heavy' : 'swing');
   const interval = step.interval / pl.aspd(time);
+  swingVisual(pl, { heavy: step.heavy, hit: hits > 0, reach: step.reach, axe: ms.tex === 'axe', thrust: step.halfAngle < 0.6, full: step.halfAngle >= Math.PI, ms: interval * 0.85 });
+  sfx(step.heavy || ms.tex === 'axe' ? 'heavy' : 'swing');
   pl.nextAttackAt = time + interval;
   pl.attackLockUntil = time + interval * 0.7;
   pl.lastAttackAt = time;
@@ -71,15 +72,18 @@ export function quake(pl: Player) {
   pl.scene.time.delayedCall(80, () => {
     if (pl.dead) return;
     pl.arena.playerBlast(x, y, q.radius, { mult: q.mult, heavy: false, knock: 0.8, proc: false });
-    const ring = pl.scene.add.circle(x, y, 4).setStrokeStyle(3, 0xffc27a, 1).setDepth(pl.y + 1);
-    pl.scene.tweens.add({ targets: ring, radius: q.radius, alpha: 0, duration: 260, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+    fxOf(pl.scene).groundHit(x, y, q.radius, 'earth', { crack: 'earth', debris: 0x8a6a4a });
   });
 }
 
-export function swingVisual(pl: Player, heavy: boolean, hit: boolean, axe = false) {
+/** 휘두르는 모습. 크기는 실제 판정 거리, 길이는 공격 간격에 맞춘다 */
+export function swingVisual(pl: Player, o: { heavy: boolean; hit: boolean; reach: number; axe?: boolean; thrust?: boolean; full?: boolean; ms?: number; pal?: FxPal }) {
+  const { heavy, axe = false } = o;
   const scene = pl.scene;
-  pl.skin?.attack(heavy ? 300 : 240, pl.facing);
-  const arc = (heavy ? 1.6 : 1.1) * (axe ? 1.15 : 1);
+  const ms = o.ms ?? (heavy ? 300 : 240);
+  const quick = Math.min(1, ms / (heavy ? 300 : 240));
+  pl.skin?.attack(Math.min(ms, axe ? 380 : 320), pl.facing);
+  const arc = o.thrust ? 0.1 : (heavy ? 1.6 : 1.1) * (axe ? 1.15 : 1);
   pl.swingFlip = !pl.swingFlip;
   const from = pl.facing + (pl.swingFlip ? -arc : arc);
   const to = pl.facing + (pl.swingFlip ? arc : -arc);
@@ -88,26 +92,33 @@ export function swingVisual(pl: Player, heavy: boolean, hit: boolean, axe = fals
   scene.tweens.add({
     targets: pl.sword,
     rotation: to,
-    duration: (heavy ? 150 : 100) * (axe ? 1.4 : 1),
+    duration: (heavy ? 150 : 100) * (axe ? 1.4 : 1) * quick,
     ease: 'Cubic.easeOut',
     onComplete: () => pl.sword.setVisible(false),
   });
 
-  const off = 10;
-  const fine = pl.skin ? 0.5 : 1;
-  const slash = scene.add
-    .image(pl.x + Math.cos(pl.facing) * off, pl.y - 4 + Math.sin(pl.facing) * off, pl.skin ? 'lpc-slash' : 'slash')
-    .setRotation(pl.facing)
-    .setScale((heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * fine, (heavy ? 0.95 : 0.7) * (axe ? 1.2 : 1) * fine * (pl.swingFlip ? 1 : -1))
-    .setDepth(pl.y + 1)
-    .setAlpha(hit ? 1 : 0.7);
-  scene.tweens.add({
-    targets: slash,
-    alpha: 0,
-    scaleX: slash.scaleX * 1.15,
-    duration: heavy ? 200 : 130,
-    onComplete: () => slash.destroy(),
-  });
+  const fx = fxOf(scene);
+  const alpha = o.hit ? 1 : 0.75;
+  const pal = o.pal ?? (axe ? 'earth' : heavy ? 'gold' : 'steel');
+  const x = pl.x;
+  const y = pl.y - 4;
+  const depth = 9040; // 몬스터에 가려지지 않게
+  if (o.thrust) {
+    const d = o.reach * 0.55;
+    fx.play('thrust', pal, x + Math.cos(pl.facing) * d, y + Math.sin(pl.facing) * d, { size: o.reach * 1.35, rot: pl.facing, depth, alpha, ms: 200 * quick });
+    return;
+  }
+  const shape = o.full ? 'spin' : axe || heavy ? 'cleave' : 'slash';
+  const use: FxPal = shape === 'cleave' && pal === 'steel' ? 'gold' : pal;
+  fx.play(shape, use, x, y, { size: o.reach * (heavy ? 2.25 : 2.05), rot: pl.facing, flip: !pl.swingFlip, depth, alpha, ms: (axe ? 260 : heavy ? 240 : 190) * quick });
+  if (axe && heavy && !o.full) {
+    // 도끼 막타는 땅까지 찍는다
+    const gx = pl.x + Math.cos(pl.facing) * o.reach * 0.6;
+    const gy = pl.y + Math.sin(pl.facing) * o.reach * 0.6;
+    fx.crack(gx, gy, 34, 'earth', 600);
+    fx.debris(gx, gy, 8, 0x8a6a4a, 7);
+    fx.dust(gx, gy, 5);
+  }
 }
 
 /** 마법탄: 날아가다 처음 닿는 적을 맞힌다. 3타째는 터져서 주변까지 */
@@ -129,14 +140,14 @@ export function fireBolt(pl: Player, step: ComboStep, target: Enemy | null, ang:
   const mult = (step.mult + (heavy ? skillFx().finisherMult : 0)) * (ambush ? POWER_FX.ambush.mult : 1);
   const quake = heavy && build().powers.has('quake');
   let pierced: Enemy | null = null;
-  const bolt = scene.add.image(sx, sy, heavy ? 'bolt-big' : 'bolt').setRotation(ang).setDepth(9000);
+  const bolt = fxOf(scene).orb(heavy ? 'violet' : 'arcane', sx, sy, ang, heavy ? 38 : 26);
+  pl.skin?.attack(240, ang);
   sfx('bolt');
   // 지팡이 들어 올리기
   scene.tweens.killTweensOf(pl.sword);
   pl.sword.setVisible(true).setScale(1).setRotation(ang - 0.5);
   scene.tweens.add({ targets: pl.sword, rotation: ang, duration: 120, onComplete: () => pl.sword.setVisible(false) });
-  const flash = scene.add.circle(sx, sy, heavy ? 5 : 3, 0xbfe6ff, 0.9).setDepth(9001);
-  scene.tweens.add({ targets: flash, alpha: 0, scale: 2, duration: 140, onComplete: () => flash.destroy() });
+  fxOf(scene).play('impact', heavy ? 'violet' : 'arcane', sx, sy, { size: heavy ? 28 : 18, rot: ang });
 
   let travelled = 0;
   let done = false;
@@ -149,17 +160,15 @@ export function fireBolt(pl: Player, step: ComboStep, target: Enemy | null, ang:
     const by = bolt.y;
     bolt.destroy();
     fxOf(scene).flash(bx, by, 0x9fd3ff, heavy ? 0.9 : 0.5, heavy ? 2 : 1);
-    if (heavy) fxOf(scene).burst(bx, by, 0xbfe6ff, 14, 120);
     if (heavy) {
       sfx('blast');
       const r = STAFF.bolt.blastRadius * (quake ? 1.6 : 1);
       pl.arena.playerBlast(bx, by + 4, r, { mult: mult + (quake ? 0.6 : 0), heavy: true, knock: 0.7, finisher: true, forceCrit: ambush });
-      const ring = scene.add.circle(bx, by + 2, 4).setStrokeStyle(3, quake ? 0xffc27a : 0x9fd3ff, 1).setDepth(9001);
-      scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
+      fxOf(scene).explode(bx, by + 2, r, quake ? 'earth' : 'violet', quake ? 0xffc27a : 0xb79bff);
     } else if (hitEnemy) {
       pl.arena.playerBlast(bx, by, 99, { mult, heavy: false, knock: 0.5, forceCrit: ambush }, hitEnemy);
     }
-    for (let i = 0; i < (heavy ? 8 : 4); i++) {
+    for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;
       const p = scene.add.image(bx, by, 'px').setTint(i % 2 ? 0xbfe6ff : 0x6aa8ff).setDepth(9001);
       scene.tweens.add({ targets: p, x: bx + Math.cos(a) * 8, y: by + Math.sin(a) * 6, alpha: 0, duration: 220, onComplete: () => p.destroy() });
