@@ -1,3 +1,4 @@
+// @ts-expect-error 노드 타입은 설치하지 않았다 (테스트에서만 씀)
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { castOf, MINIONS, REGION_SHEETS, sheetsFor } from '../src/data/foes';
