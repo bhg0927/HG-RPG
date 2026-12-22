@@ -45,6 +45,7 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
     finisher: step.heavy,
     forceCrit: ambush,
   });
+  if (step.heavy && build().powers.has('magnet')) magnet(pl, pl.x + Math.cos(pl.facing) * 14, pl.y + Math.sin(pl.facing) * 14);
   if (step.heavy && build().powers.has('quake')) quake(pl);
 
   // 맞힐 적이 멀면 앞으로 조금 내딛는다
@@ -64,6 +65,14 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
   pl.comboIndex = (pl.comboIndex + 1) % ms.combo.length;
 }
 
+/** 끌어당기는 손: 막타 자리로 주변 적을 모은다 */
+function magnet(pl: Player, x: number, y: number) {
+  const m = POWER_FX.magnet;
+  pl.arena.playerBlast(x, y, m.radius, { mult: m.mult, heavy: false, knock: m.knock, proc: false });
+  const ring = pl.scene.add.circle(x, y, m.radius).setStrokeStyle(2, 0xc9a0ff, 0.8).setDepth(1.8);
+  pl.scene.tweens.add({ targets: ring, radius: 8, alpha: 0.1, duration: 220, onComplete: () => ring.destroy() });
+}
+
 /** 대지의 울림: 막타 충격파 */
 export function quake(pl: Player) {
   const q = POWER_FX.quake;
@@ -71,7 +80,7 @@ export function quake(pl: Player) {
   const y = pl.y + Math.sin(pl.facing) * 12;
   pl.scene.time.delayedCall(80, () => {
     if (pl.dead) return;
-    pl.arena.playerBlast(x, y, q.radius, { mult: q.mult, heavy: false, knock: 0.8, proc: false });
+    pl.arena.playerBlast(x, y, q.radius, { mult: q.mult, heavy: false, knock: build().powers.has('magnet') ? -0.5 : 0.8, proc: false });
     fxOf(pl.scene).groundHit(x, y, q.radius, 'earth', { crack: 'earth', debris: 0x8a6a4a });
   });
 }
@@ -164,6 +173,7 @@ export function fireBolt(pl: Player, step: ComboStep, target: Enemy | null, ang:
       sfx('blast');
       const r = STAFF.bolt.blastRadius * (quake ? 1.6 : 1);
       pl.arena.playerBlast(bx, by + 4, r, { mult: mult + (quake ? 0.6 : 0), heavy: true, knock: 0.7, finisher: true, forceCrit: ambush });
+      if (build().powers.has('magnet')) magnet(pl, bx, by + 4);
       fxOf(scene).explode(bx, by + 2, r, quake ? 'earth' : 'violet', quake ? 0xffc27a : 0xb79bff);
     } else if (hitEnemy) {
       pl.arena.playerBlast(bx, by, 99, { mult, heavy: false, knock: 0.5, forceCrit: ambush }, hitEnemy);

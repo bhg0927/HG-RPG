@@ -24,6 +24,8 @@ export class WorldCombat {
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   leechAcc = 0;
+  /** 급소 찾기: 적마다 맞힌 횟수 */
+  private readonly weakHits = new WeakMap<Enemy, number>();
   private nextHitStopAt = 0;
   /** 방금 공격에 치명타가 있었나 (타격감용) */
   private critHit = false;
@@ -108,7 +110,10 @@ export class WorldCombat {
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
-    const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
+    if (b.powers.has('giantslayer') && (e.champion || e.elite)) m *= POWER_FX.giantslayer.mult;
+    const weak = b.powers.has('weakspot') && !o.ult && o.proc !== false && this.weakHit(e);
+    if (weak) m *= POWER_FX.weakspot.mult;
+    const crit = !!o.forceCrit || weak || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
     const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;
@@ -121,6 +126,13 @@ export class WorldCombat {
     if (o.proc !== false) this.procs(e, dmg, crit);
     o.onHit?.(e, dmg);
     return dmg;
+  }
+
+  /** 급소 찾기: 같은 적을 몇 번째 때렸나 세고, 다섯 번째면 true */
+  private weakHit(e: Enemy): boolean {
+    const n = (this.weakHits.get(e) ?? 0) + 1;
+    this.weakHits.set(e, n);
+    return n % POWER_FX.weakspot.every === 0;
   }
 
   /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */

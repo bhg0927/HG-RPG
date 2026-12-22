@@ -183,8 +183,90 @@ async function menus() {
   }
   await page.close();
 }
+/** 새 부위 전설 효과: 끼웠을 때만 켜지는지, 실제 게임 안에서 하나씩 */
+async function powers() {
+  const page = await open('전설 효과');
+  await go(page, 'field');
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run, controls } = window.rpg;
+    const p = w.player;
+    const BASE = { helmet: 'drake_helm', gloves: 'drake_gauntlets', boots: 'drake_boots', ring: 'drakefire_ring' };
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const now = () => w.time.now;
+    const wear = (slot, power) => {
+      for (const k of Object.keys(BASE)) delete run.save.equip[k];
+      run.save.equip.weapon = { uid: 't', base: 'seal_blade', rarity: 2, tier: 8, affixes: [], plus: 0 };
+      delete run.save.equip.armor; delete run.save.equip.accessory;
+      if (slot) run.save.equip[slot] = { uid: 'x', base: BASE[slot], rarity: 3, tier: 8, affixes: [], plus: 0, power };
+      run.version++;
+    };
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    const home = { x: p.x, y: p.y };
+    const es = [[18, 0], [24, 10], [22, -12]].map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    for (const e of es) { e.realTick = e.tick.bind(e); e.tick = () => {}; }
+    const reset = (gap = 0) => {
+      p.pstate = 'normal'; p.setAlpha(1); p.body.reset(home.x, home.y); p.facing = 0;
+      p.skillReadyAt = p.dodgeReadyAt = p.potionReadyAt = p.auxReadyAt = p.invulnUntil = p.nextAttackAt = p.attackLockUntil = 0;
+      controls.moveX = controls.moveY = 0;
+      es.forEach((e, i) => { e.body.reset(home.x + 18 + gap + i * 3, home.y + (i - 1) * 11); e.maxHp = e.hp = 1e7; e.knockUntil = 0; e.stunStars?.destroy(); e.stunStars = undefined; e.slowUntil = 0; });
+      run.hp = 1e9; p.healFull();
+    };
+    const press = async (k, ms) => { controls[k] = true; await wait(ms); };
+    /** 효과를 끼웠을 때와 뺐을 때의 결과를 나란히 */
+    const both = async (slot, power, f) => {
+      const out = [];
+      for (const on of [false, true]) { wear(on ? slot : null, power); reset(); out.push(await f()); }
+      return out;
+    };
+    const out = {};
+    // 강철 의지: 큰 피해 뒤 두 번째 피해가 줄어든다
+    out.ironwill = await both('helmet', 'ironwill', async () => {
+      const hit = () => { p.invulnUntil = 0; p.pstate = 'normal'; const b = p.hp; p.hurt(run.hp * 0.9 + 60, home.x + 9, home.y); return b - p.hp; };
+      hit(); const max = p.hp; p.healFull(); return max > 0 && now() < p.ironUntil;
+    });
+    out.potionburst = await both('helmet', 'potionburst', async () => { run.hp = 10; run.save.potions = 5; await press('potionQueued', 120); return es.every((e) => e.hp < 1e7 && e.stunned); });
+    out.recover = await both('helmet', 'recover', async () => { run.hp = 10; p.lastHurtAt = now() - 6000; p.recoverAt = 0; await wait(150); return p.hp > 10; });
+    out.magnet = await both('gloves', 'magnet', async () => {
+      es.forEach((e, i) => e.body.reset(home.x + 48, home.y + (i - 1) * 10));
+      p.comboIndex = 2; p.lastAttackAt = now(); controls.attackHeld = true; await wait(60); controls.attackHeld = false; await wait(250);
+      return es[1].x < home.x + 46 && es[1].hp < 1e7;
+    });
+    out.weakspot = await both('gloves', 'weakspot', async () => {
+      const d = []; for (let i = 0; i < 5; i++) d.push(w.combat.hitEnemy(es[0], 1, { heavy: false, fromX: p.x, fromY: p.y }));
+      return w.combat.weakHits.has(es[0]) && d[4] > Math.min(...d.slice(0, 4)) * 1.5;
+    });
+    out.giantslayer = await both('gloves', 'giantslayer', async () => {
+      const avg = (e) => { let s = 0; for (let i = 0; i < 300; i++) s += w.combat.hitEnemy(e, 1, { heavy: false, forceCrit: true, fromX: p.x, fromY: p.y }); return s; };
+      const plain = avg(es[0]); es[1].champion = '점검'; const ch = avg(es[1]); es[1].champion = null; return ch / plain > 1.2;
+    });
+    out.doubleroll = await both('boots', 'doubleroll', async () => { 
+      p.extraRollAt = 0; controls.dodgeQueued = true;
+      while (p.pstate !== 'dodge') await wait(10);
+      while (p.pstate === 'dodge') await wait(10);
+      // 구르기가 끝나자마자 다시: 대기시간이 남아 있을 때만 의미가 있다
+      const waiting = now() < p.dodgeReadyAt - 100; const first = p.dodgeReadyAt; controls.dodgeQueued = true; await wait(60);
+      return waiting && p.dodgeReadyAt > first;
+    });
+    await wait(400);
+    out.frostwake = await both('boots', 'frostwake', async () => {
+      es.forEach((e) => { e.aggro = true; }); await press('dodgeQueued', 300);
+      const e = es[1]; e.body.reset(p.x + 70, p.y); e.think = () => e.moveToward(p.x, p.y, 100); e.realTick(now(), 16, p); const v = Math.abs(e.body.velocity.x); e.body.reset(home.x, home.y);
+      return v > 0 && v < 60;
+    });
+    out.perfect = await both('boots', 'perfect', async () => { controls.dodgeQueued = true; await wait(50); p.hurt(10, p.x + 5, p.y); return es.every((e) => e.stunned); });
+    await wait(400);
+    out.quickaux = await both('ring', 'quickaux', async () => { run.save.aux = 'dash'; await press('auxQueued', 60); const c = p.auxCooldown; await wait(300); return c === 4500; });
+    out.resonant = await both('ring', 'resonant', async () => { run.save.techs.pick.sword = 'spin'; const t = now(); await press('skillQueued', 400); return p.skillReadyAt - t < p.skillCooldown - 800 && p.techTargets.size === 3; });
+    out.afterglow = await both('ring', 'afterglow', async () => { run.save.ultCd = 0; const a = p.aspd(now()); await press('ultQueued', 100); return p.aspd(now()) > a * 1.1; });
+    return out;
+  });
+  for (const [k, v] of Object.entries(r)) if (v[0] || !v[1]) problems.push(`[전설 효과] ${k}: 뺐을 때 ${v[0]}, 끼웠을 때 ${v[1]}`);
+  console.log(`  전설 효과 ${Object.values(r).filter((v) => !v[0] && v[1]).length}/${Object.keys(r).length}종 확인`);
+  await page.close();
+}
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);

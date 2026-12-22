@@ -7,7 +7,8 @@ import { itemStats } from '../src/systems/items';
 import { makeItem, PITY_MAX, rollDrop, seededRng } from '../src/systems/loot';
 import { buildFx, setBonus, setCounts, statBonus } from '../src/systems/build';
 import { SETS, SET_OF_BASE } from '../src/data/sets';
-import { BASE_BY_ID, type Item } from '../src/data/items';
+import { BASE_BY_ID, EXTRA_SLOTS, SLOTS, type Item } from '../src/data/items';
+import { bestPowers, refStats } from '../src/systems/balance';
 import { POWER_BY_ID, POWERS } from '../src/data/powers';
 import { masteryKillsFor, masteryPerks, nextUnlock, unlockAt } from '../src/systems/growth';
 import { exportCode, importCode, newSave, normalizeSave } from '../src/state/save';
@@ -54,17 +55,26 @@ describe('스킬 트리 개편', () => {
 });
 
 describe('전설 고유 효과', () => {
+  it('일곱 칸을 가장 세게 맞춰도 초당 피해는 효과 없을 때의 1.6배 이하, 새 네 칸은 1.2배 이하', () => {
+    const st = refStats({ level: 60, gearTier: 8, rarity: 3, plus: 10, masteryLv: 50, codexAtkPct: 0.07, gem: 5, bossGear: true });
+    for (const targets of [1, 4]) {
+      expect(bestPowers(st, SLOTS, { targets }).gain).toBeLessThan(1.6);
+      expect(bestPowers(st, EXTRA_SLOTS, { targets }).gain).toBeLessThan(1.2);
+    }
+  });
+
   it('전설에는 부위에 맞는 고유 효과가 반드시 붙는다', () => {
     const rng = seededRng(7);
     for (let i = 0; i < 60; i++) {
-      const it = makeItem(6, rng, { rarity: 3, slot: (['weapon', 'armor', 'accessory'] as const)[i % 3] });
+      const it = makeItem(6, rng, { rarity: 3, slot: SLOTS[i % SLOTS.length] });
       expect(it.power).toBeDefined();
       expect(POWER_BY_ID[it.power!].slot).toBe(BASE_BY_ID[it.base].slot);
     }
     expect(makeItem(6, rng, { rarity: 2 }).power).toBeUndefined();
   });
 
-  it('부위마다 고유 효과가 4개 이상', () => {
+  it('부위마다 고유 효과가 있다 (기존 부위 5개 이상, 새 부위 3개)', () => {
+    for (const slot of EXTRA_SLOTS) expect(POWERS.filter((p) => p.slot === slot)).toHaveLength(3);
     for (const slot of ['weapon', 'armor', 'accessory'] as const) expect(POWERS.filter((p) => p.slot === slot).length).toBeGreaterThanOrEqual(5);
   });
 
@@ -74,6 +84,9 @@ describe('전설 고유 효과', () => {
     const b = normalizeSave(JSON.parse(JSON.stringify(raw)))!;
     expect(a.inventory[0].power).toBeDefined();
     expect(a.inventory[0].power).toBe(b.inventory[0].power);
+    // 효과가 생기기 전에 얻은 새 부위 전설도
+    const ring = normalizeSave(JSON.parse(JSON.stringify({ ...newSave(), inventory: [item('drakefire_ring', 3)] })))!.inventory[0];
+    expect(POWER_BY_ID[ring.power!].slot).toBe('ring');
   });
 
   it('효과 모으기: 같은 효과는 한 번, 받는 피해 감소는 곱해진다', () => {

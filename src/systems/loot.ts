@@ -34,10 +34,10 @@ export function pityLuck(pity: number): number {
   return 1 + Math.max(0, pity) / 40;
 }
 
-/** 전설 고유 효과 고르기 (부위에 맞는 것). 아직 효과가 없는 부위면 undefined */
-export function rollPower(slot: Slot, rng: Rng): PowerId | undefined {
+/** 전설 고유 효과 고르기 (부위에 맞는 것) */
+export function rollPower(slot: Slot, rng: Rng): PowerId {
   const list = POWERS.filter((p) => p.slot === slot);
-  return list[Math.floor(rng() * list.length)]?.id;
+  return list[Math.floor(rng() * list.length)].id;
 }
 
 /** 4단계부터 무기가 나오는 비율. 나머지 부위는 고르게 나눈다 (그 전에는 모두 고르게) */

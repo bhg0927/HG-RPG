@@ -61,6 +61,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   untargetable = false;
   /** 쓰러졌지만 아직 끝나지 않음 (해골 뼈 무더기) → 자동 조준은 하되 묵직한 공격만 통한다 */
   downed = false;
+  /** 느려짐 (서리 발자국 · 찰나): 이 시각까지 걸음이 느리다 */
+  private slowUntil = 0;
+  private slowPct = 0;
   home: { x: number; y: number };
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
@@ -142,11 +145,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (time < this.knockUntil) {
       // 밀려나는 중엔 생각하지 않는다 (속도는 맞을 때 정해 둠)
       body.velocity.scale(0.86);
-    } else if (!this.aggro) {
-      this.wander(time);
     } else {
-      this.think(time, delta, player);
-      if (this.enrageEnabled && this.alive) this.updateRage(time, player);
+      const { x: vx, y: vy } = body.velocity;
+      if (!this.aggro) {
+        this.wander(time);
+      } else {
+        this.think(time, delta, player);
+        if (this.enrageEnabled && this.alive) this.updateRage(time, player);
+      }
+      // 이번에 새로 정한 속도만 줄인다 (한 번 정하고 쭉 가는 돌진이 매번 줄어 멈추지 않게)
+      if (time < this.slowUntil && this.alive && (body.velocity.x !== vx || body.velocity.y !== vy)) body.velocity.scale(1 - this.slowPct);
     }
     this.walkBob(time, delta);
     this.setDepth(this.y);
@@ -203,6 +211,15 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
         .setResolution(4)
         .setDepth(9999);
     }
+  }
+
+  /** 느려짐: 걸음만 느려지고 공격 예고는 그대로다. 보스는 절반만 */
+  slow(pct: number, ms: number) {
+    if (!this.alive) return;
+    const now = this.scene.time.now;
+    const p = this.staggerable ? pct : pct / 2;
+    this.slowPct = now < this.slowUntil ? Math.max(this.slowPct, p) : p;
+    this.slowUntil = Math.max(this.slowUntil, now + ms);
   }
 
   /** 하던 행동을 끊고 처음 상태로 (기절 등) */

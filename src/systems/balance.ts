@@ -10,6 +10,9 @@ import { PLAYER } from '../config';
 import { GEMS } from '../data/gems';
 import { affixAverage, AFFIXES, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { socketCount } from './gems';
+import { AUX, AUX_FX } from '../data/aux';
+import { POWER_FX, POWERS, type PowerId } from '../data/powers';
+import { TECHS } from '../data/techs';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
@@ -145,3 +148,62 @@ export function gauge(st: DerivedStats): { dps: number; ehp: number } {
 }
 
 export { BASE_BY_ID };
+
+/**
+ * 전설 효과를 켰을 때 초당 피해가 몇 배가 되나 (추정. 검 · 회전 베기 · 돌진 베기 기준).
+ * 싸우는 모습 가정: 4초마다 구르고, 6초마다 한 대 맞고, 무리(4마리)와 싸우면 3초마다 하나씩 쓰러뜨린다.
+ * 배수진은 체력이 낮을 때만 켜지므로 danger 일 때만 센다.
+ */
+export function powerGain(st: DerivedStats, powers: Iterable<PowerId>, o: { targets: number; danger?: boolean }): number {
+  const base = powerDps(st, new Set(), o);
+  return powerDps(st, new Set(powers), o) / base;
+}
+
+function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: number; danger?: boolean }): number {
+  const F = POWER_FX;
+  const n = o.targets;
+  const crit = critAvg(st);
+  const roll = 4;
+  const comboSec = PLAYER.combo.reduce((s, c) => s + c.interval, 0) / 1000;
+  let aspd = st.attackSpeed;
+  if (has.has('frenzy') && n > 1) aspd += F.frenzy.aspd;
+  if (has.has('laststand') && o.danger) aspd += F.laststand.aspd;
+  if (has.has('afterglow')) aspd += (F.afterglow.aspd * F.afterglow.ms) / ULT_FX.cooldownMs;
+  const finishers = aspd / comboSec;
+  // 매 초 적 하나에게 들어가는 배율 (모든 항은 치명타 평균을 곱한다)
+  const basic = comboMult * finishers;
+  const techCd = TECHS.spin.cooldown - (has.has('resonant') && n >= F.resonant.targets ? F.resonant.refundMs : 0);
+  let tech = (PLAYER.skill.mult * 1000) / techCd;
+  if (has.has('echo')) tech *= 1 + F.echo.mult;
+  let hits = basic + tech;
+  if (has.has('weakspot')) hits *= 1 + ((F.weakspot.mult * st.critDmg) / crit - 1) / F.weakspot.every;
+  let sum = hits + (AUX_FX.dash.mult * 1000) / (AUX.dash.cooldown * (has.has('quickaux') ? 1 - F.quickaux.cdPct : 1)) + (ULT_FX.mult * 1000) / ULT_FX.cooldownMs;
+  if (has.has('ambush')) sum += (SWORD_AVG_MULT * ((F.ambush.mult * st.critDmg) / crit - 1)) / roll;
+  if (has.has('quake')) sum += F.quake.mult * finishers;
+  if (has.has('magnet')) sum += F.magnet.mult * finishers;
+  if (has.has('chain') && n > 1) sum += (F.chain.mult * st.crit * 3 * finishers * Math.min(F.chain.count, n - 1)) / n;
+  if (has.has('thorns')) sum += F.thorns.mult / 6;
+  if (has.has('corpseblast') && n > 1) sum += (F.corpseblast.mult * (n - 1)) / n / 3;
+  let out = sum * crit;
+  // 지속 피해는 치명타가 없다
+  if (has.has('ignite')) out += F.ignite.perSec;
+  if (has.has('flametrail')) out += (F.flametrail.mult * F.flametrail.lifeMs) / F.flametrail.tickMs / 2 / roll;
+  if (has.has('laststand') && o.danger) out *= F.laststand.dmg;
+  if (has.has('execute')) out /= 1 - F.execute.below + F.execute.below / F.execute.mult;
+  return out;
+}
+
+/** 부위마다 하나씩 골라 가장 센 조합 (slots 에 있는 부위만) */
+export function bestPowers(st: DerivedStats, slots: readonly Slot[], o: { targets: number; danger?: boolean }): { powers: PowerId[]; gain: number } {
+  let best: { powers: PowerId[]; gain: number } = { powers: [], gain: 1 };
+  const walk = (i: number, picked: PowerId[]) => {
+    if (i === slots.length) {
+      const gain = powerGain(st, picked, o);
+      if (gain > best.gain) best = { powers: picked, gain };
+      return;
+    }
+    for (const p of POWERS) if (p.slot === slots[i]) walk(i + 1, [...picked, p.id]);
+  };
+  walk(0, []);
+  return best;
+}

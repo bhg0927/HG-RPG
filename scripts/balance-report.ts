@@ -3,9 +3,11 @@
  * 지역마다 "권장 레벨로 막 들어갔을 때"와 "3레벨 더 올리고 지역 장비를 맞췄을 때"를 비교한다.
  */
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
-import { fight, gauge, refStats, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, fight, gauge, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
 import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
+import { type Slot, SLOTS } from '../src/data/items';
+import { POWER_BY_ID } from '../src/data/powers';
 import { deepLevel } from '../src/systems/levels';
 
 interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
@@ -85,5 +87,11 @@ for (const d of [20, 25, 28, 30, 35, 40, 45, 50, 60]) {
   const m = { hp: ((GOBLIN.stats.hp + BAT.stats.hp) / 2) * z.hp, atk: ((GOBLIN.stats.atk + BAT.stats.atk) / 2) * z.atk, def: 2 };
   const r = fight(endSt, 60, deepLevel(d), m);
   lines.push(`| ${d}층 | ${z.level} | ${f1(r.hitsToKill)} | ${f1(r.hitsToDie)} | ${f1(z.exp / r.hitsToKill)} | ${isRift(d) ? `각성 ${riftStage(d)}단계급` : '-'} |`);
+}
+const OLD: Slot[] = ['weapon', 'armor', 'accessory'];
+lines.push('', '| 전설 효과 최고 조합 (초당 피해 추정) | 예전 세 칸 | 일곱 칸 | 일곱 칸 조합 |', '|---|---|---|---|');
+for (const [name, o] of [['보스 하나', { targets: 1 }], ['무리 넷', { targets: 4 }], ['보스 하나 · 체력 35% 이하(배수진)', { targets: 1, danger: true }]] as const) {
+  const all = bestPowers(maxSt, SLOTS, o);
+  lines.push(`| ${name} | ×${bestPowers(maxSt, OLD, o).gain.toFixed(2)} | ×${all.gain.toFixed(2)} | ${all.powers.filter((p) => powerGain(maxSt, [p], o) > 1.001).map((p) => POWER_BY_ID[p].name).join(' · ')} |`);
 }
 console.log(lines.join('\n'));

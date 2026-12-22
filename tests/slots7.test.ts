@@ -34,7 +34,7 @@ describe('장비 일곱 칸', () => {
     expect(c.weapon).toBeCloseTo(WEAPON_SHARE, 1);
     for (const s of SLOTS) if (s !== 'weapon') expect(c[s]).toBeGreaterThan(0.08);
   });
-  it('전설 새 부위(아직 고유 효과 없음)도 저장을 오간다', () => {
+  it('전설 새 부위도 저장을 오간다', () => {
     const it8 = makeItem(8, seededRng(1), { slot: 'ring', rarity: 3 });
     expect(sanitizeItem(JSON.parse(JSON.stringify(it8)))).toEqual(it8);
   });

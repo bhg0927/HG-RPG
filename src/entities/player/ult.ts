@@ -17,6 +17,7 @@ export function useUlt(pl: Player, time: number): void {
   const total = ULT_FX.windupMs + ULT_FX.gapMs * ULT_FX.hits;
   lockFor(pl, total);
   pl.invulnUntil = Math.max(pl.invulnUntil, time + total + 200);
+  pl.onUlt(time + total);
   sfx('ultCharge');
   pl.arena.onUltStart(u.name, u.color, total);
   fxOf(scene).ultCharge(pl.x, pl.y - 6, u.color, ULT_FX.windupMs, total);
