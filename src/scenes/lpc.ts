@@ -20,6 +20,8 @@ const K = TILE / PX;
 /** 지도 밖으로 이어 그리는 칸 수 (버튼 뒤 여백에도 숲이 보이게) */
 const PAD = { top: 3, bottom: 6 };
 
+const MERC_KEYS = ['lpc-merc-archer', 'lpc-merc-warden', 'lpc-merc-healer', 'lpc-merc-mage'];
+
 export function preloadLpc(scene: Phaser.Scene) {
   const url = (n: string) => `assets/lpc/${n}.png`;
   for (const n of SHEET_NAMES) scene.load.image(`lpc-src-${n}`, url(n));
@@ -30,11 +32,12 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadTown(scene);
   preloadDungeon(scene);
   preloadForest(scene);
+  for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -252,6 +255,10 @@ const SKINS = {
   slinger: { tex: 'lpc-slinger', cols: 13, foot: 62, mid: 42, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 1, n: 12, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
   wolf: { tex: 'lpc-wolf', cols: 5, foot: 64, mid: 52, head: 18, shadow: 1.35, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 12 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
   bigwolf: { tex: 'lpc-bigwolf', cols: 5, foot: 96, mid: 78, head: 27, shadow: 2.1, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 7 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
+  'merc-archer': { tex: 'lpc-merc-archer', cols: 13, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 3, n: 10, fps: 0 } },
+  'merc-warden': { tex: 'lpc-merc-warden', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 } },
+  'merc-healer': { tex: 'lpc-merc-healer', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
+  'merc-mage': { tex: 'lpc-merc-mage', cols: 9, foot: 78, mid: 57, head: 29, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
 } as const satisfies Record<string, SkinDef>;

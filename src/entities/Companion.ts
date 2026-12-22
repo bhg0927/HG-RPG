@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { MERCS, type MercDef, type MercId } from '../data/mercs';
+import { LpcSkin } from '../scenes/lpc';
 import type { Enemy } from './Enemy';
 import type { Player } from './Player';
 
@@ -13,6 +14,14 @@ export interface CompanionHost {
   /** 치유의 빛 (실제로 회복한 양) */
   healPlayer(id: MercId): number;
 }
+
+/** 새 그림에서 공격 동작을 미리 시작하는 시간(ms)과, 동작 중 실제로 맞히는 시점(0~1) */
+const WINDUP: Record<MercId, { lead: number; at: number }> = {
+  archer: { lead: 330, at: 0.6 },
+  warden: { lead: 190, at: 0.62 },
+  healer: { lead: 230, at: 0.5 },
+  mage: { lead: 230, at: 0.5 },
+};
 
 export interface CompanionOpts {
   interval: number;
@@ -33,6 +42,10 @@ export class Companion extends Phaser.GameObjects.Sprite {
   private target: Enemy | null = null;
   private busyUntil = 0;
   private readonly label: Phaser.GameObjects.Text;
+  private readonly skin: LpcSkin | null;
+  private readonly shadow: Phaser.GameObjects.Image | null = null;
+  /** 이번 공격의 준비 동작을 이미 시작했다 */
+  private primed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -46,6 +59,8 @@ export class Companion extends Phaser.GameObjects.Sprite {
     this.def = MERCS[id];
     scene.add.existing(this);
     this.setOrigin(0.5, 0.8);
+    this.skin = LpcSkin.for(this, `merc-${id}`);
+    if (this.skin) this.shadow = scene.add.image(x, y, 'lpc-shadow').setScale(this.skin.shadowScale * 0.5).setDepth(1);
     this.label = scene.add
       .text(x, y - 16, this.def.name.split(' ')[1] ?? this.def.name, { fontFamily: 'sans-serif', fontSize: '7px', color: '#9fd3ff', stroke: '#000', strokeThickness: 2, resolution: 3 })
       .setOrigin(0.5, 1);
@@ -55,8 +70,9 @@ export class Companion extends Phaser.GameObjects.Sprite {
 
   tick(time: number, delta: number, player: Player) {
     const dt = delta / 1000;
+    let walk: number | null = null;
     if (player.dead) {
-      this.sync();
+      this.sync(time, null);
       return;
     }
     // 목표 고르기: 플레이어 근처의 적만 (용병이 혼자 멀리 가지 않게)
@@ -85,6 +101,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
       else if (d > 3) {
         const sp = (this.def.ranged ? 70 : 95) * (d > 60 ? 1.6 : 1);
         const step = Math.min(d, sp * dt);
+        walk = Math.atan2(gy - this.y, gx - this.x);
         this.x += ((gx - this.x) / d) * step;
         this.y += ((gy - this.y) / d) * step;
         this.setFlipX(gx < this.x);
@@ -95,12 +112,35 @@ export class Companion extends Phaser.GameObjects.Sprite {
     // 고유 기술
     if (this.o.skillCd > 0 && time >= this.skillReadyAt && time >= this.busyUntil) this.trySkill(time, player);
 
+    this.windUp(t, time);
     if (t && time >= this.nextAttackAt) {
       const d = Phaser.Math.Distance.Between(this.x, this.y, t.x, t.y);
       if (this.def.ranged && d <= this.def.range) this.shoot(t, time);
       else if (!this.def.ranged && d <= this.def.range + t.radius + 4) this.bash(t, time);
     }
-    this.sync();
+    // 적이 닿는 거리면 자리를 고쳐 잡는 동안에도 적을 본다
+    if (this.skin && t && Phaser.Math.Distance.Between(this.x, this.y, t.x, t.y) <= this.def.range + (this.def.ranged ? 0 : t.radius + 8)) {
+      const look = Math.atan2(t.y - this.y, t.x - this.x);
+      if (walk === null) this.skin.face(look);
+      else if (!this.def.ranged) walk = look;
+    }
+    this.sync(time, walk);
+  }
+
+  /** 활을 당기고 무기를 드는 동작을 공격보다 조금 먼저 시작한다 (공격 시점은 그대로) */
+  private windUp(t: Enemy | null, time: number) {
+    const w = WINDUP[this.id];
+    if (!this.skin || !t || this.primed || time < this.nextAttackAt - w.lead) return;
+    const reach = this.def.range + (this.def.ranged ? 0 : t.radius + 4);
+    if (Phaser.Math.Distance.Between(this.x, this.y, t.x, t.y) > reach) return;
+    this.primed = true;
+    const ms = Math.max(280, (this.nextAttackAt - time) / w.at);
+    this.skin.attack(ms, Math.atan2(t.y - this.y, t.x - this.x));
+  }
+
+  /** 머리 위 높이 (이름 · 기술 이름 자리) */
+  private get top() {
+    return this.skin ? this.skin.headRoom : 14;
   }
 
   /** 엄호 사격: 다음 화살을 바로 */
@@ -186,8 +226,10 @@ export class Companion extends Phaser.GameObjects.Sprite {
   private useSkill(time: number, text: string, color: string) {
     this.skillReadyAt = time + this.o.skillCd;
     this.busyUntil = time + 300;
+    const t0 = this.target;
+    this.skin?.attack(420, t0 ? Math.atan2(t0.y - this.y, t0.x - this.x) : Math.PI / 2);
     const t = this.scene.add
-      .text(this.x, this.y - 22, text, { fontFamily: 'sans-serif', fontSize: '8px', color, stroke: '#000', strokeThickness: 2, resolution: 3 })
+      .text(this.x, this.y - this.top - 8, text, { fontFamily: 'sans-serif', fontSize: '8px', color, stroke: '#000', strokeThickness: 2, resolution: 3 })
       .setOrigin(0.5, 1)
       .setDepth(9500);
     this.scene.tweens.add({ targets: t, y: t.y - 10, alpha: 0, duration: 900, onComplete: () => t.destroy() });
@@ -195,10 +237,11 @@ export class Companion extends Phaser.GameObjects.Sprite {
 
   private shoot(t: Enemy, time: number) {
     this.nextAttackAt = time + this.o.interval;
+    this.primed = false;
     this.busyUntil = time + 200;
     this.setFlipX(t.x < this.x);
     const sx = this.x;
-    const sy = this.y - 6;
+    const sy = this.y - (this.skin ? 11 : 6);
     const ang = Math.atan2(t.y - 4 - sy, t.x - sx);
     const dist = Phaser.Math.Distance.Between(sx, sy, t.x, t.y - 4);
     const proj =
@@ -224,6 +267,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
 
   private bash(t: Enemy, time: number) {
     this.nextAttackAt = time + this.o.interval;
+    this.primed = false;
     this.busyUntil = time + 180;
     const ang = Math.atan2(t.y - this.y, t.x - this.x);
     this.setFlipX(Math.cos(ang) < 0);
@@ -238,13 +282,17 @@ export class Companion extends Phaser.GameObjects.Sprite {
     this.host.mercHit(this.id, t, this.x, this.y, this.def.stunMs);
   }
 
-  private sync() {
+  private sync(time: number, walk: number | null) {
     this.setDepth(this.y);
-    this.label.setPosition(this.x, this.y - 14).setDepth(this.y + 1);
+    this.skin?.sync(time, walk !== null, walk);
+    this.shadow?.setPosition(this.x, this.y + 1);
+    this.label.setPosition(this.x, this.y - this.top).setDepth(this.y + 1);
   }
 
   destroy(fromScene?: boolean) {
     this.label?.destroy();
+    this.skin?.destroy();
+    this.shadow?.destroy();
     super.destroy(fromScene);
   }
 }
