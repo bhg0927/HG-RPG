@@ -4,8 +4,9 @@ import { SOLID, tileAt, type MapDef } from '../data/maps';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
 import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
-import { FOREST_KEYS, FOREST_LEAF_TINTS, FOREST_TINTS, ForestDecor, isForest, preloadForest } from './lpcForest';
+import { FOREST_KEYS, ForestDecor, isForest, preloadForest } from './lpcForest';
 import { isMine, MINE_KEYS, MineDecor, preloadMine } from './lpcMine';
+import { drawPoison, isSwamp, preloadSwamp, SWAMP_KEYS, SwampDecor, swampMud, swampWater } from './lpcSwamp';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -34,12 +35,13 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadDungeon(scene);
   preloadForest(scene);
   preloadMine(scene);
+  preloadSwamp(scene);
   for (const key of MERC_KEYS) scene.load.spritesheet(key, `assets/lpc/${key.slice(4)}.png`, { frameWidth: 96, frameHeight: 96 });
 }
 
 /** 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...SWAMP_KEYS, ...MERC_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;
@@ -85,6 +87,7 @@ export function makeLpcTextures(scene: Phaser.Scene) {
   canvasTex(scene, 'lpc-boulder', 32, 32, (g) => g.drawImage(src(scene, 'mountains'), 320, 224, 32, 32, 0, 0, 32, 32));
   canvasTex(scene, 'lpc-water', 32, 32, (g) => g.drawImage(src(scene, 'watergrass'), 0, 160, 32, 32, 0, 0, 32, 32));
   canvasTex(scene, 'lpc-wave', 32, 32, (g) => g.drawImage(src(scene, 'watergrass'), 64, 160, 32, 32, 0, 0, 32, 32));
+  canvasTex(scene, 'lpc-wave-swamp', 32, 32, (g) => g.drawImage(swampWater(src(scene, 'watergrass')), 64, 160, 32, 32, 0, 0, 32, 32));
   canvasTex(scene, 'lpc-lava', 32, 32, (g) => g.drawImage(src(scene, 'lava'), 0, 160, 32, 32, 0, 0, 32, 32));
   canvasTex(scene, 'lpc-sign', 32, 36, (g) => {
     g.fillStyle = 'rgba(0,0,0,0.28)';
@@ -198,6 +201,8 @@ export function makeLpcTextures(scene: Phaser.Scene) {
       g.fillRect(0, 0, 256, 120);
     }
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  // 바닥에 남는 독 웅덩이 (지름에 맞춰 크기를 바꿔 쓴다)
+  canvasTex(scene, 'lpc-pool', 64, 64, (g) => drawPoison(g, 32, 32, 28, 22, seededRng(7)));
   // 휘두른 자국: 끝이 가늘어지는 초승달
   canvasTex(scene, 'lpc-slash', 80, 80, (g) => {
     for (let i = 0; i <= 60; i++) {
@@ -231,6 +236,15 @@ export function makeLpcTextures(scene: Phaser.Scene) {
     const edge = g.createRadialGradient(90, 88, 56, 90, 90, 132);
     edge.addColorStop(0, 'rgba(4,14,30,0)');
     edge.addColorStop(1, 'rgba(4,14,30,0.55)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, 180, 180);
+  }).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  // 늪: 안개가 따로 덮으므로 가장자리만 살짝 탁하게
+  canvasTex(scene, 'hud-mood-swamp', 180, 320, (g) => {
+    g.scale(1, 320 / 180);
+    const edge = g.createRadialGradient(90, 88, 60, 90, 90, 132);
+    edge.addColorStop(0, 'rgba(12,22,8,0)');
+    edge.addColorStop(1, 'rgba(12,22,8,0.45)');
     g.fillStyle = edge;
     g.fillRect(0, 0, 180, 180);
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -368,6 +382,10 @@ const SKINS = {
   skeleton: { tex: 'lpc-skeleton', cols: 9, foot: 94, mid: 72, head: 26, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
   kobold: { tex: 'lpc-kobold', cols: 9, foot: 94, mid: 76, head: 23, shadow: 0.9, walk: { row: 0, from: 1, n: 8, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 13 } },
   golem: { tex: 'lpc-golem', cols: 7, foot: 135, mid: 96, head: 46, shadow: 2.2, walk: { row: 0, from: 1, n: 6, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 6 } },
+  toad: { tex: 'lpc-toad', cols: 6, foot: 117, mid: 98, head: 21, shadow: 1.1, walk: { row: 0, from: 0, n: 6, fps: 9 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 1, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 12 } },
+  witch: { tex: 'lpc-witch', cols: 9, foot: 94, mid: 72, head: 31, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
+  // 공격 줄: 0 젖히기, 1~3 머리별 물기, 4 독 모으기, 5 뱉기, 6~7 머리가 땅에 박힘
+  hydra: { tex: 'lpc-hydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 3, walk: { row: 0, from: 0, n: 6, fps: 8 }, idle: { row: 0, from: 0, n: 6, fps: 5 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 6 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -397,6 +415,8 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   private down = false;
   /** 공격 동작의 한 장면에 멈춰 있기 (null 이면 평소대로) */
   pose: number | null = null;
+  /** 땅속으로 가라앉은 정도 (0 = 다 보임, 1 = 완전히 잠김) */
+  sunk = 0;
   /** 무너져 누워 있기 (해골 병사) */
   private lying: { from: number; ms: number; rise: boolean } | null = null;
 
@@ -515,7 +535,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     // 몸 가운데를 축으로 (구르기 회전이 자연스럽게). 뛰어오르면 host 의 원점이 내려가므로 그만큼 위로
     const lift = (h.originY - (h.originY < 0.79 ? 0.75 : 0.8)) * h.height;
     this.setOrigin(0.5, d.mid / fh);
-    this.setPosition(h.x, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid) * K * h.scaleY);
+    this.setPosition(h.x, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY);
+    if (this.sunk > 0) this.setCrop(0, 0, this.frame.realWidth, d.foot * (1 - this.sunk));
+    else if (this.isCropped) this.setCrop();
     this.setScale(K * h.scaleX, K * h.scaleY).setAngle(angle);
   }
 
@@ -523,6 +545,8 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   collapse(fade: boolean) {
     if (this.down) return;
     this.down = true;
+    this.sunk = 0;
+    this.setVisible(true);
     const c = this.def.die;
     this.place(0);
     const end = () => {
@@ -546,7 +570,7 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
 type Mask = (x: number, y: number) => boolean;
 
 /** 이웃을 보고 가장자리·모서리를 고른다 (한 칸을 네 조각으로 나눠 맞춤) */
-function autoTile(g: CanvasRenderingContext2D, img: HTMLImageElement, inside: Mask, x: number, y: number, dx: number, dy: number) {
+function autoTile(g: CanvasRenderingContext2D, img: CanvasImageSource, inside: Mask, x: number, y: number, dx: number, dy: number) {
   const H = PX / 2;
   for (const qy of [0, 1]) {
     for (const qx of [0, 1]) {
@@ -576,8 +600,9 @@ export class LpcWorld {
   readonly dungeon: DungeonDecor | null = null;
   /** 버려진 광산 · 무쇠 채굴장 */
   readonly mine: MineDecor | null = null;
-  /** 검은 숲 · 늑대 굴 */
+  /** 검은 숲 · 늑대 굴 · 안개 늪 · 히드라의 둥지 */
   readonly forest: ForestDecor | null = null;
+  private readonly swamp: SwampDecor | null = null;
   private readonly clouds: Phaser.GameObjects.Image[] = [];
   private readonly W: number;
   private readonly H: number;
@@ -594,6 +619,7 @@ export class LpcWorld {
       return;
     }
     if (isForest(map)) this.forest = new ForestDecor(scene, map, (x, y) => this.at(x, y));
+    else if (isSwamp(map)) this.forest = this.swamp = new SwampDecor(scene, map, (x, y) => this.at(x, y));
     this.ground();
     this.props();
     if (map.id === 'town') this.town = new TownDecor(scene, map, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }));
@@ -637,7 +663,7 @@ export class LpcWorld {
         while (this.at(x1 + 1, y) === 'R') x1++;
         let y0 = y;
         while (y0 > 0 && this.at(x, y0 - 1) === 'R') y0--;
-        if (this.map.id === 'forest' && x0 === x && x1 === caves[caves.length - 1]) {
+        if (this.forest && x0 === x && x1 === caves[caves.length - 1]) {
           // 숲속 굴: 바위가 따로 없으니 양옆으로 두 칸씩 바위 언덕을 둔다
           x0 -= 2;
           x1 += 2;
@@ -661,7 +687,7 @@ export class LpcWorld {
         const c = this.at(x, y);
         const nearPath = c === 'a' && [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':');
         const atCave = y > 0 && c !== 'O' && c !== 'Q' && 'OQ'.includes(this.at(x, y - 1));
-        if (c === ':' || c === '=' || nearPath || atCave || (map.exits[c] && !'OQ'.includes(c))) dirt.add(`${x},${y}`);
+        if (c === ':' || c === '=' || nearPath || atCave || (map.exits[c] && !'OQ'.includes(c)) || this.swamp?.mud(x, y)) dirt.add(`${x},${y}`);
       }
     }
     for (const cell of [...dirt]) {
@@ -674,8 +700,8 @@ export class LpcWorld {
     // 모양이 늘 같으므로 한 번 만든 그림을 다시 쓴다 (다시 들어올 때 빨라짐)
     if (!scene.textures.exists(key)) canvasTex(scene, key, W * PX, rows * PX, (g) => {
       const grass = src(scene, 'grass');
-      const water = src(scene, 'watergrass');
-      const path = src(scene, 'dirt');
+      const water = this.swamp ? swampWater(src(scene, 'watergrass')) : src(scene, 'watergrass');
+      const path = this.swamp ? swampMud(src(scene, 'dirt')) : src(scene, 'dirt');
       const each = (fn: (x: number, y: number, dx: number, dy: number) => void) => {
         for (let y = -PAD.top; y < H + PAD.bottom; y++) for (let x = 0; x < W; x++) fn(x, y, x * PX, (y + PAD.top) * PX);
       };
@@ -703,7 +729,7 @@ export class LpcWorld {
       // 다리
       const bridge = src(scene, 'bridges');
       each((x, y, dx, dy) => {
-        if (this.at(x, y) !== '=') return;
+        if (this.swamp || this.at(x, y) !== '=') return; // 늪의 널길은 lpcSwamp 가 그린다
         const left = this.at(x - 1, y) !== '=';
         const first = this.at(x, y - 1) !== '=';
         const last = this.at(x, y + 1) !== '=';
@@ -735,7 +761,7 @@ export class LpcWorld {
   }
 
   /** 흙길: 칸 모양을 부드럽게 뭉갠 뒤 잡음을 섞어 구불구불한 가장자리를 만든다 */
-  private dirtRoad(g: CanvasRenderingContext2D, path: HTMLImageElement, isDirt: Mask, rnd: () => number) {
+  private dirtRoad(g: CanvasRenderingContext2D, path: CanvasImageSource, isDirt: Mask, rnd: () => number) {
     const w = this.W * PX;
     const h = (this.H + PAD.top + PAD.bottom) * PX;
     const c = document.createElement('canvas');
@@ -861,9 +887,12 @@ export class LpcWorld {
         const c = this.at(x, y);
         const cx = x * TILE + TILE / 2;
         const by = y * TILE + TILE;
-        if (this.forest && c === 'T' && nearCliff(x, y)) {
+        if (this.swamp && 'T~'.includes(c) && [0, 1, 2, 3].every((up) => this.isWater(x, y - up)) && !nearCliff(x, y) && !this.map.exits[this.at(x, y + 1)] && rnd() < 0.07) {
+          // 물속에 선 마른 나무 (뒤로 네 칸이 물이라 길을 가리지 않는다)
+          this.trees.push({ img: this.swamp.waterTree(cx, by, rnd), cx, half: 20, tall: 60 });
+        } else if (this.forest && c === 'T' && nearCliff(x, y)) {
           // 굴 앞의 막힌 칸은 낮은 덤불로 채운다
-          if (y > 0) scene.add.image(cx, by, 'lpc-shrub').setOrigin(0.5, 0.86).setScale(K * 0.9).setDepth(by).setTint(FOREST_LEAF_TINTS[(x + y) % 4]);
+          if (y > 0 && !(this.swamp && inCliff(x, y))) scene.add.image(cx, by, 'lpc-shrub').setOrigin(0.5, 0.86).setScale(K * 0.9).setDepth(by).setTint(this.forest.leafTints[(x + y) % 4]);
         } else if (c === 'T' && !this.isWater(x, y) && !nearCliff(x, y)) {
           const lone = !isTree(x - 1, y) && !isTree(x + 1, y) && !isTree(x, y - 1) && !isTree(x, y + 1);
           if (!lone && (x + y) % 2 !== 0) continue;
@@ -872,15 +901,15 @@ export class LpcWorld {
           // 숲길 바로 아래의 나무도 낮게: 어두운 숲에서 길이 보이게
           const byRoad = !!this.forest && !lone && [1, 2].some((up) => [-1, 0, 1].some((o) => this.at(x + o, y - up) === ':' || !!this.map.exits[this.at(x + o, y - up)]));
           if (byRoad || (!lone && y >= H - 1 && (y <= H || byExit))) {
-            scene.add.image(cx + (rnd() - 0.5) * 5, by, 'lpc-shrub').setOrigin(0.5, 0.86).setScale(K * 1.15).setDepth(by).setTint(this.forest ? FOREST_LEAF_TINTS[(x + y) % 4] : 0xffffff);
+            scene.add.image(cx + (rnd() - 0.5) * 5, by, 'lpc-shrub').setOrigin(0.5, 0.86).setScale(K * 1.15).setDepth(by).setTint(this.forest ? this.forest.leafTints[(x + y) % 4] : 0xffffff);
             continue;
           }
-          if (this.forest && rnd() < (lone ? 0.4 : 0.09)) {
+          if (this.forest && rnd() < (lone ? 0.4 : this.forest.deadRate)) {
             const dead = this.forest.deadTree(cx, by, rnd);
             this.trees.push({ img: dead, cx, half: 20, tall: 60 });
             continue;
           }
-          const pine = rnd() < (this.forest ? 0.72 : lone ? 0.25 : 0.42);
+          const pine = rnd() < (this.forest ? this.forest.pineRate : lone ? 0.25 : 0.42);
           const jx = lone ? 0 : (rnd() - 0.5) * 6;
           const jy = lone ? 0 : (rnd() - 0.5) * 3;
           const t = scene.add
@@ -888,28 +917,28 @@ export class LpcWorld {
             .setOrigin(0.5, 126 / 136)
             .setScale(rnd() < 0.5 ? K : -K, K)
             .setDepth(by + jy)
-            .setTint((this.forest ? (pine ? FOREST_TINTS : FOREST_LEAF_TINTS) : [0xffffff, 0xeaf2e0, 0xdfe9d6, 0xfff2d2])[Math.floor(rnd() * 4)]);
+            .setTint((this.forest ? (pine ? this.forest.tints : this.forest.leafTints) : [0xffffff, 0xeaf2e0, 0xdfe9d6, 0xfff2d2])[Math.floor(rnd() * 4)]);
           this.trees.push({ img: t, cx: t.x, half: 24, tall: 58 });
         } else if (y < 0 || y >= H) {
           continue;
         } else if (c === 'R' && !inCliff(x, y)) {
-          scene.add.image(cx, by, nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by).setTint(this.forest ? 0x9fb2c0 : 0xffffff);
+          scene.add.image(cx, by, nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by).setTint(this.forest ? this.forest.rockTint : 0xffffff);
         } else if (c === 'B' && this.forest) {
           this.forest.bush(cx, by, rnd);
         } else if (c === 'B') {
           scene.add.image(cx, by, 'lpc-bush').setOrigin(0.5, 0.86).setScale(K).setDepth(by);
-        } else if (c === '~' && !settings.lowFx && rnd() < 0.45) {
+        } else if (c === '~' && !inCliff(x, y) && !settings.lowFx && rnd() < 0.45) {
           // 반짝이는 물결
           const inner = this.isWater(x, y - 1) && this.isWater(x, y + 1);
           if (!inner && this.isWater(x, y - 1) === this.isWater(x, y + 1)) continue;
           const up = this.isWater(x, y - 1);
           const wave = scene.add
-            .image(cx, by - TILE / 2 + (up ? -3 : 3), 'lpc-wave')
+            .image(cx, by - TILE / 2 + (up ? -3 : 3), this.swamp ? 'lpc-wave-swamp' : 'lpc-wave')
             .setScale(K)
             .setCrop(0, 10, 32, 12)
             .setDepth(0.5)
             .setAlpha(0);
-          scene.tweens.add({ targets: wave, alpha: 0.75, x: cx + 4, duration: 1100 + rnd() * 900, delay: rnd() * 2200, yoyo: true, repeat: -1, repeatDelay: 500 + rnd() * 1500, ease: 'Sine.easeInOut' });
+          scene.tweens.add({ targets: wave, alpha: this.swamp ? 0.35 : 0.75, x: cx + 4, duration: 1100 + rnd() * 900, delay: rnd() * 2200, yoyo: true, repeat: -1, repeatDelay: 500 + rnd() * 1500, ease: 'Sine.easeInOut' });
         }
       }
     }

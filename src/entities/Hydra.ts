@@ -27,6 +27,8 @@ export class Hydra extends Enemy {
   private lastAttack = '';
   private sinceDive = 0;
   private target = { x: 0, y: 0 };
+  /** 물거나 뱉은 모습을 잠깐 유지 (새 그림) */
+  private hold = { pose: 0, until: 0 };
 
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly bossHost: ChiefHost, stats: EnemyStats = HYDRA.stats) {
     super(scene, x, y, 'hydra', stats, bossHost);
@@ -92,11 +94,13 @@ export class Hydra extends Enemy {
             .setTint(0xb8ff8a)
             .setDepth(this.y + 1);
           this.scene.tweens.add({ targets: fx, alpha: 0, duration: 200, onComplete: () => fx.destroy() });
+          this.hold = { pose: 1 + ((this.bitesLeft + 1) % 3), until: time + 240 };
           this.bitesLeft--;
           if (this.bitesLeft > 0 && !player.dead) {
             // 다음 머리는 조금 다른 각도에서
             this.aim = Math.atan2(player.y - this.y, player.x - this.x) + (this.bitesLeft % 2 ? 0.35 : -0.35);
             this.setFlipX(Math.cos(this.aim) < 0);
+            this.skin?.face(this.aim);
             this.enter('bite', time, (HYDRA.bite.gap + 200) / this.pace);
           } else {
             this.enter('recover', time, HYDRA.recover / this.pace);
@@ -112,6 +116,7 @@ export class Hydra extends Enemy {
         if (time >= this.stateUntil) {
           this.setScale(1);
           this.spit(player);
+          this.hold = { pose: 5, until: time + 420 };
           this.enter('recover', time, (HYDRA.recover + 300) / this.pace);
         }
         break;
@@ -120,10 +125,13 @@ export class Hydra extends Enemy {
       case 'sink': {
         const p = 1 - (this.stateUntil - time) / HYDRA.dive.sinkMs;
         this.halt();
-        this.setScale(1 + p * 0.2, Math.max(0.05, 1 - p));
+        if (this.skin) {
+          this.skin.sunk = Phaser.Math.Clamp(p, 0, 1);
+          this.splash(this.x, this.y);
+        } else this.setScale(1 + p * 0.2, Math.max(0.05, 1 - p));
         if (time >= this.stateUntil) {
           this.bossHost.poisonPool?.(this.x, this.y, 18, 4000, this.stats.atk);
-          this.setVisible(false);
+          this.show(false);
           this.untargetable = true;
           this.body2().enable = false;
           this.enter('hidden', time, HYDRA.dive.hiddenMs / this.pace);
@@ -153,9 +161,18 @@ export class Hydra extends Enemy {
           this.setPosition(this.target.x, this.target.y);
           this.body2().enable = true;
           this.body2().reset(this.target.x, this.target.y);
-          this.setVisible(true).setScale(1.2, 0.3);
+          this.show(true);
           this.untargetable = false;
-          this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.easeOut' });
+          if (this.skin) {
+            this.skin.face(Math.atan2(player.y - this.y, player.x - this.x));
+            this.hold = { pose: 0, until: time + 320 };
+            this.setScale(1);
+            this.scene.tweens.add({ targets: this.skin, sunk: { from: 0.8, to: 0 }, duration: 200, ease: 'Quad.easeOut' });
+            for (let i = 0; i < 6; i++) this.splash(this.x, this.y);
+          } else {
+            this.setScale(1.2, 0.3);
+            this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.easeOut' });
+          }
           this.scene.cameras.main.shake(220, 0.01);
           if (!player.dead && Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) <= HYDRA.dive.radius + 3) {
             player.hurt(this.stats.atk * HYDRA.dive.mult, this.x, this.y);
@@ -195,6 +212,30 @@ export class Hydra extends Enemy {
         if (time >= this.stateUntil) this.enter('chase', time, 0);
         break;
     }
+    if (this.skin) this.skin.pose = this.poseNow(time);
+  }
+
+  /** 지금 상태에 맞는 장면 (null 이면 평소처럼 머리를 흔든다) */
+  private poseNow(time: number): number | null {
+    if (time < this.hold.until) return this.hold.pose;
+    if (this.s === 'bite' || this.s === 'roar') return 0;
+    if (this.s === 'spitWind') return 4;
+    if (this.s === 'stuck') return 6 + (Math.floor(time / 170) % 2);
+    return null;
+  }
+
+  /** 옛 그림은 판정용 스프라이트를, 새 그림은 따라다니는 그림을 숨긴다 */
+  private show(on: boolean) {
+    (this.skin ?? this).setVisible(on);
+    this.shadowImg.setVisible(on);
+  }
+
+  /** 진흙이 튄다 */
+  private splash(x: number, y: number) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 18 + Math.random() * 10;
+    const drop = this.scene.add.image(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.45, 'px').setTint(Math.random() < 0.5 ? 0x5c6a38 : 0x8aa04a).setScale(1.5 + Math.random()).setDepth(y + 3);
+    this.scene.tweens.add({ targets: drop, x: drop.x + Math.cos(a) * 10, y: { value: drop.y - 8 - Math.random() * 8, ease: 'Quad.easeOut' }, alpha: 0, duration: 380, onComplete: () => drop.destroy() });
   }
 
   private maxBites() {
@@ -222,6 +263,7 @@ export class Hydra extends Enemy {
     this.lastAttack = pick;
     this.sinceDive = pick === 'dive' ? 0 : this.sinceDive + 1;
     this.halt();
+    this.skin?.face(this.aim);
     if (pick === 'bite') {
       this.bitesLeft = this.maxBites();
       this.enter('bite', time, HYDRA.bite.windup / this.pace);
@@ -247,21 +289,27 @@ export class Hydra extends Enemy {
       const ex = sx + Math.cos(ang) * dist;
       const ey = sy + Math.sin(ang) * dist;
       const blob = scene.add.image(sx, sy, 'spit').setDepth(9000);
+      // 새 그림: 판정은 바닥을 따라가고(그림자), 독 덩어리는 높은 머리에서 내려온다
+      const shot = this.skin ? scene.add.image(sx, sy, 'spit').setScale(1.8).setDepth(9001) : null;
+      if (shot) blob.setTint(0x1a2410).setAlpha(0.45);
       let hit = false;
       scene.tweens.add({
         targets: blob,
         x: ex,
         y: ey,
         duration: (dist / HYDRA.spit.speed) * 1000,
-        onUpdate: () => {
+        onUpdate: (tw) => {
+          shot?.setPosition(blob.x, blob.y - 34 * (1 - tw.progress) ** 3);
           if (hit || player.dead) return;
           if (Phaser.Math.Distance.Between(blob.x, blob.y, player.x, player.y - 4) <= HYDRA.spit.radius) {
             hit = true;
             player.hurt(atk * 0.8, blob.x, blob.y);
+            shot?.destroy();
             blob.destroy();
           }
         },
         onComplete: () => {
+          shot?.destroy();
           if (!hit) {
             this.bossHost.poisonPool?.(blob.x, blob.y + 4, 11, HYDRA.spit.poolMs, atk);
             blob.destroy();
@@ -274,7 +322,7 @@ export class Hydra extends Enemy {
   protected die() {
     this.exposed = false;
     this.untargetable = false;
-    this.setVisible(true);
+    this.show(true);
     super.die();
   }
 }

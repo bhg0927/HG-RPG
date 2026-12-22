@@ -283,7 +283,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: '.',
     tier: 7,
     level: `권장 Lv ${ZONE_LEVEL.swamp}~${ZONE_LEVEL.lair}`,
-    tint: 0x8fa890,
+    art: 'lpc',
     bg: 0x0f1a16,
     fog: true,
     exits: {
@@ -341,7 +341,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     floor: '.',
     tier: 7,
     level: `보스 · 권장 Lv ${ZONE_LEVEL.lair}+`,
-    tint: 0x7f9a84,
+    art: 'lpc',
     bg: 0x0c1410,
     exits: {
       j: { to: 'swamp', arrive: 'c' },

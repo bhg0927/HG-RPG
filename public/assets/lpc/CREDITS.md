@@ -1,6 +1,6 @@
 # 새 그림(LPC) 출처와 라이선스
 
-변경 초원, 변경 요새, 무너진 초소 지하, 검은 숲, 늑대 굴에 쓴 그림입니다. 모두 [OpenGameArt](https://opengameart.org) 에 공개된 Liberated Pixel Cup(LPC) 계열입니다.
+변경 초원, 변경 요새, 무너진 초소 지하, 검은 숲, 늑대 굴, 버려진 광산, 무쇠 채굴장, 안개 늪, 히드라의 둥지에 쓴 그림입니다. 모두 [OpenGameArt](https://opengameart.org) 에 공개된 Liberated Pixel Cup(LPC) 계열입니다.
 **출처 표기가 필요합니다.** 이 파일과 게임 안 「설정 → 그림 출처」를 지우지 마세요.
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
@@ -220,3 +220,28 @@
 | weapon/sword/arming/attack_slash/bg | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |
 | weapon/sword/arming/attack_slash/fg | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |
 | weapon/sword/arming/universal | 해골 병사 | ElizaWy; walk and down by JaidynReiman | OGA-BY 3.0 | https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Sword%2001%20-%20Arming%20Sword<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more |
+
+## 안개 늪 · 히드라의 둥지
+
+늪의 땅 · 물 · 나무 · 갈대 · 뼈는 위 「LPC Base Assets」 와 `forest.png`, `dungeon.png` 의 그림을 게임에서 색만 바꿔 씁니다. 널빤지 다리와 독 웅덩이는 게임 코드로 그린 것입니다.
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| toad | Stephen Challener (Redshrike) and Evert, hosted by OpenGameArt.org. 옆으로 뛰는 다리 동작: Puffolotti | CC-BY 3.0 / OGA-BY 3.0 | [LPC Frogman](https://opengameart.org/content/lpc-frogman) | 삼지창을 지우고, 초록을 갈색으로 바꾸고, 1.5배로 키움 |
+| hydra | 머리: Buko Studios (http://www.buko-studios.com/), PlayCraft 의뢰작, ZaPaper 가 올림 | CC-BY 3.0 | [Red Dragon](https://opengameart.org/content/red-dragon) | 붉은 용의 머리만 오려 초록으로 바꾸고, 목 · 몸통 · 꼬리 · 정면 뿔을 새로 그려 세 머리로 합성 |
+
+### 늪 마녀(witch) 부위별
+
+`witch.png` 은 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다. CC-BY-SA 부위가 있어 **이 파일 전체를 CC-BY-SA 3.0 으로 공개**합니다.
+
+| 부위 | 작가 | 라이선스 | 출처 |
+|---|---|---|---|
+| cape/tattered/bg, cape/tattered/fg | Nila122,JaidynReiman  | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more<br>https://opengameart.org/content/lpc-roman-armor |
+| body/bodies/female | Benjamin K. Smith (BenCreating),bluecarrot16,TheraHedwig,Evert,MuffinElZangano,Durrani,Pierre Vigier (pvigier),ElizaWy,Matthew Krohn (makrohn),Johannes Sjölund (wulax),Stephen Challener (Redshrike)  | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-medieval-fantasy-character-sprites<br>https://opengameart.org/content/lpc-ladies<br>https://opengameart.org/content/lpc-7-womens-shirts<br>https://opengameart.org/content/lpc-jump-expanded<br>https://opengameart.org/content/lpc-be-seated<br>https://opengameart.org/content/lpc-revised-character-basics<br>https://gitlab.com/vagabondgame/lpc-characters<br>https://opengameart.org/content/lpc-male-jumping-animation-by-durrani<br>https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle |
+| legs/skirts/plain/thin | bluecarrot16,Pierre Vigier (pvigier),Johannes Sjölund (wulax),Ahmad3366,JaidynReiman  | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/lpc-medieval-fantasy-character-sprites |
+| torso/clothes/longsleeve/longsleeve/female | bluecarrot16,ElizaWy,JaidynReiman,Stephen Challener (Redshrike)  | OGA-BY 3.0 / CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-7-womens-shirts<br>http://opengameart.org/content/lpc-clothing-updates<br>https://opengameart.org/content/lpc-revised-character-basics<br>https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing<br>https://opengameart.org/content/lpc-expanded-sit-run-jump-more<br>https://opengameart.org/content/lpc-expanded-simple-shirts |
+| torso/waist/sash/female | bluecarrot16,Nila122  | OGA-BY 3.0 / GPL 2.0 / GPL 3.0 / CC-BY-SA 3.0 | https://opengameart.org/content/more-lpc-clothes-and-hair<br>https://opengameart.org/content/lpc-pirates |
+| head/heads/human/female_elderly | Benjamin K. Smith (BenCreating),Eliza Wyatt (ElizaWy),Stephen Challener (Redshrike)  | OGA-BY 3.0 / CC-BY 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-revised-elders<br>https://opengameart.org/content/lpc-character-bases |
+| hair/long/adult | JaidynReiman,Manuel Riecke (MrBeast)  | CC-BY-SA 3.0 / GPL 3.0 | https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles<br>https://opengameart.org/content/lpc-expanded-hair |
+| hat/magic/wizard/base/adult, hat/magic/wizard/belt/adult | Michael Whitlock (bigbeargames),Tuomo Untinen (reemax),JaidynReiman  | CC-BY-SA 3.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-items-and-game-effects<br>https://opengameart.org/content/lpc-pointed-hats<br>https://opengameart.org/content/lpc-expanded-hats-facial-helmets |
+| weapon/magic/gnarled | bluecarrot16 | OGA-BY 3.0+ / CC-BY 4.0 / GPL 3.0 | https://opengameart.org/content/lpc-more-weapons |

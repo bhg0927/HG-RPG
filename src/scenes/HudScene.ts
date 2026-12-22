@@ -17,6 +17,7 @@ import { sfx } from '../audio/sfx';
 import { auxUnlocked } from '../data/aux';
 import type { WorldScene } from './WorldScene';
 import { isForest } from './lpcForest';
+import { isSwamp } from './lpcSwamp';
 
 interface Button {
   x: number;
@@ -469,7 +470,7 @@ export class HudScene extends Phaser.Scene {
     const g = this.barGfx;
     g.clear();
     this.mood.setVisible(world.map?.art === 'lpc');
-    const mood = world.map?.floor === 'w' ? 'hud-mood-dark' : world.map && isForest(world.map) ? 'hud-mood-forest' : 'hud-mood';
+    const mood = world.map?.floor === 'w' ? 'hud-mood-dark' : world.map && isForest(world.map) ? 'hud-mood-forest' : world.map && isSwamp(world.map) ? 'hud-mood-swamp' : 'hud-mood';
     if (this.mood.visible && this.mood.texture.key !== mood) this.mood.setTexture(mood).setDisplaySize(this.scale.width, this.scale.height);
     // 상태창: 어두운 판 + 금테 + 레벨 문장
     g.fillStyle(0x000000, 0.28).fillRoundedRect(10, y0 - 3, w + 60, 57, 10);

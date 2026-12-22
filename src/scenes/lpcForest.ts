@@ -23,9 +23,9 @@ export const FOREST_KEYS = [ATLAS, 'lpc-wolf', 'lpc-bigwolf', 'lpc-slinger'];
 export const isForest = (map: MapDef) => map.id === 'forest' || map.id === 'den';
 
 /** 나무에 입히는 색 (밤의 숲) */
-export const FOREST_TINTS = [0x86a8a0, 0x7596a0, 0x93ac98, 0x6a8c98];
+const FOREST_TINTS = [0x86a8a0, 0x7596a0, 0x93ac98, 0x6a8c98];
 /** 활엽수와 낮은 덤불: 원래 그림이 밝아서 더 어둡게 */
-export const FOREST_LEAF_TINTS = [0x54807e, 0x4c7484, 0x5e8878, 0x466c7c];
+const FOREST_LEAF_TINTS = [0x54807e, 0x4c7484, 0x5e8878, 0x466c7c];
 
 const DEAD = ['dead0', 'dead1', 'dead2', 'dead3', 'dead4', 'dead5'];
 /** 그림 폭에서 줄기 가운데가 있는 자리 */
@@ -35,15 +35,22 @@ type At = (x: number, y: number) => string;
 
 export class ForestDecor {
   private readonly shafts: { img: Phaser.GameObjects.Image; seed: number }[] = [];
-  private readonly mist: Phaser.GameObjects.Image[] = [];
+  protected readonly mist: Phaser.GameObjects.Image[] = [];
   private readonly glows: { img: Phaser.GameObjects.Image; seed: number }[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly at: At) {}
+  constructor(protected readonly scene: Phaser.Scene, protected readonly map: MapDef, protected readonly at: At) {}
 
-  private get W() {
+  /** 침엽수 · 활엽수와 덤불 · 바위의 색, 마른 나무와 침엽수가 나올 비율 */
+  readonly tints: number[] = FOREST_TINTS;
+  readonly leafTints: number[] = FOREST_LEAF_TINTS;
+  readonly rockTint: number = 0x9fb2c0;
+  readonly deadRate: number = 0.09;
+  readonly pineRate: number = 0.72;
+
+  protected get W() {
     return this.map.rows[0].length;
   }
-  private get H() {
+  protected get H() {
     return this.map.rows.length;
   }
 
@@ -67,7 +74,7 @@ export class ForestDecor {
 
   // ---------- 바닥 그림에 함께 굽는 것 ----------
 
-  private put(g: CanvasRenderingContext2D, atlas: string, name: string, cx: number, cy: number, flip = false) {
+  protected put(g: CanvasRenderingContext2D, atlas: string, name: string, cx: number, cy: number, flip = false) {
     const f = this.scene.textures.getFrame(atlas, name);
     g.save();
     g.translate(Math.round(cx), Math.round(cy));

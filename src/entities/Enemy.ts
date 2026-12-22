@@ -1276,15 +1276,20 @@ export class Toad extends Enemy {
           this.s = 'windup';
           this.stateUntil = time + TOAD.windupMs;
           this.target = { x: player.x, y: player.y };
+          if (this.skin) {
+            this.skin.face(Math.atan2(player.y - this.y, player.x - this.x));
+            this.skin.pose = 0; // 웅크린다
+          }
           this.halt();
           break;
         }
         // 짧게 깡충깡충 다가간다
         if (time >= this.hopAt) {
           this.hopAt = time + 700;
+          this.skin?.attack(420, Math.atan2(player.y - this.y, player.x - this.x));
           this.moveToward(player.x, player.y, this.stats.speed * 1.6);
           this.scene.tweens.add({ targets: this, scaleY: 0.8, yoyo: true, duration: 120 });
-          this.scene.time.delayedCall(260, () => this.alive && this.s === 'idle' && this.halt());
+          this.scene.time.delayedCall(260, () => this.active && this.alive && this.s === 'idle' && this.halt());
         }
         break;
       case 'windup': {
@@ -1297,6 +1302,10 @@ export class Toad extends Enemy {
           this.stateUntil = time + TOAD.leapMs;
           (this.body as Phaser.Physics.Arcade.Body).setVelocity(((this.target.x - this.x) * 1000) / TOAD.leapMs, ((this.target.y - this.y) * 1000) / TOAD.leapMs);
           this.setScale(0.9, 1.15);
+          if (this.skin) {
+            this.skin.pose = null;
+            this.skin.attack(TOAD.leapMs, Math.atan2(this.target.y - this.y, this.target.x - this.x));
+          }
         }
         break;
       }
@@ -1326,6 +1335,7 @@ export class Toad extends Enemy {
 
   protected interrupt() {
     this.s = 'idle';
+    if (this.skin) this.skin.pose = null;
     this.setOrigin(0.5, 0.8).setScale(1);
   }
 }
@@ -1368,6 +1378,7 @@ export class Witch extends Enemy {
         if (d <= WITCH.castRange && time >= this.castReadyAt) {
           this.s = 'cast';
           this.stateUntil = time + WITCH.castMs;
+          this.skin?.attack(WITCH.castMs * 1.25, Math.atan2(player.y - this.y, player.x - this.x));
           this.target = { x: player.x, y: player.y };
           this.halt();
           break;
@@ -1402,6 +1413,7 @@ export class Witch extends Enemy {
           const host = this.host as EnemyHost & { freeSpotNear?(x: number, y: number, min: number, max: number): { x: number; y: number } | null };
           const spot = host.freeSpotNear?.(player.x, player.y, 70, 100);
           if (spot) this.setPosition(spot.x, spot.y);
+          this.scene.tweens.killTweensOf(this); // 느린 기기에서 사라지는 효과가 늦게 끝나 투명한 채로 남지 않게
           this.setAlpha(1).setScale(1);
           this.scene.tweens.add({ targets: this, scaleY: { from: 0.4, to: 1 }, duration: 200 });
           this.s = 'roam';
@@ -1414,6 +1426,7 @@ export class Witch extends Enemy {
 
   protected interrupt() {
     this.telegraph.clear();
+    this.scene.tweens.killTweensOf(this);
     this.setAlpha(1).setScale(1);
     this.s = 'roam';
     this.castReadyAt = Math.max(this.castReadyAt, this.scene.time.now + 900);

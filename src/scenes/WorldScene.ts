@@ -273,7 +273,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -2145,7 +2145,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   /** 독 웅덩이 (두꺼비·마녀·히드라가 남김) */
   poisonPool(x: number, y: number, radius: number, ms: number, atk: number) {
-    const gfx = this.add.image(x, y, 'pool').setDepth(1.6).setScale((radius * 2) / 32).setAlpha(0);
+    const gfx = this.lpc ? this.add.image(x, y, 'lpc-pool').setScale((radius * 2) / 58) : this.add.image(x, y, 'pool').setScale((radius * 2) / 32);
+    gfx.setDepth(1.6).setAlpha(0);
     this.tweens.add({ targets: gfx, alpha: 0.85, duration: 200 });
     this.pools.push({ x, y, r: radius, until: this.time.now + ms, atk: Math.round(atk * POISON.poolAtkMult), gfx });
   }
