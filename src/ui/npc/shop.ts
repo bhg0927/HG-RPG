@@ -10,7 +10,6 @@ import { INVENTORY_MAX, POTION_MAX, addItem, removeItem, run } from '../../state
 import { returnGems } from '../../systems/gems';
 import { sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
-
 import { giveBackGems, itemMini, gainTag, itemCard } from '../items';
 import { ui } from '../ui';
 import { lootHtml } from '../icons';

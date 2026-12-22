@@ -31,7 +31,8 @@ async function open(label) {
   page.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && problems.push(`[${label}] console: ${m.text()}`));
   await page.goto(URL_);
   await page.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    window.__spawn = await import('/src/scenes/world/spawns.ts');
     const s = window.rpg.run.save;
     s.level = 60; s.gold = 9999; s.potions = 5;
     for (const k of Object.keys(s.flags)) s.flags[k] = true;
@@ -70,7 +71,7 @@ async function techs(list) {
       if (!w.dummies) {
         // 원래 있던 몬스터는 멈춰 세우고 멀리 치운다. 허수아비는 움직이지 않는다
         for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
-        w.dummies = spots.map(([dx, dy]) => w.makeEnemy('goblin', p.x + dx, p.y + dy));
+        w.dummies = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
         for (const e of w.dummies) e.tick = () => {};
         p.hurt = () => false;
         w.home = { x: p.x, y: p.y };
@@ -129,6 +130,23 @@ async function ult() {
   if (!(b.boss > 0.02 && b.boss <= 0.121)) problems.push(`[필살기] 보스 피해 이상: ${JSON.stringify(b)}`);
   await page.close();
 }
+/** 몬스터 습격: 불러서 끝까지 막아 내면 보상이 떨어지는지 */
+async function horde() {
+  const page = await open('습격');
+  await go(page, 'field');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.hordeAt = 1; });
+  const ok = await page.waitForFunction(() => {
+    const w = window.game.scene.getScene('world');
+    if (w.horde) window.__h = Math.max(window.__h ?? 0, w.horde.wave);
+    for (const e of w.livingEnemies()) if (e.horde) e.takeHit(1e9, false, 0, true);
+    return window.__h && !w.horde;
+  }, null, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  const r = await page.evaluate(() => [window.__h ?? 0, window.game.scene.getScene('world').pickups?.length ?? 0]);
+  console.log(`  습격 → ${r[0]}번째 무리까지, 떨어진 물건 ${r[1]}개`);
+  if (!ok || r[0] < 2) problems.push(`[습격] 끝나지 않음: ${r}`);
+  await page.close();
+}
+
 /** 창 안의 갈래 단추를 차례로 눌러 본다 (오류 · 화면 밖으로 넘치는 글) */
 async function insides(page, name) {
   const n = await page.evaluate(() => document.querySelectorAll('.ui-panel .chip[data-act=sub], .ui-panel .npc-head ~ .head .tab').length);
@@ -166,7 +184,7 @@ async function menus() {
   await page.close();
 }
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde()].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);

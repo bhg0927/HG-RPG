@@ -104,7 +104,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.scene.time.now < this.cryUntil ? 1 + AUX_FX.cry.dmg : 1;
   }
 
-
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
   private refreshLook() {
     this.lookVersion = run.version;

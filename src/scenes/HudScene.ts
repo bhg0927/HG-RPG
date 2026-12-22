@@ -216,7 +216,6 @@ export class HudScene extends Phaser.Scene {
     this.fpsText.setPosition(w - 60, this.top + 6);
   }
 
-
   // ---------- 터치 ----------
   private hitButton(p: Phaser.Input.Pointer): Button | null {
     for (const b of this.buttons) {

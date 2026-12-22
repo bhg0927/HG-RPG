@@ -2,7 +2,8 @@ import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { DRAGON, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
-import { breathFx, Enemy, flameFx } from './Enemy';
+import { Enemy } from './Enemy';
+import { breathFx, flameFx } from './enemies/volcano';
 import type { ChiefHost } from './GoblinChief';
 import type { Player } from './Player';
 

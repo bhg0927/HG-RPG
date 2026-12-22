@@ -103,6 +103,8 @@ npm run build    # 배포용 빌드 (dist/)
 | 대화창 · 제목 · 엔딩 | `src/ui/ui.ts` (창 바탕은 `panel.ts`, 함께 쓰는 조각은 `parts.ts`) |
 | 화면 색 · 테두리 | `src/ui/theme.css`, 메뉴 모양은 `menus.css` |
 | 몬스터 · 주민 초상화 | `public/assets/lpc/portraits.png` (순서표는 `src/ui/parts.ts`) |
+| 몬스터 움직임 | 공통은 `src/entities/Enemy.ts`, 지역별로 `src/entities/enemies/` |
+| 지도에서 일어나는 일 (배치 · 습격 · 전리품 · 길 · 보스 처치 뒤 이야기) | `src/scenes/world/` |
 | 수첩 (목표 · 소문) | `src/systems/journal.ts` |
 
 > 이전 2인용 숫자 퍼즐 「풍선 숫자 대전」은 git 커밋 `3ed2794`에 남아 있습니다.
