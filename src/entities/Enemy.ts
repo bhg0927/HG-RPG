@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { ENEMY_AI, FEEL, PLAYER, RAGE, type EnemyStats } from '../config';
 import { LpcSkin } from '../scenes/lpc';
 import { fxOf, KIND_COLOR } from '../fx/fx';
+import type { Variant, VariantId } from '../data/variants';
 import { settings } from '../input/controls';
 
 /** 걸을 때 통통 튀는 몬스터 (원래 뛰거나 나는 몬스터는 제외) */
@@ -21,6 +22,8 @@ export interface EnemyHost {
   onEnemyDot?(enemy: Enemy, amount: number, color: string): void;
   /** 보스 광폭화 시작 (안내용) */
   onBossEnrage?(enemy: Enemy): void;
+  /** 둘레의 동료를 깨운다 (고블린 나팔수) */
+  rally?(x: number, y: number, range: number): void;
 }
 
 /**
@@ -70,6 +73,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   protected showHpBar = true;
   private wanderUntil = 0;
   private wanderVec = { x: 0, y: 0 };
+  /** 변종 (색 · 행동이 다른 몬스터) */
+  variant: VariantId | null = null;
+  /** 몸집 배율 */
+  size = 1;
+  /** 경험치 · 골드 배율 */
+  rewardMult = 1;
   readonly maxHp: number;
   readonly stats: EnemyStats;
   protected readonly telegraph: Phaser.GameObjects.Graphics;
@@ -126,7 +135,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   get radius() {
-    return this.stats.radius;
+    return this.stats.radius * this.size;
   }
 
   /** 발밑에서 머리 위까지 (이름표·체력 막대·피해 숫자 자리) */
@@ -182,6 +191,16 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.baseTint = color;
     if (color === null) this.clearTint();
     else this.setTint(color);
+  }
+
+  /** 변종의 색 · 몸집 */
+  setVariant(id: VariantId, v: Variant) {
+    this.variant = id;
+    this.size = v.scale;
+    this.rewardMult = v.reward;
+    this.setScale(v.scale);
+    if (this.skin) this.skin.recolor(id, ...v.color);
+    else this.setBaseTint(v.tint);
   }
 
   /** 머리 위 이름표 */
@@ -314,6 +333,17 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       .setResolution(4)
       .setDepth(9999);
     this.scene.tweens.add({ targets: mark, y: mark.y - 6, alpha: 0, duration: 600, delay: 200, onComplete: () => mark.destroy() });
+  }
+
+  /** 쫓기를 그만두고 그 자리에서 다시 어슬렁거린다 */
+  calm() {
+    if (!this.alive || !this.aggro) return;
+    this.aggro = false;
+    this.interrupt();
+    this.telegraph.clear();
+    this.setAngle(0);
+    this.halt();
+    this.home = { x: this.x, y: this.y };
   }
 
   private wander(time: number) {

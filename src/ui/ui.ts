@@ -39,6 +39,8 @@ const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대�
 export const ui = {
   /** 창이 열리고 닫힐 때 (main.ts 에서 게임을 멈추고 다시 움직이는 데 쓴다) */
   onModalChange: (_open: boolean) => {},
+  /** 지금 있는 지도 (WorldScene 이 채운다) */
+  here: 'town' as MapId,
   /** 다른 지도로 이동 (WorldScene 이 채운다) */
   onTravel: (_to: MapId, _arrive: string, _depth?: number) => {},
   hooks: {

@@ -10,6 +10,7 @@ import { isMine, MINE_KEYS, MineDecor, preloadMine } from './lpcMine';
 import { drawPoison, isSwamp, preloadSwamp, SWAMP_KEYS, SwampDecor, swampMud, swampWater } from './lpcSwamp';
 import { DEEP_KEYS, DeepDecor, isDeep, makeDeepTextures, preloadDeep } from './lpcDeep';
 import { isVolcano, makeVolcanoTextures, preloadVolcano, VOLCANO_KEYS, VolcanoDecor } from './lpcVolcano';
+import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -511,6 +512,40 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (this.texture.key !== tex) this.setTexture(tex, this.frame.name);
   }
 
+  /** 초록빛만 다른 색으로 바꾼 그림을 입는다 (변종). 색마다 한 번만 만든다 */
+  recolor(name: string, hue: number, sat: number, light: number) {
+    const key = `${this.def.tex}-${name}`;
+    const { textures } = this.scene;
+    if (!textures.exists(key)) {
+      const from = textures.get(this.def.tex);
+      const img = from.getSourceImage() as HTMLImageElement;
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height);
+      const d = px.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
+        if (gr <= r + 6 || gr <= b) continue; // 초록만
+        const max = gr / 255;
+        const min = Math.min(r, b) / 255;
+        const v = (max + min) / 2;
+        const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * v - 1));
+        const o = Phaser.Display.Color.HSLToColor(hue / 360, Math.min(1, s * sat), Math.min(0.96, v * light));
+        d[i] = o.red;
+        d[i + 1] = o.green;
+        d[i + 2] = o.blue;
+      }
+      g.putImageData(px, 0, 0);
+      const f = from.get(0);
+      textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
+    }
+    this.useTexture(key);
+  }
+
   private show(c: Clip, i: number, dir = this.dir as number) {
     this.setFrame((c.row + dir) * this.def.cols + c.from + i);
   }
@@ -630,6 +665,8 @@ export class LpcWorld {
   /** 검은 숲 · 늑대 굴 · 안개 늪 · 히드라의 둥지 */
   readonly forest: ForestDecor | null = null;
   private readonly swamp: SwampDecor | null = null;
+  /** 넓은 지도 (구역 나눠 불러오기) */
+  readonly open: OpenWorld | null = null;
   private readonly clouds: Phaser.GameObjects.Image[] = [];
   private readonly W: number;
   private readonly H: number;
@@ -637,6 +674,11 @@ export class LpcWorld {
   constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
+    if (map.open) {
+      this.open = new OpenWorld(scene, map, { src: (n) => src(scene, n), autoTile }, this.cliffs());
+      return;
+    }
+    freeOpenGround(scene);
     if (isMine(map)) {
       this.mine = new MineDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;
@@ -998,6 +1040,7 @@ export class LpcWorld {
 
   /** 매 프레임: 구름을 흘리고, 플레이어를 가린 나무를 비치게 */
   update(delta: number, px: number, py: number) {
+    this.open?.update(delta, px, py);
     this.dungeon?.update(this.scene.time.now);
     this.mine?.update(this.scene.time.now);
     this.volcano?.update(this.scene.time.now);

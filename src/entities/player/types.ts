@@ -48,6 +48,8 @@ export interface ArenaApi {
   /** (x, y) 둘레 radius 안의 적에게 피해. only 가 있으면 그 적만 */
   playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number;
   solidAt(x: number, y: number): boolean;
+  /** 이동 속도 배율 (넓은 지도에서 싸우지 않을 때 1보다 크다) */
+  roamSpeed(lastFightAt: number): number;
   onPlayerHurt(amount: number): void;
   onPlayerDead(): void;
   onPlayerHealed(amount: number): void;

@@ -290,3 +290,12 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
   .ui-panel .eq { min-height: 44px; padding-block: 1px; }
   .statbar { margin-bottom: 4px; padding-block: 3px; }
 }
+
+/* 길잡이 돌: 넓은 지역 안의 돌 */
+.stones { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 8px 12px; }
+.stones button { font-size: 13px; padding: 8px 10px; }
+/* 큰 지도 */
+.bigmap { position: relative; width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--brass-dk); }
+.bigmap canvas { width: 100%; height: 100%; display: block; }
+.bigmap-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 12.5px; }
+.bigmap-key i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }

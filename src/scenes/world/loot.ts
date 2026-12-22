@@ -191,17 +191,18 @@ export function updateChests(world: WorldScene) {
   const p = world.player;
   for (const c of world.chests) {
     if (c.open || Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) > 16) continue;
+    if (c.def && !world.open?.tryChest(c.def)) continue;
     c.open = true;
     if (world.lpc) c.img.setFrame('chest-open');
     else c.img.setTexture('chest-open');
     world.tweens.add({ targets: c.img, scaleY: c.img.scaleY * 1.15, yoyo: true, duration: 120 });
     vibrate(20);
     const b = build();
-    const drop = rollDrop(DROPS.chest, Math.max(2, world.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });
+    const drop = rollDrop(c.def?.camp ? { ...DROPS.chest, itemChance: 1, gold: [30, 55] } : DROPS.chest, Math.max(2, world.map.tier), Math.random, { luck: b.fortune * (b.powers.has('hunter') ? 2 : 1), pity: run.save.pity });
     trackPity(drop);
     drop.gold = Math.round(drop.gold * tierScale(world).gold * b.goldMult);
     spawnDrop(world, drop, c.x, c.y + 6);
-    ui.toast('보물 상자를 열었습니다!', 'good');
+    ui.toast(c.def ? '보물 상자를 열었습니다! 내일 다시 채워집니다' : '보물 상자를 열었습니다!', 'good');
     sfx('chest');
     world.questEvent({ type: 'chest' });
   }

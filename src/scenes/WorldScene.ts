@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
-import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
+import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, OPEN, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
 import { auxUnlockedBetween } from '../data/aux';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
@@ -47,6 +47,9 @@ import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RE
 import { updateChests, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
+import { OpenField } from './world/open';
+import type { OpenChest } from '../data/fieldMap';
+import { VARIANTS } from '../data/variants';
 
 export interface WorldStart {
   map: MapId;
@@ -158,7 +161,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   returnGate: { x: number; y: number; dest: PortalSave } | null = null;
   /** 귀환 주문 시전 중 */
   recall: { until: number; hp: number; fx: Phaser.GameObjects.Ellipse } | null = null;
-  chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean }[] = [];
+  chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean; def?: OpenChest }[] = [];
+  /** 넓은 지도의 살림 (다른 지도면 null) */
+  open: OpenField | null = null;
   /** 막힌 출구 (가까이 가면 말풍선) */
   blocked: { to: MapId; requires: BossFlag; cells: { x: number; y: number }[]; cx: number; top: number; near: boolean; bubble: Phaser.GameObjects.Text | null }[] = [];
   lockWarnedAt = 0;
@@ -199,6 +204,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.poisonTickAt = 0;
     this.fog = null;
     this.lpc = null;
+    this.open = null;
     this.companions = [];
     this.combos = new Set();
     this.comboWeapon = '';
@@ -259,7 +265,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       }
     }
     this.player = new Player(this, arrival.x, arrival.y, this);
-    spawnMarkers(this);
+    if (this.map.open) {
+      this.open = new OpenField(this);
+      run.zoneLv = this.open.area.level;
+    } else spawnMarkers(this);
     markExits(this);
     this.spawnCompanion();
     if (this.map.fog) this.fog = this.add.image(arrival.x, arrival.y, 'fog').setDepth(9500).setScale(8).setAlpha(FOG.alpha);
@@ -305,6 +314,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.hp = stats().maxHp;
       if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 쉬어 체력을 회복했습니다');
     }
+    ui.here = this.map.id;
     ui.onTravel = (to, arrive, depth) => this.travel(to, arrive, depth);
     if (this.map.id !== 'town' && this.map.id !== 'deep' && !run.save.visited.includes(this.map.id)) {
       run.save.visited.push(this.map.id);
@@ -416,7 +426,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   addNpc(id: NpcId, x: number, y: number) {
     const sprite = this.add.sprite(x, y, `npc-${id}`).setOrigin(0.5, 0.75).setDepth(y);
-    const fresh = this.lpc?.town?.person(id, x, y) ?? false; // 새 그림이면 예전 모습은 숨긴다
+    const stone = !!this.lpc?.open && id === 'waypoint';
+    if (stone) {
+      this.add.image(x, y + 4, 'lpc-town', 'waystone').setOrigin(0.5, 1).setScale(0.5).setDepth(y + 4);
+      if (!settings.lowFx) {
+        const glow = this.add.image(x, y - 14, 'glow').setTint(0x6ac8ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.25).setDepth(y + 5);
+        this.tweens.add({ targets: glow, alpha: 0.5, yoyo: true, repeat: -1, duration: 1300, ease: 'Sine.easeInOut' });
+      }
+    }
+    const fresh = stone || (this.lpc?.town?.person(id, x, y) ?? false); // 새 그림이면 예전 모습은 숨긴다
     sprite.setVisible(!fresh);
     if (!fresh) this.add.image(x, y + 1, 'shadow').setDepth(1);
     this.add
@@ -515,6 +533,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updateLights(time);
     if (this.leaving || this.player.dead) return;
     updateHorde(this, time);
+    this.open?.update(time);
     this.updateInteract();
     updateBlocked(this);
     updateRecall(this, time);
@@ -687,6 +706,17 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.floatAt(x, y, text, color, size);
   }
 
+  /** 넓은 지도에서 싸우지 않을 때는 빨리 걷는다 */
+  roamSpeed(lastFightAt: number): number {
+    return this.open?.roaming(lastFightAt) ? OPEN.roamSpeed : 1;
+  }
+
+  rally(x: number, y: number, range: number) {
+    sfx('roar');
+    this.floatAt(x, y - 24, '뿌우우-!', '#ffe06a', 16);
+    for (const e of this.enemiesNear(x, y, range)) e.notice();
+  }
+
   onEnemyDot(enemy: Enemy, amount: number, color: string) {
     this.floatAt(enemy.x + Phaser.Math.Between(-4, 4), enemy.y - enemy.displayHeight, String(amount), color, 11);
   }
@@ -743,7 +773,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const codexKind = enemy.elite ? 'elite' : enemy.kind;
     if (codexKill(codexKind)) {
       this.time.delayedCall(300, () => sfx('codex'));
-      this.time.delayedCall(300, () => ui.toast(`📖 도감에 새 몬스터 등록: ${enemy.elite ? '고블린 정예' : enemy.stats.name.replace(/^(단단한|흉포한|날쌘) /, '')} (공격력 +0.5%)`, 'good'));
+      this.time.delayedCall(300, () => ui.toast(`📖 도감에 새 몬스터 등록: ${enemy.elite ? '고블린 정예' : (enemy.variant ? { slime: '슬라임', goblin: '고블린' }[VARIANTS[enemy.variant].base] : enemy.stats.name).replace(/^(단단한|흉포한|날쌘) /, '')} (공격력 +0.5%)`, 'good'));
     }
     if (enemy.room >= 0) {
       this.roomAlive[enemy.room]--;
@@ -756,7 +786,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.comboUntil = now + COMBO_WINDOW_MS;
     if (this.combo > run.save.stats.bestCombo) run.save.stats.bestCombo = this.combo;
 
-    const sc = tierScale(this);
+    const sc = tierScale(this, enemy);
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const awakenLv = enemy.awaken; // 각성 · 균열 보스
     const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
@@ -767,6 +797,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (enemy.champion) {
       const k = CHAMPION.rewardMult;
       table = { ...table, exp: table.exp * k, gold: [table.gold[0] * k, table.gold[1] * k], itemChance: 1, minRarity: Math.max(1, table.minRarity ?? 0) as 1 };
+    }
+    if (enemy.rewardMult !== 1) {
+      const k = enemy.rewardMult;
+      table = { ...table, exp: table.exp * k, gold: [table.gold[0] * k, table.gold[1] * k], itemChance: Math.min(1, table.itemChance * k) };
     }
     const b = build();
     const hunter = b.powers.has('hunter');
@@ -842,6 +876,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.floatAt(x, y - 14, '강화 몬스터 처치!', '#ffd27a', 14);
     }
 
+    this.open?.onKilled(enemy);
     this.player.onKill(now);
     if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
 

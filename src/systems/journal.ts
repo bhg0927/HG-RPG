@@ -83,6 +83,9 @@ export function currentGoal(f: Flags, deepest = 0): Goal {
   };
 }
 
+/** 지금 목표로 가려면 초원에서 어느 출구로 나가나 (지도 표시용 글자) */
+export const GOAL_EXIT: Record<string, string> = { chief: 'O', wolf: '<', golem: '<', hydra: 'J', dragon: 'U', deep: 'Q' };
+
 /** 곁가지 소문 (지금 해 볼 만한 것) */
 export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): string[] {
   const out: string[] = [];

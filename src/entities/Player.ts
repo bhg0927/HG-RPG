@@ -336,7 +336,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
       // ---- 이동 ----
       const attacking = time < this.attackLockUntil;
-      const speed = PLAYER.speed * stats().moveSpeed * (time < this.huntUntil ? 1.15 : 1) * (attacking ? PLAYER.attackMoveFactor : 1);
+      const roam = this.arena.roamSpeed(Math.max(this.lastAttackAt, this.lastHurtAt));
+      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.huntUntil ? 1.15 : 1) * (attacking ? PLAYER.attackMoveFactor : 1);
       let vx = mx * speed;
       let vy = my * speed;
       if (time < this.lungeUntil) {

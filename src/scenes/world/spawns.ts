@@ -8,7 +8,7 @@ import { GATES, NPC_CHARS, SOLID, roomIndex } from '../../data/maps';
 import { BigWolf } from '../../entities/BigWolf';
 import { Dragon } from '../../entities/Dragon';
 import { Enemy } from '../../entities/Enemy';
-import { Bat, Goblin, GoldSlime, Slime, TreasureGoblin } from '../../entities/enemies/field';
+import { Bat, Goblin, GoblinHorn, GoblinLancer, GoldSlime, Slime, TreasureGoblin } from '../../entities/enemies/field';
 import { Drake, Spirit } from '../../entities/enemies/volcano';
 import { Kobold, Skeleton } from '../../entities/enemies/mine';
 import { Slinger, Wolf } from '../../entities/enemies/forest';
@@ -19,7 +19,8 @@ import { Hydra } from '../../entities/Hydra';
 import { build, run } from '../../state/game';
 import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedBoss, riftStage } from '../../systems/awaken';
 import { bossRankLabel, bossRankReward, bossRankScale, rankOf } from '../../systems/bossRank';
-import { bossStats, zoneScale } from '../../systems/levels';
+import { type VariantId, VARIANTS } from '../../data/variants';
+import { bossStats, openScale, zoneScale } from '../../systems/levels';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
@@ -45,14 +46,7 @@ export function spawnMarkers(world: WorldScene) {
         e.room = room;
         if (room >= 0) world.roomAlive[room] = (world.roomAlive[room] ?? 0) + 1;
       } else if (ch === 'G') {
-        const base = scaled(world, GOBLIN.stats);
-        const st = { ...base, name: ELITE.name, hp: Math.round(base.hp * ELITE.hp), atk: Math.round(base.atk * ELITE.atk), def: base.def + ELITE.def };
-        const e = new Goblin(world, x, y, world, st);
-        e.elite = true;
-        e.setBaseTint(0xff9a8a);
-        e.setTitle(ELITE.name, '#ffb0a0');
-        e.aggroRange = ENEMY_AI.dungeonAggroRange;
-        world.enemies.add(e);
+        makeElite(world, x, y);
       } else if (ch === '$') {
         const img = (world.lpc ? world.add.image(x, ty * TILE + TILE, 'lpc-forest', 'chest').setScale(0.55) : world.add.image(x, ty * TILE + TILE, 'chest')).setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
         addSolid(world, tx * TILE + 2, ty * TILE + 6, TILE - 4, TILE - 6);
@@ -66,6 +60,19 @@ export function spawnMarkers(world: WorldScene) {
       }
     }
   }
+}
+
+/** 고블린 정예 */
+export function makeElite(world: WorldScene, x: number, y: number): Enemy {
+  const base = scaled(world, GOBLIN.stats, { x, y });
+  const st = { ...base, name: ELITE.name, hp: Math.round(base.hp * ELITE.hp), atk: Math.round(base.atk * ELITE.atk), def: base.def + ELITE.def };
+  const e = new Goblin(world, x, y, world, st);
+  e.elite = true;
+  e.setBaseTint(0xff9a8a);
+  e.setTitle(ELITE.name, '#ffb0a0');
+  e.aggroRange = ENEMY_AI.dungeonAggroRange;
+  world.enemies.add(e);
+  return e;
 }
 
 /** 보스 만들기: 원래 모습 · 각성(엔딩 뒤 고른 단계) · 균열(층에 따라) */
@@ -119,23 +126,28 @@ export function announceBossRank(world: WorldScene) {
 }
 
 /** 지금 지도의 몬스터 배율 (지역 레벨 기준, systems/levels.ts) */
-export function tierScale(world: WorldScene) {
+export function tierScale(world: WorldScene, at: { x: number; y: number } | undefined = world.player) {
+  const m = world.map;
+  // 넓은 지도는 서 있는 곳마다 레벨이 다르다
+  if (m.open && at) return openScale(m.open.areaAt(at.x / TILE, at.y / TILE).level);
   return zoneScale(world.map.id, world.map.depth ?? 0);
 }
 
-export function scaled(world: WorldScene, base: EnemyStats): EnemyStats {
-  const sc = tierScale(world);
+export function scaled(world: WorldScene, base: EnemyStats, at?: { x: number; y: number }): EnemyStats {
+  const sc = tierScale(world, at);
   return { ...base, hp: Math.round(base.hp * sc.hp), atk: Math.round(base.atk * sc.atk) };
 }
 
 /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
-export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }): Enemy {
+export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }, variant?: VariantId): Enemy {
   const body = world.map.depth ? DEEP_BODY[kind] : undefined;
   const base = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats }[kind];
   // 시련의 굴: 어느 지역 몬스터든 층에 맞는 몸집으로
-  let st = scaled(world, body ? { ...base, hp: body.hp, atk: body.atk, def: Math.min(4, base.def) } : base);
+  let st = scaled(world, body ? { ...base, hp: body.hp, atk: body.atk, def: Math.min(4, base.def) } : base, { x, y });
+  const v = variant ? VARIANTS[variant] : null;
+  if (v) st = { ...st, name: v.name, hp: Math.round(st.hp * v.hp), atk: Math.round(st.atk * v.atk), speed: Math.round(st.speed * v.speed), knockbackTaken: variant === 'king' ? 0.1 : st.knockbackTaken };
   if (boost) st = { ...st, hp: Math.round(st.hp * boost.hp), atk: Math.round(st.atk * boost.atk) };
-  const trait = canChampion && Math.random() < championChance(world) ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
+  const trait = canChampion && !v && Math.random() < championChance(world) ? CHAMPION.traits[Math.floor(Math.random() * CHAMPION.traits.length)] : null;
   if (trait) {
     st = {
       ...st,
@@ -147,12 +159,18 @@ export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: num
     };
   }
   const Cls = { slime: Slime, goblin: Goblin, bat: Bat, wolf: Wolf, slinger: Slinger, skeleton: Skeleton, kobold: Kobold, toad: Toad, witch: Witch, spirit: Spirit, drake: Drake }[kind];
-  const e = new Cls(world, x, y, world, st);
+  const e = new (variant === 'lancer' ? GoblinLancer : variant === 'horn' ? GoblinHorn : Cls)(world, x, y, world, st);
+  if (v && variant) {
+    e.setVariant(variant, v);
+    if (v.title) e.setTitle(v.name, v.title);
+    if (variant === 'king') e.champion = '왕'; // 전리품은 강화 몬스터처럼
+  }
   if (world.map.floor === 'w') e.aggroRange = ENEMY_AI.dungeonAggroRange;
   if (trait) {
     e.champion = trait.name;
     e.setBaseTint(trait.tint);
     e.setTitle(st.name, '#ffd27a');
+    e.size = 1.15;
     e.setScale(1.15);
   }
   world.enemies.add(e);
@@ -180,7 +198,8 @@ export function maybeGoldSlime(world: WorldScene) {
     }
   }
   if (!spots.length) return;
-  const p = spots[Math.floor(Math.random() * spots.length)];
+  const p = world.map.open ? world.freeSpotNear(world.player.x, world.player.y, 150, 240) : spots[Math.floor(Math.random() * spots.length)];
+  if (!p) return;
   const st = scaled(world, GOLD_SLIME.stats);
   const g = new GoldSlime(world, p.x, p.y, world, st);
   g.onEscape = () => ui.toast('황금 슬라임이 땅속으로 도망쳤습니다…', 'warn');
@@ -211,7 +230,7 @@ export function farSpot(world: WorldScene, minDist: number): { x: number; y: num
 export function maybeTreasureGoblin(world: WorldScene) {
   const chance = TREASURE_GOB.chance[world.map.id] ?? 0;
   if (world.map.safe || world.boss || Math.random() >= chance) return;
-  const p = farSpot(world, 130);
+  const p = world.map.open ? world.freeSpotNear(world.player.x, world.player.y, 140, 240) : farSpot(world, 130);
   if (!p) return;
   const g = new TreasureGoblin(world, p.x, p.y, world, scaled(world, TREASURE_GOB.stats));
   let coinAt = 0;

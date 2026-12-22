@@ -14,6 +14,7 @@ import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
 import { HudView, type BtnId } from '../ui/hud';
+import { Minimap, openBigMap } from '../ui/minimap';
 import { iconHtml, lootHtml } from '../ui/icons';
 import { pixelIcon } from '../ui/pixelIcons';
 import { ULT, ULT_FX, ultUnlocked } from '../data/ult';
@@ -56,6 +57,7 @@ function safeInsets() {
 export class HudScene extends Phaser.Scene {
   private world!: WorldScene;
   private view!: HudView;
+  private minimap!: Minimap;
   /** 귀환 시전 막대 */
   private castGfx!: Phaser.GameObjects.Graphics;
   private joyPointer: number | null = null;
@@ -141,6 +143,7 @@ export class HudScene extends Phaser.Scene {
     this.joyGfx = this.add.graphics();
     this.castGfx = this.add.graphics();
     this.view = new HudView();
+    this.minimap = new Minimap(this.view.root);
     this.attackBtn = this.makeButton('attack');
     this.dodgeBtn = this.makeButton('dodge');
     this.skillBtn = this.makeButton('skill');
@@ -206,6 +209,7 @@ export class HudScene extends Phaser.Scene {
     around(this.potionBtn, 188, 146, 23);
     around(this.ultBtn, 278, 164, 33);
     this.view.setTop(this.top);
+    this.minimap.place(11, this.top + 84);
     place(this.menuBtn, w - 32, this.top + 21, 22);
     place(this.recallBtn, w - 32, this.top + 74, 20);
 
@@ -227,6 +231,10 @@ export class HudScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer) {
     if (ui.isOpen() || !this.world.player) return;
+    if (this.world.open && this.minimap.hit(p.x, p.y)) {
+      openBigMap(this.world);
+      return;
+    }
     const btn = this.hitButton(p);
     if (btn) {
       if (btn === this.menuBtn) {
@@ -407,7 +415,8 @@ export class HudScene extends Phaser.Scene {
     // 지역 이름
     if (world.entryCount !== this.seenEntry && world.map) {
       this.seenEntry = world.entryCount;
-      this.view.zone(run.zoneLv > 0 && !run.elevated ? `${world.map.name} · Lv ${run.zoneLv}` : world.map.name, world.map.level ?? '');
+      const zone = world.open?.area.name ?? world.map.name;
+      this.view.zone(run.zoneLv > 0 && !run.elevated ? `${zone} · Lv ${run.zoneLv}` : zone, world.map.level ?? '');
     }
     // 보스가 처음 깨어날 때 등장 연출 (지도에 들어올 때마다 한 번)
     const wakeBoss = world.boss;
@@ -415,6 +424,7 @@ export class HudScene extends Phaser.Scene {
       this.bossIntroSeen = world.entryCount;
       this.bossIntro(wakeBoss.stats.name);
     }
+    this.minimap.update(world, this.time.now);
     this.drawOverlays();
     // 알림이 캐릭터를 가리지 않게: 캐릭터가 화면 아래쪽이면 알림을 위로 (오락가락하지 않게 여유를 둔다)
     if (player && world.map) {

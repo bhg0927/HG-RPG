@@ -3,7 +3,7 @@
  */
 import Phaser from 'phaser';
 import { TILE, TRAP, VENT } from '../../config';
-import { GATES, SOLID, tileAt } from '../../data/maps';
+import { findChar, GATES, SOLID, tileAt } from '../../data/maps';
 import { settings } from '../../input/controls';
 import { DARKNESS } from '../fx';
 import { LpcWorld, lpcReady } from '../lpc';
@@ -16,6 +16,12 @@ export function buildMap(world: WorldScene): { x: number; y: number } {
   const H = m.rows.length;
   const W = m.rows[0].length;
   world.physics.world.setBounds(0, 0, W * TILE, H * TILE);
+  if (m.open && m.art === 'lpc' && lpcReady(world)) {
+    // 넓은 지도: 바닥 · 나무 · 충돌은 구역마다 (lpcOpen.ts, world/open.ts)
+    world.lpc = new LpcWorld(world, m);
+    const at = findChar(m, world.startInfo.arrive) ?? findChar(m, 'a')!;
+    return { x: at.tx * TILE + TILE / 2, y: at.ty * TILE + TILE * 0.7 };
+  }
   const rt = world.add.renderTexture(0, 0, W * TILE, H * TILE).setOrigin(0, 0).setDepth(0);
   const rnd = seededRng(m.id.length * 977 + H * 31 + W);
   const floorKey = () => (m.floor === 'w' ? (rnd() < 0.3 ? 'stone1' : 'stone0') : rnd() < 0.08 ? 'flowers' : `grass${Math.floor(rnd() * 3)}`);

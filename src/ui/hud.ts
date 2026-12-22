@@ -69,6 +69,10 @@ export class HudView {
     if (this.changed('w' + sel, v)) this.q(sel).style.width = v;
   }
 
+  get root() {
+    return this.el;
+  }
+
   setTop(top: number) {
     this.el.style.setProperty('--top', `${top}px`);
   }

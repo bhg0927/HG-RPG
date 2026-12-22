@@ -96,6 +96,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 용병 | `src/data/mercs.ts` |
 | 지도 (글자 그림) | `src/data/maps.ts` |
 | 그림 | `src/scenes/textures.ts` |
+| 넓은 초원 (128×128, 구역 나눠 불러오기) | `src/data/fieldMap.ts` · `src/scenes/lpcOpen.ts` · `src/scenes/world/open.ts`, 설계와 결과는 [PLAN-v0.6](docs/PLAN-v0.6.md) |
 | 새 그림(LPC 32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 버려진 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지 · 시련의 굴) |
 | 검은 숲 · 늑대 굴의 밤빛 · 안개 · 버섯 | `src/scenes/lpcForest.ts` |
 | 광산의 바위 벽 · 등불 · 수정 · 선로 | `src/scenes/lpcMine.ts` (소품 자리는 `src/data/town.ts` 의 `MINE_PROPS`) |

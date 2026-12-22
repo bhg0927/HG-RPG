@@ -1,7 +1,9 @@
 /**
  * 이동 편의 (순수 함수): 요새의 길잡이 돌(가본 지역으로 바로 이동)과 귀환 문(요새 → 떠났던 자리).
  */
-import { MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
+import { TILE } from '../config';
+import { FIELD_REV } from '../data/fieldMap';
+import { findChar, MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
 
 /** 길잡이 돌에 나오는 지역 (이야기 순서) */
 export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'];
@@ -15,6 +17,8 @@ export interface PortalSave {
   depth?: number;
   x: number;
   y: number;
+  /** 초원 지도의 판 (지도가 바뀌면 옛 자리를 쓰지 않는다) */
+  rev?: number;
 }
 
 /** 다른 지도에서 이 지도로 들어올 때 서는 자리 (출구 정의에서 찾는다) */
@@ -57,6 +61,11 @@ export function sanitizePortal(raw: unknown): PortalSave | null {
   const y = Number(r.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   const depth = map === 'deep' ? Math.max(1, Math.min(999, Math.floor(Number(r.depth) || 1))) : undefined;
+  if (map === 'field') {
+    // 초원이 넓어지기 전에 저장한 자리는 입구로
+    const a = findChar(MAPS.field, 'a')!;
+    return r.rev === FIELD_REV ? { map, x, y, rev: FIELD_REV } : { map, x: a.tx * TILE + TILE / 2, y: a.ty * TILE + TILE / 2, rev: FIELD_REV };
+  }
   return depth ? { map: map as MapId, depth, x, y } : { map: map as MapId, x, y };
 }
 

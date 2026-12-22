@@ -23,6 +23,7 @@ import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
 import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
+import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeAux, type AuxId } from '../data/aux';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
@@ -106,6 +107,8 @@ export interface SaveData {
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean; lowFx: boolean };
+  /** 넓은 지도의 탐험 기록 */
+  explore: ExploreLog;
   savedAt: number;
 }
 
@@ -147,6 +150,7 @@ export function newSave(): SaveData {
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false, lowFx: false },
+    explore: {},
     savedAt: 0,
   };
 }
@@ -288,6 +292,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false) };
+  d.explore = sanitizeExplore(r.explore);
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }

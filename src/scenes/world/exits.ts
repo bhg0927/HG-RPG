@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
+import { FIELD_REV } from '../../data/fieldMap';
 import { GATES, MAPS, type MapId, NPC_CHARS, SOLID, tileAt } from '../../data/maps';
 import { controls } from '../../input/controls';
 import { run } from '../../state/game';
@@ -174,7 +175,7 @@ export function checkExits(world: WorldScene) {
     const W = world.map.rows[0].length * TILE;
     if (cx < TILE * 2) p.x += 6;
     else if (cx > W - TILE * 2) p.x -= 6;
-    else p.y += cy < TILE * 3 ? 6 : -6;
+    else p.y += cy < TILE * 3 || world.map.open ? 6 : -6; // 넓은 지도의 굴은 위쪽으로 뚫려 있다
     if (world.time.now - world.lockWarnedAt > 2500) {
       world.lockWarnedAt = world.time.now;
       const adv = blockedAdvice(exit.requires, run.save.flags, run.save.deepest);
@@ -226,6 +227,7 @@ export function updateRecall(world: WorldScene, time: number) {
   world.recall = null;
   run.save.portal = { map: world.map.id, depth: world.map.depth, x: Math.round(p.x), y: Math.round(p.y) };
   if (!world.map.depth) delete run.save.portal.depth;
+  if (world.map.id === 'field') run.save.portal.rev = FIELD_REV;
   world.cameras.main.flash(200, 120, 180, 255);
   world.travel('town', 'a');
 }

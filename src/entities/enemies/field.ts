@@ -2,7 +2,7 @@
  * 초원 · 어디서나: 슬라임, 고블린, 황금 슬라임, 보물 고블린, 박쥐
  */
 import Phaser from 'phaser';
-import { BAT, GOBLIN, GOLD_SLIME, TREASURE_GOB, SLIME, type EnemyStats } from '../../config';
+import { BAT, GOBLIN, GOLD_SLIME, HORN, LANCER, TREASURE_GOB, SLIME, type EnemyStats } from '../../config';
 import { inSector } from '../../systems/combat';
 import type { Player } from '../Player';
 import { Enemy, type EnemyHost } from '../Enemy';
@@ -28,7 +28,7 @@ export class Slime extends Enemy {
     switch (this.s) {
       case 'rest':
       case 'hop': {
-        if (d <= SLIME.attackRange && time >= this.attackReadyAt && !player.dead) {
+        if (d <= SLIME.attackRange * this.size && time >= this.attackReadyAt && !player.dead) {
           this.s = 'telegraph';
           this.stateUntil = time + SLIME.telegraphMs;
           this.target = { x: player.x, y: player.y };
@@ -40,7 +40,7 @@ export class Slime extends Enemy {
           if (this.s === 'rest') {
             this.s = 'hop';
             this.stateUntil = time + SLIME.hopMs;
-            this.scene.tweens.add({ targets: this, scaleY: 1.2, scaleX: 0.85, yoyo: true, duration: SLIME.hopMs / 2 });
+            this.scene.tweens.add({ targets: this, scaleY: 1.2 * this.size, scaleX: 0.85 * this.size, yoyo: true, duration: SLIME.hopMs / 2 });
           } else {
             this.s = 'rest';
             this.stateUntil = time + SLIME.restMs;
@@ -52,8 +52,8 @@ export class Slime extends Enemy {
       }
       case 'telegraph': {
         const progress = 1 - (this.stateUntil - time) / SLIME.telegraphMs;
-        this.drawCircleTelegraph(this.target.x, this.target.y, SLIME.hitRadius, progress);
-        this.setScale(1 + Math.sin(time * 0.05) * 0.06, 1 - progress * 0.25); // 움츠리기
+        this.drawCircleTelegraph(this.target.x, this.target.y, SLIME.hitRadius * this.size, progress);
+        this.setScale((1 + Math.sin(time * 0.05) * 0.06) * this.size, (1 - progress * 0.25) * this.size); // 움츠리기
         this.halt();
         if (time >= this.stateUntil) {
           this.s = 'leap';
@@ -62,22 +62,22 @@ export class Slime extends Enemy {
           const vx = ((this.target.x - this.x) * 1000) / SLIME.leapMs;
           const vy = ((this.target.y - this.y) * 1000) / SLIME.leapMs;
           (this.body as Phaser.Physics.Arcade.Body).setVelocity(vx, vy);
-          this.setScale(0.9, 1.25);
+          this.setScale(0.9 * this.size, 1.25 * this.size);
         }
         break;
       }
       case 'leap': {
         const progress = 1 - (this.stateUntil - time) / SLIME.leapMs;
-        this.drawCircleTelegraph(this.target.x, this.target.y, SLIME.hitRadius, 1);
+        this.drawCircleTelegraph(this.target.x, this.target.y, SLIME.hitRadius * this.size, 1);
         // 공중에 뜬 느낌: 그림만 위로
         this.setOrigin(0.5, 0.8 + Math.sin(progress * Math.PI) * 0.9);
         if (time >= this.stateUntil) {
-          this.setOrigin(0.5, 0.8).setScale(1.25, 0.8);
-          this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 200 });
+          this.setOrigin(0.5, 0.8).setScale(1.25 * this.size, 0.8 * this.size);
+          this.scene.tweens.add({ targets: this, scaleX: this.size, scaleY: this.size, duration: 200 });
           this.halt();
           this.telegraph.clear();
           const hitD = Phaser.Math.Distance.Between(this.target.x, this.target.y, player.x, player.y);
-          if (hitD <= SLIME.hitRadius + 4) player.hurt(this.stats.atk, this.leapFrom.x, this.leapFrom.y);
+          if (hitD <= SLIME.hitRadius * this.size + 4) player.hurt(this.stats.atk, this.leapFrom.x, this.leapFrom.y);
           this.s = 'recover';
           this.stateUntil = time + SLIME.recoverMs;
           this.attackReadyAt = time + SLIME.cooldownMs;
@@ -92,7 +92,7 @@ export class Slime extends Enemy {
   }
 
   protected interrupt() {
-    this.setOrigin(0.5, 0.8).setScale(1);
+    this.setOrigin(0.5, 0.8).setScale(this.size);
     this.s = 'recover';
     this.stateUntil = this.scene.time.now;
     this.attackReadyAt = Math.max(this.attackReadyAt, this.scene.time.now + 600);
@@ -120,6 +120,10 @@ export class Goblin extends Enemy {
   private attackReadyAt = 0;
   private aim = 0;
   private strafe = Math.random() < 0.5 ? 1 : -1;
+  /** 칼을 휘두르는 중이 아님 */
+  protected get idle() {
+    return this.s === 'chase';
+  }
 
   constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = GOBLIN.stats) {
     super(scene, x, y, 'goblin', stats, host);
@@ -196,6 +200,80 @@ export class Goblin extends Enemy {
     this.s = 'recover';
     this.stateUntil = time + GOBLIN.recoverMs;
     this.attackReadyAt = time + GOBLIN.recoverMs + GOBLIN.cooldownMs;
+  }
+}
+
+/** 고블린 돌격병: 거리가 벌어지면 직선 예고 뒤 곧장 달려든다. 붙으면 보통 고블린처럼 벤다 */
+export class GoblinLancer extends Goblin {
+  private c: 'none' | 'aim' | 'dash' | 'rest' = 'none';
+  private until = 0;
+  private readyAt = 0;
+  private dir = 0;
+  private struck = false;
+
+  protected think(time: number, delta: number, player: Player) {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const d = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
+    if (this.c === 'none') {
+      if (this.idle && !player.dead && time >= this.readyAt && d > 38 && d < LANCER.range) {
+        this.c = 'aim';
+        this.until = time + LANCER.aimMs;
+        this.dir = Math.atan2(player.y - this.y, player.x - this.x);
+        this.skin?.face(this.dir);
+        this.halt();
+      } else super.think(time, delta, player);
+      return;
+    }
+    if (this.c === 'aim') {
+      this.halt();
+      this.drawLineTelegraph(this.dir, (LANCER.speed * LANCER.dashMs) / 1000 + 8, 12, 1 - (this.until - time) / LANCER.aimMs);
+      if (time < this.until) return;
+      this.telegraph.clear();
+      this.c = 'dash';
+      this.struck = false;
+      this.until = time + LANCER.dashMs;
+      this.skin?.attack(LANCER.dashMs * 1.5, this.dir);
+    } else if (this.c === 'dash') {
+      body.setVelocity(Math.cos(this.dir) * LANCER.speed, Math.sin(this.dir) * LANCER.speed);
+      if (!this.struck && d <= this.radius + 8) {
+        this.struck = true;
+        player.hurt(this.stats.atk, this.x - Math.cos(this.dir) * 8, this.y - Math.sin(this.dir) * 8);
+      }
+      if (time < this.until && body.blocked.none) return;
+      this.halt();
+      this.c = 'rest';
+      this.until = time + LANCER.restMs;
+    } else {
+      this.halt();
+      if (time < this.until) return;
+      this.c = 'none';
+      this.readyAt = time + LANCER.cooldownMs;
+    }
+  }
+
+  protected interrupt() {
+    super.interrupt();
+    this.c = 'none';
+    this.readyAt = Math.max(this.readyAt, this.scene.time.now + 900);
+  }
+}
+
+/** 고블린 나팔수: 알아채고 잠시 뒤 나팔을 불어 둘레의 동료를 모두 깨운다. 그 전에 쓰러뜨리면 막을 수 있다 */
+export class GoblinHorn extends Goblin {
+  private blown = false;
+
+  notice() {
+    const first = !this.aggro && this.alive;
+    super.notice();
+    if (!first || this.blown) return;
+    this.blown = true;
+    this.skin?.attack(HORN.windupMs, 0);
+    this.scene.time.delayedCall(HORN.windupMs, () => {
+      if (!this.alive || !this.active || !this.aggro) return;
+      const ring = this.scene.add.circle(this.x, this.y - 6, 8).setStrokeStyle(2, 0xffe06a, 0.9).setDepth(this.y + 3);
+      this.scene.tweens.add({ targets: ring, radius: HORN.range, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+      this.host.rally?.(this.x, this.y, HORN.range);
+    });
   }
 }
 

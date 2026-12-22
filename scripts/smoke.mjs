@@ -70,6 +70,7 @@ async function techs(list) {
       const spots = [[18, 0], [24, 10], [22, -12]];
       if (!w.dummies) {
         // 원래 있던 몬스터는 멈춰 세우고 멀리 치운다. 허수아비는 움직이지 않는다
+        if (w.open) w.open.paused = true; // 넓은 지도: 몬스터를 더 내보내지 않게
         for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
         w.dummies = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
         for (const e of w.dummies) e.tick = () => {};
@@ -105,8 +106,8 @@ async function ult() {
     run.save.ultCd = 0;
     w.player.hurt = () => false;
     const v = w.cameras.main.worldView;
-    const seen = w.livingEnemies().filter((e) => !e.untargetable && v.contains(e.x, e.y) && !w.gateBetween(w.player.y, e.y));
-    for (const e of seen) { e.tick = () => {}; if (e !== w.boss) e.maxHp = e.hp = 1e7; }
+    const seen = w.livingEnemies().filter((e) => !e.untargetable && v.contains(e.x, e.y) && !w.gateBetween(w.player.y, e.y)).filter((e) => e === w.boss || (e.x > v.x + 12 && e.x < v.right - 12 && e.y > v.y + 12 && e.y < v.bottom - 12)); // 가장자리에 걸친 것은 뺀다
+    for (const e of seen) { e.tick = () => {}; e.body.setVelocity(0, 0); if (e !== w.boss) e.maxHp = e.hp = 1e7; }
     const b = w.boss && seen.includes(w.boss) ? { hp: w.boss.hp, max: w.boss.maxHp } : null;
     window.rpg.controls.ultQueued = true;
     for (let i = 0; i < 80 && (run.save.ultCd === 0 || run.save.ultCd > 60000 - 1500); i++) await new Promise((r) => setTimeout(r, 100));
@@ -140,10 +141,96 @@ async function horde() {
     if (w.horde) window.__h = Math.max(window.__h ?? 0, w.horde.wave);
     for (const e of w.livingEnemies()) if (e.horde) e.takeHit(1e9, false, 0, true);
     return window.__h && !w.horde;
-  }, null, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  }, null, { timeout: 45000, // 여러 창을 함께 돌리면 게임이 느리게 흐른다
+     polling: 100 }).then(() => true, () => false);
   const r = await page.evaluate(() => [window.__h ?? 0, window.game.scene.getScene('world').pickups?.length ?? 0]);
   console.log(`  습격 → ${r[0]}번째 무리까지, 떨어진 물건 ${r[1]}개`);
   if (!ok || r[0] < 2) problems.push(`[습격] 끝나지 않음: ${r}`);
+  await page.close();
+}
+
+/** 넓은 초원: 구역 불러오기 · 야영지와 상자 · 변종 · 길잡이 돌 · 다시 나오기 · 지도 */
+async function openField() {
+  const page = await open('넓은 초원');
+  const bad = (m) => problems.push(`[넓은 초원] ${m}`);
+  await go(page, 'field');
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run, ui } = window.rpg;
+    const p = w.player;
+    p.hurt = () => false;
+    const o = w.map.open;
+    const out = {};
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const put = async (x, y) => { p.body.reset(x * 16 + 8, y * 16 + 8); w.cameras.main.centerOn(p.x, p.y); w.lpc.open.sync(p.x, p.y, true); await wait(450); };
+    const until = async (f, ms = 4000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return !!f(); };
+    const chestOf = (id) => w.chests.find((c) => c.def.id === id);
+    // 모든 명소를 돌아본다: 구역이 쌓이지 않고, 몬스터 수가 넘치지 않는지
+    let chunks = 0, objs = 0, foes = 0;
+    for (const pl of o.places) {
+      await put(pl.x, pl.y + 3);
+      chunks = Math.max(chunks, w.lpc.open.chunks.size); objs = Math.max(objs, w.children.list.length); foes = Math.max(foes, w.livingEnemies().length);
+    }
+    out.size = { chunks, objs, foes };
+    out.places = `${w.open.log.places.length}/${o.places.length}`;
+    // 야영지: 비우기 전에는 잠겨 있고, 비우면 열린다
+    const camp = o.places.find((x) => x.id === 'camp-river');
+    await put(camp.x, camp.y + 22);
+    const c = o.chests.find((x) => x.id === 'camp-river');
+    delete run.save.explore.field.chests[c.id];
+    const crew = () => w.open.posts.filter((s) => s.def.camp === c.id && s.enemy?.alive);
+    await until(() => crew().length >= 4);
+    out.crew = crew().length;
+    p.body.reset(c.x * 16 + 8, c.y * 16 + 22); await wait(150);
+    out.locked = !chestOf(c.id).open;
+    for (const s of crew()) s.enemy.takeHit(1e9, false, 0, true);
+    p.body.reset(c.x * 16 + 8, c.y * 16 + 22);
+    out.opened = await until(() => chestOf(c.id)?.open);
+    // 다시 와도 오늘은 비어 있다. 쓰러뜨린 무리도 바로 나오지 않는다
+    await put(20, 100); await put(c.x, c.y + 8);
+    out.stays = chestOf(c.id).open && crew().length === 0;
+    // 시간이 지나면 화면 밖에서 다시 나온다
+    await put(20, 100); w.open.posts.forEach((s) => (s.readyAt = 0)); await put(camp.x, camp.y + 22);
+    out.back = await until(() => crew().length >= 1);
+    // 변종
+    w.open.paused = true;
+    for (const e of w.livingEnemies()) e.destroy();
+    await put(63, 100);
+    const make = (k, v, dx = 60) => window.__spawn.makeEnemy(w, k, p.x + dx, p.y, false, undefined, v);
+    const kill = (e) => e.takeHit(1e9, false, 0, true);
+    const pools = w.pools.length; kill(make('slime', 'poison')); out.poison = w.pools.length > pools;
+    kill(make('slime', 'split')); out.split = await until(() => w.livingEnemies().filter((e) => e.variant === 'mini').length === 2);
+    for (const e of w.livingEnemies()) kill(e);
+    kill(make('slime', 'king', 80)); out.king = await until(() => w.livingEnemies().filter((e) => e.variant === 'split').length === 4);
+    for (const e of w.livingEnemies()) e.destroy();
+    const horn = make('goblin', 'horn', 70); const pal = make('goblin', undefined, 150); horn.tick = pal.tick = () => {};
+    horn.notice(); out.horn = await until(() => pal.aggro);
+    horn.destroy(); pal.destroy();
+    const lancer = make('goblin', 'lancer', 70); lancer.notice(); let top = 0;
+    await until(() => { top = Math.max(top, Math.hypot(lancer.body.velocity.x, lancer.body.velocity.y)); return top > 200; });
+    out.lancer = Math.round(top); lancer.destroy();
+    w.open.paused = false;
+    // 길잡이 돌
+    for (const s of o.stones) await put(s.x, s.y + 1);
+    out.stones = run.save.explore.field.stones.length;
+    await wait(200); out.talk = window.rpg.controls.interact;
+    ui.talk('waypoint'); out.rows = document.querySelectorAll('.stones button:not([disabled])').length;
+    return out;
+  });
+  await shot(page, 'open-stones');
+  await page.evaluate(() => document.querySelector('.stones button').click());
+  const moved = await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); const s = w.map.open?.stones[0]; return s && !w.leaving && window.game.scene.isActive('world') && Math.hypot(w.player.x / 16 - s.x, w.player.y / 16 - s.y) < 5; }, null, { timeout: 8000 }).then(() => true, () => false);
+  await page.waitForTimeout(500);
+  await page.touchscreen.tap(53, 136);
+  const big = await page.waitForSelector('.bigmap canvas', { timeout: 3000 }).then(() => true, () => false);
+  await shot(page, 'open-map');
+  console.log(`  넓은 초원: ${JSON.stringify(r)} 돌 이동 ${moved} 큰 지도 ${big}`);
+  if (r.size.chunks > 20 || r.size.foes > 48) bad(`구역 · 몬스터가 쌓임 ${JSON.stringify(r.size)}`);
+  for (const k of ['locked', 'opened', 'stays', 'back', 'poison', 'split', 'king', 'horn']) if (!r[k]) bad(`${k} 안 됨`);
+  if (r.crew !== 4) bad(`야영지 무리 ${r.crew}마리`);
+  if (r.lancer < 200) bad(`돌격 안 함 ${r.lancer}`);
+  if (r.stones !== 3 || r.rows !== 3 || r.talk !== 'waypoint' || !moved || !big) bad('길잡이 돌 · 지도');
+  if (r.places !== '18/18') bad(`명소 ${r.places}`);
   await page.close();
 }
 
@@ -201,7 +288,8 @@ async function powers() {
       if (slot) run.save.equip[slot] = { uid: 'x', base: BASE[slot], rarity: 3, tier: 8, affixes: [], plus: 0, power };
       run.version++;
     };
-    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    if (w.open) w.open.paused = true; // 넓은 지도: 몬스터를 더 내보내지 않게
+        for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
     const home = { x: p.x, y: p.y };
     const es = [[18, 0], [24, 10], [22, -12]].map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
     for (const e of es) { e.realTick = e.tick.bind(e); e.tick = () => {}; }
@@ -314,7 +402,8 @@ async function deep() {
     const p = w.player;
     delete p.hurt;
     const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
-    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    if (w.open) w.open.paused = true; // 넓은 지도: 몬스터를 더 내보내지 않게
+        for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
     run.save.equip = { weapon: { uid: 't', base: 'seal_blade', rarity: 2, tier: 8, affixes: [], plus: 0 } };
     run.save.mercs.party = [];
     const home = { x: p.x, y: p.y };
@@ -406,7 +495,13 @@ async function exits(list) {
   await page.close();
 }
 const t0 = Date.now();
-await Promise.all([maps(MAPS.slice(0, 6)), maps(MAPS.slice(6)), techs(TECHS.slice(0, 7)), techs(TECHS.slice(7)), ult(), menus(), horde(), powers(), deep(), exits(MAPS.filter((m) => m !== 'deep'))].map((p) => p.catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
+const jobs = {
+  maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
+  ult, menus, horde, openField, powers, deep, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
+};
+// 하나만 돌리려면: SMOKE_ONLY=openField npm run smoke
+const only = process.env.SMOKE_ONLY?.split(',');
+await Promise.all(Object.entries(jobs).filter(([k]) => !only || only.includes(k)).map(([, f]) => f().catch((e) => problems.push(`점검 중단: ${e.message.split('\n')[0]}`))));
 await browser.close();
 console.log(`${((Date.now() - t0) / 1000).toFixed(0)}초 · 문제 ${problems.length}개`);
 for (const p of [...new Set(problems)]) console.log(' ✗', p);

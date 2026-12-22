@@ -115,6 +115,26 @@ export const GOBLIN = {
   cooldownMs: 800,
 };
 
+/** 고블린 돌격병 · 나팔수 (넓은 초원의 변종) */
+export const LANCER = { range: 95, aimMs: 620, speed: 230, dashMs: 340, restMs: 800, cooldownMs: 2600 };
+export const HORN = { range: 150, windupMs: 900 };
+
+/** 넓은 지도 */
+export const OPEN = {
+  /** 쓰러진 몬스터가 다시 나올 때까지 (화면 밖에서만) */
+  respawnMs: 180000,
+  campRespawnMs: 300000,
+  kingRespawnMs: 600000,
+  /** 한꺼번에 움직이는 수 */
+  maxAwake: 40,
+  /** 이보다 멀어지면 쫓기를 그만둔다 */
+  leash: 250,
+  /** 싸우지 않을 때 이동 속도 */
+  roamSpeed: 1.25,
+  /** 귀한 손님(황금 슬라임 · 보물 고블린)과 습격을 다시 굴리는 간격 */
+  eventMs: 150000,
+};
+
 /** 몬스터가 플레이어를 알아채는 거리 */
 export const ENEMY_AI = {
   aggroRange: 80,

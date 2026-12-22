@@ -5,7 +5,7 @@
  * 막힘   #  성벽   X  던전 벽   T  나무   ~  물   H  집   F  울타리
  *        R  바위   B  덤불   W  우물   P  돌기둥   Y  소품 (자리와 모습은 data/town.ts)
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
- * 표시   a c d e  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
+ * 표시   a c d e 5 6 7  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
  *        f 늑대   k 고블린 투석병   A 거대 늑대
  *        z 해골 병사   o 코볼트 광부   L 광산의 골렘   x 가시 함정 (밟을 수 있음)
  *        r h  광차 선로 (세로/가로, 바닥)   N 용병대장
@@ -16,6 +16,7 @@
  * 출구   지도마다 exits 에 정한 글자
  */
 import { ZONE_LEVEL } from '../systems/levels';
+import { buildField, type OpenInfo } from './fieldMap';
 export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
@@ -53,6 +54,8 @@ export interface MapDef {
   fog?: boolean;
   /** 새 그림(LPC 32×32)으로 그리는 지도 */
   art?: 'lpc';
+  /** 넓은 지도: 구역을 나눠 불러온다 (몬스터 · 상자 · 명소는 여기에) */
+  open?: OpenInfo;
 }
 
 export const MAPS: Record<FixedMapId, MapDef> = {
@@ -106,37 +109,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       J: { to: 'swamp', arrive: 'a', requires: 'golemDefeated' },
       U: { to: 'volcano', arrive: 'a', requires: 'hydraDefeated' },
     },
-    rows: [
-      'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-      'TTTTTTTTTTTTTRRRRRRRRRTTTTTRQRTTTTTT',
-      'TTT....,.....RRRROORRRR....,c...TTTT',
-      'TT.....g.....RR..d...RR...g......TTT',
-      'TT..B.........:::::::......B.....nUU',
-      'TT......g.......::.......g........UU',
-      'TT...T......R...::...R......T.....TT',
-      '<<e.............::................TT',
-      '<<.....g....g...::....g......g...TTT',
-      'TT.......B......::.......B........TT',
-      'TT..T...........::...........T....TT',
-      'TT.....R.....g..::..g.....R.......TT',
-      'TT..............::................TT',
-      'TTT.....,.......::.......,.......TTT',
-      'TT~~~~~~~~~~~~~~==~~~~~~~~~~~~~~~~TT',
-      'TT~~~~~~~~~~~~~~==~~~~~~~~~~~~~~~~TT',
-      'TT..............::................TT',
-      'TT...s.....B....::.....B....s.....TT',
-      'TT..............::................TT',
-      'TTT....R...s....::...s.....R.....TTT',
-      'TT..T...........::...........T...qJJ',
-      'TT......s.......::.......s........JJ',
-      'TT..,...........::...........,....TT',
-      'TT.....T....B...::...B....T.......TT',
-      'TT...s..........::..........s.....TT',
-      'TT..............::................TT',
-      'TTT.....,.......::.......,.......TTT',
-      'TT..............:a................TT',
-      'TTTTTTTTTTTTTTTTvvTTTTTTTTTTTTTTTTTT',
-    ],
+    ...buildField(), // 128×128 넓은 지도 (data/fieldMap.ts)
   },
 
   dungeon: {
@@ -564,7 +537,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&']);
 export const GATES = ['1', '2', '3'];
-export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n'];
+export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', '5', '6', '7'];
 /** 밟을 수 있는 장식 (선로, 함정) */
 export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };

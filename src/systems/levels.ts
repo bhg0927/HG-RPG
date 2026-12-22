@@ -121,6 +121,15 @@ export interface ZoneScale {
   gold: number;
 }
 
+/** 넓은 지도 안의 구역 레벨: 초원(3)과 초소(7) 사이를 고르게 잇는다 */
+export function openScale(level: number): ZoneScale {
+  const a = ZONE_SCALE.field;
+  const b = ZONE_SCALE.dungeon;
+  const t = (level - ZONE_LEVEL.field) / (ZONE_LEVEL.dungeon - ZONE_LEVEL.field);
+  const mix = (x: number, y: number) => x * Math.pow(y / x, t);
+  return { level, hp: mix(a.hp, b.hp), atk: mix(a.atk, b.atk), ...rewardScale(level) };
+}
+
 /** 지금 지도의 몬스터 배율 */
 export function zoneScale(mapId: string, depth = 0): ZoneScale {
   const level = zoneLevelOf(mapId, depth);
