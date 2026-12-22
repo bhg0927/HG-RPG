@@ -72,13 +72,16 @@ export interface CodexBonus {
   itemsTotal: number;
 }
 
-/** 몬스터 한 종류마다 공격력 +0.5%, 장비 5종마다 체력 +1% */
+/** 체력 +1% 를 주는 장비 종류 수 */
+export const CODEX_ITEM_STEP = 8;
+
+/** 몬스터 한 종류마다 공격력 +0.5%, 장비 8종마다 체력 +1% */
 export function codexBonus(c: Codex): CodexBonus {
   const monsters = CODEX_MONSTERS.filter((m) => (c.kills[m.kind] ?? 0) > 0).length;
   const items = c.items.length;
   return {
     atkPct: monsters * 0.005,
-    hpPct: Math.floor(items / 5) * 0.01,
+    hpPct: Math.floor(items / CODEX_ITEM_STEP) * 0.01,
     monsters,
     monstersTotal: CODEX_MONSTERS.length,
     items,

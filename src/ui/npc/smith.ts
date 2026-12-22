@@ -1,5 +1,5 @@
 /**
- * 대장간: 강화 · 제작 · 재련 · 보석
+ * 대장간: 강화 · 강화 옮기기 · 제작 · 재련 · 보석
  */
 import { view, esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
@@ -9,7 +9,7 @@ import { RARITIES, SLOTS, SLOT_LABEL, type Slot } from '../../data/items';
 import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, run } from '../../state/game';
 import { canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
-import { enhanceChance, enhanceCost, itemName, statLines, itemStats } from '../../systems/items';
+import { canTransfer, enhanceChance, enhanceCost, itemName, statLines, itemStats, transferCost, transferPlus } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { lootHtml, iconHtml } from '../icons';
 import { STAT_NAMES, costHtml, formatStatShort, matsHtml, itemCard } from '../items';
@@ -17,16 +17,17 @@ import { ui } from '../ui';
 import { meter, npcHead, goldHtml } from '../parts';
 
 /** 제작 목록에 보일 그림 */
-const CRAFT_ART: Record<string, string> = { weapon: 'iron_sword', armor: 'chain_mail', axe: 'woodsman_axe', staff: 'apprentice_staff', accessory: 'copper_ring' };
+const CRAFT_ART: Record<string, string> = { weapon: 'iron_sword', armor: 'chain_mail', axe: 'woodsman_axe', staff: 'apprentice_staff', accessory: 'copper_ring', helmet: 'guard_helm', gloves: 'hide_gloves', boots: 'leather_boots', ring: 'copper_band' };
 
 export function renderSmith() {
   const s = run.save;
-  const tabs = (['enhance', 'craft', 'reroll', 'gem'] as const)
-    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', craft: '제작', reroll: '재련', gem: '보석' }[t]}</button>`)
+  const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem'] as const)
+    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석' }[t]}</button>`)
     .join('');
   const acts: Actions = {
     tab: (el) => {
       view.smithTab = el.dataset.tab as typeof view.smithTab;
+      view.confirm = null;
       renderSmith();
     },
   };
@@ -62,6 +63,39 @@ export function renderSmith() {
         ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
       }
       persist();
+      renderSmith();
+    };
+  } else if (view.smithTab === 'move') {
+    // 끼고 있는 장비마다: 가방에서 같은 부위 중 가장 많이 강화된 것
+    const pairs = SLOTS.flatMap((slot) => {
+      const to = s.equip[slot];
+      if (!to) return [];
+      const from = s.inventory.filter((it) => canTransfer(it, to)).sort((a, b) => b.plus - a.plus || transferCost(a, to) - transferCost(b, to))[0];
+      return from ? [{ slot, from, to, cost: transferCost(from, to) }] : [];
+    });
+    const rows = pairs
+      .map(({ slot, from, to, cost }) => {
+        const armed = view.confirm === `move:${from.uid}`;
+        return itemCard(to, `가방의 <b class="r${from.rarity}">${esc(itemName(from))}</b> 에서<br>+${to.plus} → <b class="up">+${from.plus}</b> (원래 장비는 +0)`, `<button class="price ${armed ? 'danger' : ''}" data-act="move" data-slot="${slot}" ${s.gold < cost ? 'disabled' : ''}>${armed ? '한 번 더' : '옮기기'}<small>${goldHtml(cost)}</small></button>`);
+      })
+      .join('');
+    body = `<p class="note">가방에 있는 장비의 강화 단계를, 끼고 있는 같은 부위 장비로 옮깁니다. 실패하지 않습니다. 단계가 비슷한 장비끼리는 값이 쌉니다.</p>
+      <div class="ui-scroll list">${rows || '<div class="empty-note">옮길 수 있는 장비가 없습니다.<br><small>새 장비를 끼면, 벗은 장비의 강화를 여기서 옮길 수 있습니다.</small></div>'}</div>`;
+    acts.move = (el) => {
+      const p = pairs.find((x) => x.slot === el.dataset.slot);
+      if (!p || s.gold < p.cost) return;
+      if (view.confirm !== `move:${p.from.uid}`) {
+        view.confirm = `move:${p.from.uid}`;
+        renderSmith();
+        return;
+      }
+      view.confirm = null;
+      if (!transferPlus(p.from, p.to)) return;
+      s.gold -= p.cost;
+      changed();
+      persist();
+      sfx('success');
+      ui.toast(`강화를 옮겼습니다: ${itemName(p.to)}`, 'good');
       renderSmith();
     };
   } else if (view.smithTab === 'craft') {

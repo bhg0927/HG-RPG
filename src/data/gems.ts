@@ -1,5 +1,5 @@
 /**
- * 보석. 희귀 장비에 홈 1개, 전설 장비에 홈 2개.
+ * 보석. 희귀 장비에 홈 1개, 전설 장비에 홈 2개 (일곱 칸이면 최대 14개라 하나하나는 작다).
  * 같은 보석 3개를 합치면 한 등급 위 보석 1개 (등급이 오를수록 크게 뛴다).
  */
 import type { StatKey } from './items';
@@ -18,10 +18,10 @@ export interface GemDef {
 }
 
 export const GEMS: Record<GemType, GemDef> = {
-  ruby: { name: '루비', stat: 'atk', values: [2, 4, 8, 14, 24], color: '#ff5a6a' },
-  sapphire: { name: '사파이어', stat: 'crit', values: [1, 2, 4, 6, 10], color: '#5aa9ff' },
-  emerald: { name: '에메랄드', stat: 'hp', values: [10, 22, 45, 80, 140], color: '#4fdc8a' },
-  topaz: { name: '토파즈', stat: 'def', values: [2, 4, 7, 12, 20], color: '#ffc94a' },
+  ruby: { name: '루비', stat: 'atk', values: [1, 2, 4, 7, 12], color: '#ff5a6a' },
+  sapphire: { name: '사파이어', stat: 'crit', values: [1, 2, 3, 4, 5], color: '#5aa9ff' },
+  emerald: { name: '에메랄드', stat: 'hp', values: [5, 11, 22, 40, 70], color: '#4fdc8a' },
+  topaz: { name: '토파즈', stat: 'def', values: [1, 2, 4, 6, 10], color: '#ffc94a' },
 };
 
 /** 합치기 비용 (n등급 3개 → n+1등급) */

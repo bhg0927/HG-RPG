@@ -11,9 +11,9 @@ import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/p
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
 import { addEmberExp, emberBreaks } from '../systems/ember';
 import { skillEffects, type SkillEffects } from '../systems/skills';
-import { INVENTORY_HARD_MAX, newSave, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
+import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
-export const INVENTORY_MAX = 30;
+export { INVENTORY_MAX };
 export const POTION_MAX = 10;
 
 function storage(): KeyValueStore | null {
@@ -125,8 +125,18 @@ export function hasSave(): boolean {
 }
 
 export function loadGame(): boolean {
-  const s = parseSave(storage()?.getItem(SAVE_KEY) ?? null);
+  const raw = storage()?.getItem(SAVE_KEY) ?? null;
+  const s = parseSave(raw);
   if (!s) return false;
+  // 규칙이 바뀌어 저장을 옮길 때는 원문을 한 벌 남긴다 (옮긴 저장은 되돌릴 수 없다)
+  const old = oldRulesOf(raw);
+  if (old !== null) {
+    try {
+      storage()?.setItem(`${SAVE_KEY}-rules${old}`, raw!);
+    } catch {
+      /* 자리가 없으면 넘어간다 */
+    }
+  }
   useSave(s);
   return true;
 }

@@ -7,12 +7,12 @@ export interface Vec {
 }
 
 /**
- * 피해 = 공격력 × 배율 × (100 / (100 + 방어력)) × 치명타 1.5 × 편차(0.9~1.1)
+ * 피해 = 공격력 × 배율 × (100 / (100 + 방어력)) × 치명타(기본 1.5) × 편차(0.9~1.1)
  * @param roll 0~1 사이 난수 (편차용)
  */
-export function computeDamage(atk: number, mult: number, def: number, crit: boolean, roll: number): number {
+export function computeDamage(atk: number, mult: number, def: number, crit: boolean, roll: number, critMult = 1.5): number {
   const variance = 0.9 + Math.min(1, Math.max(0, roll)) * 0.2;
-  const raw = atk * mult * (100 / (100 + Math.max(0, def))) * (crit ? 1.5 : 1) * variance;
+  const raw = atk * mult * (100 / (100 + Math.max(0, def))) * (crit ? critMult : 1) * variance;
   return Math.max(1, Math.round(raw));
 }
 

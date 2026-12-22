@@ -104,10 +104,10 @@ describe('도감', () => {
     expect(recordItem(c, 'fake_id')).toBe(false);
   });
 
-  it('몬스터 종류당 공격력 +0.5%, 장비 5종당 체력 +1%', () => {
+  it('몬스터 종류당 공격력 +0.5%, 장비 8종당 체력 +1%', () => {
     const c = newCodex();
     for (const k of ['slime', 'goblin', 'bat', 'dragon']) recordKill(c, k);
-    ITEM_BASES.slice(0, 11).forEach((b) => recordItem(c, b.id));
+    ITEM_BASES.slice(0, 17).forEach((b) => recordItem(c, b.id));
     const b = codexBonus(c);
     expect(b.monsters).toBe(4);
     expect(b.atkPct).toBeCloseTo(0.02);

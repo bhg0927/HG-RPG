@@ -110,7 +110,7 @@ export class WorldCombat {
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
     const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
-    const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
+    const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
     const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;
     if (crit) this.critHit = true;
     e.knockMult = o.knock ?? 1;

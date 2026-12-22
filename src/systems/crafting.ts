@@ -2,8 +2,8 @@
  * 제작 규칙 (순수 함수).
  */
 import { MATERIAL_IDS, type Materials, type Recipe } from '../data/crafting';
-import { AFFIXES, RARITIES, type Affix, type Item, type StatKey } from '../data/items';
-import { randInt, type Rng } from './loot';
+import { AFFIXES, RARITIES, rollAffix, type Affix, type Item, type StatKey } from '../data/items';
+import type { Rng } from './loot';
 
 export interface Wallet {
   gold: number;
@@ -39,8 +39,7 @@ export function rerollAffixes(item: Item, rng: Rng): Affix[] {
   const out: Affix[] = [];
   for (let i = 0; i < RARITIES[item.rarity].affixes && pool.length > 0; i++) {
     const stat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const def = AFFIXES[stat];
-    out.push({ stat, value: randInt(rng, def.min, def.max) + def.perTier * item.tier });
+    out.push(rollAffix(stat, item.tier, rng()));
   }
   return out;
 }

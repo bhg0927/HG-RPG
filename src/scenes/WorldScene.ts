@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { CHAMPION, DEATH_GOLD_LOSS, DROPS, type DropKind, FOG, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
 import { auxUnlockedBetween } from '../data/aux';
 import { type MaterialId } from '../data/crafting';
-import { AWK_MULT, BASE_BY_ID, type Item, WEAPON_LABEL } from '../data/items';
+import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
 import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../data/maps';
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
@@ -738,6 +738,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       for (let i = 0; i < 2; i++) drop.items.push(makeItem(tier, Math.random, { minRarity: 1, luck: b.fortune * 1.5 }));
     }
     trackPity(drop);
+    // 보스는 새 부위(투구 · 장갑 · 신발 · 반지)도 하나 준다
+    if (bossTier) {
+      const slot = EXTRA_SLOTS[Math.floor(Math.random() * EXTRA_SLOTS.length)];
+      drop.items.push(makeItem(bossTier, Math.random, { slot, minRarity: awakenLv > 0 ? 3 : (table.minRarity ?? 1), luck: b.fortune }));
+    }
     if (awakenLv > 0) {
       const asc = awakenScale(awakenLv);
       // 골드는 드래곤 기준 (초반 보스도 각성하면 드래곤 급이므로)
@@ -756,7 +761,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 보석
     const gemSrc: GemSource = bossTier || kind === 'treasure' ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
-    for (let i = 0; i < (bossTier ? 2 + rw.gems : 1); i++) {
+    for (let i = 0; i < (bossTier ? 3 + rw.gems : 1); i++) {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) spawnPickup(this, 'gem', x, y, 1, undefined, undefined, g);
     }

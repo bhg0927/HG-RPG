@@ -10,7 +10,7 @@ import type { DerivedStats } from './progression';
 
 /** 전투력 = 공격 쪽 × 12 + 버티기 쪽 × 1.2 */
 export function powerOf(s: DerivedStats): number {
-  const offense = s.atk * (1 + s.crit * 0.5) * s.attackSpeed;
+  const offense = s.atk * (1 + s.crit * (s.critDmg - 1)) * s.attackSpeed;
   const defense = s.maxHp * (1 + s.def / 100);
   return Math.round(offense * 12 + defense * 1.2 + (s.moveSpeed - 1) * 150);
 }

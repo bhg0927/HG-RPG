@@ -2,7 +2,7 @@
  * 전리품 뽑기. 난수 함수(rng)를 받아서 테스트에서 결과를 고정할 수 있다.
  */
 import type { MaterialId, Materials } from '../data/crafting';
-import { AFFIXES, ITEM_BASES, RARITIES, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
+import { AFFIXES, ITEM_BASES, RARITIES, rollAffix, SLOTS, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
 import { POWERS, type PowerId } from '../data/powers';
 
 export type Rng = () => number;
@@ -34,11 +34,23 @@ export function pityLuck(pity: number): number {
   return 1 + Math.max(0, pity) / 40;
 }
 
-/** 전설 고유 효과 고르기 (부위에 맞는 것) */
-export function rollPower(slot: Slot, rng: Rng): PowerId {
+/** 전설 고유 효과 고르기 (부위에 맞는 것). 아직 효과가 없는 부위면 undefined */
+export function rollPower(slot: Slot, rng: Rng): PowerId | undefined {
   const list = POWERS.filter((p) => p.slot === slot);
-  return list[Math.floor(rng() * list.length)].id;
+  return list[Math.floor(rng() * list.length)]?.id;
 }
+
+/** 4단계부터 무기가 나오는 비율. 나머지 부위는 고르게 나눈다 (그 전에는 모두 고르게) */
+export const WEAPON_SHARE = 0.34;
+/** 부위를 먼저 고른다: 장비 종류 수와 상관없이 원하는 부위를 노릴 수 있게 */
+export function rollSlot(tier: number, rng: Rng): Slot {
+  const rest = SLOTS.length - 1;
+  const weapon = tier >= 4 ? WEAPON_SHARE : 1 / SLOTS.length;
+  return pickWeighted(SLOTS, (s) => (s === 'weapon' ? weapon : (1 - weapon) / rest), rng);
+}
+
+/** 칸이 늘어난 만큼 장비가 더 자주 떨어진다 */
+export const ITEM_DROP_MULT = 1.7;
 
 let uidCounter = 0;
 export function newUid(rng: Rng = Math.random): string {
@@ -66,11 +78,12 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
   let base = opts.baseId ? ITEM_BASES.find((b) => b.id === opts.baseId) : undefined;
   if (!base) {
     const top = Math.max(1, Math.min(tier, MAX_BASE_TIER));
+    const slot = opts.slot ?? (opts.weapon ? 'weapon' : rollSlot(top, rng));
     const fits = (b: ItemBase) =>
       b.tier >= 1 &&
       (!b.bossOnly || opts.allowBoss) &&
       !b.sealed &&
-      (!opts.slot || b.slot === opts.slot) &&
+      b.slot === slot &&
       (!opts.weapon || (b.slot === 'weapon' && (b.weapon ?? 'sword') === opts.weapon));
     let candidates = ITEM_BASES.filter((b) => fits(b) && b.tier <= top && b.tier >= top - 1);
     if (candidates.length === 0) {
@@ -88,11 +101,11 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
   const affixes = [];
   for (let i = 0; i < RARITIES[rarity].affixes && pool.length > 0; i++) {
     const stat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const def = AFFIXES[stat];
-    affixes.push({ stat, value: randInt(rng, def.min, def.max) + def.perTier * affixTier });
+    affixes.push(rollAffix(stat, affixTier, rng()));
   }
   const item: Item = { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
-  if (rarity >= 3) item.power = rollPower(base.slot, rng);
+  const power = rarity >= 3 ? rollPower(base.slot, rng) : undefined;
+  if (power) item.power = power;
   return item;
 }
 
@@ -127,7 +140,7 @@ export interface DropLuck {
 
 export function rollDrop(table: DropTable, tier: number, rng: Rng, dl: DropLuck = {}): Drop {
   const items: Item[] = [];
-  if (rng() < table.itemChance * (dl.itemChance ?? 1)) {
+  if (rng() < table.itemChance * ITEM_DROP_MULT * (dl.itemChance ?? 1)) {
     const pity = dl.pity ?? 0;
     items.push(
       makeItem(tier, rng, {

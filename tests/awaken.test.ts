@@ -19,7 +19,7 @@ const item = (base: string): Item => ({ uid: `t-${base.replace(/_/g, '-')}`, bas
 describe('보스 각성', () => {
   it('각성하면 초반 보스도 드래곤 급이 된다', () => {
     const dragon = bossStats(DRAGON.stats, 'peak');
-    expect(awakenedBoss('dragon', 1).hp).toBe(dragon.hp * 2);
+    expect(awakenedBoss('dragon', 1).hp).toBe(Math.round(dragon.hp * 2.24));
     for (const id of BOSS_IDS) expect(awakenedBoss(id, 1).hp).toBeGreaterThan(dragon.hp * 1.3);
   });
 

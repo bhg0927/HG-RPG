@@ -16,7 +16,7 @@ import { MASTERY_MAX, MASTERY_UNLOCKS, masteryBonus, masteryKillsFor, masteryLev
 import { weaponTypeOf } from '../../systems/items';
 import { PITY_MAX } from '../../systems/loot';
 import { mercDamage } from '../../systems/mercs';
-import { expToNext, MAX_LEVEL } from '../../systems/progression';
+import { CRIT_CAP, expToNext, MAX_LEVEL } from '../../systems/progression';
 import { keystoneOf, skillEffects } from '../../systems/skills';
 import { earnedTitles, titleName, TITLES } from '../../systems/titles';
 import { iconHtml, lootHtml } from '../icons';
@@ -55,7 +55,7 @@ function me(): string {
       ${s.level >= MAX_LEVEL ? '<small class="muted">최고 레벨</small>' : meter(s.exp / need, 'var(--exp)', `${num(s.exp)} / ${num(need)}`)}</div></div>
     <div class="cells">
       ${cell('체력', num(st.maxHp), `지금 ${num(run.hp)}`)}${cell('공격력', num(st.atk), fx.dmgMult > 1 ? `피해 +${pct(fx.dmgMult - 1)}` : '')}${cell('방어력', num(st.def), fx.takenMult < 1 ? `받는 피해 -${pct(1 - fx.takenMult)}` : '')}
-      ${cell('치명타', pct(st.crit))}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
+      ${cell('치명타', pct(st.crit), `피해 ${pct(st.critDmg)}`)}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
     </div>
     <h4 class="sect">기록</h4><table class="stats">
       ${party ? row('동행 용병', party) : ''}
@@ -63,7 +63,7 @@ function me(): string {
       ${s.flags.dragonDefeated ? row('각성 처치 단계', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}${row('처치한 몬스터', num(s.stats.kills))}${row('최고 연속 처치', num(s.stats.bestCombo))}
       ${row('주운 전설 장비', num(s.stats.legendaries))}${row('쓰러진 횟수', num(s.stats.deaths))}${row('플레이 시간', fmtTime(s.stats.playMs))}
-    </table><p class="note">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 1.5배</p>`;
+    </table><p class="note">피해 = 공격력 × 기술 배율 × 100/(100+방어력) × 치명타 ${st.critDmg.toFixed(2)}배. 치명타 확률은 ${pct(CRIT_CAP)}까지이고, 넘친 만큼의 절반이 치명타 피해가 됩니다.</p>`;
 }
 
 const MASTERY_ART: Record<WeaponType, string> = { sword: 'iron_sword', axe: 'woodsman_axe', staff: 'apprentice_staff' };

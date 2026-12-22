@@ -15,12 +15,12 @@ export interface ShopGroup {
 }
 
 export const SHOP_GROUPS: ShopGroup[] = [
-  { zone: 'field', items: ['iron_sword', 'leather_armor', 'copper_ring'] },
-  { flag: 'chiefDefeated', zone: 'dungeon', items: ['goblin_cleaver', 'chain_mail', 'fang_necklace'] },
-  { flag: 'wolfDefeated', zone: 'forest', items: ['woodsman_axe', 'wolfhide_armor', 'moon_pendant'] },
-  { flag: 'golemDefeated', zone: 'den', items: ['moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet'] },
-  { flag: 'hydraDefeated', zone: 'mine', items: ['runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring'] },
-  { flag: 'dragonDefeated', zone: 'swamp', items: ['mistsilver_sword', 'bog_cleaver', 'swampwood_staff', 'scaled_mail', 'mist_charm'] },
+  { zone: 'field', items: ['iron_sword', 'leather_armor', 'copper_ring', 'hide_gloves', 'leather_boots'] },
+  { flag: 'chiefDefeated', zone: 'dungeon', items: ['goblin_cleaver', 'chain_mail', 'fang_necklace', 'guard_helm', 'silver_ring'] },
+  { flag: 'wolfDefeated', zone: 'forest', items: ['woodsman_axe', 'wolfhide_armor', 'moon_pendant', 'wolf_hat', 'forest_boots'] },
+  { flag: 'golemDefeated', zone: 'den', items: ['moonfang_sword', 'blackiron_axe', 'blackiron_plate', 'hunter_signet', 'blackiron_gauntlets', 'hunter_ring'] },
+  { flag: 'hydraDefeated', zone: 'mine', items: ['runed_sword', 'mine_breaker', 'reed_staff', 'deepiron_plate', 'ember_ring', 'deepiron_helm', 'deepiron_boots'] },
+  { flag: 'dragonDefeated', zone: 'swamp', items: ['mistsilver_sword', 'bog_cleaver', 'swampwood_staff', 'scaled_mail', 'mist_charm', 'scaled_gloves', 'mist_ring'] },
 ];
 
 /** 지금 파는 장비: 새로 들어온 것부터 */

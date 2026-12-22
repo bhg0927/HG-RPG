@@ -72,6 +72,7 @@ export function deltaHtml(item: Item): string {
     ['def', '방어력', 1],
     ['maxHp', '최대 체력', 1],
     ['crit', '치명타', 100],
+    ['critDmg', '치명타 피해', 100],
     ['moveSpeed', '이동 속도', 100],
     ['attackSpeed', '공격 속도', 100],
   ];

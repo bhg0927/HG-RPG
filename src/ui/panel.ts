@@ -33,7 +33,7 @@ export const view = {
   /** 보석을 고르는 중인 홈 */
   sock: null as { uid: string; i: number } | null,
   shopTab: 'buy' as 'buy' | 'sell',
-  smithTab: 'enhance' as 'enhance' | 'craft' | 'reroll' | 'gem',
+  smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem',
   /** 탭 안의 작은 갈래 */
   skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
   codexSub: 'mon' as 'mon' | 'item',

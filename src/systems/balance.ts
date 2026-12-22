@@ -3,11 +3,13 @@
  * "이 레벨 · 이 장비로 이 지역에 가면 몇 대에 잡고, 몇 대 맞으면 쓰러지나"를 계산한다.
  * 실행: npm run balance  (scripts/balance-report.ts)
  *
- * 기준 플레이어: 지역 장비(희귀 · 강화) · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
- * 세트 · 보석 · 전설 고유 효과 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
+ * 기준 플레이어: 모든 칸에 그 단계 장비 · 옵션과 보석은 평균값 · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
+ * 세트 · 전설 고유 효과 · 룬 · 용병 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
  */
 import { PLAYER } from '../config';
-import { BASE_BY_ID, ITEM_BASES, type Item, type Slot } from '../data/items';
+import { GEMS } from '../data/gems';
+import { affixAverage, AFFIXES, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { socketCount } from './gems';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
@@ -23,22 +25,32 @@ export interface RefPlayer {
   plus: number;
   masteryLv: number;
   codexAtkPct: number;
+  /** 홈마다 박은 보석 등급 (0 = 없음). 루비 · 에메랄드 반반으로 친다 */
+  gem?: number;
+  /** 보스 전용 장비까지 쓰는가 (엔딩 뒤) */
+  bossGear?: boolean;
+  /** 비워 둔 칸 */
+  empty?: readonly Slot[];
 }
 
-/** 단계(tier)의 기본 장비 (보스 전용 · 도끼 · 지팡이 제외, 검 기준) */
-function refItem(slot: Slot, tier: number, rarity: 0 | 1 | 2 | 3, plus: number): Item | null {
-  const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.bossOnly && !b.weapon && b.tier <= tier);
+/** 옵션 평균: 여섯 종류가 고르게 붙는다고 보고 나눠 담는다 */
+function averageAffixes(tier: number, count: number): Item['affixes'] {
+  const stats = Object.keys(AFFIXES) as StatKey[];
+  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count) / stats.length }));
+}
+
+/** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
+function refItem(slot: Slot, p: RefPlayer): Item | null {
+  if (p.empty?.includes(slot)) return null;
+  const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
   if (!pool.length) return null;
-  const base = pool.reduce((a, b) => (b.tier > a.tier ? b : a));
-  // 희귀 이상은 쓸 만한 옵션 하나쯤 (공격 · 체력)
-  const t = Math.max(0, tier);
-  const affixes =
-    rarity >= 2
-      ? slot === 'armor'
-        ? [{ stat: 'hp' as const, value: Math.round(7.5 + 5 * t) }]
-        : [{ stat: 'atk' as const, value: Math.round(1.5 + t) }]
-      : [];
-  return { uid: `ref-${slot}`, base: base.id, rarity, tier, affixes, plus };
+  const base = pool.reduce((a, b) => (b.tier > a.tier || (b.tier === a.tier && b.bossOnly) ? b : a));
+  const item: Item = { uid: `ref-${slot}`, base: base.id, rarity: p.rarity, tier: p.gearTier, affixes: averageAffixes(p.gearTier, RARITIES[p.rarity].affixes), plus: p.plus };
+  if (p.gem) {
+    const half = socketCount(item) / 2;
+    item.affixes.push({ stat: 'atk', value: half * GEMS.ruby.values[p.gem - 1] }, { stat: 'hp', value: half * GEMS.emerald.values[p.gem - 1] });
+  }
+  return item;
 }
 
 /** 스킬 포인트를 무난한 순서로 찍는다 (공격 → 생존 → 기술 반반) */
@@ -65,7 +77,7 @@ export function refSkills(level: number): SkillRanks {
 }
 
 export function refStats(p: RefPlayer): DerivedStats {
-  const eq = (['weapon', 'armor', 'accessory'] as Slot[]).map((s) => refItem(s, p.gearTier, p.rarity, p.plus)).filter((i): i is Item => !!i);
+  const eq = SLOTS.map((s) => refItem(s, p)).filter((i): i is Item => !!i);
   return computeStats(p.level, eq, refSkills(p.level), p.masteryLv, { atkPct: p.codexAtkPct });
 }
 
@@ -87,9 +99,13 @@ export interface FightResult {
   bossHitPct?: number;
 }
 
+/** 치명타까지 친 평균 배율 */
+function critAvg(st: DerivedStats): number {
+  return 1 + st.crit * (st.critDmg - 1);
+}
+
 function avgHit(st: DerivedStats, def: number, dealt: number): number {
-  const critAvg = 1 + st.crit * 0.5;
-  return computeDamage(st.atk, SWORD_AVG_MULT * dealt * critAvg, def, false, 0.5);
+  return computeDamage(st.atk, SWORD_AVG_MULT * dealt * critAvg(st), def, false, 0.5);
 }
 
 /** 보스 예상 시간: 필살기는 준비될 때마다 (시작할 때 한 번, 그 뒤 대기시간마다) */
@@ -115,12 +131,17 @@ export function fight(
   const taken = Math.max(1, computeDamage(enemy.atk, 1, st.def, false, 0.5) * g.taken);
   const out: FightResult = { hitsToKill: enemy.hp / hit, hitsToDie: st.maxHp / taken };
   if (boss) {
-    const per = computeDamage(st.atk, g.dealt * (1 + st.crit * 0.5), boss.def, false, 0.5);
+    const per = computeDamage(st.atk, g.dealt * critAvg(st), boss.def, false, 0.5);
     const dps = per * SWORD_MULT_PER_SEC * st.attackSpeed * BOSS_UPTIME;
     out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? Math.min(per * ULT_FX.mult, boss.hp * ULT_FX.bossCap) : 0);
     out.bossHitPct = (computeDamage(boss.atk, 1, st.def, false, 0.5) * g.taken) / st.maxHp;
   }
   return out;
+}
+
+/** 초당 피해 · 버티는 힘 (규칙을 바꾸기 전과 견줄 때) */
+export function gauge(st: DerivedStats): { dps: number; ehp: number } {
+  return { dps: st.atk * critAvg(st) * st.attackSpeed, ehp: st.maxHp * (1 + st.def / 100) };
 }
 
 export { BASE_BY_ID };

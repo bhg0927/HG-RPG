@@ -4,6 +4,7 @@
 import {
   AWK_MULT,
   BASE_BY_ID,
+  EXTRA_SLOTS,
   MAX_PLUS,
   PERCENT_STATS,
   RARITIES,
@@ -83,10 +84,11 @@ export function bulkSellable(item: Item, gain: number): boolean {
   return item.rarity < 3 && item.plus === 0 && !item.awk && !item.gems?.length && !SET_OF_BASE[item.base] && gain <= 0;
 }
 
-/** 강화 비용 (현재 +n → +n+1) */
+/** 강화 비용 (현재 +n → +n+1). 새 부위 넷은 절반 */
 export function enhanceCost(item: Item): number {
   const base = getBase(item);
-  return Math.round((20 + base.tier * 15) * (item.plus + 1) * RARITIES[item.rarity].mult);
+  const half = EXTRA_SLOTS.includes(base.slot) ? 0.5 : 1;
+  return Math.round((20 + base.tier * 15) * (item.plus + 1) * RARITIES[item.rarity].mult * half);
 }
 
 /** 강화 성공 확률. 실패해도 단계가 내려가지는 않는다 */
@@ -94,6 +96,35 @@ export function enhanceChance(plus: number): number {
   if (plus >= MAX_PLUS) return 0;
   const table = [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
   return table[plus];
+}
+
+/** 이 장비를 +from 에서 +to 까지 올리는 데 드는 평균 골드 (실패까지 셈) */
+export function enhanceWorth(item: Item, from: number, to: number): number {
+  let sum = 0;
+  for (let n = from; n < to; n++) sum += enhanceCost({ ...item, plus: n }) / enhanceChance(n);
+  return sum;
+}
+
+/** 강화 옮기기: 같은 부위이고 가져올 쪽이 더 높아야 한다 */
+export function canTransfer(from: Item, to: Item): boolean {
+  return from.uid !== to.uid && getBase(from).slot === getBase(to).slot && from.plus > to.plus;
+}
+
+/**
+ * 강화 옮기기 비용: 직접 올릴 때와 값어치의 차이. 비슷한 장비끼리는 10%만.
+ * (싼 장비를 강화해서 비싼 장비로 옮기는 지름길을 막는다)
+ */
+export function transferCost(from: Item, to: Item): number {
+  const need = enhanceWorth(to, to.plus, from.plus);
+  return Math.round(Math.max(need * 0.1, need - enhanceWorth(from, 0, from.plus)));
+}
+
+/** 강화 단계를 옮긴다. 원래 장비는 +0 이 된다 */
+export function transferPlus(from: Item, to: Item): boolean {
+  if (!canTransfer(from, to)) return false;
+  to.plus = from.plus;
+  from.plus = 0;
+  return true;
 }
 
 /** 무기 종류 (무기가 없으면 검으로 친다) */

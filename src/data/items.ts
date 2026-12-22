@@ -4,7 +4,7 @@
  */
 import type { PowerId } from './powers';
 
-export type Slot = 'weapon' | 'armor' | 'accessory';
+export type Slot = 'weapon' | 'armor' | 'accessory' | 'helmet' | 'gloves' | 'boots' | 'ring';
 export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed';
 export type Rarity = 0 | 1 | 2 | 3;
 /** 무기 종류 = 싸우는 방식 (검: 빠른 3연타 / 도끼: 느리고 넓고 강한 2연타) */
@@ -78,12 +78,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'hydra_scale', name: '히드라 비늘 갑옷', slot: 'armor', tier: 7, stats: { def: 25, hp: 160 }, bossOnly: true, price: 1000 },
   { id: 'alpha_mantle', name: '잿빛 갈기 망토', slot: 'armor', tier: 5, stats: { def: 13, hp: 95, moveSpeed: 5 }, bossOnly: true, price: 540 },
   // 장신구
-  { id: 'copper_ring', name: '구리 반지', slot: 'accessory', tier: 1, stats: { crit: 3 }, price: 80 },
+  { id: 'copper_ring', name: '구리 십자 목걸이', slot: 'accessory', tier: 1, stats: { crit: 3 }, price: 80 },
   { id: 'fang_necklace', name: '송곳니 목걸이', slot: 'accessory', tier: 2, stats: { atk: 2, crit: 3 }, price: 130 },
   { id: 'seal_charm', name: '봉인의 부적', slot: 'accessory', tier: 3, stats: { hp: 25, def: 2 }, price: 190 },
   { id: 'moon_pendant', name: '달빛 펜던트', slot: 'accessory', tier: 4, stats: { crit: 5, hp: 20 }, price: 280 },
   { id: 'hunter_signet', name: '사냥꾼의 인장', slot: 'accessory', tier: 5, stats: { atk: 5, crit: 5 }, price: 400 },
-  { id: 'ember_ring', name: '광부의 등불 반지', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
+  { id: 'ember_ring', name: '광부의 등불 부적', slot: 'accessory', tier: 6, stats: { atk: 7, crit: 6 }, price: 560 },
   { id: 'cinder_amulet', name: '잿불 부적', slot: 'accessory', tier: 8, stats: { atk: 8, crit: 8, hp: 60 }, price: 900 },
   { id: 'wyrm_heart', name: '용의 심장', slot: 'accessory', tier: 8, stats: { atk: 12, crit: 10, hp: 100 }, bossOnly: true, price: 1400 },
   { id: 'mist_charm', name: '안개 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 7, hp: 40 }, price: 720 },
@@ -94,6 +94,39 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'golem_plate', name: '무쇠심장 판금', slot: 'armor', tier: 6, stats: { def: 23, hp: 115 }, bossOnly: true, price: 800 },
   { id: 'hydra_eye', name: '히드라의 눈', slot: 'accessory', tier: 7, stats: { atk: 7, crit: 8, hp: 30 }, bossOnly: true, price: 1000 },
   { id: 'golem_heart', name: '무쇠 심장', slot: 'accessory', tier: 6, stats: { hp: 90, def: 6, atk: 4 }, bossOnly: true, price: 780 },
+  // 새 부위 넷 (v0.4): 세트 없는 자유 칸. 기본 능력치는 작게, 단계에 비례
+  // 투구: 버티기
+  { id: 'leather_cap', name: '가죽 모자', slot: 'helmet', tier: 1, stats: { def: 1, hp: 8 }, price: 45 },
+  { id: 'guard_helm', name: '경비대 투구', slot: 'helmet', tier: 2, stats: { def: 2, hp: 15 }, price: 85 },
+  { id: 'wolf_hat', name: '늑대털 모자', slot: 'helmet', tier: 4, stats: { def: 3, hp: 30 }, price: 200 },
+  { id: 'blackiron_helm', name: '흑철 투구', slot: 'helmet', tier: 5, stats: { def: 4, hp: 38 }, price: 290 },
+  { id: 'deepiron_helm', name: '심층철 투구', slot: 'helmet', tier: 6, stats: { def: 5, hp: 45 }, price: 400 },
+  { id: 'scaled_helm', name: '비늘 투구', slot: 'helmet', tier: 7, stats: { def: 5, hp: 53 }, price: 510 },
+  { id: 'drake_helm', name: '드레이크 투구', slot: 'helmet', tier: 8, stats: { def: 6, hp: 60 }, price: 640 },
+  // 장갑: 평타
+  { id: 'hide_gloves', name: '가죽 장갑', slot: 'gloves', tier: 1, stats: { atk: 1 }, price: 45 },
+  { id: 'chain_gloves', name: '사슬 장갑', slot: 'gloves', tier: 2, stats: { atk: 2 }, price: 85 },
+  { id: 'wolfclaw_gloves', name: '늑대 발톱 장갑', slot: 'gloves', tier: 4, stats: { atk: 5 }, price: 200 },
+  { id: 'blackiron_gauntlets', name: '흑철 건틀릿', slot: 'gloves', tier: 5, stats: { atk: 6 }, price: 290 },
+  { id: 'deepiron_gauntlets', name: '심층철 건틀릿', slot: 'gloves', tier: 6, stats: { atk: 7 }, price: 400 },
+  { id: 'scaled_gloves', name: '비늘 장갑', slot: 'gloves', tier: 7, stats: { atk: 8 }, price: 510 },
+  { id: 'drake_gauntlets', name: '드레이크 건틀릿', slot: 'gloves', tier: 8, stats: { atk: 9 }, price: 640 },
+  // 신발: 움직임
+  { id: 'leather_boots', name: '가죽 장화', slot: 'boots', tier: 1, stats: { def: 1, hp: 5 }, price: 45 },
+  { id: 'scout_boots', name: '정찰병의 장화', slot: 'boots', tier: 2, stats: { def: 1, hp: 10 }, price: 85 },
+  { id: 'forest_boots', name: '숲지기 장화', slot: 'boots', tier: 4, stats: { def: 2, hp: 20, moveSpeed: 1 }, price: 200 },
+  { id: 'blackiron_boots', name: '흑철 장화', slot: 'boots', tier: 5, stats: { def: 3, hp: 25, moveSpeed: 1 }, price: 290 },
+  { id: 'deepiron_boots', name: '심층철 장화', slot: 'boots', tier: 6, stats: { def: 3, hp: 30, moveSpeed: 2 }, price: 400 },
+  { id: 'scaled_boots', name: '비늘 장화', slot: 'boots', tier: 7, stats: { def: 4, hp: 35, moveSpeed: 2 }, price: 510 },
+  { id: 'drake_boots', name: '드레이크 장화', slot: 'boots', tier: 8, stats: { def: 4, hp: 40, moveSpeed: 2 }, price: 640 },
+  // 반지: 공격 조금 · 체력 조금
+  { id: 'copper_band', name: '구리 반지', slot: 'ring', tier: 1, stats: { atk: 1, hp: 3 }, price: 45 },
+  { id: 'silver_ring', name: '은반지', slot: 'ring', tier: 2, stats: { atk: 2, hp: 5 }, price: 85 },
+  { id: 'moon_ring', name: '달빛 반지', slot: 'ring', tier: 4, stats: { atk: 4, hp: 10 }, price: 200 },
+  { id: 'hunter_ring', name: '사냥꾼의 반지', slot: 'ring', tier: 5, stats: { atk: 5, hp: 13 }, price: 290 },
+  { id: 'rune_ring', name: '룬새김 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 15 }, price: 400 },
+  { id: 'mist_ring', name: '안개 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 18 }, price: 510 },
+  { id: 'drakefire_ring', name: '드레이크의 불씨 반지', slot: 'ring', tier: 8, stats: { atk: 8, hp: 20 }, price: 640 },
 ];
 
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));
@@ -131,18 +164,32 @@ export const STAT_LABEL: Record<StatKey, string> = {
 /** % 로 표시하는 능력치 */
 export const PERCENT_STATS: ReadonlySet<StatKey> = new Set<StatKey>(['crit', 'moveSpeed', 'attackSpeed']);
 
-/** 랜덤 옵션 범위. 실제 값 = (min~max) + perTier × 아이템 단계 */
+/** 랜덤 옵션 범위. 실제 값 = (min~max) + perTier × 아이템 단계를 반올림. 칸이 일곱이라 하나하나는 작다 */
 export const AFFIXES: Record<StatKey, { min: number; max: number; perTier: number }> = {
-  atk: { min: 1, max: 2, perTier: 1 },
-  def: { min: 1, max: 2, perTier: 1 },
-  hp: { min: 5, max: 10, perTier: 5 },
-  crit: { min: 2, max: 3, perTier: 1 },
-  moveSpeed: { min: 3, max: 5, perTier: 1 },
-  attackSpeed: { min: 3, max: 5, perTier: 1 },
+  atk: { min: 0, max: 1.5, perTier: 0.5 },
+  def: { min: 0, max: 1.5, perTier: 0.5 },
+  hp: { min: 1, max: 6.5, perTier: 2.5 },
+  crit: { min: 0.5, max: 2, perTier: 0.5 },
+  moveSpeed: { min: 1, max: 3, perTier: 0.5 },
+  attackSpeed: { min: 1, max: 3, perTier: 0.5 },
 };
 
-export const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '갑옷', accessory: '장신구' };
-export const SLOTS: Slot[] = ['weapon', 'armor', 'accessory'];
+/** 옵션 수치 뽑기 (roll 0~1) */
+export function rollAffix(stat: StatKey, tier: number, roll: number): Affix {
+  const d = AFFIXES[stat];
+  return { stat, value: Math.max(1, Math.round(d.min + (d.max - d.min) * roll + d.perTier * tier)) };
+}
+
+/** 그 단계에서 옵션 하나의 평균값 */
+export function affixAverage(stat: StatKey, tier: number): number {
+  const d = AFFIXES[stat];
+  return (d.min + d.max) / 2 + d.perTier * tier;
+}
+
+export const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '갑옷', accessory: '장신구', helmet: '투구', gloves: '장갑', boots: '신발', ring: '반지' };
+export const SLOTS: Slot[] = ['weapon', 'armor', 'accessory', 'helmet', 'gloves', 'boots', 'ring'];
+/** v0.4 에 생긴 칸: 세트가 없고 강화 비용이 절반 */
+export const EXTRA_SLOTS: readonly Slot[] = ['helmet', 'gloves', 'boots', 'ring'];
 
 export interface Affix {
   stat: StatKey;

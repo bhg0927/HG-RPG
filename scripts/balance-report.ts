@@ -3,9 +3,8 @@
  * 지역마다 "권장 레벨로 막 들어갔을 때"와 "3레벨 더 올리고 지역 장비를 맞췄을 때"를 비교한다.
  */
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
-import { fight, refStats } from '../src/systems/balance';
+import { fight, gauge, refStats, type RefPlayer } from '../src/systems/balance';
 import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
-import { computeDamage } from '../src/systems/combat';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { deepLevel } from '../src/systems/levels';
 
@@ -45,12 +44,12 @@ for (const r of ROWS) {
   const need: string[] = [];
   const boss = r.boss ? bossStats(r.boss, r.zone) : undefined;
   const cases = [
-    { label: '막 진입', lv: zl, gear: r.prevGear, rarity: 1 as const, plus: 2 },
-    { label: '+3Lv·지역 장비', lv: zl + 3, gear: r.gear, rarity: 2 as const, plus: 4 },
-    { label: '−3Lv 무리', lv: zl - 3, gear: r.prevGear, rarity: 1 as const, plus: 2 },
+    { label: '막 진입', lv: zl, gear: r.prevGear, rarity: 1 as const, plus: 2, gem: 0 },
+    { label: '+3Lv·지역 장비', lv: zl + 3, gear: r.gear, rarity: 2 as const, plus: 4, gem: r.gear >= 7 ? 3 : r.gear >= 4 ? 2 : 1 },
+    { label: '−3Lv 무리', lv: zl - 3, gear: r.prevGear, rarity: 1 as const, plus: 2, gem: 0 },
   ];
   for (const c of cases) {
-    const st = refStats({ level: Math.max(1, c.lv), gearTier: c.gear, rarity: c.rarity, plus: c.plus, masteryLv: Math.floor(c.lv / 3), codexAtkPct: Math.min(14, c.lv / 3) * 0.005 });
+    const st = refStats({ level: Math.max(1, c.lv), gearTier: c.gear, rarity: c.rarity, plus: c.plus, gem: c.gem, masteryLv: Math.floor(c.lv / 3), codexAtkPct: Math.min(14, c.lv / 3) * 0.005 });
     const res = fight(st, c.lv, zl, mob, boss);
     if (boss && c.label === '막 진입' && process.env.NEED) {
       const tgt = { dungeon: [60, 0.15], den: [90, 0.2], quarry: [100, 0.22], lair: [110, 0.25], peak: [120, 0.3] }[r.zone as 'den']!;
@@ -63,9 +62,15 @@ for (const r of ROWS) {
   }
   if (need.length) lines.push(...need);
 }
-void computeDamage;
-// 엔드게임: 60레벨 · 최종 장비(전설 +8)
-const endSt = refStats({ level: 60, gearTier: 8, rarity: 3, plus: 8, masteryLv: 30, codexAtkPct: 0.07 });
+// 엔드게임: 60레벨 · 최종 장비
+const END: RefPlayer = { level: 60, gearTier: 8, rarity: 3, plus: 8, masteryLv: 30, codexAtkPct: 0.07, gem: 4, bossGear: true };
+const MAXED: RefPlayer = { ...END, plus: 10, gem: 5, masteryLv: 50 };
+const endSt = refStats(END);
+const maxSt = refStats(MAXED);
+for (const [name, st] of [['전설 +8 · 4등급 보석', endSt], ['전설 +10 · 5등급 보석', maxSt]] as const) {
+  const g = gauge(st);
+  lines.push('', `Lv60 ${name}: 공격 ${st.atk} · 체력 ${st.maxHp} · 방어 ${Math.round(st.def)} · 치명타 ${pct(st.crit)} · 공속 ${pct(st.attackSpeed)} → 초당 피해 ${Math.round(g.dps)} · 버티는 힘 ${Math.round(g.ehp)}`);
+}
 const mob44 = avgMob(ROWS[ROWS.length - 1], 44);
 lines.push('', `| 각성 보스 (Lv60 · 공격 ${endSt.atk} · 체력 ${endSt.maxHp}) | ${BOSSES.map((b) => b.short).join(' | ')} |`, `|---|${BOSSES.map(() => '---').join('|')}|`);
 for (const aw of [1, 3, 5, 8, 12]) {

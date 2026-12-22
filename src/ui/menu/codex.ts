@@ -4,7 +4,7 @@
 import { view, esc, type Actions } from '../panel';
 import { ITEM_BASES, SLOT_LABEL, SLOTS } from '../../data/items';
 import { run } from '../../state/game';
-import { CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../../systems/codex';
+import { CODEX_ITEM_STEP, CODEX_MASTER_KILLS, CODEX_MONSTERS, codexBonus } from '../../systems/codex';
 import { iconHtml } from '../icons';
 import { face, meter, subTabs } from '../parts';
 import { renderMenu } from './index';
@@ -39,5 +39,5 @@ export function codexTab(acts: Actions): string {
       <div class="found">${all.map((b) => `<div class="${has(b.id) ? '' : 'none'}"><span class="gem-box">${iconHtml(b.id)}</span><small>${has(b.id) ? esc(b.name) : '???'}</small></div>`).join('')}</div>`;
   }).join('');
   return `${tabs}<div class="codex-sum">${meter(cb.items / cb.itemsTotal, '#5a86c4')}<span>체력 <b>+${Math.round(cb.hpPct * 100)}%</b></span></div>
-    <div class="ui-scroll"><p class="note">새 장비를 손에 넣을수록 영원히 강해집니다. 다음 보너스까지 ${5 - (cb.items % 5)}종</p>${groups}</div>`;
+    <div class="ui-scroll"><p class="note">새 장비를 손에 넣을수록 영원히 강해집니다. 다음 보너스까지 ${CODEX_ITEM_STEP - (cb.items % CODEX_ITEM_STEP)}종</p>${groups}</div>`;
 }

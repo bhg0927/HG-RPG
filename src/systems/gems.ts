@@ -55,7 +55,7 @@ export type GemSource = 'normal' | 'champion' | 'boss';
 
 /** 몬스터가 떨어뜨리는 보석. tier = 지도 단계 (시련의 굴은 층으로 환산) */
 export function rollGem(tier: number, source: GemSource, rng: Rng, fortune = 0): string | null {
-  const chance = (source === 'boss' ? 1 : source === 'champion' ? 0.3 : 0.022) * (1 + fortune);
+  const chance = (source === 'boss' ? 1 : source === 'champion' ? 0.45 : 0.033) * (1 + fortune);
   if (rng() >= chance) return null;
   let grade = 1 + Math.floor((Math.max(1, tier) - 1) / 3);
   if (rng() < 0.3) grade--;

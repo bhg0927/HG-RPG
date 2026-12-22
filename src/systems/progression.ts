@@ -47,6 +47,8 @@ export interface DerivedStats {
   def: number;
   /** 0 ~ 1 */
   crit: number;
+  /** 치명타가 터졌을 때 배율 (1.5 + 상한을 넘은 치명타의 절반) */
+  critDmg: number;
   /** 배율 (1 = 기본) */
   moveSpeed: number;
   attackSpeed: number;
@@ -62,6 +64,9 @@ export function baseStats(level: number) {
 
 export const CRIT_BASE = 0.1;
 export const CRIT_CAP = 0.6;
+export const CRIT_DMG = 1.5;
+/** 상한을 넘은 치명타 확률이 치명타 피해로 바뀌는 비율 */
+export const CRIT_OVERFLOW = 0.5;
 export const SPEED_CAP = 1.5;
 
 /** 장비·스킬 밖에서 오는 능력치 보너스 (도감·세트·잔불 각인) */
@@ -93,11 +98,13 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     move += s.moveSpeed ?? 0;
     aspd += s.attackSpeed ?? 0;
   }
+  const rawCrit = CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd + (bonus.critAdd ?? 0);
   return {
     maxHp: Math.round((b.maxHp + hp) * (1 + fx.hpPct + (bonus.hpPct ?? 0))),
     atk: Math.round((b.atk + atk) * (1 + fx.atkPct + mb.atkPct + (bonus.atkPct ?? 0))),
     def: b.def + def + fx.defAdd + (bonus.defAdd ?? 0),
-    crit: Math.min(CRIT_CAP, CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd + (bonus.critAdd ?? 0)),
+    crit: Math.min(CRIT_CAP, rawCrit),
+    critDmg: CRIT_DMG + Math.max(0, rawCrit - CRIT_CAP) * CRIT_OVERFLOW,
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100 + fx.movePct + (bonus.movePct ?? 0)),
     attackSpeed: Math.min(ASPD_CAP.base, 1 + aspd / 100 + fx.aspdPct + (bonus.aspdPct ?? 0)),
   };

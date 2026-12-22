@@ -57,7 +57,7 @@ describe('전설 고유 효과', () => {
   it('전설에는 부위에 맞는 고유 효과가 반드시 붙는다', () => {
     const rng = seededRng(7);
     for (let i = 0; i < 60; i++) {
-      const it = makeItem(6, rng, { rarity: 3 });
+      const it = makeItem(6, rng, { rarity: 3, slot: (['weapon', 'armor', 'accessory'] as const)[i % 3] });
       expect(it.power).toBeDefined();
       expect(POWER_BY_ID[it.power!].slot).toBe(BASE_BY_ID[it.base].slot);
     }
@@ -112,7 +112,7 @@ describe('보석', () => {
   it('박은 보석이 능력치에 더해진다', () => {
     const plain = itemStats(item('iron_sword', 3));
     const gemmed = itemStats(item('iron_sword', 3, { gems: ['ruby5', 'sapphire2'] }));
-    expect(gemmed.atk! - plain.atk!).toBe(24);
+    expect(gemmed.atk! - plain.atk!).toBe(12);
     expect((gemmed.crit ?? 0) - (plain.crit ?? 0)).toBe(2);
   });
 

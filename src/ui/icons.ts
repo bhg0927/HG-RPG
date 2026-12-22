@@ -21,11 +21,14 @@ export const ICON_ORDER = [
   'wyrm_cleaver', 'seal_axe', 'apprentice_staff', 'reed_staff', 'swampwood_staff', 'hydra_staff', 'ember_staff', 'wyrm_staff', 'seal_staff', 'padded_armor',
   'leather_armor', 'chain_mail', 'guard_plate', 'wolfhide_armor', 'alpha_mantle', 'blackiron_plate', 'deepiron_plate', 'scaled_mail', 'hydra_scale', 'drakescale_plate',
   'wyrm_plate', 'seal_plate', 'chief_hide', 'golem_plate', 'copper_ring', 'fang_necklace', 'seal_charm', 'moon_pendant', 'hunter_signet', 'ember_ring',
-  'golem_heart', 'mist_charm', 'cinder_amulet', 'wyrm_heart', 'seal_core', 'chief_totem', 'alpha_fang', 'hydra_eye',
+  'golem_heart', 'mist_charm', 'cinder_amulet', 'wyrm_heart', 'seal_core', 'chief_totem', 'alpha_fang', 'hydra_eye', 'leather_cap', 'guard_helm',
+  'wolf_hat', 'blackiron_helm', 'deepiron_helm', 'scaled_helm', 'drake_helm', 'hide_gloves', 'chain_gloves', 'wolfclaw_gloves', 'blackiron_gauntlets', 'deepiron_gauntlets',
+  'scaled_gloves', 'drake_gauntlets', 'leather_boots', 'scout_boots', 'forest_boots', 'blackiron_boots', 'deepiron_boots', 'scaled_boots', 'drake_boots', 'copper_band',
+  'silver_ring', 'moon_ring', 'hunter_ring', 'rune_ring', 'mist_ring', 'drakefire_ring',
 ];
 
 /** 목록에 없는 새 장비가 생기면 종류별 기본 그림을 쓴다 */
-const FALLBACK: Record<string, string> = { sword: 'iron_sword', axe: 'woodsman_axe', staff: 'apprentice_staff', armor: 'leather_armor', accessory: 'copper_ring' };
+const FALLBACK: Record<string, string> = { sword: 'iron_sword', axe: 'woodsman_axe', staff: 'apprentice_staff', armor: 'leather_armor', accessory: 'copper_ring', helmet: 'leather_cap', gloves: 'hide_gloves', boots: 'leather_boots', ring: 'copper_band' };
 
 const INDEX = new Map(ICON_ORDER.map((id, i) => [id, i]));
 

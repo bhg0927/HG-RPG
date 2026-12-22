@@ -3,7 +3,7 @@
  */
 import { ULT_FX } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
-import { AWK_MULT, BASE_BY_ID, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
@@ -19,7 +19,7 @@ import { sanitizeTitle } from '../systems/titles';
 import { newTechState, sanitizeTechs, type TechState } from '../systems/techs';
 import { sanitizeGemBag, socketCount, type GemBag } from '../systems/gems';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
-import { rollPower } from '../systems/loot';
+import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
 import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { sanitizeAux, type AuxId } from '../data/aux';
@@ -27,12 +27,14 @@ import { sanitizeAux, type AuxId } from '../data/aux';
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
 /**
- * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3).
+ * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
+/** 가방 칸 */
+export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
-export const INVENTORY_HARD_MAX = 60;
+export const INVENTORY_HARD_MAX = 80;
 
 export interface SaveData {
   v: number;
@@ -174,7 +176,8 @@ export function sanitizeItem(raw: unknown): Item | null {
   if (item.rarity >= 3) {
     // 고유 효과가 생기기 전 전설: 부위에 맞는 효과를 하나 붙여 준다 (uid 로 정해서 매번 같게)
     const p = typeof r.power === 'string' && r.power in POWER_BY_ID && POWER_BY_ID[r.power as PowerId].slot === slot ? (r.power as PowerId) : null;
-    item.power = p ?? rollPower(slot, uidRng(uid));
+    const power = p ?? rollPower(slot, uidRng(uid));
+    if (power) item.power = power;
   }
   if (r.awk === true && AWK_MULT[BASE_BY_ID[r.base].tier] && SET_OF_BASE[r.base]) item.awk = true;
   if (Array.isArray(r.gems)) {
@@ -241,9 +244,10 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 300) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 1200) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
+  if (d.rules < 4) migrateRules4(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -312,6 +316,46 @@ function migrateRules3(d: SaveData) {
     '■ 공격이 조금 느려진 대신 한 방이 강해졌습니다. 공격 속도 보너스는 서로 더해지고, 가장 빠를 때가 기본의 1.6배입니다.\n' +
     `■ 필살기가 생겼습니다 (레벨 ${ULT_FX.level}부터, 대기 ${ULT_FX.cooldownMs / 1000}초). 화면의 적을 한꺼번에 쓸어버립니다.`;
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 장비 일곱 칸: 옵션 수치를 절반으로, 새 칸은 진행도에 맞는 장비로 채워 준다 */
+function migrateRules4(d: SaveData) {
+  for (const it of [...d.inventory, ...Object.values(d.equip), ...Object.values(d.mercs.gear)]) {
+    if (it) it.affixes = it.affixes.map((a) => ({ ...a, value: Math.max(1, Math.round(a.value / 2)) }));
+  }
+  const f = d.flags;
+  const tier = f.dragonDefeated ? 8 : f.hydraDefeated ? 7 : f.golemDefeated ? 6 : f.wolfDefeated ? 5 : f.chiefDefeated ? 4 : f.dungeonVisited ? 2 : 1;
+  // 쓰던 장비만큼 강화된 것으로 (무기 · 갑옷 · 장신구의 평균, 최대 +8)
+  const old = [d.equip.weapon, d.equip.armor, d.equip.accessory];
+  const plus = Math.min(8, Math.round(old.reduce((s, i) => s + (i?.plus ?? 0), 0) / old.length));
+  // 저장을 여러 번 읽어도 같은 장비가 나오게 난수를 고정한다
+  const rng = seededRng(400 + tier);
+  for (const slot of EXTRA_SLOTS) {
+    if (d.equip[slot]) continue;
+    const it: Item = { ...makeItem(tier, rng, { slot, rarity: 2 }), uid: `gift4-${slot}`, plus };
+    d.equip[slot] = it;
+    recordItem(d.codex, it.base);
+  }
+  d.rules = 4;
+  const text =
+    `■ 장비 칸이 넷 늘었습니다: ${EXTRA_SLOTS.map((s) => SLOT_LABEL[s]).join(' · ')}. 지금 진행도에 맞는 희귀 장비를 하나씩 끼워 드렸습니다.\n` +
+    '■ 칸이 는 만큼 옵션과 보석 하나하나의 수치는 절반이 되고, 몬스터와 보스는 강해졌습니다. 무기 · 갑옷 · 장신구의 기본 능력치는 그대로입니다.\n' +
+    '■ 치명타가 상한(60%)을 넘으면 넘친 만큼의 절반이 치명타 피해가 됩니다.\n' +
+    `■ 가방이 ${INVENTORY_MAX}칸으로 늘고, 대장간에서 강화 단계를 다른 장비로 옮길 수 있습니다.`;
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 저장 원문이 옛 규칙이면 그 판 번호, 아니면 null (옮기기 전에 원문을 따로 남겨 두려고) */
+export function oldRulesOf(json: string | null): number | null {
+  if (!json) return null;
+  try {
+    const r = JSON.parse(json) as Record<string, unknown> | null;
+    if (r?.v !== SAVE_VERSION) return null;
+    const v = num(r.rules, 1, 1, RULES_VERSION);
+    return v < RULES_VERSION ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 export function parseSave(json: string | null): SaveData | null {
