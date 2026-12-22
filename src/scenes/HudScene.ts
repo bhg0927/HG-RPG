@@ -9,7 +9,7 @@ import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { pointsLeft } from '../systems/skills';
 import { TECHS } from '../data/techs';
-import { currentTech } from '../entities/Player';
+import { currentTech } from '../entities/player/moveset';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';

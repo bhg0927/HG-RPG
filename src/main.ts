@@ -1,7 +1,7 @@
 import { initAudio } from './audio/sfx';
 import Phaser from 'phaser';
 import { EV } from './events';
-import { resetControls } from './input/controls';
+import { controls, resetControls } from './input/controls';
 import { BootScene } from './scenes/BootScene';
 import { HudScene } from './scenes/HudScene';
 import { WorldScene } from './scenes/WorldScene';
@@ -81,4 +81,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // 개발·테스트용 접근 지점
-Object.assign(window, { game, rpg: { run, ui } });
+Object.assign(window, { game, rpg: { run, ui, controls } });

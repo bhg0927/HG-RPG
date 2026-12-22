@@ -1,53 +1,52 @@
-import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
-import { HORDE, TREASURE_GOB, BAT, BIGWOLF, CHAMPION, DRAGON, DRAKE, FOG, SPIRIT, VENT, GOLEM, HYDRA, KOBOLD, POISON, SKELETON, TOAD, TRAP, WITCH, DEATH_GOLD_LOSS, DROPS, ELITE, ENEMY_AI, FEEL, GOBLIN, GOLD_SLIME, SLIME, SLINGER, TILE, VIEW_TILES_WIDE, WOLF, CHIEF, deepDropTier, type DropKind, type EnemyStats } from '../config';
+import { sfx } from '../audio/sfx';
+import { BAT, BIGWOLF, CHAMPION, CHIEF, DEATH_GOLD_LOSS, DRAGON, DRAKE, DROPS, type DropKind, ELITE, ENEMY_AI, type EnemyStats, FOG, GOBLIN, GOLD_SLIME, GOLEM, HORDE, HYDRA, KOBOLD, POISON, SKELETON, SLIME, SLINGER, SPIRIT, TILE, TOAD, TRAP, TREASURE_GOB, VENT, VIEW_TILES_WIDE, WITCH, WOLF, deepDropTier } from '../config';
+import { auxUnlockedBetween } from '../data/aux';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/crafting';
-import { RARITIES, WEAPON_LABEL, type Item } from '../data/items';
-import { blockedLook, canRecall, entryArrive, type PortalSave } from '../systems/travel';
-import { blockedAdvice, UNLOCK_NEWS, type BossFlag } from '../systems/journal';
-import { shopNews } from '../data/shop';
-import { GATES, MAPS, NPC_CHARS, SOLID, roomIndex, tileAt, type MapDef, type MapId, type NpcId } from '../data/maps';
-import { BigWolf } from '../entities/BigWolf';
-import { Companion, type CompanionHost } from '../entities/Companion';
-import { Bat, Drake, Enemy, Goblin, GoldSlime, Kobold, Skeleton, Slime, Slinger, Spirit, Toad, TreasureGoblin, Witch, Wolf } from '../entities/Enemy';
-import { Dragon } from '../entities/Dragon';
-import { Hydra } from '../entities/Hydra';
-import { Golem } from '../entities/Golem';
-import { GoblinChief, type ChiefHost } from '../entities/GoblinChief';
-import { Player, type ArenaApi, type BlastSpec, type StrikeSpec } from '../entities/Player';
-import { EV, type FloatKind } from '../events';
-import { controls, resetControls, settings, vibrate } from '../input/controls';
-import { newFx, type Fx } from '../fx/fx';
-import { addItem, addMasteryKill, build, codexKill, gainExp, INVENTORY_MAX, lastEmberGain, perks, persist, POTION_MAX, run, skillFx, stashItem, stats, weaponType } from '../state/game';
-import { AXE, SWORD_CAP_CRIT } from '../config';
+import { AWK_MULT, BASE_BY_ID, type Item, RARITIES, WEAPON_LABEL } from '../data/items';
+import { GATES, MAPS, type MapDef, type MapId, NPC_CHARS, type NpcId, SOLID, roomIndex, tileAt } from '../data/maps';
+import type { ComboId, MercId } from '../data/mercs';
 import { POWER_BY_ID, POWER_FX } from '../data/powers';
 import { SET_BY_ID, SET_DROP_CHANCE, SET_OF_BASE, SET_OF_BOSS, type SetId } from '../data/sets';
-import { gemColor, gemName, returnGems, rollGem, type GemSource } from '../systems/gems';
-import { unlockAt } from '../systems/growth';
-import { emberLeft } from '../systems/ember';
-import { AWAKEN_LEVEL, awakenedBoss, awakenedExp, awakenScale, isRift, onBossKill, riftStage, sealedChance, type BossId } from '../systems/awaken';
-import { earnedTitles, titleName } from '../systems/titles';
-import { bossStats, deepLevel, levelGap, zoneScale } from '../systems/levels';
-import { itemFrame, LOOT_ORDER } from '../ui/icons';
-import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
+import { shopNews } from '../data/shop';
 import { RUNES, SIG_OF_SET, SIG_STAGE, TECHS } from '../data/techs';
-import { AWK_MULT, BASE_BY_ID } from '../data/items';
-import { pointsTotal } from '../systems/skills';
+import { BigWolf } from '../entities/BigWolf';
+import { Companion, type CompanionHost } from '../entities/Companion';
+import { Dragon } from '../entities/Dragon';
+import { Bat, Drake, Enemy, Goblin, GoldSlime, Kobold, Skeleton, Slime, Slinger, Spirit, Toad, TreasureGoblin, Witch, Wolf } from '../entities/Enemy';
+import { type ChiefHost, GoblinChief } from '../entities/GoblinChief';
+import { Golem } from '../entities/Golem';
+import { Hydra } from '../entities/Hydra';
+import { Player } from '../entities/Player';
+import type { ArenaApi, BlastSpec, StrikeSpec } from '../entities/player/types';
+import { EV, type FloatKind } from '../events';
+import { Fx, newFx } from '../fx/fx';
+import { controls, resetControls, settings, vibrate } from '../input/controls';
+import { DARKNESS, Darkness, type LightSpot } from './fx';
+import { LpcWorld, lpcReady } from './lpc';
+import { WorldCombat } from './world/combat';
+import { INVENTORY_MAX, POTION_MAX, addItem, addMasteryKill, build, codexKill, gainExp, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
+import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedBoss, awakenedExp, isRift, onBossKill, riftStage, sealedChance } from '../systems/awaken';
+import { bossRankLabel, bossRankReward, bossRankScale, rankDown, rankOf, rankUp } from '../systems/bossRank';
+import { computeDamage, nearest } from '../systems/combat';
 import { addMaterials } from '../systems/crafting';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
-import { computeDamage, inSector, nearest } from '../systems/combat';
+import { emberLeft } from '../systems/ember';
+import { type GemSource, gemColor, gemName, returnGems, rollGem } from '../systems/gems';
+import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, unlockAt } from '../systems/growth';
 import { itemName, sellPrice } from '../systems/items';
-import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold } from '../systems/growth';
+import { type BossFlag, UNLOCK_NEWS, blockedAdvice } from '../systems/journal';
+import { bossStats, deepLevel, levelGap, zoneScale } from '../systems/levels';
+import { type Drop, type DropTable, PITY_MAX, makeItem, rollDrop, seededRng } from '../systems/loot';
 import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
-import type { ComboId, MercId } from '../data/mercs';
 import { expToNext as expToNextOf } from '../systems/progression';
-import { makeItem, rollDrop, seededRng, PITY_MAX, type Drop, type DropTable } from '../systems/loot';
-import { lpcReady, LpcWorld } from './lpc';
+import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
+import { pointsTotal } from '../systems/skills';
+import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
+import { earnedTitles, titleName } from '../systems/titles';
+import { type PortalSave, blockedLook, canRecall, entryArrive } from '../systems/travel';
+import { LOOT_ORDER, itemFrame } from '../ui/icons';
 import { ui } from '../ui/ui';
-import { fillQuests, questProgress, questTitle, type QuestEvent } from '../systems/quests';
-import { bossRankLabel, bossRankReward, bossRankScale, rankDown, rankOf, rankUp } from '../systems/bossRank';
-import { DARKNESS, Darkness, type LightSpot } from './fx';
-import { auxUnlockedBetween } from '../data/aux';
 
 export interface WorldStart {
   map: MapId;
@@ -146,7 +145,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 지도에 들어올 때마다 1씩 (HUD가 지역 이름을 띄우는 신호) */
   entryCount = 0;
   private startInfo!: WorldStart;
-  private enemies!: Phaser.Physics.Arcade.Group;
+  enemies!: Phaser.Physics.Arcade.Group;
   private solids!: Phaser.Physics.Arcade.StaticGroup;
   private gates = new Map<string, Gate>();
   private roomAlive: number[] = [];
@@ -170,13 +169,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 막힌 출구 (가까이 가면 말풍선) */
   private blocked: { to: MapId; requires: BossFlag; cells: { x: number; y: number }[]; cx: number; top: number; near: boolean; bubble: Phaser.GameObjects.Text | null }[] = [];
   private lockWarnedAt = 0;
-  private hitStopUntil = 0;
   fx!: Fx;
-  /** 지속 피해 (불씨·맹독) */
-  private dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
-  /** 불꽃 발자국 */
-  private fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
-  private leechAcc = 0;
+  /** 전투 판정 · 지속 피해 (지도에 들어올 때마다 새로) */
+  combat!: WorldCombat;
   /** 이 지도에 나오는 보통 몬스터 종류 (무리 습격에 쓴다) */
   private mapKinds: NormalKind[] = [];
   /** 몬스터 무리 습격 */
@@ -187,7 +182,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private staticLights: (LightSpot & { flicker?: boolean })[] = [];
   private lightList: LightSpot[] = [];
   private kbOwnsMove = false;
-  private leaving = false;
+  leaving = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
   constructor() {
@@ -221,10 +216,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.combo = 0;
     this.comboUntil = 0;
     this.leaving = false;
-    this.hitStopUntil = 0;
-    this.dots = [];
-    this.fires = [];
-    this.leechAcc = 0;
+    this.combat = new WorldCombat(this);
     this.mapKinds = [];
     this.hordeAt = 0;
     this.horde = null;
@@ -1062,7 +1054,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.leaving) resetControls();
     else this.readKeyboard();
 
-    if (this.physics.world.isPaused && time >= this.hitStopUntil) this.physics.world.resume();
+    if (this.physics.world.isPaused && time >= this.combat.hitStopUntil) this.physics.world.resume();
 
     if (this.combo > 0 && time > this.comboUntil) this.combo = 0;
     this.player.tick(time, delta);
@@ -1078,8 +1070,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.updateTraps(time);
     this.lpc?.update(delta, this.player.x, this.player.y);
     this.updatePoison(time);
-    this.updateDots(time);
-    this.updateFires(time);
+    this.combat.updateDots(time);
+    this.combat.updateFires(time);
     this.fog?.setPosition(this.player.x, this.player.y - 4);
     this.fx.follow(this.cameras.main);
     this.updatePickups(time, delta);
@@ -1110,7 +1102,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     for (const t of this.traps) if (t.vent && t.img.texture.key.endsWith('vent-up')) L.push({ x: t.x, y: t.y, r: 30 });
     for (const pk of this.pickups) if (pk.glow || pk.beam) L.push({ x: pk.img.x, y: pk.img.y, r: 14 });
-    for (const f of this.fires) L.push({ x: f.x, y: f.y, r: 14 });
+    for (const f of this.combat.fires) L.push({ x: f.x, y: f.y, r: 14 });
     if (this.portal) L.push({ x: this.portal.x, y: this.portal.y, r: 28 });
     for (const c of this.companions) L.push({ x: c.x, y: c.y - 3, r: 26 });
     this.darkness.update(L);
@@ -1452,6 +1444,22 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   // ArenaApi (플레이어가 부르는 것)
   // ---------------------------------------------------------------------------
 
+  playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number {
+    return this.combat.playerBlast(x, y, radius, spec, only);
+  }
+
+  playerStrike(spec: StrikeSpec): number {
+    return this.combat.playerStrike(spec);
+  }
+
+  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
+    this.combat.techDot(e, kind, perSec, ms);
+  }
+
+  spawnFire(x: number, y: number) {
+    this.combat.spawnFire(x, y);
+  }
+
   nearestEnemy(x: number, y: number, range: number): Enemy | null {
     const alive = this.livingEnemies();
     // 뼈 무더기보다 움직이는 적을 먼저 노린다
@@ -1466,92 +1474,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return SOLID.has(tileAt(this.map, Math.floor(x / TILE), Math.floor(y / TILE)) ?? '#');
   }
 
-  /** 마법탄 폭발 · 서리 장판 · 충격파 */
-  playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number {
-    let hits = 0;
-    const targets = only ? [only] : this.livingEnemies();
-    for (const e of targets) {
-      if (!e.alive || e.untargetable) continue;
-      if (spec.skip?.has(e)) continue;
-      if (!only && Phaser.Math.Distance.Between(x, y, e.x, e.y) > radius + e.radius) continue;
-      spec.skip?.add(e);
-      this.hitEnemy(e, spec.mult, { ...spec, fromX: x, fromY: y });
-      hits++;
-    }
-    if (hits > 0) {
-      if (spec.heavy) this.hitStop(FEEL.hitStopMs);
-      vibrate(FEEL.vibrateHitMs);
-    }
-    return hits;
-  }
-
-  playerStrike(spec: StrikeSpec): number {
-    const p = this.player;
-    let hits = 0;
-    for (const obj of [...this.enemies.getChildren()]) {
-      const e = obj as Enemy;
-      if (!e.alive || e.untargetable) continue;
-      if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) continue;
-      this.hitEnemy(e, spec.mult, { ...spec, fromX: p.x, fromY: p.y });
-      hits++;
-    }
-    if (hits > 0) {
-      this.hitStop(spec.heavy ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
-      vibrate(FEEL.vibrateHitMs);
-      if (spec.heavy) this.cameras.main.shake(FEEL.shakeHeavy.ms, FEEL.shakeHeavy.intensity);
-    }
-    return hits;
-  }
-
-  /** 플레이어가 적 하나를 때림: 모든 피해 보정이 여기서 합쳐진다 */
-  private hitEnemy(
-    e: Enemy,
-    mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
-  ): number {
-    const st = stats();
-    const b = build();
-    const pk = perks();
-    const w = weaponType();
-    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * levelGap(run.save.level, run.zoneLv || run.save.level).dealt * this.player.dmgBuff();
-    if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
-    if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
-    if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
-    if (e.stunned && this.mercCombo('hammer')) m *= 1.2;
-    const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
-    if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
-    const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
-    e.knockMult = o.knock ?? 1;
-    e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
-    if (o.stunMs && e.alive) e.stun(o.stunMs);
-    if (o.proc !== false) this.procs(e, dmg, crit);
-    o.onHit?.(e, dmg);
-    return dmg;
-  }
-
-  /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
-  private procs(e: Enemy, dmg: number, crit: boolean) {
-    const b = build();
-    if (b.powers.size === 0 && !b.poison) return;
-    const st = stats();
-    if (b.powers.has('leech') && !this.player.dead) {
-      this.leechAcc += dmg * POWER_FX.leech.ratio;
-      if (this.leechAcc >= 1) {
-        const h = Math.floor(this.leechAcc);
-        this.leechAcc -= h;
-        this.player.hp += h;
-      }
-    }
-    if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
-    if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
-    if (crit && b.powers.has('chain')) this.chainLightning(e);
-  }
-
-  /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
-  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
-    this.addDot(e, kind, stats().atk * perSec * 0.5 * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, ms);
-  }
-
   enemiesNear(x: number, y: number, range: number): Enemy[] {
     return this.livingEnemies()
       .map((e) => ({ e, d: Phaser.Math.Distance.Between(x, y, e.x, e.y) }))
@@ -1560,102 +1482,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       .map((o) => o.e);
   }
 
-  private addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {
-    const now = this.time.now;
-    const d = this.dots.find((x) => x.e === e && x.kind === kind);
-    if (d) {
-      d.until = now + ms;
-      d.perTick = Math.max(d.perTick, perTick);
-    } else {
-      this.dots.push({ e, kind, until: now + ms, next: now + 500, perTick });
-    }
-  }
-
-  private updateDots(time: number) {
-    if (this.dots.length === 0) return;
-    const mult = build().dmgMult;
-    for (let i = this.dots.length - 1; i >= 0; i--) {
-      const d = this.dots[i];
-      if (!d.e.alive || time > d.until) {
-        this.dots.splice(i, 1);
-        continue;
-      }
-      if (time < d.next) continue;
-      d.next = time + 500;
-      const amount = Math.max(1, Math.round(d.perTick * mult * (100 / (100 + d.e.stats.def))));
-      const color = d.kind === 'fire' ? 0xff8a3a : d.kind === 'bleed' ? 0xe04848 : 0x8ee05a;
-      const p = this.add.image(d.e.x + Phaser.Math.Between(-3, 3), d.e.y - 4, 'px').setTint(color).setDepth(d.e.y + 2);
-      this.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 380, onComplete: () => p.destroy() });
-      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : d.kind === 'bleed' ? '#ff6a6a' : '#9eea6a');
-    }
-  }
-
-  /** 연쇄 번개: 근처 다른 적에게 튄다 */
-  private chainLightning(from: Enemy) {
-    const c = POWER_FX.chain;
-    const others = this.livingEnemies()
-      .filter((e) => e !== from && Phaser.Math.Distance.Between(e.x, e.y, from.x, from.y) <= c.range)
-      .sort((a, b) => Phaser.Math.Distance.Between(a.x, a.y, from.x, from.y) - Phaser.Math.Distance.Between(b.x, b.y, from.x, from.y))
-      .slice(0, c.count);
-    let px = from.x;
-    let py = from.y - 4;
-    for (const e of others) {
-      const g = this.add.graphics().setDepth(9600);
-      g.lineStyle(1.5, 0xbfe6ff, 1);
-      g.beginPath();
-      g.moveTo(px, py);
-      const tx = e.x;
-      const ty = e.y - 4;
-      for (let k = 1; k < 4; k++) g.lineTo(px + ((tx - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((ty - py) * k) / 4 + Phaser.Math.Between(-4, 4));
-      g.lineTo(tx, ty);
-      g.strokePath();
-      this.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
-      this.hitEnemy(e, c.mult, { heavy: false, knock: 0.3, proc: false, fromX: px, fromY: py });
-      px = tx;
-      py = ty;
-    }
-    if (others.length) sfx('bolt');
-  }
-
-  /** 불꽃 발자국: 구른 자리에 잠깐 남는 불 */
-  spawnFire(x: number, y: number) {
-    const f = POWER_FX.flametrail;
-    const img = this.add.image(x, y, 'glow').setTint(0xff6a20).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55).setAlpha(0.85).setDepth(1.8);
-    this.fires.push({ x, y, until: this.time.now + f.lifeMs, next: this.time.now, img });
-  }
-
-  private updateFires(time: number) {
-    if (this.fires.length === 0) return;
-    const f = POWER_FX.flametrail;
-    for (let i = this.fires.length - 1; i >= 0; i--) {
-      const fire = this.fires[i];
-      if (time > fire.until) {
-        fire.img.destroy();
-        this.fires.splice(i, 1);
-        continue;
-      }
-      fire.img.setAlpha(0.3 + 0.55 * ((fire.until - time) / f.lifeMs));
-      if (time < fire.next) continue;
-      fire.next = time + f.tickMs;
-      for (const e of this.livingEnemies()) {
-        if (Phaser.Math.Distance.Between(e.x, e.y, fire.x, fire.y) > f.radius + e.radius) continue;
-        const amount = Math.max(1, Math.round(stats().atk * f.mult * build().dmgMult * (100 / (100 + e.stats.def))));
-        e.takeDot(amount, '#ff9a50');
-      }
-    }
-  }
-
   floatText(x: number, y: number, text: string, color: string, size: number) {
     this.floatAt(x, y, text, color, size);
   }
 
   onEnemyDot(enemy: Enemy, amount: number, color: string) {
     this.floatAt(enemy.x + Phaser.Math.Between(-4, 4), enemy.y - enemy.displayHeight, String(amount), color, 11);
-  }
-
-  private hitStop(ms: number) {
-    this.hitStopUntil = Math.max(this.hitStopUntil, this.time.now + ms);
-    if (!this.physics.world.isPaused) this.physics.world.pause();
   }
 
   onPlayerHurt(amount: number) {
@@ -1796,7 +1628,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
 
     this.player.onKill(now);
-    if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
+    if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
 
     const heal = skillFx().healOnKillPct;
     if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {
@@ -1892,19 +1724,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.time.delayedCall(1200, () => ui.banner('균열이 닫혔습니다', '위쪽 창살이 열렸습니다. 상자를 열고 더 깊이 내려가세요', '#d8b0ff'));
   }
 
-  /** 잔불 폭발 (장신구 고유 효과 · 흑요 용 세트): 쓰러진 적이 터진다 */
-  private corpseBlast(x: number, y: number, big: boolean) {
-    const c = POWER_FX.corpseblast;
-    this.time.delayedCall(110, () => {
-      if (this.player.dead || this.leaving) return;
-      const r = c.radius * (big ? 1.3 : 1);
-      sfx('explode');
-      const boom = this.add.image(x, y - 2, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.4).setDepth(9500);
-      this.tweens.add({ targets: boom, scale: r / 12, alpha: 0, duration: 260, onComplete: () => boom.destroy() });
-      this.playerBlast(x, y, r, { mult: c.mult * (big ? 1.4 : 1), heavy: false, knock: 1, proc: false });
-    });
-  }
-
   /** 전설 확정 카운트: 전설이 나오면 0, 아니면 장비 수만큼 + */
   private trackPity(drop: Drop) {
     for (const it of drop.items) {
@@ -1954,7 +1773,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   /** 전설 아이템이 떨어지는 순간: 잠깐 멈춤 + 번쩍 + 흔들림 */
   private legendaryMoment(x: number, y: number, color: number) {
-    this.hitStop(260);
+    this.combat.hitStop(260);
     const c = Phaser.Display.Color.IntegerToColor(color);
     this.cameras.main.flash(300, c.red, c.green, c.blue);
     this.cameras.main.shake(260, 0.008);

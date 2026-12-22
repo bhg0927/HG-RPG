@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
     "balance": "esbuild scripts/balance-report.ts --bundle --platform=node --log-level=error --outfile=node_modules/.cache/balance.cjs && node node_modules/.cache/balance.cjs"
   },
   "dependencies": {

@@ -1,0 +1,214 @@
+/**
+ * 전투 판정: 플레이어 공격이 적에게 닿는 순간부터 피해 · 고유 효과 · 지속 피해 · 타격 멈춤까지.
+ */
+import Phaser from 'phaser';
+import { sfx } from '../../audio/sfx';
+import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
+import { POWER_FX } from '../../data/powers';
+import type { Enemy } from '../../entities/Enemy';
+import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
+import { vibrate } from '../../input/controls';
+import type { WorldScene } from '../WorldScene';
+import { build, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { computeDamage, inSector } from '../../systems/combat';
+import { levelGap } from '../../systems/levels';
+
+export class WorldCombat {
+  /** 지속 피해 (불씨·맹독) */
+  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
+  /** 불꽃 발자국 */
+  fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
+  leechAcc = 0;
+  hitStopUntil = 0;
+
+  constructor(private readonly w: WorldScene) {}
+
+  /** 마법탄 폭발 · 서리 장판 · 충격파 */
+  playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number {
+    let hits = 0;
+    const targets = only ? [only] : this.w.livingEnemies();
+    for (const e of targets) {
+      if (!e.alive || e.untargetable) continue;
+      if (spec.skip?.has(e)) continue;
+      if (!only && Phaser.Math.Distance.Between(x, y, e.x, e.y) > radius + e.radius) continue;
+      spec.skip?.add(e);
+      this.hitEnemy(e, spec.mult, { ...spec, fromX: x, fromY: y });
+      hits++;
+    }
+    if (hits > 0) {
+      if (spec.heavy) this.hitStop(FEEL.hitStopMs);
+      vibrate(FEEL.vibrateHitMs);
+    }
+    return hits;
+  }
+
+  playerStrike(spec: StrikeSpec): number {
+    const p = this.w.player;
+    let hits = 0;
+    for (const obj of [...this.w.enemies.getChildren()]) {
+      const e = obj as Enemy;
+      if (!e.alive || e.untargetable) continue;
+      if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) continue;
+      this.hitEnemy(e, spec.mult, { ...spec, fromX: p.x, fromY: p.y });
+      hits++;
+    }
+    if (hits > 0) {
+      this.hitStop(spec.heavy ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
+      vibrate(FEEL.vibrateHitMs);
+      if (spec.heavy) this.w.cameras.main.shake(FEEL.shakeHeavy.ms, FEEL.shakeHeavy.intensity);
+    }
+    return hits;
+  }
+
+  /** 플레이어가 적 하나를 때림: 모든 피해 보정이 여기서 합쳐진다 */
+  hitEnemy(
+    e: Enemy,
+    mult: number,
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+  ): number {
+    const st = stats();
+    const b = build();
+    const pk = perks();
+    const w = weaponType();
+    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * levelGap(run.save.level, run.zoneLv || run.save.level).dealt * this.w.player.dmgBuff();
+    if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
+    if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
+    if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
+    if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
+    const crit = !!o.forceCrit || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
+    if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
+    const dmg = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random());
+    e.knockMult = o.knock ?? 1;
+    e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
+    if (o.stunMs && e.alive) e.stun(o.stunMs);
+    if (o.proc !== false) this.procs(e, dmg, crit);
+    o.onHit?.(e, dmg);
+    return dmg;
+  }
+
+  /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
+  procs(e: Enemy, dmg: number, crit: boolean) {
+    const b = build();
+    if (b.powers.size === 0 && !b.poison) return;
+    const st = stats();
+    if (b.powers.has('leech') && !this.w.player.dead) {
+      this.leechAcc += dmg * POWER_FX.leech.ratio;
+      if (this.leechAcc >= 1) {
+        const h = Math.floor(this.leechAcc);
+        this.leechAcc -= h;
+        this.w.player.hp += h;
+      }
+    }
+    if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
+    if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
+    if (crit && b.powers.has('chain')) this.chainLightning(e);
+  }
+
+  /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
+  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
+    this.addDot(e, kind, stats().atk * perSec * 0.5 * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, ms);
+  }
+
+  addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {
+    const now = this.w.time.now;
+    const d = this.dots.find((x) => x.e === e && x.kind === kind);
+    if (d) {
+      d.until = now + ms;
+      d.perTick = Math.max(d.perTick, perTick);
+    } else {
+      this.dots.push({ e, kind, until: now + ms, next: now + 500, perTick });
+    }
+  }
+
+  updateDots(time: number) {
+    if (this.dots.length === 0) return;
+    const mult = build().dmgMult;
+    for (let i = this.dots.length - 1; i >= 0; i--) {
+      const d = this.dots[i];
+      if (!d.e.alive || time > d.until) {
+        this.dots.splice(i, 1);
+        continue;
+      }
+      if (time < d.next) continue;
+      d.next = time + 500;
+      const amount = Math.max(1, Math.round(d.perTick * mult * (100 / (100 + d.e.stats.def))));
+      const color = d.kind === 'fire' ? 0xff8a3a : d.kind === 'bleed' ? 0xe04848 : 0x8ee05a;
+      const p = this.w.add.image(d.e.x + Phaser.Math.Between(-3, 3), d.e.y - 4, 'px').setTint(color).setDepth(d.e.y + 2);
+      this.w.tweens.add({ targets: p, y: p.y - 8, alpha: 0, duration: 380, onComplete: () => p.destroy() });
+      d.e.takeDot(amount, d.kind === 'fire' ? '#ff9a50' : d.kind === 'bleed' ? '#ff6a6a' : '#9eea6a');
+    }
+  }
+
+  /** 연쇄 번개: 근처 다른 적에게 튄다 */
+  chainLightning(from: Enemy) {
+    const c = POWER_FX.chain;
+    const others = this.w.livingEnemies()
+      .filter((e) => e !== from && Phaser.Math.Distance.Between(e.x, e.y, from.x, from.y) <= c.range)
+      .sort((a, b) => Phaser.Math.Distance.Between(a.x, a.y, from.x, from.y) - Phaser.Math.Distance.Between(b.x, b.y, from.x, from.y))
+      .slice(0, c.count);
+    let px = from.x;
+    let py = from.y - 4;
+    for (const e of others) {
+      const g = this.w.add.graphics().setDepth(9600);
+      g.lineStyle(1.5, 0xbfe6ff, 1);
+      g.beginPath();
+      g.moveTo(px, py);
+      const tx = e.x;
+      const ty = e.y - 4;
+      for (let k = 1; k < 4; k++) g.lineTo(px + ((tx - px) * k) / 4 + Phaser.Math.Between(-4, 4), py + ((ty - py) * k) / 4 + Phaser.Math.Between(-4, 4));
+      g.lineTo(tx, ty);
+      g.strokePath();
+      this.w.tweens.add({ targets: g, alpha: 0, duration: 220, onComplete: () => g.destroy() });
+      this.hitEnemy(e, c.mult, { heavy: false, knock: 0.3, proc: false, fromX: px, fromY: py });
+      px = tx;
+      py = ty;
+    }
+    if (others.length) sfx('bolt');
+  }
+
+  /** 불꽃 발자국: 구른 자리에 잠깐 남는 불 */
+  spawnFire(x: number, y: number) {
+    const f = POWER_FX.flametrail;
+    const img = this.w.add.image(x, y, 'glow').setTint(0xff6a20).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55).setAlpha(0.85).setDepth(1.8);
+    this.fires.push({ x, y, until: this.w.time.now + f.lifeMs, next: this.w.time.now, img });
+  }
+
+  updateFires(time: number) {
+    if (this.fires.length === 0) return;
+    const f = POWER_FX.flametrail;
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const fire = this.fires[i];
+      if (time > fire.until) {
+        fire.img.destroy();
+        this.fires.splice(i, 1);
+        continue;
+      }
+      fire.img.setAlpha(0.3 + 0.55 * ((fire.until - time) / f.lifeMs));
+      if (time < fire.next) continue;
+      fire.next = time + f.tickMs;
+      for (const e of this.w.livingEnemies()) {
+        if (Phaser.Math.Distance.Between(e.x, e.y, fire.x, fire.y) > f.radius + e.radius) continue;
+        const amount = Math.max(1, Math.round(stats().atk * f.mult * build().dmgMult * (100 / (100 + e.stats.def))));
+        e.takeDot(amount, '#ff9a50');
+      }
+    }
+  }
+
+  hitStop(ms: number) {
+    this.hitStopUntil = Math.max(this.hitStopUntil, this.w.time.now + ms);
+    if (!this.w.physics.world.isPaused) this.w.physics.world.pause();
+  }
+
+  /** 잔불 폭발 (장신구 고유 효과 · 흑요 용 세트): 쓰러진 적이 터진다 */
+  corpseBlast(x: number, y: number, big: boolean) {
+    const c = POWER_FX.corpseblast;
+    this.w.time.delayedCall(110, () => {
+      if (this.w.player.dead || this.w.leaving) return;
+      const r = c.radius * (big ? 1.3 : 1);
+      sfx('explode');
+      const boom = this.w.add.image(x, y - 2, 'glow').setTint(0xff7a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.4).setDepth(9500);
+      this.w.tweens.add({ targets: boom, scale: r / 12, alpha: 0, duration: 260, onComplete: () => boom.destroy() });
+      this.playerBlast(x, y, r, { mult: c.mult * (big ? 1.4 : 1), heavy: false, knock: 1, proc: false });
+    });
+  }
+}

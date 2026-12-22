@@ -1,0 +1,66 @@
+/**
+ * 플레이어와 지도 장면이 주고받는 형식.
+ */
+import type { ComboId } from '../../data/mercs';
+import type { Enemy } from '../Enemy';
+
+export interface StrikeSpec {
+  reach: number;
+  halfAngle: number;
+  mult: number;
+  angle: number;
+  heavy: boolean;
+  /** 밀쳐내기 배율 */
+  knock?: number;
+  /** 맞은 적 기절 시간 */
+  stunMs?: number;
+  /** 고유 효과(번개·불씨·흡혈)를 일으키는가 (기본 true) */
+  proc?: boolean;
+  /** 연속 공격의 막타 */
+  finisher?: boolean;
+  /** 기술로 맞힘 (룬 · 숙련 효과) */
+  tech?: boolean;
+  /** 맞힌 직후 (적, 피해) */
+  onHit?: (e: Enemy, dmg: number) => void;
+  /** 반드시 치명타 */
+  forceCrit?: boolean;
+}
+
+/** 범위 공격 (마법탄 폭발·서리 장판) */
+export interface BlastSpec {
+  mult: number;
+  heavy: boolean;
+  knock?: number;
+  stunMs?: number;
+  proc?: boolean;
+  finisher?: boolean;
+  forceCrit?: boolean;
+  /** 이미 맞은 적 (구르기 공격처럼 한 번만 맞히기) */
+  skip?: Set<Enemy>;
+  tech?: boolean;
+  onHit?: (e: Enemy, dmg: number) => void;
+}
+
+/** 플레이어가 지도 장면(WorldScene)에 요청하는 것들 */
+export interface ArenaApi {
+  nearestEnemy(x: number, y: number, range: number): Enemy | null;
+  playerStrike(spec: StrikeSpec): number;
+  /** (x, y) 둘레 radius 안의 적에게 피해. only 가 있으면 그 적만 */
+  playerBlast(x: number, y: number, radius: number, spec: BlastSpec, only?: Enemy): number;
+  solidAt(x: number, y: number): boolean;
+  onPlayerHurt(amount: number): void;
+  onPlayerDead(): void;
+  onPlayerHealed(amount: number): void;
+  /** 불꽃 발자국 */
+  spawnFire(x: number, y: number): void;
+  /** 화면 알림 글자 */
+  floatText(x: number, y: number, text: string, color: string, size: number): void;
+  /** 살아 있는 적 (가까운 순) */
+  enemiesNear(x: number, y: number, range: number): Enemy[];
+  /** 지속 피해: 초당 공격력 × perSec */
+  techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
+  /** 지금 켜진 용병 조합 */
+  mercCombo(id: ComboId): boolean;
+  /** 내가 무기 기술을 썼다 (엄호 사격) */
+  onTechUsed(): void;
+}
