@@ -27,7 +27,7 @@
 .hud-boss { position: absolute; left: 22px; right: 66px; top: calc(var(--top) + 74px); opacity: 0; transform: translateY(-8px); transition: opacity 0.35s, transform 0.35s; }
 .hud-boss.on { opacity: 1; transform: none; }
 .hud-boss .name { font: 800 16px/1.2 var(--title-font); color: #ffdccb; text-align: center; margin-bottom: 5px; text-shadow: 0 1px 2px #000, 0 0 10px rgba(255, 70, 40, 0.6); }
-.bar.boss { height: 15px; font-size: 10.5px; overflow: visible; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--brass), 0 0 0 3px var(--bg-0), 0 0 0 4px var(--brass-dk), 0 4px 10px rgba(0, 0, 0, 0.6); }
+.bar.boss { height: 15px; font-size: 11px; overflow: visible; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--brass), 0 0 0 3px var(--bg-0), 0 0 0 4px var(--brass-dk), 0 4px 10px rgba(0, 0, 0, 0.6); }
 .bar.boss::before, .bar.boss::after { content: ''; position: absolute; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; transform: rotate(45deg); background: linear-gradient(135deg, #fff0c4, #b98540 45%, #5b3f1c); box-shadow: 0 0 0 1.5px var(--bg-0); z-index: 1; }
 .bar.boss::before { left: -9px; }
 .bar.boss::after { right: -9px; }
@@ -58,7 +58,7 @@
 .hb-badge { position: absolute; right: -3px; bottom: -2px; min-width: 19px; height: 19px; box-sizing: border-box; padding: 0 4px; border-radius: 10px; background: linear-gradient(#4a3520, #1f150d); box-shadow: 0 0 0 1px var(--brass-lt), 0 0 0 2px var(--bg-0); font-size: 12px; line-height: 19px; font-weight: 800; text-align: center; white-space: nowrap; color: var(--brass-hi); }
 .hb-badge:empty { display: none; }
 .hb.menu .hb-badge { top: -4px; bottom: auto; background: #c33a22; color: #fff; }
-.hb.recall .hb-badge { right: 50%; transform: translateX(50%); bottom: -12px; font-size: 10.5px; padding: 0 6px; height: 17px; line-height: 17px; }
+.hb.recall .hb-badge { right: 50%; transform: translateX(50%); bottom: -12px; font-size: 11px; padding: 0 6px; height: 17px; line-height: 17px; }
 .hb.ready::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 3px solid #fff3c8; opacity: 0; animation: hb-ready 0.5s ease-out; }
 @keyframes hb-ready { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.35); } }
 /* 필살기: 준비되면 둘레가 타오른다 */

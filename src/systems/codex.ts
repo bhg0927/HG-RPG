@@ -35,7 +35,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'drake', name: '드레이크', where: '잿불 화산' },
   { kind: 'chief', name: '고블린 족장', where: '초소 지하', boss: true },
   { kind: 'bigwolf', name: '거대 늑대', where: '늑대 굴', boss: true },
-  { kind: 'golem', name: '광산의 골렘', where: '채석장', boss: true },
+  { kind: 'golem', name: '광산의 골렘', where: '무쇠 채굴장', boss: true },
   { kind: 'hydra', name: '늪의 히드라', where: '히드라의 둥지', boss: true },
   { kind: 'dragon', name: '흑요 드래곤', where: '용의 둥지', boss: true },
 ];

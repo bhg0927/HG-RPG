@@ -83,7 +83,7 @@ function renderAwaken() {
          <span>경험치 <b>×${sc.exp.toFixed(1)}</b></span><span>골드 <b>×${sc.gold.toFixed(1)}</b></span><span>전설 <b>+${sc.bonusItems}개</b></span>
          <span>공격 빠르기 <b>+${Math.round((sc.pace - 1) * 100)}%</b></span>${sealed ? `<span>봉인 세트 <b>${Math.round(sealed * 100)}%</b></span>` : ''}`
       : '';
-    return `<div class="awk ${a.pick > 0 ? 'up2' : ''}"><div class="awk-top">${face(b.id)}<div class="c-main"><div class="c-title">${esc(b.short)}</div><p>처치 ${clearedStage(aw, b.id)}단계<br>열린 단계 ${top} / ${AWAKEN_MAX}</p></div>
+    return `<div class="awk ${a.pick > 0 ? 'up2' : ''}"><div class="awk-top">${face(b.id)}<div class="c-main"><div class="c-title">${esc(b.short)}</div><p>처치 ${clearedStage(aw, b.id)}단계<br>열림 ${top}/${AWAKEN_MAX}단계</p></div>
       <div class="stepper"><button data-act="step" data-id="${b.id}" data-d="-1" aria-label="낮추기" ${a.pick <= 0 ? 'disabled' : ''}>−</button><b>${a.pick}</b><button data-act="step" data-id="${b.id}" data-d="1" aria-label="올리기" ${a.pick >= top ? 'disabled' : ''}>+</button></div></div>
       ${a.pick < top - 1 ? `<div class="btns"><button class="wide-btn" data-act="step" data-id="${b.id}" data-d="${top - a.pick}">가장 높은 ${top}단계로</button></div>` : ''}${info ? `<div class="awk-info">${info}</div>` : ''}</div>`;
   }).join('');

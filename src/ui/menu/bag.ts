@@ -79,11 +79,11 @@ export function bagTab(acts: Actions): string {
   }
   const body = `
     ${dollHtml()}
-    <div class="sub">가방 <b class="${s.inventory.length > INVENTORY_MAX ? 'lack' : ''}">${s.inventory.length}</b> / ${INVENTORY_MAX}${s.inventory.length >= INVENTORY_MAX ? ' <span class="lack small">가득 참 · 정리 필요</span>' : ''} <span class="muted">· 물약 ${s.potions} · ${s.gold.toLocaleString('ko-KR')} G</span>
-      <span class="muted small hint">▲ = 지금보다 강해짐</span></div>
+    <div class="sub">가방 <b class="${s.inventory.length > INVENTORY_MAX ? 'lack' : ''}">${s.inventory.length}</b> / ${INVENTORY_MAX}${s.inventory.length >= INVENTORY_MAX ? ' <span class="lack small">가득 참</span>' : ''} <span class="muted small">▲ 더 강함</span>
+      <span class="muted hint nw">${s.gold.toLocaleString('ko-KR')} G</span></div>
     <div class="chips">${chips}</div>
-    <div class="ui-scroll"><div class="grid">${tiles}${view.bagFilter === 'all' ? '<span class="tile-empty"></span>'.repeat(Math.max(0, INVENTORY_MAX - shown.length)) : ''}</div>${shown.length ? '' : empty}</div>
-    <div class="sub small mats">재료: ${matsHtml(s.materials)}</div>${pop}`;
+    <div class="ui-scroll"><div class="grid">${tiles}${view.bagFilter === 'all' ? '<span class="tile-empty"></span>'.repeat(Math.max(0, INVENTORY_MAX - shown.length)) : ''}</div>${shown.length ? '' : empty}
+      <div class="sub small mats">재료: ${matsHtml(s.materials)}</div></div>${pop}`;
   acts.sel = (el) => {
     view.selected = el.dataset.uid || null;
     view.confirm = null;

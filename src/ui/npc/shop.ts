@@ -3,14 +3,14 @@
  */
 import { view, esc, show, type Actions } from '../panel';
 import { POTION } from '../../config';
-import { BASE_BY_ID, type Item } from '../../data/items';
+import { BASE_BY_ID, RARITIES, type Item } from '../../data/items';
 import { MAPS } from '../../data/maps';
 import { SHOP_GROUPS, shopGroups } from '../../data/shop';
 import { INVENTORY_MAX, POTION_MAX, addItem, removeItem, run } from '../../state/game';
 import { returnGems } from '../../systems/gems';
-import { sellPrice } from '../../systems/items';
+import { bulkSellable, sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
-import { giveBackGems, itemMini, gainTag, itemCard } from '../items';
+import { giveBackGems, itemMini, gainTag, itemCard, powerGain } from '../items';
 import { ui } from '../ui';
 import { lootHtml } from '../icons';
 import { npcHead, goldHtml } from '../parts';
@@ -65,26 +65,34 @@ export function renderShop() {
         return itemCard(it, `${esc(itemMini(it))}${it.gems?.length ? `<br>보석 ${it.gems.length}개는 주머니로 돌아옵니다` : `<br>${gainTag(it)}`}`, `<button class="price ${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : goldHtml(sellPrice(it))}</button>`);
       })
       .join('');
-    const commons = s.inventory.filter((it) => it.rarity === 0);
-    const bulk = commons.reduce((g, it) => g + sellPrice(it), 0);
-    const bulkArmed = view.confirm === 'sellCommons';
-    const bulkBtn = commons.length
-      ? `<div class="btns"><button class="wide-btn ${bulkArmed ? 'danger' : ''}" data-act="sellCommons">${bulkArmed ? `정말 일반 ${commons.length}개 팔기 (${bulk} G)` : `일반 장비 모두 팔기 · ${commons.length}개 ${bulk} G`}</button></div>`
+    // 등급별로 한 번에 팔기: 아껴 둘 만한 장비는 빼고 센다 (systems/items.ts 의 bulkSellable)
+    const groups = ([0, 1, 2] as const)
+      .map((rarity) => {
+        const items = s.inventory.filter((it) => it.rarity === rarity && bulkSellable(it, powerGain(it)));
+        return { rarity, items, sum: items.reduce((g, it) => g + sellPrice(it), 0) };
+      })
+      .filter((g) => g.items.length);
+    const armed = groups.find((g) => view.confirm === `bulk:${g.rarity}`);
+    const bulkBtn = groups.length
+      ? `<div class="btns bulk">${groups.map((g) => `<button class="${g === armed ? 'danger' : ''}" data-act="sellBulk" data-r="${g.rarity}"><span class="r${g.rarity}">${RARITIES[g.rarity].name} ${g.items.length}개</span><small>${g === armed ? '한 번 더 눌러 팔기' : goldHtml(g.sum)}</small></button>`).join('')}</div>
+        <p class="note">등급별로 한 번에 팔기. 더 강한 장비(▲) · 세트 · 강화했거나 보석을 박은 장비는 남깁니다.</p>`
       : '';
     body = `${bulkBtn}<div class="ui-scroll list">${rows || '<div class="empty-note">팔 물건이 없습니다.<br><small>장착 중인 장비는 팔 수 없습니다.</small></div>'}</div>`;
-    acts.sellCommons = () => {
-      if (view.confirm !== 'sellCommons') {
-        view.confirm = 'sellCommons';
+    acts.sellBulk = (el) => {
+      const g = groups.find((x) => x.rarity === Number(el.dataset.r));
+      if (!g) return;
+      if (view.confirm !== `bulk:${g.rarity}`) {
+        view.confirm = `bulk:${g.rarity}`;
         renderShop();
         return;
       }
-      for (const it of commons) {
+      for (const it of g.items) {
         if (!removeItem(it.uid)) continue;
         s.gold += sellPrice(it);
         returnGems(s.gems, it);
       }
       view.confirm = null;
-      ui.toast(`일반 장비 ${commons.length}개를 ${bulk} G에 팔았습니다`, 'good');
+      ui.toast(`${RARITIES[g.rarity].name} 장비 ${g.items.length}개를 ${g.sum.toLocaleString('ko-KR')} G에 팔았습니다`, 'good');
       renderShop();
     };
     acts.sell = (el) => {
