@@ -31,13 +31,14 @@ export class Golem extends Enemy {
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly bossHost: ChiefHost, stats: EnemyStats = GOLEM.stats) {
     super(scene, x, y, 'golem', stats, bossHost);
     this.staggerable = false;
+    this.enrageEnabled = true;
     this.showHpBar = false;
     this.aggroRange = 120;
     this.nextAttackAt = scene.time.now + 1300;
   }
 
   private get pace() {
-    return (this.phase === 2 ? 1.25 : 1) * this.basePace;
+    return (this.phase === 2 ? 1.25 : 1) * this.ragePace;
   }
 
   protected think(time: number, _delta: number, player: Player) {

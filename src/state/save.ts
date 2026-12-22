@@ -88,7 +88,7 @@ export interface SaveData {
   /** 모험 수첩에서 마지막으로 본 목표 (새 목표면 메뉴에 표시) */
   journalSeen: string;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; ignoreSilent: boolean; lowFx: boolean };
   savedAt: number;
 }
 
@@ -124,7 +124,7 @@ export function newSave(): SaveData {
     migrated: '',
     journalSeen: '',
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, ignoreSilent: false, lowFx: false },
     savedAt: 0,
   };
 }
@@ -251,7 +251,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false) };
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }
@@ -274,7 +274,7 @@ function migrateRules2(d: SaveData) {
     '■ 지역마다 몬스터 레벨이 생겼습니다. 나보다 레벨이 높은 곳은 버겁고, 레벨을 올리면 숨통이 트입니다.\n' +
     '■ 잔불 각인은 이제 60레벨부터 열립니다.' +
     (pts > 0 ? `\n■ 모아 둔 각인 ${pts}점은 경험치로 돌려받았습니다: 레벨 ${before} → ${d.level}` : '') +
-    '\n■ 보스와 몬스터가 강해졌습니다. 막히면 레벨을 올리거나 장비를 바꿔 보세요.';
+    '\n■ 회차는 없어지고, 드래곤을 잡으면 보스마다 단계를 올리는 「각성」으로 바뀌었습니다.\n■ 보스와 몬스터가 강해졌습니다. 막히면 레벨을 올리거나 장비를 바꿔 보세요.';
 }
 
 export function parseSave(json: string | null): SaveData | null {

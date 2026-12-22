@@ -15,28 +15,33 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .ui-toasts {
   position: absolute;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  /* 조작 버튼 바로 위: 화면 위쪽(체력·보스 바)과 가운데(내 캐릭터)를 가리지 않게 */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 236px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  width: min(92vw, 440px);
+  gap: 4px;
+  width: min(86vw, 400px);
 }
 .ui-toast {
   background: rgba(20, 16, 12, 0.88);
   border: 1px solid #8a6a3a;
   border-radius: 8px;
-  padding: 7px 12px;
-  font-size: 14px;
+  padding: 6px 11px;
+  font-size: 13px;
   text-align: center;
+  position: absolute;
+  bottom: 0;
   animation: toast-in 0.2s ease-out;
   transition: opacity 0.45s, transform 0.45s;
 }
+.ui-toasts.top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 100px); width: min(70vw, 360px); }
+.ui-toasts.top .ui-toast { bottom: auto; top: 0; }
 .ui-toast.good { border-color: #6fdc6f; }
 .ui-toast.warn { border-color: #f0b44a; }
 .ui-toast.danger { border-color: #ff5a4a; color: #ffd0c8; }
-.ui-toast.out { opacity: 0; transform: translateY(-8px); }
+.ui-toast.out { opacity: 0; transform: translateY(-10px); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* ---- 창 ---- */
@@ -98,7 +103,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .muted { color: #a8987c; }
 .small { font-size: 12.5px; }
 .pad { padding: 16px 4px; }
-.head { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; padding-right: 36px; }
+.head { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; padding-right: 36px; padding-top: 4px; }
 .head .gold { margin-left: auto; color: #ffd54a; font-weight: 700; }
 
 /* ---- 버튼 ---- */
@@ -128,15 +133,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   padding: 8px 2px;
   white-space: nowrap;
   font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 배지가 모서리 밖으로 나오도록 잘라내지 않는다 (탭 이름은 두 글자라 넘치지 않음) */
+  overflow: visible;
   position: relative;
 }
+/* 알림 배지: 글자 옆이 아니라 탭 오른쪽 위 모서리에 떠 있게 (좁은 탭에서 글자가 잘리지 않게) */
 .tab .badge {
-  /* 좁은 화면에서 탭 이름을 밀어내지 않도록 모서리에 띄운다 */
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: -7px;
+  right: -5px;
+  z-index: 1;
+  box-shadow: 0 0 0 2px #241a12;
   min-width: 15px;
   padding: 0 3px;
   box-sizing: border-box;
@@ -312,6 +319,72 @@ textarea.code {
   text-shadow: 0 0 18px rgba(255, 120, 40, 0.55), 0 2px 0 #5a2a0a;
 }
 .title-sub { color: #c9a874; margin: 4px 0 22px; font-size: 13px; }
+.ui-panel.title { background: rgba(22, 14, 10, 0.78); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.ui-modal.on-title { background: transparent; }
+.title-logo { animation: logo-glow 3.2s ease-in-out infinite; }
+@keyframes logo-glow {
+  50% { text-shadow: 0 0 28px rgba(255, 140, 50, 0.85), 0 2px 0 #5a2a0a; }
+}
+
+/* 타이틀 뒤 풍경 */
+.title-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(#07060c 0%, #1a0f1a 45%, #3a1612 78%, #5a2010 100%);
+  transition: opacity 0.6s;
+}
+.title-bg.out { opacity: 0; }
+.tb-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 90vmin;
+  height: 50vmin;
+  transform: translateX(-42%);
+  background: radial-gradient(closest-side, rgba(255, 110, 40, 0.45), rgba(255, 60, 20, 0.12) 60%, transparent);
+  animation: tb-pulse 4s ease-in-out infinite;
+}
+@keyframes tb-pulse { 50% { opacity: 0.6; } }
+.tb-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34%; }
+.tb-hills .far { fill: #22131a; }
+.tb-hills .volcano { fill: #1a0d10; }
+.tb-hills .lava { fill: #ff6a20; opacity: 0.85; filter: drop-shadow(0 0 4px #ff8a30); animation: tb-pulse 2.6s ease-in-out infinite; }
+.tb-hills .near { fill: #0e080a; }
+.tb-wyrm {
+  position: absolute;
+  top: 14%;
+  left: -30%;
+  width: 26vmin;
+  fill: #0b0608;
+  opacity: 0.85;
+  animation: tb-fly 22s linear infinite;
+}
+.tb-wyrm path { transform-origin: 50% 55%; animation: tb-flap 1.4s ease-in-out infinite; }
+@keyframes tb-fly {
+  0% { transform: translate(0, 0) scale(0.8); }
+  50% { transform: translate(85vw, 4vh) scale(0.65); }
+  100% { transform: translate(170vw, -2vh) scale(0.5); }
+}
+@keyframes tb-flap { 50% { transform: scaleY(0.55); } }
+.tb-embers i {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  background: #ffb050;
+  box-shadow: 0 0 6px 2px rgba(255, 120, 40, 0.7);
+  animation-name: tb-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes tb-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(var(--dx), -105vh); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-embers, .tb-wyrm { display: none; }
+}
 
 /* 스킬 */
 .sk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

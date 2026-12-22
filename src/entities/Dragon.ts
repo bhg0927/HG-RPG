@@ -34,6 +34,7 @@ export class Dragon extends Enemy {
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly bossHost: ChiefHost, stats: EnemyStats = DRAGON.stats) {
     super(scene, x, y, 'dragon', stats, bossHost);
     this.staggerable = false;
+    this.enrageEnabled = true;
     this.showHpBar = false;
     this.aggroRange = 130;
     this.exposeMult = DRAGON.vent.damageMult;
@@ -41,7 +42,7 @@ export class Dragon extends Enemy {
   }
 
   private get pace() {
-    return (this.phase >= 2 ? 1.2 : 1) * this.basePace;
+    return (this.phase >= 2 ? 1.2 : 1) * this.ragePace;
   }
 
   private body2() {

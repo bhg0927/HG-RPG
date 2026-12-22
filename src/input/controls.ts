@@ -39,6 +39,8 @@ export function resetControls() {
 export const settings = {
   autoAttack: false,
   vibrate: true,
+  /** 효과 줄이기 (오래된 폰용: 입자·흔들림·공기 효과를 줄인다) */
+  lowFx: false,
 };
 
 export function vibrate(ms: number): void {

@@ -12,6 +12,7 @@ import { computeDamage } from '../systems/combat';
 import { levelGap } from '../systems/levels';
 import type { ComboId } from '../data/mercs';
 import type { Enemy } from './Enemy';
+import { fxOf } from '../fx/fx';
 
 export interface StrikeSpec {
   reach: number;
@@ -131,6 +132,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly aura: Phaser.GameObjects.Image;
   private readonly shield: Phaser.GameObjects.Arc;
   private bobPhase = 0;
+  private stepAt = 0;
+  private ghostAt = 0;
   // 고유 효과·세트·특성 상태
   private frenzyUntil = 0;
   private huntUntil = 0;
@@ -298,10 +301,27 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // ---- 보이는 모습 ----
     this.setFlipX(Math.cos(this.facing) < 0);
     if (moving && this.pstate === 'normal') {
-      this.bobPhase += delta * 0.02;
-      this.setScale(1, 1 + Math.sin(this.bobPhase) * 0.06);
+      // 걷기: 발걸음마다 통통 뛰고 살짝 기울며, 발밑에 먼지
+      const prev = Math.sin(this.bobPhase);
+      this.bobPhase += delta * 0.022 * Math.max(0.6, Math.hypot(mx, my));
+      const s = Math.sin(this.bobPhase);
+      const hop = Math.abs(s);
+      this.setOrigin(0.5, 0.75 + hop * 0.09);
+      this.setScale(1 + hop * 0.03, 1 - hop * 0.03 + 0.03);
+      this.setAngle(Math.cos(this.bobPhase) * 4 * (this.flipX ? -1 : 1));
+      if (Math.sign(prev) !== Math.sign(s) && time - this.stepAt > 150) {
+        this.stepAt = time;
+        fxOf(this.scene).dust(this.x + Phaser.Math.Between(-2, 2), this.y + 1, 2);
+      }
     } else if (this.pstate !== 'dodge') {
       this.setScale(1, 1);
+      this.setOrigin(0.5, 0.75);
+      this.setAngle(0);
+      this.bobPhase = 0;
+    }
+    if (this.pstate === 'dodge' && time - this.ghostAt > 45) {
+      this.ghostAt = time;
+      fxOf(this.scene).ghost(this, 0x9fd8ff);
     }
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
@@ -468,6 +488,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const bx = bolt.x;
       const by = bolt.y;
       bolt.destroy();
+      fxOf(scene).flash(bx, by, 0x9fd3ff, heavy ? 0.9 : 0.5, heavy ? 2 : 1);
+      if (heavy) fxOf(scene).burst(bx, by, 0xbfe6ff, 14, 120);
       if (heavy) {
         sfx('blast');
         const r = STAFF.bolt.blastRadius * (quake ? 1.6 : 1);
@@ -492,6 +514,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         return;
       }
       const d = (speed * delta) / 1000;
+      if (!settings.lowFx && Math.random() < 0.7) {
+        const tp = scene.add.image(bolt.x, bolt.y, 'px').setTint(heavy ? 0x9fd3ff : 0xbfe6ff).setDepth(8999).setBlendMode(Phaser.BlendModes.ADD).setScale(heavy ? 1.3 : 1);
+        scene.tweens.add({ targets: tp, alpha: 0, scale: 0.2, y: tp.y + Phaser.Math.Between(-2, 2), duration: 220, onComplete: () => tp.destroy() });
+      }
       bolt.x += Math.cos(ang) * d;
       bolt.y += Math.sin(ang) * d;
       travelled += d;
@@ -998,6 +1024,23 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     });
     const ring = scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(3, power < 1 ? 0xffd27a : 0xfff3c4, 1).setDepth(this.y + 1);
     scene.tweens.add({ targets: ring, radius, alpha: 0, duration: 280, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+    // 회전 잔상: 칼날 자국 네 개가 함께 돈다 + 둘레에서 불꽃
+    const fxs = fxOf(scene);
+    for (let i = 0; i < 4; i++) {
+      const a0 = this.facing + (Math.PI / 2) * i;
+      const sl = scene.add.image(this.x, this.y - 3, 'slash').setScale(0.75).setAlpha(0.8).setTint(0xfff3c4).setDepth(this.y + 1.5).setBlendMode(Phaser.BlendModes.ADD);
+      const st = { a: a0 };
+      scene.tweens.add({
+        targets: st,
+        a: a0 + Math.PI * 1.5,
+        duration: 260,
+        ease: 'Sine.easeOut',
+        onUpdate: () => sl.setPosition(this.x + Math.cos(st.a) * radius * 0.55, this.y - 3 + Math.sin(st.a) * radius * 0.45).setRotation(st.a + Math.PI / 2),
+        onComplete: () => sl.destroy(),
+      });
+      scene.tweens.add({ targets: sl, alpha: 0, duration: 260, ease: 'Cubic.easeIn' });
+    }
+    scene.time.delayedCall(120, () => fxs.ringBurst(this.x, this.y - 3, radius * 0.8, 0xfff0b0, 16));
 
     if (perks().skill) {
       // 검기: 여덟 갈래로 날아가는 칼바람
@@ -1028,14 +1071,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const x = target ? target.x : this.x + Math.cos(this.facing) * 40;
     const y = target ? target.y : this.y + Math.sin(this.facing) * 40;
     const scene = this.scene;
-    const field = scene.add.image(x, y, 'frost').setDepth(1.7).setAlpha(0).setScale((radius * 2) / 64);
-    scene.tweens.add({ targets: field, alpha: 0.85, duration: 150 });
+    const field = scene.add.image(x, y, 'frost').setDepth(1.7).setAlpha(0).setScale((radius * 2) / 64 * 0.6);
+    scene.tweens.add({ targets: field, alpha: 0.85, scale: (radius * 2) / 64, duration: 200, ease: 'Back.easeOut' });
+    const fxs = fxOf(scene);
+    fxs.ring(x, y, radius, 0xd8f4ff, 300, 2);
+    fxs.burst(x, y - 2, 0xbfe6ff, 10, 70);
     this.sword.setVisible(true).setScale(1.2).setRotation(-Math.PI / 2);
     scene.time.delayedCall(220, () => this.sword.setVisible(false));
     const burst = perks().skill;
     let n = 0;
     const tick = () => {
       n++;
+      fxs.shards(x, y, radius * 0.9, 5);
       this.arena.playerBlast(x, y, radius, { mult: (sk.mult + fx.spinMult * 0.25) * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: this.techStun(sk.stunMs), tech: true, onHit: this.techHit });
       for (let i = 0; i < 4; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -1074,9 +1121,30 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       scene.cameras.main.shake(160, 0.01);
       const ring = scene.add.circle(this.x, this.y, 6).setStrokeStyle(4, color, 1).setDepth(this.y + 1);
       scene.tweens.add({ targets: ring, radius: r, alpha: 0, duration: 320, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-      const crack = scene.add.circle(this.x, this.y, r * 0.6, 0x6b4a2a, 0.35).setDepth(1.6);
-      scene.tweens.add({ targets: crack, alpha: 0, duration: 600, onComplete: () => crack.destroy() });
-      this.dust(10);
+      // 바닥이 갈라지고 흙·돌이 튄다
+      const crack = scene.add.graphics().setDepth(1.6);
+      crack.lineStyle(1.5, 0x2a1a10, 0.85);
+      for (let i = 0; i < 7; i++) {
+        let a = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
+        let cx = this.x;
+        let cy = this.y;
+        crack.beginPath();
+        crack.moveTo(cx, cy);
+        for (let k = 0; k < 3; k++) {
+          a += (Math.random() - 0.5) * 0.8;
+          const seg = (r * 0.75) / 3;
+          cx += Math.cos(a) * seg;
+          cy += Math.sin(a) * seg * 0.7;
+          crack.lineTo(cx, cy);
+        }
+        crack.strokePath();
+      }
+      crack.fillStyle(0x6b4a2a, 0.3).fillEllipse(this.x, this.y, r * 1.1, r * 0.75);
+      scene.tweens.add({ targets: crack, alpha: 0, duration: 900, delay: 300, onComplete: () => crack.destroy() });
+      const fxs = fxOf(scene);
+      fxs.debris(this.x, this.y, r * 0.6, 0x8a6a4a, 18);
+      fxs.dust(this.x, this.y, 14);
+      fxs.flash(this.x, this.y, color, 0.6, 2);
     };
     scene.tweens.add({
       targets: this.sword,
@@ -1121,6 +1189,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       onComplete: () => this.setAngle(0),
     });
     this.dust(3);
+    fxOf(this.scene).dust(this.x, this.y + 1, 5);
   }
 
   private endDodge(time: number) {

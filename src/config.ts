@@ -432,6 +432,24 @@ export const BIGWOLF = {
   howlAt: [0.7, 0.35],
 };
 
+/**
+ * 보스 광폭화: 체력이 hpBelow 이하로 떨어지면 켜진다.
+ * - 행동 속도 × pace (각성과 합쳐 paceMax 까지), 공격력 × atk
+ * - 광폭 파동: waveEveryMs 마다 보스 주위에 빨간 고리 예고 → windupMs 뒤 터짐 (구르기로 피하기)
+ */
+export const RAGE = {
+  hpBelow: 0.2,
+  pace: 1.3,
+  paceMax: 1.5,
+  atk: 1.15,
+  waveEveryMs: 6500,
+  firstWaveMs: 1800,
+  windupMs: 1100,
+  /** 보스 몸 반지름에 더하는 파동 반지름 */
+  waveRange: 40,
+  waveMult: 1.1,
+};
+
 export const POTION = { healRatio: 0.4, cooldownMs: 800, price: 25 };
 /** 검 숙련 30: 치명타 배율 (기본 1.5) */
 export const CRIT_MULT = 1.5;

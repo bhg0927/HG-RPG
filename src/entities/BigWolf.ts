@@ -33,13 +33,14 @@ export class BigWolf extends Enemy {
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly bossHost: ChiefHost, stats: EnemyStats = BIGWOLF.stats) {
     super(scene, x, y, 'bigwolf', stats, bossHost);
     this.staggerable = false;
+    this.enrageEnabled = true;
     this.showHpBar = false;
     this.aggroRange = 110;
     this.nextAttackAt = scene.time.now + 1000;
   }
 
   private get pace() {
-    return (this.phase === 2 ? 1.3 : 1) * this.basePace;
+    return (this.phase === 2 ? 1.3 : 1) * this.ragePace;
   }
 
   private body2() {
