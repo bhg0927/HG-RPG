@@ -153,7 +153,8 @@ export class WorldCombat {
     if (o.proc !== false) this.procs(e, dmg, crit, o.main);
     if (o.tech) this.detonate(e, states, frozen);
     else if (o.proc !== false && !o.ult) {
-      this.deepenHit(e, states.length > 0);
+      if (o.finisher && states.length && this.depthOf(e) >= MAX_DEPTH && b.powers.has('detonator')) this.detonate(e, states, frozen, POWER_FX.detonator.power);
+      else this.deepenHit(e, states.length > 0);
       const bleed = o.finisher ? skillFx().bleedPerSec : 0;
       if (bleed > 0 && e.alive) this.techDot(e, 'bleed', bleed, BURST.bleedMs);
     }
@@ -189,9 +190,11 @@ export class WorldCombat {
   }
 
   /** 특수 기술이 닿음: 묻어 있던 상태가 모두 터진다. 기술이 스스로 묻힌 상태는 그 기술로 터지지 않는다 */
-  private detonate(e: Enemy, states: readonly StateId[], frozen: boolean) {
-    if (this.castSeen.has(e)) return;
-    this.castSeen.add(e);
+  private detonate(e: Enemy, states: readonly StateId[], frozen: boolean, power = 1) {
+    // power < 1 = 기폭제: 특수 기술과 따로 센다
+    const tech = power === 1;
+    if (tech && this.castSeen.has(e)) return;
+    if (tech) this.castSeen.add(e);
     if (!states.length) return;
     const fx = skillFx();
     const depth = this.depthOf(e);
@@ -200,16 +203,16 @@ export class WorldCombat {
     this.shocked.delete(e);
     this.depths.delete(e);
     e.thaw();
-    const nth = ++this.castBursts;
+    const nth = tech ? ++this.castBursts : 1;
     const p = this.w.player;
-    const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal : 0) : 0) * stats().maxHp;
+    const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal : 0) : 0) * power * stats().maxHp;
     if (heal > 0 && !p.dead) {
       const before = p.hp;
       p.hp = Math.min(stats().maxHp, p.hp + heal);
       if (p.hp > before) this.w.onPlayerHealed(p.hp - before);
     }
-    const react = fx.chainReact && depth >= MAX_DEPTH;
-    if (react && nth <= BURST.cutTargets) p.cutSkill(BURST.cutMs);
+    const react = tech && fx.chainReact && depth >= MAX_DEPTH;
+    if (tech && react && nth <= BURST.cutTargets) p.cutSkill(BURST.cutMs);
     const { x, y } = e;
     const near = this.w.enemiesNear(x, y, BURST.range).filter((n) => n !== e && !n.untargetable);
     // 때린 순간 다음에 터져야 눈에 보인다
@@ -223,8 +226,8 @@ export class WorldCombat {
       const hurt = (t: Enemy, m: number) => {
         if (t.active && t.alive && !t.untargetable) this.hitEnemy(t, m, { heavy: false, knock: 0.3, proc: false, fromX: x, fromY: y });
       };
-      hurt(e, states.reduce((sum, s) => sum + burstMult(s, depth, fx, frozen), 0));
-      const k = burstMult('burn', depth, fx) / BURST.self.burn;
+      hurt(e, states.reduce((sum, s) => sum + burstMult(s, depth, fx, frozen), 0) * power);
+      const k = burstMult('burn', depth, fx) / BURST.self.burn * power;
       for (const s of states) {
         if (nth <= 4) f.play(s === 'chill' ? 'ice' : 'impact', s === 'chill' ? 'ice' : 'steel', x, y - 4, { size: 40 + depth * 14, depth: y + 3, tint: s === 'chill' ? undefined : STATES[s].color });
         const three = near.slice(0, BURST.spread);

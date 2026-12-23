@@ -95,8 +95,10 @@ const HP_PUSH: [level: number, mob: number, boss: number][] = [
   [12, 1.3, 1.2],
   [25, 1.33, 1.22],
   [34, 1.38, 1.28],
-  [44, 1.4, 1.3],
-  [60, 1.5, 1.4],
+  // 36 무렵 진화가 열려 한 적에게 1.17배쯤 더 세진다. 첫 드래곤(44)은 진화 없이도 만나므로 조금만, 엔딩 뒤 보스는 awakenScale 에서
+  [40, 1.42, 1.32],
+  [44, 1.45, 1.34],
+  [60, 1.58, 1.55],
 ];
 
 export function hpPush(level: number, boss = false): number {

@@ -15,6 +15,7 @@ import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { RUNE_TYPES, TECHS, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
+import { EVO_MASTERY, evoDef, evosOf } from '../data/evos';
 import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
 import { manaFlow } from './mana';
 import { ULT_FX, ultUnlocked } from '../data/ult';
@@ -131,7 +132,8 @@ export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets:
   const w = MAINS[id].weapon;
   const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], fx);
   const main = mainRatio(id) * Math.min(targets, MAINS[id].cleave) * runeRatio(id, fx, targets);
-  return { uptime, gain: uptime * main + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
+  const evo = fx.evo ? evoDef(fx.evo).gain[targets > 1 ? 1 : 0] : 1;
+  return { uptime, gain: uptime * main * evo + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
 }
 
 /** 특수 기술 한 번(깊이 3단계)이 무리에게 주는 상태 폭발 배율의 합 */
@@ -296,11 +298,13 @@ export function bestPowers(st: DerivedStats, slots: readonly Slot[], o: { target
 export function refRunes(id: MainId, level: number): MainRuneFx[] {
   const grade = level >= 60 ? 3 : level >= 30 ? 2 : 1;
   const n = mainSlots(level);
+  // 숙련은 레벨의 1/3쯤으로 본다: 진화는 레벨 36 무렵
+  const evos = Math.floor(level / 3) >= EVO_MASTERY && evosOf(id).length ? evosOf(id).map((e) => e.id) : [null];
   const fit = RUNE_TYPES.filter((t) => !misfit(t, id));
   const out: MainRuneFx[] = [];
   const walk = (from: number, picked: RuneType[]) => {
     if (picked.length === n) {
-      if (picked.filter((t) => TINTS.includes(t)).length === (n > 0 ? 1 : 0)) out.push(mainRuneFx(picked.map((t) => `${t}${grade}`)));
+      if (picked.filter((t) => TINTS.includes(t)).length === (n > 0 ? 1 : 0)) for (const evo of evos) out.push(mainRuneFx(picked.map((t) => `${t}${grade}`), evo));
       return;
     }
     for (let i = from; i < fit.length; i++) walk(i + 1, [...picked, fit[i]]);

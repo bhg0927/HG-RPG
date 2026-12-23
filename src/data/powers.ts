@@ -35,7 +35,14 @@ export type PowerId =
   | 'afterglow'
   | 'bloodcast'
   | 'manafeast'
-  | 'wellspring';
+  | 'wellspring'
+  | 'twobeat'
+  | 'manashield'
+  | 'detonator'
+  | 'momentum'
+  | 'twincast'
+  | 'stride'
+  | 'prism';
 
 export interface PowerDef {
   id: PowerId;
@@ -83,6 +90,14 @@ export const POWERS: PowerDef[] = [
   { id: 'resonant', name: '공명', desc: '특수 기술 한 번으로 적 3마리 이상을 맞히면 기술 대기시간 −1초', slot: 'ring' },
   { id: 'afterglow', name: '잔광', desc: '필살기를 쓰면 8초간 공격 속도 +30%', slot: 'ring' },
   { id: 'wellspring', name: '마르지 않는 샘', desc: '마나가 절반 아래면 초당 마나 회복이 2배가 됩니다', slot: 'ring' },
+  // 주력 기술의 쓰임을 바꾸는 효과 (부위마다 하나)
+  { id: 'twobeat', name: '두 박자', desc: '주력 기술의 묵직한 한 방이 더 자주 나옵니다 (세 번에 한 번 → 두 번에 한 번)', slot: 'weapon' },
+  { id: 'manashield', name: '마나 방패', desc: '받는 피해의 30%를 마나로 대신 받습니다 (마나가 남아 있을 때)', slot: 'armor' },
+  { id: 'detonator', name: '기폭제', desc: '상태가 가득 쌓인 적은 주력 · 평타의 묵직한 한 방에도 터집니다 (위력 40%)', slot: 'accessory' },
+  { id: 'momentum', name: '몰아치기', desc: '주력 기술을 이어 쓸수록 피해가 오릅니다 (한 번에 +1.2%, 10번까지. 1.5초 쉬면 사라짐)', slot: 'helmet' },
+  { id: 'twincast', name: '쌍둥이 손', desc: '주력 기술 네 번마다 한 번 더 나갑니다 (위력 50%, 마나 없음)', slot: 'gloves' },
+  { id: 'stride', name: '멈추지 않는 발', desc: '주력 기술을 쓰면서 걸어 다닐 수 있습니다', slot: 'boots' },
+  { id: 'prism', name: '무지개 고리', desc: '주력 기술이 화상 · 한기 · 감전을 돌아가며 묻힙니다 (속성 룬과 함께 됨)', slot: 'ring' },
 ];
 
 export const POWER_BY_ID: Record<PowerId, PowerDef> = Object.fromEntries(POWERS.map((p) => [p.id, p])) as Record<PowerId, PowerDef>;
@@ -121,4 +136,9 @@ export const POWER_FX = {
   bloodcast: { hp: 0.02, above: 0.3 },
   manafeast: { mana: 0.1 },
   wellspring: { below: 0.5, mult: 2 },
+  manashield: { share: 0.3 },
+  detonator: { power: 0.4 },
+  momentum: { per: 0.012, max: 10, resetMs: 1500 },
+  twincast: { every: 4, mult: 0.5, delayMs: 140 },
+  prism: { burnPerSec: 0.12, burnMs: 3000, slow: 0.15, slowMs: 2000, shock: 0.04, shockMs: 3000 },
 };

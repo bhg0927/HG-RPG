@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAINS, type MainId } from '../src/data/mains';
 import { RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
+import { evosOf } from '../src/data/evos';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { buildGain, runeRatio } from '../src/systems/balance';
 import {
@@ -89,6 +90,8 @@ describe('저장', () => {
   });
 });
 
+const evoIds = (id: MainId) => (evosOf(id).length ? evosOf(id).map((e) => e.id) : [null]);
+
 describe('밸런스', () => {
   const rich = { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 };
   const combos = (id: MainId, g: number) => {
@@ -114,9 +117,9 @@ describe('밸런스', () => {
     }
   });
 
-  it('무기마다 한 적 · 무리에서 기술 사이 차이가 1.8배를 넘지 않는다 (최고 조합끼리)', () => {
+  it('무기마다 한 적 · 무리에서 기술 사이 차이가 1.8배를 넘지 않는다 (진화까지 한 최고 조합끼리)', () => {
     for (const w of ['sword', 'axe', 'staff'] as const) for (const n of [1, 4] as const) {
-      const best = ids.filter((id) => MAINS[id].weapon === w).map((id) => Math.max(...combos(id, 3).map((k) => buildGain(id, mainRuneFx(k), rich, n).gain)));
+      const best = ids.filter((id) => MAINS[id].weapon === w).map((id) => Math.max(...combos(id, 3).flatMap((k) => evoIds(id).map((e) => buildGain(id, mainRuneFx(k, e), rich, n).gain))));
       expect(Math.max(...best) / Math.min(...best), `${w} ×${n}`).toBeLessThan(1.8);
     }
   });

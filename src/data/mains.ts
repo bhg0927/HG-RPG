@@ -5,8 +5,12 @@
  * - 특수 기술(기술 버튼)에 붙는 룬 · 특성 · 세트는 주력 기술에 영향을 주지 않는다.
  */
 import type { WeaponType } from './items';
+import type { SigTechId } from './techs';
 
-export type MainId = 'spin' | 'lunge' | 'wave' | 'slam' | 'whirl' | 'throw' | 'fireball' | 'chain' | 'frost';
+export type MainId = 'spin' | 'lunge' | 'wave' | 'slam' | 'whirl' | 'throw' | 'fireball' | 'chain' | 'frost' | SigMainId;
+
+/** 보스 무기의 주력 기술 (고유 기술과 같은 조건으로 열린다) */
+export type SigMainId = 'mchief' | 'mwolf' | 'mgolem' | 'mhydra' | 'mwyrm';
 
 export interface MainBeat {
   /** 한 적에게 들어가는 공격력 배율 (여러 번 맞히는 기술은 모두 더한 값) */
@@ -18,6 +22,7 @@ export interface MainBeat {
 
 export interface MainDef {
   id: MainId;
+  /** 무기 (보스 기술은 밸런스 계산에서 견줄 평타) */
   weapon: WeaponType;
   name: string;
   desc: string;
@@ -64,7 +69,41 @@ export const MAINS: Record<MainId, MainDef> = {
   fireball: { id: 'fireball', weapon: 'staff', name: '화염구', desc: '불덩이가 터지며 주변까지 태웁니다. 맞은 적은 3초간 화상', icon: 'ico-fireball', cost: 10, mastery: 1, range: 112, hits: 1, cleave: 2.4, beats: three(1.7, 2.6, 600, 820) },
   chain: { id: 'chain', weapon: 'staff', name: '번개 사슬', desc: '번개가 적 셋 사이를 튑니다. 세 번째는 다섯까지', icon: 'ico-chain', cost: 9, mastery: 3, range: 110, hits: 1, cleave: 3.3, beats: three(1.4, 2.1, 500, 740) },
   frost: { id: 'frost', weapon: 'staff', name: '서리 장판', desc: '적 발밑에 작은 얼음 장판을 연달아 깝니다. 위에 선 적은 느려집니다', icon: 'ico-frost', cost: 11, mastery: 6, range: 108, hits: 3, cleave: 3, beats: three(1.95, 2.6, 700, 900) },
+  mchief: { id: 'mchief', weapon: 'sword', name: '왕의 행진', desc: '발을 구를 때마다 충격파가 앞으로 세 걸음 뻗어 나갑니다', icon: 'ico-sigchief', cost: 8, mastery: 0, range: 58, hits: 1, cleave: 2.9, beats: three(2.15, 3.45, 440, 640) },
+  mwolf: {
+    id: 'mwolf',
+    weapon: 'axe',
+    name: '늑대의 사냥',
+    desc: '가까운 적에게 달려들며 빠르게 물어뜯습니다. 한 적에게 아주 셉니다',
+    icon: 'ico-sigwolf',
+    cost: 4.5,
+    mastery: 0,
+    range: 60,
+    hits: 1,
+    cleave: 1.8,
+    beats: [...Array.from({ length: 4 }, () => ({ mult: 1.22, interval: 260, heavy: false })), { mult: 2.35, interval: 330, heavy: true }],
+  },
+  mgolem: { id: 'mgolem', weapon: 'axe', name: '심장석 고동', desc: '몸 둘레로 파동이 두 겹 퍼집니다. 두 번째 파동은 훨씬 멀리 닿습니다', icon: 'ico-siggolem', cost: 12, mastery: 0, range: 32, hits: 2, cleave: 3.3, beats: three(3.15, 4.8, 740, 960) },
+  mhydra: { id: 'mhydra', weapon: 'staff', name: '세 머리의 독침', desc: '독침 셋이 가까운 적을 하나씩 쫓아갑니다. 적이 하나면 셋 다 맞습니다. 맞은 적은 중독', icon: 'ico-sighydra', cost: 9.5, mastery: 0, range: 115, hits: 3, cleave: 2.1, beats: three(2.25, 3.4, 580, 800) },
+  mwyrm: {
+    id: 'mwyrm',
+    weapon: 'sword',
+    name: '용의 숨결',
+    desc: '누르고 있는 동안 걸어 다니며 앞쪽으로 불길을 뿜습니다. 맞은 적은 화상',
+    icon: 'ico-sigwyrm',
+    cost: 4.2,
+    mastery: 0,
+    range: 56,
+    hits: 1,
+    cleave: 2.8,
+    beats: [...Array.from({ length: 5 }, () => ({ mult: 1.13, interval: 250, heavy: false })), { mult: 2.1, interval: 300, heavy: true }],
+  },
 };
+
+/** 보스 기술에는 진화가 없는 대신, 진화한 기술과 견주도록 처음부터 세다 */
+export const isSigMain = (id: MainId): id is SigMainId => MAINS[id].mastery === 0;
+
+export const SIG_MAIN: Record<SigTechId, SigMainId> = { sigchief: 'mchief', sigwolf: 'mwolf', siggolem: 'mgolem', sighydra: 'mhydra', sigwyrm: 'mwyrm' };
 
 export const MAINS_OF: Record<WeaponType, MainId[]> = {
   sword: ['spin', 'lunge', 'wave'],
@@ -85,6 +124,11 @@ export const MAIN_FX = {
   fireball: { speed: 230, radius: 20, heavyRadius: 28, burnPerSec: 0.25, burnMs: 3000 },
   chain: { jumps: 3, heavyJumps: 5, range: 70 },
   frost: { radius: 24, heavyRadius: 30, ticks: 3, tickMs: 330, slow: 0.3, slowMs: 900 },
+  mchief: { steps: [18, 37, 56], radius: 17, gapMs: 55 },
+  mwolf: { radius: 17, dash: 46, dashMs: 90 },
+  mgolem: { radii: [32, 52], split: [0.6, 0.4], gapMs: 170 },
+  mhydra: { darts: 3, speed: 260, radius: 15, poisonPerSec: 0.2, poisonMs: 3000 },
+  mwyrm: { reach: 56, halfAngle: 0.6, burnPerSec: 0.2, burnMs: 3000, moveFactor: 0.75 },
 };
 
 /** 지금 든 무기의 숙련으로 막 열린 주력 기술 */

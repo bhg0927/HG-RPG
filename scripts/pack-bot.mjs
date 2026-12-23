@@ -1,5 +1,6 @@
 // 무리 전투 측정: 그 지역 몬스터 넷을 초원 공터(지형에 막히지 않게)에 불러 모두 잡는 시간. 개발 서버를 4199 로 띄우고:
 //   node scripts/pack-bot.mjs            평타만
+//   EVO=wave_return 진화 (숙련 12부터)
 //   MAIN=wave RUNES=ember,power,haste node scripts/pack-bot.mjs   주력 기술 · 룬
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -11,7 +12,7 @@ const one = async ([map, lv, tier, kinds]) => {
   p.on('pageerror', (e) => console.log('ERR', map, e.message));
   await p.goto('http://localhost:4199/');
   await p.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
-  await p.evaluate(async ([map, lv, tier, main, runes]) => {
+  await p.evaluate(async ([map, lv, tier, main, runes, evo]) => {
     const bal = await import('/src/systems/balance.ts');
     const { SLOTS } = await import('/src/data/items.ts');
     const { masteryLevel } = await import('/src/systems/growth.ts');
@@ -28,13 +29,14 @@ const one = async ([map, lv, tier, kinds]) => {
       const r = runes.slice(0, n).map((x) => x + (lv >= 30 ? 2 : 1));
       s.mastery.sword = Math.max(k, 5000); // 칼바람은 숙련 6부터
       s.techs.main.sword = main;
+      if (evo) s.techs.evo[main] = evo;
       s.techs.bag = Object.fromEntries(r.map((x) => [x, 1]));
       s.techs.mainRunes[main] = [...r, null, null, null].slice(0, 3);
     }
     run.version++;
     window.rpg.ui.hooks.restartWorld({ map: 'field', arrive: 'a' });
     window.rpg.ui.close();
-  }, [map, lv, tier, process.env.MAIN, (process.env.RUNES ?? 'ember,power,haste').split(',')]);
+  }, [map, lv, tier, process.env.MAIN, (process.env.RUNES ?? 'ember,power,haste').split(','), process.env.EVO]);
   await p.waitForFunction((m) => { const w = window.game.scene.getScene('world'); return w.map?.id === m && w.player?.active && w.player.body; }, 'field', { timeout: 9000 });
   await p.waitForTimeout(400);
   const r = await p.evaluate(async ([kinds, reps, map, lv]) => {

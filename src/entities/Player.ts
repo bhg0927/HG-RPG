@@ -39,6 +39,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   manaDry = false;
   /** 휩쓸기: 이때까지 돌면서 걷는다 */
   whirlUntil = 0;
+  /** 주력 기술을 쓴 횟수 · 이어 쓴 횟수 (전설 효과) */
+  mainCasts = 0;
+  mainRun = 0;
+  mainRunAt = -1e9;
   private manaHitAt = 0;
   nextAttackAt = 0;
   lastAttackAt = -99999;
@@ -722,6 +726,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const guarding = time < this.guardUntil;
     const gap = gapHere().taken;
     let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    if (b.powers.has('manashield') && run.mana > 0) {
+      // 체력과 마나를 같은 비율로 쓴다 (체력 10%만큼 막으면 마나 10%)
+      const st = stats();
+      const want = Math.min(amount - 1, Math.round(amount * POWER_FX.manashield.share));
+      const eat = Math.min(want, Math.floor((run.mana / st.maxMana) * st.maxHp));
+      if (eat > 0) {
+        this.mana -= (eat / st.maxHp) * st.maxMana;
+        amount -= eat;
+      }
+    }
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
       this.undyingReadyAt = time + POWER_FX.undying.cooldownMs;

@@ -96,6 +96,138 @@ async function techs(list) {
   await page.close();
 }
 /** 주력 기술: 공격 버튼을 누르고 있으면 계속 나가며 마나를 쓰고, 바닥나면 평타로 되찾은 뒤 다시 돌아오는지 */
+// v0.8 S4: 진화 18갈래 · 보스 무기 주력 5종 · 주력을 바꾸는 전설 효과
+async function evos(part) {
+  const page = await open(`진화 ${part}`);
+  await go(page, 'field');
+  await page.evaluate(() => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    run.save.level = 60;
+    for (const t of ['sword', 'axe', 'staff']) run.save.mastery[t] = 12 * 12 * 13 / 2;
+    for (const b of Object.keys(run.save.awaken)) run.save.awaken[b].unlocked = 4;
+    const home = { x: p.x, y: p.y };
+    // 길 위에 세운다 (나무 속에 서면 날아가는 것이 나무에 막힌다)
+    const spots = [[2, -28], [-10, -39], [14, -39]];
+    window.__blocked = [[44, 14], ...spots].map(([dx, dy]) => w.solidAt(p.x + dx, p.y + dy));
+    window.__foes = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    window.__foes.forEach((e, i) => { e.maxHp = e.hp = 1e8; e.tick = () => e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); });
+    const wait = async (ms) => { const t = w.time.now + ms; while (w.time.now < t) await new Promise((r) => setTimeout(r, 15)); };
+    window.__wait = wait;
+    // 박자 여섯 번을 쓰고 피해를 잰다. 운(치명타)은 뺀다
+    window.__use = async (weapon, main, evo, powers = [], n = 6, solo = false) => {
+      window.__foes.forEach((e, i) => { e.tick = () => (solo && i ? e.body.reset(home.x, home.y - 190) : e.body.reset(home.x + spots[i][0], home.y + spots[i][1])); });
+      const strays = () => { for (const e of w.livingEnemies()) if (!window.__foes.includes(e)) { e.tick = () => {}; e.body.reset(8, 8); } };
+      strays();
+      await wait(100);
+      const type = { a: 'axe', s: 'staff' }[weapon[0]] ?? 'sword';
+      const slots = { twobeat: 'weapon', momentum: 'helmet', twincast: 'gloves', stride: 'boots', prism: 'ring', detonator: 'accessory' };
+      const bases = { helmet: 'leather_cap', gloves: 'hide_gloves', boots: 'leather_boots', ring: 'rune_ring', accessory: 'moon_pendant' };
+      const eq = { weapon: { uid: 'w', base: weapon.slice(2), rarity: 3, tier: 8, affixes: [], plus: 0 } };
+      for (const x of powers) eq[slots[x]] = { ...(eq[slots[x]] ?? { uid: x, base: bases[slots[x]], rarity: 3, tier: 8, affixes: [], plus: 0 }), power: x };
+      run.save.equip = eq;
+      run.save.techs.sigMain = !main;
+      if (main) { run.save.techs.main[type] = main; if (evo) run.save.techs.evo[main] = evo; else delete run.save.techs.evo[main]; }
+      run.version++;
+      const rnd = Math.random; Math.random = () => 0.65 + rnd() * 0.35;
+      p.body.reset(home.x, home.y); p.mainBeat = 0; p.mainCasts = 0; p.mainRunAt = -1e9; p.manaDry = false; p.facing = 0;
+      w.combat.dots.length = 0;
+      for (const e of window.__foes) { e.hp = 1e8; e.thaw(); w.combat.shocked.delete(e); }
+      const states = new Set();
+      let walked = false;
+      window.rpg.controls.attackHeld = true;
+      const from = p.mainCasts;
+      const end = w.time.now + 9000;
+      while (p.mainCasts < from + n && w.time.now < end) { strays(); run.mana = 999; for (const e of window.__foes) for (const s of w.combat.statesOf(e)) states.add(s); if (p.whirlUntil > w.time.now) walked = true; await new Promise((r) => setTimeout(r, 10)); }
+      window.rpg.controls.attackHeld = false;
+      const casts = p.mainCasts;
+      await wait(2400);
+      Math.random = rnd;
+      return { dealt: window.__foes.map((e) => Math.round(1e8 - e.hp)), casts, states: [...states], walked };
+    };
+  });
+  const sum = (r) => r.dealt.reduce((a, b) => a + b, 0);
+  const use = async (name, args) => {
+    const going = page.evaluate((a) => window.__use(...a), args);
+    if (name) { await page.waitForTimeout(1500); await shot(page, name); }
+    return going;
+  };
+  const blocked = await page.evaluate(() => window.__blocked);
+  if (blocked.slice(1).some(Boolean)) problems.push(`[진화] 허수아비가 막힌 칸에 서 있음: ${blocked}`);
+  console.log('  막힌 칸', blocked.join(' '));
+  const SETS = { 1: ['k:seal_blade', { spin: ['spin_storm', 'spin_blood'], lunge: ['lunge_flurry', 'lunge_shade'], wave: ['wave_return', 'wave_crescent'] }], 2: ['a:seal_axe', { slam: ['slam_quake', 'slam_lava'], whirl: ['whirl_typhoon', 'whirl_blades'], throw: ['throw_twin', 'throw_orbit'] }], 3: ['s:seal_staff', { fireball: ['fireball_meteor', 'fireball_scatter'], chain: ['chain_smite', 'chain_overload'], frost: ['frost_blizzard', 'frost_spike'] }] };
+  if (SETS[part]) {
+    const [weapon, list] = SETS[part];
+    for (const [main, two] of Object.entries(list)) {
+      const base = await use(null, [weapon, main, null]);
+      const row = [];
+      for (const evo of two) {
+        const r = await use(`evo-${evo}`, [weapon, main, evo, [], 6, evo === 'chain_overload']);
+        // 과부하는 혼자 남은 적에게 듣는다
+        const from = evo === 'chain_overload' ? await use(null, [weapon, main, null, [], 6, true]) : base;
+        const k = sum(r) / sum(from);
+        row.push(`${evo} ×${k.toFixed(2)} (첫 적 ×${(r.dealt[0] / from.dealt[0]).toFixed(2)})`);
+        // 한 적 피해가 메뉴에 적은 값과 맞는지. 합계는 범위 · 배치에 따라 크게 달라 크게 어긋난 것만 본다
+        const told = await page.evaluate(async ([m, e]) => (await import('/src/data/evos.ts')).EVOS[m].find((d) => d.id === e).gain[0], [main, evo]);
+        const one = r.dealt[0] / from.dealt[0];
+        if (Math.abs(one - told) > 0.08 && evo !== 'spin_blood' /* 둘레의 적 수에 따라 다르다 */) problems.push(`[진화] ${evo}: 한 적 ×${one.toFixed(2)}, 메뉴에는 ×${told}`);
+        if (!(k > 1.02 && k < 2.6)) problems.push(`[진화] ${evo}: 피해 ×${k.toFixed(2)} ${JSON.stringify([from.dealt, r.dealt])}`);
+      }
+      console.log(`  ${main}: ${row.join(' · ')}`);
+    }
+    return page.close();
+  }
+  if (part === 4) for (const [w, id] of [['k:chief_greatblade', 'mchief'], ['a:alpha_cleaver', 'mwolf'], ['a:golem_fist', 'mgolem'], ['s:hydra_staff', 'mhydra'], ['k:wyrm_fang', 'mwyrm']]) {
+    const r = await use(`sig-${id}`, [w, null, null]);
+    console.log(`  보스 주력 ${id}: 피해 ${r.dealt.join(' · ')}, ${r.casts}번`);
+    if (!(r.dealt[0] > 0) || r.casts < 6 || (id !== 'mwolf' && !r.dealt.every((d) => d > 0))) problems.push(`[보스 주력] ${id}: ${JSON.stringify(r)}`);
+  }
+  if (part === 4) return page.close();
+  const plain = await use(null, ['k:seal_blade', 'spin', null, [], 12]);
+  const got = {};
+  for (const x of ['twobeat', 'momentum', 'twincast', 'stride', 'prism']) got[x] = await use(null, ['k:seal_blade', 'spin', null, [x], 12]);
+  const ratio = Object.fromEntries(Object.entries(got).map(([k, r]) => [k, +(sum(r) / sum(plain)).toFixed(2)]));
+  const extra = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    const p = w.player;
+    const C = w.combat;
+    const e = window.__foes[0];
+    const out = {};
+    for (const power of [undefined, 'detonator']) {
+      run.save.equip = { weapon: run.save.equip.weapon, accessory: { uid: 'd', base: 'moon_pendant', rarity: 3, tier: 8, affixes: [], plus: 0, power } };
+      run.version++;
+      C.dots.length = 0; e.thaw();
+      await window.__wait(400);
+      w.techDot(e, 'fire', 0.01, 6000);
+      for (let i = 0; i < 3; i++) { C.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); await window.__wait(270); }
+      const h = e.hp;
+      C.hitEnemy(e, 0.01, { heavy: true, finisher: true, knock: 0, fromX: p.x, fromY: p.y });
+      await window.__wait(200);
+      out[`det_${!!power}`] = [Math.round(h - e.hp), C.statesOf(e).length];
+    }
+    delete p.hurt;
+    for (const power of [undefined, 'manashield']) {
+      run.save.equip = { armor: { uid: 'm', base: 'leather_armor', rarity: 3, tier: 1, affixes: [], plus: 0, power } };
+      run.version++;
+      p.hp = 1e9; run.mana = 999; p.mana = 999;
+      let hp = 0; let mana = 0;
+      for (let i = 0; i < 12; i++) { p.invulnUntil = 0; p.pstate = 'normal'; p.hp = 1e9; p.mana = 999; const [a, b] = [p.hp, run.mana]; p.hurt(300, p.x + 10, p.y); hp += a - p.hp; mana += b - run.mana; }
+      out[`shield_${!!power}`] = [Math.round(hp), +mana.toFixed(1)];
+    }
+    return out;
+  });
+  console.log('  전설 효과', JSON.stringify(ratio), JSON.stringify(extra), got.prism.states.join('·'), `걷기 ${plain.walked}→${got.stride.walked}`);
+  if (!(ratio.momentum > 1.03 && ratio.twincast > 1.05 && ratio.twobeat > 1.03) || got.prism.states.length < 3 || plain.walked || !got.stride.walked) problems.push(`[전설] 주력 효과: ${JSON.stringify([ratio, got.prism.states, plain.walked, got.stride.walked])}`);
+  if (!(extra.det_true[0] > extra.det_false[0] * 2) || extra.det_true[1] !== 0 || extra.det_false[1] === 0) problems.push(`[전설] 기폭제: ${JSON.stringify(extra)}`);
+  if (extra.shield_false[1] !== 0 || !(extra.shield_true[1] > 0) || !(extra.shield_true[0] < extra.shield_false[0] * 0.85)) problems.push(`[전설] 마나 방패: ${JSON.stringify(extra)}`);
+  await page.close();
+}
+
 async function mains(only) {
   const page = await open('주력');
   await go(page, 'field');
@@ -1106,7 +1238,7 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
-  states, mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
+  states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

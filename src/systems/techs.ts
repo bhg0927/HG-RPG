@@ -3,8 +3,9 @@
  */
 import type { WeaponType } from '../data/items';
 import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, TECHS, TECHS_OF, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId, type TechId } from '../data/techs';
+import type { EvoId } from '../data/evos';
 import type { MainId } from '../data/mains';
-import { sanitizeMainRunes } from './mainRunes';
+import { sanitizeEvos, sanitizeMainRunes } from './mainRunes';
 import { sanitizeMains } from './mana';
 import { SET_OF_BASE } from '../data/sets';
 import { clearedStage, type AwakenState } from './awaken';
@@ -23,6 +24,10 @@ export interface TechState {
   runes: (string | null)[];
   /** 주력 기술마다 끼운 룬 (가방에서 빼지 않는다) */
   mainRunes: Partial<Record<MainId, (string | null)[]>>;
+  /** 보스 무기를 들면 그 보스의 주력 기술을 쓴다 */
+  sigMain: boolean;
+  /** 주력 기술마다 고른 진화 */
+  evo: Partial<Record<MainId, EvoId>>;
   /** 레벨 5의 첫 룬을 받았는가 */
   gift: boolean;
   /** 가진 룬 */
@@ -30,7 +35,7 @@ export interface TechState {
 }
 
 export function newTechState(): TechState {
-  return { main: {}, pick: {}, sig: false, runes: [null, null], mainRunes: {}, gift: false, bag: {} };
+  return { main: {}, pick: {}, sig: false, runes: [null, null], mainRunes: {}, sigMain: false, evo: {}, gift: false, bag: {} };
 }
 
 export function techUnlocked(id: TechId, level: number): boolean {
@@ -192,6 +197,8 @@ export function sanitizeTechs(raw: unknown): TechState {
   }
   out.main = sanitizeMains(r.main);
   out.mainRunes = sanitizeMainRunes(r.mainRunes);
+  out.sigMain = r.sigMain === true;
+  out.evo = sanitizeEvos(r.evo);
   out.gift = r.gift === true;
   out.sig = r.sig === true;
   const bag = (r.bag ?? {}) as Record<string, unknown>;

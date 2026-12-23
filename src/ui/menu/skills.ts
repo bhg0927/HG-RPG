@@ -3,14 +3,15 @@
  */
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
-import { MAINS, MAINS_OF, type MainId } from '../../data/mains';
+import { MAINS, SIG_MAIN, MAINS_OF, type MainId } from '../../data/mains';
 import { AUX, AUX_IDS, auxUnlocked } from '../../data/aux';
 import { KEYSTONE_LEVEL, SKILL_BY_ID, SKILL_COLUMNS, SKILLS, type SkillDef, type SkillId } from '../../data/skills';
 import { MAIN_SLOT_LEVELS, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../../data/techs';
 import { ULT, ULT_FX, ultUnlocked } from '../../data/ult';
 import { changed, currentMain, currentMasteryLevel, persist, run, stats } from '../../state/game';
 import { BASIC_MULT_PER_SEC, BASIC_PER_SEC, buildGain, critAvg } from '../../systems/balance';
-import { equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, mainRunes, mainSlots, misfit, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
+import { EVO_MASTERY, evoDef, evosOf } from '../../data/evos';
+import { activeEvo, equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, mainRunes, mainSlots, misfit, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
 import { mainUnlocked, manaFlow } from '../../systems/mana';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../../systems/ember';
 import { weaponTypeOf } from '../../systems/items';
@@ -78,18 +79,42 @@ function techPart(acts: Actions): string {
   const main = currentMain();
   const mLv = currentMasteryLevel();
   const st = stats();
-  const mains = MAINS_OF[wt].map((id) => {
+  const ids: MainId[] = [...MAINS_OF[wt], ...(sig ? [SIG_MAIN[sig.tech]] : [])];
+  const mains = ids.map((id) => {
     const m = MAINS[id];
-    const open = mainUnlocked(id, mLv);
+    const boss = sig && id === SIG_MAIN[sig.tech] ? sig : null;
+    const open = boss ? boss.open : mainUnlocked(id, mLv);
     const keys = mainRunes(s.techs, id, s.level);
-    const fx = mainRuneFx(keys);
+    const fx = mainRuneFx(keys, activeEvo(s.techs.evo, id, mLv));
     const gems = keys.filter((k): k is string => !!k).map(runeGem).join('');
     const f = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[wt], fx);
     const flow = f.uptime >= 1 ? '<i class="up">마나가 마르지 않음</i>' : `계속 때릴 때 ${Math.round(f.uptime * 100)}%는 이 기술, 나머지는 평타`;
-    return `<div class="card tcard ${id === main ? 'on' : open ? 'open' : 'lock'}">${techIcon(m.icon, 'fire', open ? '' : 'dim')}<div class="c-main"><div class="c-title">${esc(m.name)}<small class="mana-t">마나 ${Number((m.cost * fx.cost).toFixed(1))}${m.id === 'whirl' ? ' (한 바퀴)' : ''}</small>${gems ? `<span class="mini-runes">${gems}</span>` : ''}</div><p>${esc(m.desc)}</p>${open ? `<p class="flow">${flow}</p>` : ''}</div><div class="c-side">${id === main ? USING : open ? `<button class="primary" data-act="main" data-id="${id}">고르기</button>` : lock(`숙련 ${m.mastery}`)}</div></div>`;
+    return `<div class="card tcard ${id === main ? 'on' : open ? 'open' : 'lock'}">${techIcon(m.icon, 'fire', open ? '' : 'dim')}<div class="c-main"><div class="c-title">${boss ? '★ ' : ''}${esc(m.name)}<small class="mana-t">마나 ${Number((m.cost * fx.cost).toFixed(1))}${m.beats.length > 3 ? ' (한 번)' : ''}</small>${gems ? `<span class="mini-runes">${gems}</span>` : ''}</div><p>${boss ? '이 무기의 주력 기술. ' : ''}${esc(m.desc)}</p>${open && fx.evo ? `<p class="evo-now">◆ ${esc(evoDef(fx.evo).name)}</p>` : ''}${open ? `<p class="flow">${flow}</p>` : ''}</div><div class="c-side">${id === main ? USING : open ? `<button class="primary" data-act="main" data-id="${id}">고르기</button>` : lock(boss ? `${boss.who} 각성 ${SIG_STAGE}단계` : `숙련 ${m.mastery}`)}</div></div>`;
   });
   const wIcon = `<span class="tico fire">${s.equip.weapon ? iconHtml(s.equip.weapon.base) : ''}</span>`;
   mains.unshift(`<div class="card tcard ${main ? 'open' : 'on'}">${wIcon}<div class="c-main"><div class="c-title">평타<small>마나 없음</small></div><p>기본 연속 공격만 씁니다. 맞힐 때마다 마나를 조금 되찾습니다</p></div><div class="c-side">${main ? '<button class="primary" data-act="main" data-id="">고르기</button>' : USING}</div></div>`);
+  const evos = main ? evosOf(main) : [];
+  const evoNow = main ? activeEvo(s.techs.evo, main, mLv) : null;
+  const evoOpen = mLv >= EVO_MASTERY;
+  const evoHtml = !evos.length
+    ? ''
+    : `<h4 class="sect">「${esc(MAINS[main!].name)}」 진화 <small>${evoOpen ? '둘 중 하나, 언제든 공짜로 바꿈' : `무기 숙련 ${EVO_MASTERY}에 열림 (지금 ${mLv})`}</small></h4><div class="evos">${evos
+        .map((d) => {
+          const on = d.id === evoNow;
+          return `<div class="card evo ${on ? 'on' : evoOpen ? 'open' : 'lock'}"><b>${esc(d.name)}</b><p>${esc(d.desc)}</p><p class="flow">한 적 ${pctText(d.gain[0])} · 무리 ${pctText(d.gain[1])}</p>${on ? '<button data-act="evo" data-id="">빼기</button>' : `<button class="primary" data-act="evo" data-id="${d.id}" ${evoOpen ? '' : 'disabled'}>고르기</button>`}</div>`;
+        })
+        .join('')}</div>`;
+  acts.evo = (el) => {
+    if (!main || !evoOpen) return;
+    const d = evos.find((x) => x.id === el.dataset.id);
+    if (d) {
+      s.techs.evo[main] = d.id;
+      sfx('legend');
+      ui.toast(`진화 「${d.name}」`, 'good');
+    } else delete s.techs.evo[main];
+    persist();
+    renderMenu();
+  };
   const loadout = `<div class="loadout four">
     <div>${main ? techIcon(MAINS[main].icon, 'fire') : wIcon}<small>공격 버튼</small><b>${main ? esc(MAINS[main].name) : '평타'}</b></div>
     ${load(techIcon(TECHS[cur].icon, 'violet'), '특수 기술', TECHS[cur].name)}
@@ -116,8 +141,16 @@ function techPart(acts: Actions): string {
   });
   acts.main = (el) => {
     const id = el.dataset.id as MainId | '';
-    if (!id) delete s.techs.main[wt];
-    else if (mainUnlocked(id, mLv)) s.techs.main[wt] = id;
+    if (sig && id === SIG_MAIN[sig.tech]) {
+      if (!sig.open) return;
+      s.techs.sigMain = true;
+    } else if (!id) {
+      delete s.techs.main[wt];
+      s.techs.sigMain = false;
+    } else if (mainUnlocked(id, mLv)) {
+      s.techs.main[wt] = id;
+      s.techs.sigMain = false;
+    }
     else return;
     persist();
     ui.toast(id ? `공격 버튼에 「${MAINS[id].name}」` : '공격 버튼에 평타', 'good');
@@ -147,7 +180,7 @@ function techPart(acts: Actions): string {
   };
   const nr = nextReward(s.level);
   return `${loadout}<div class="ui-scroll">
-    <h4 class="sect">주력 기술 <small>공격 버튼을 누르고 있으면 계속</small></h4><div class="list">${mains.join('')}</div>
+    <h4 class="sect">주력 기술 <small>공격 버튼을 누르고 있으면 계속</small></h4><div class="list">${mains.join('')}</div>${evoHtml}
     <h4 class="sect">특수 기술 <small>기술 버튼, 마나 없이 대기시간만</small></h4><div class="list">${techs.join('')}</div>
     <h4 class="sect">보조 기술 <small>무기와 상관없이 하나</small></h4><div class="list">${auxs.join('')}</div>
     <h4 class="sect">필살기</h4><div class="list">${techCard(techIcon(`ico-ult-${wt}`, 'fire', ultOpen ? '' : 'dim'), ULT[wt].name, ULT_FX.cooldownMs, ULT[wt].desc, ultOpen ? 'on' : 'lock', ultOpen ? '' : lock(`Lv ${ULT_FX.level}`))}</div>
@@ -164,7 +197,7 @@ const pctText = (r: number) => {
 /** 룬 배치로 주는 피해: 한 적 · 무리 (마나 유지까지 셈한 어림값) */
 function buildPower(id: MainId, keys: (string | null)[]) {
   const st = stats();
-  const fx = mainRuneFx(keys);
+  const fx = mainRuneFx(keys, activeEvo(run.save.techs.evo, id, currentMasteryLevel()));
   const unit = st.atk * critAvg(st) * st.attackSpeed * BASIC_MULT_PER_SEC[MAINS[id].weapon];
   const one = buildGain(id, fx, st, 1);
   const pack = buildGain(id, fx, st, 4);

@@ -3,6 +3,7 @@
  * - 기술마다 룬 배치를 따로 기억한다. 룬은 가지고만 있으면 여러 기술에 함께 끼울 수 있다 (빌드를 바꿔 보는 값을 받지 않는다).
  * - 속성 룬(불길 · 서리 · 감전 · 맹독)은 하나만, 기술 모양에 안 맞는 룬은 끼울 수 없다.
  */
+import { EVO_FX, EVO_MASTERY, evosOf, type EvoId } from '../data/evos';
 import { MAINS, type MainId } from '../data/mains';
 import { MAIN_SLOT_LEVELS, RUNES, type RuneType } from '../data/techs';
 import { parseRune, type RuneBag } from './techs';
@@ -24,8 +25,8 @@ const FITS: Partial<Record<RuneType, { to: readonly MainId[]; why: string }>> = 
   multi: { to: FLYING, why: '날아가는 기술에만' },
   bounce: { to: [...FLYING, 'chain'], why: '날아가는 기술과 번개에만' },
   pierce: { to: ['wave', 'fireball'], why: '적에게 막히는 기술에만' },
-  focus: { to: ['spin', 'slam', 'whirl', 'fireball', 'frost'], why: '둘레를 때리는 기술에만' },
-  after: { to: ['spin', 'lunge', 'slam', 'whirl', 'frost'], why: '근접 · 장판 기술에만' },
+  focus: { to: ['spin', 'slam', 'whirl', 'fireball', 'frost', 'mchief', 'mgolem', 'mwyrm'], why: '둘레를 때리는 기술에만' },
+  after: { to: ['spin', 'lunge', 'slam', 'whirl', 'frost', 'mchief', 'mwolf', 'mgolem'], why: '근접 · 장판 기술에만' },
 };
 
 /** 끼울 수 없는 이유 (맞으면 null) */
@@ -108,16 +109,18 @@ export interface MainRuneFx {
   after: number;
   tint: Tint | null;
   tintValue: number;
+  /** 고른 진화 */
+  evo: EvoId | null;
 }
 
-export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0 };
+export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, evo: null };
 
 export function runeValue(type: RuneType, grade: number): number {
   return (RUNES[type].main?.values ?? RUNES[type].values)[grade - 1];
 }
 
-export function mainRuneFx(keys: readonly (string | null)[]): MainRuneFx {
-  const fx = { ...NO_RUNES };
+export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null = null): MainRuneFx {
+  const fx: MainRuneFx = { ...NO_RUNES, evo };
   for (const k of keys) {
     const r = parseRune(k);
     if (!r) continue;
@@ -155,8 +158,25 @@ export function mainRuneFx(keys: readonly (string | null)[]): MainRuneFx {
 /** 자동 조준 거리: 몸 둘레를 때리는 기술은 범위를 따라가고, 날아가는 것은 넓힐 때만 늘어난다 */
 export function mainRange(id: MainId, fx: MainRuneFx): number {
   const d = MAINS[id];
-  const melee = id === 'spin' || id === 'whirl' || id === 'slam' || id === 'lunge';
-  return d.range * (melee || id === 'wave' || id === 'throw' ? fx.range : 1);
+  const melee = id === 'spin' || id === 'whirl' || id === 'slam' || id === 'lunge' || id === 'mchief' || id === 'mgolem' || id === 'mwyrm';
+  const evo = fx.evo === 'wave_crescent' ? EVO_FX.wave_crescent.range : fx.evo === 'whirl_typhoon' ? EVO_FX.whirl_typhoon.range : 1;
+  return d.range * evo * (melee || id === 'wave' || id === 'throw' ? fx.range : 1);
+}
+
+/** 지금 듣는 진화 (숙련이 모자라면 없음) */
+export function activeEvo(evo: Partial<Record<MainId, EvoId>>, id: MainId, masteryLv: number): EvoId | null {
+  const e = evo[id];
+  return e && masteryLv >= EVO_MASTERY && evosOf(id).some((d) => d.id === e) ? e : null;
+}
+
+export function sanitizeEvos(raw: unknown): Partial<Record<MainId, EvoId>> {
+  const out: Partial<Record<MainId, EvoId>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of Object.keys(MAINS) as MainId[]) {
+    const d = evosOf(id).find((x) => x.id === (raw as Record<string, unknown>)[id]);
+    if (d) out[id] = d.id;
+  }
+  return out;
 }
 
 /** 첫 룬 (레벨 5): 넷 중 하나를 골라 받는다 */

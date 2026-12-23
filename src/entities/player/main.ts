@@ -2,106 +2,22 @@
  * 주력 기술: 공격 버튼을 누르고 있으면 평타 대신 나가는 기술. Player.ts 에서 마나를 낸 뒤 부른다.
  * 기술의 무적 · 룬 · 메아리 같은 「특수 기술」 효과는 붙이지 않는다 (쉬지 않고 나가므로).
  */
-import type Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
-import { MAIN_FX, MAINS, type MainBeat, type MainId } from '../../data/mains';
-import { fxKey, type FxPal } from '../../fx/art';
+import { EVO_FX } from '../../data/evos';
+import { MAIN_FX, MAINS, type MainId } from '../../data/mains';
+import { POWER_FX } from '../../data/powers';
+import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { settings } from '../../input/controls';
-import { build, skillFx, stats } from '../../state/game';
+import { build, skillFx } from '../../state/game';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
-import { beatMult, magnet, quake, swingVisual } from './attack';
-import { mainRange, type MainRuneFx, type Tint } from '../../systems/mainRunes';
+import { beatMult, swingVisual } from './attack';
+import { mainRange, type MainRuneFx } from '../../systems/mainRunes';
+import { angles, fly, landed, palOf, spec, TINT, tintOf, tooMany, type Cast } from './mainCast';
+import { side, blades, comeBack, drink, flurry, lava, meteor, orbit, rumble, scatter, shade, smite, spike, storm } from './mainEvo';
+import { breath, hunt, march, pulse, spit } from './mainSig';
 import { flyAxe } from './techs';
-
-interface Cast {
-  time: number;
-  beat: MainBeat;
-  heavy: boolean;
-  /** 특성까지 셈한 배율 (여러 번 맞히는 기술은 나눠 쓴다) */
-  mult: number;
-  crit: boolean;
-  /** 다음 공격까지 (공격 속도 반영) */
-  ms: number;
-  target: Enemy | null;
-  id: MainId;
-  /** 끼운 룬의 효과 */
-  rx: MainRuneFx;
-  /** 이번에 맞힌 적 */
-  hit: Set<Enemy>;
-  /** 맞힌 적이 있나 · 묵직한 한 방의 덤을 냈나 */
-  touched: boolean;
-  done: boolean;
-}
-
-/** 속성 룬의 색 (흰빛 효과 그림에 물들인다) */
-const TINT: Record<Tint, number> = { ember: 0xff9a50, frost: 0x8adcff, shock: 0xb8a0ff, venom: 0x8ee05a };
-const tintOf = (c: Cast) => (c.rx.tint ? TINT[c.rx.tint] : undefined);
-/** 물들일 때는 흰빛 그림을 쓴다 */
-const palOf = (c: Cast, pal: FxPal): FxPal => (c.rx.tint ? 'steel' : pal);
-
-/** 룬 수치 */
-const RUNE_FX = { bounceRange: 80, afterMs: 320, afterRadius: 26, multiAngle: 0.3, burnMs: 3000, slowMs: 1200, freezeMs: 700, freezeEvery: 4000, shockMs: 3000, venomMs: 4000, venomStacks: 5, maxFlying: 24 };
-const frozenAt = new WeakMap<Enemy, number>();
-/** 날아가는 중인 것 (지도를 옮기면 함께 사라지므로 살아 있는 것만 센다) */
-const flyingNow = new Set<Phaser.GameObjects.Sprite>();
-const tooMany = () => {
-  for (const s of flyingNow) if (!s.active) flyingNow.delete(s);
-  return flyingNow.size >= RUNE_FX.maxFlying;
-};
-
-/** 속성 룬: 맞은 적에게 묻힌다 */
-function stain(pl: Player, c: Cast, e: Enemy) {
-  const v = c.rx.tintValue;
-  if (!c.rx.tint || !e.alive) return;
-  if (c.rx.tint === 'ember') pl.arena.techDot(e, 'fire', v, RUNE_FX.burnMs);
-  else if (c.rx.tint === 'shock') pl.arena.shock(e, v, RUNE_FX.shockMs);
-  else if (c.rx.tint === 'venom') {
-    // 다 쌓였을 때 이 기술이 초당 주는 피해의 v 배가 되게 (공격 속도 · 치명타까지)
-    const d = MAINS[c.id];
-    const total = d.beats.reduce((s, b) => s + b.mult, 0);
-    const time = (d.beats.reduce((s, b) => s + b.interval, 0) * (c.ms / c.beat.interval)) / 1000;
-    const st = stats();
-    pl.arena.stackPoison(e, ((total / time) * c.rx.dmg * v * (1 + st.crit * (st.critDmg - 1))) / RUNE_FX.venomStacks, RUNE_FX.venomStacks, RUNE_FX.venomMs);
-  } else {
-    e.slow(v, RUNE_FX.slowMs);
-    if (c.heavy && c.time - (frozenAt.get(e) ?? -1e9) > RUNE_FX.freezeEvery) {
-      frozenAt.set(e, c.time);
-      e.stun(RUNE_FX.freezeMs);
-      fxOf(pl.scene).play('ice', 'ice', e.x, e.y - 5, { size: 26, depth: e.y + 3 });
-    }
-  }
-}
-
-/** 튕김의 룬: 맞힌 자리에서 아직 안 맞은 가까운 적에게 */
-function bounce(pl: Player, c: Cast, x: number, y: number) {
-  const next = pl.arena.enemiesNear(x, y, RUNE_FX.bounceRange).find((e) => !c.hit.has(e) && !e.untargetable);
-  if (!next) return;
-  const scene = pl.scene;
-  const img = fxOf(scene).orb('arcane', x, y - 4, Math.atan2(next.y - y, next.x - x), 20);
-  if (c.rx.tint) img.setTint(TINT[c.rx.tint]);
-  scene.tweens.add({
-    targets: img,
-    x: next.x,
-    y: next.y - 4,
-    duration: 60 + Math.hypot(next.x - x, next.y - y) * 2,
-    onComplete: () => {
-      img.destroy();
-      if (!pl.dead && pl.active && next.alive) pl.arena.playerBlast(next.x, next.y, 99, { ...spec(pl, c, 0.3), mult: c.mult * c.rx.bounce, finisher: false, heavy: false }, next);
-    },
-  });
-}
-
-/** 여진의 룬: 묵직한 한 방 자리가 한 번 더 */
-function aftershock(pl: Player, c: Cast, x: number, y: number) {
-  pl.scene.time.delayedCall(RUNE_FX.afterMs, () => {
-    if (pl.dead || !pl.active) return;
-    const r = RUNE_FX.afterRadius * c.rx.range;
-    pl.arena.playerBlast(x, y, r, { mult: c.mult * c.rx.after, heavy: false, knock: 0.3, proc: false, onHit: (e) => stain(pl, c, e) });
-    fxOf(pl.scene).groundHit(x, y, r, 'earth', { crack: 'earth' });
-  });
-}
 
 export function attackMain(pl: Player, time: number, id: MainId, target: Enemy | null, rx: MainRuneFx) {
   const def = MAINS[id];
@@ -109,58 +25,54 @@ export function attackMain(pl: Player, time: number, id: MainId, target: Enemy |
   if (target && id !== 'whirl') pl.facing = Math.atan2(target.y - pl.y, target.x - pl.x);
   const crit = pl.takeAmbush(time);
   const ms = beat.interval / (pl.aspd(time) * rx.speed);
-  const c: Cast = { time, beat, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (1 + skillFx().mainPct), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
+  const c: Cast = { time, beat, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (1 + skillFx().mainPct) * momentum(pl, time), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
   pl.nextAttackAt = time + ms;
   pl.attackLockUntil = time + ms * 0.65;
   pl.lastAttackAt = time;
-  pl.mainBeat = (pl.mainBeat + 1) % def.beats.length;
+  // 두 박자: 가벼운 공격을 절반만 하고 묵직한 한 방으로
+  const n = def.beats.length;
+  const at = pl.mainBeat % n;
+  const has = build().powers;
+  pl.mainBeat = has.has('twobeat') && at === (n >> 1) - 1 ? n - 1 : (at + 1) % n;
+  pl.mainCasts++;
+  if (has.has('prism')) c.prism = (['burn', 'chill', 'shock'] as const)[pl.mainCasts % 3];
+  const { mult } = c; // 기술이 진화 배율을 곱하기 전
   CASTS[id](pl, c);
-}
-
-/** 맞은 뒤 함께 처리할 것: 마나 되찾기 · 룬 · 묵직한 한 방에 붙는 전설 효과. 여러 갈래여도 한 번만 */
-function landed(pl: Player, c: Cast, hits: number, x: number, y: number) {
-  const first = hits > 0 && !c.touched;
-  if (hits > 0) {
-    pl.manaHit(false, c.heavy && first);
-    c.touched = true;
+  if (has.has('stride')) {
+    pl.attackLockUntil = 0;
+    pl.whirlUntil = Math.max(pl.whirlUntil, time + ms + 60);
   }
-  if (first && c.rx.bounce > 0 && c.id !== 'chain') bounce(pl, c, x, y);
-  if (c.done) return;
-  c.done = true;
-  if (c.heavy && c.rx.after > 0) aftershock(pl, c, x, y);
-  if (!c.heavy) return;
-  if (build().powers.has('magnet')) magnet(pl, x, y);
-  if (build().powers.has('quake')) quake(pl, { x, y });
+  const twin = POWER_FX.twincast;
+  if (has.has('twincast') && pl.mainCasts % twin.every === 0) {
+    pl.scene.time.delayedCall(Math.min(twin.delayMs, ms * 0.5), () => {
+      if (!pl.dead && pl.active) CASTS[id](pl, { ...c, time: pl.scene.time.now, heavy: false, crit: false, mult: mult * twin.mult, hit: new Set(), touched: false, done: true });
+    });
+  }
 }
 
-const spec = (pl: Player, c: Cast, knock: number, hits = 1, extra?: (e: Enemy) => void) => ({
-  mult: c.mult / hits,
-  heavy: c.heavy,
-  knock,
-  finisher: c.heavy,
-  forceCrit: c.crit,
-  main: true,
-  onHit: (e: Enemy) => {
-    c.hit.add(e);
-    extra?.(e);
-    stain(pl, c, e);
-  },
-});
+/** 몰아치기: 이어 쓸수록 세진다 */
+function momentum(pl: Player, time: number): number {
+  const f = POWER_FX.momentum;
+  pl.mainRun = time - pl.mainRunAt > f.resetMs ? 0 : Math.min(f.max, pl.mainRun + 1);
+  pl.mainRunAt = time;
+  return build().powers.has('momentum') ? 1 + f.per * pl.mainRun : 1;
+}
 
-/** 갈래마다 나아갈 각도 */
-const angles = (c: Cast, a: number) => (c.rx.count > 1 ? [a, a - RUNE_FX.multiAngle, a + RUNE_FX.multiAngle] : [a]);
-
-const CASTS: Record<MainId, (pl: Player, c: Cast) => void> = { spin, lunge, wave, slam, whirl, throw: throwing, fireball, chain, frost };
+const CASTS: Record<MainId, (pl: Player, c: Cast) => void> = { spin, lunge, wave, slam, whirl, throw: throwing, fireball, chain, frost, mchief: march, mwolf: hunt, mgolem: pulse, mhydra: spit, mwyrm: breath };
 
 /** 검 「회전 베기」 */
 function spin(pl: Player, c: Cast) {
   const f = MAIN_FX.spin;
   const reach = (c.heavy ? f.heavyReach : f.reach) * c.rx.range;
-  const hits = pl.arena.playerStrike({ reach, halfAngle: Math.PI, angle: pl.facing, ...spec(pl, c, 0.5) });
+  const blood = c.rx.evo === 'spin_blood' ? EVO_FX.spin_blood : null;
+  if (blood) c.mult *= pl.arena.enemiesNear(pl.x, pl.y, reach + 6).length >= blood.pack ? blood.packDmg : blood.dmg;
+  const hits = pl.arena.playerStrike({ reach, halfAngle: Math.PI, angle: pl.facing, ...spec(pl, c, blood ? blood.knock : 0.5) });
+  if (blood) drink(pl, hits);
+  if (c.heavy && c.rx.evo === 'spin_storm') storm(pl, c);
   landed(pl, c, hits, pl.x + Math.cos(pl.facing) * 12, pl.y + Math.sin(pl.facing) * 12);
   pl.skin?.spin(Math.min(c.ms * 0.85, 340));
   const fxs = fxOf(pl.scene);
-  fxs.play('spin', palOf(c, c.heavy ? 'gold' : 'steel'), pl.x, pl.y - 3, { tint: tintOf(c), size: reach * 2.15, rot: pl.facing + pl.mainBeat * 2, ms: Math.min(c.ms * 0.8, 300) });
+  fxs.play('spin', palOf(c, c.heavy ? 'gold' : 'steel'), pl.x, pl.y - 3, { tint: tintOf(c) ?? (blood ? 0xff8a8a : undefined), size: reach * 2.15, rot: pl.facing + pl.mainBeat * 2, ms: Math.min(c.ms * 0.8, 300) });
   if (c.heavy) fxs.play('shock', 'gold', pl.x, pl.y, { size: reach * 2, depth: 1.8, alpha: 0.6 });
   sfx(c.heavy ? 'spin' : 'swing');
 }
@@ -171,6 +83,8 @@ function lunge(pl: Player, c: Cast) {
   const reach = (f.reach + (c.heavy ? 8 : 0)) * c.rx.range;
   const hits = pl.arena.playerStrike({ reach, halfAngle: f.halfAngle, angle: pl.facing, ...spec(pl, c, 0.5) });
   landed(pl, c, hits, pl.x + Math.cos(pl.facing) * 20, pl.y + Math.sin(pl.facing) * 20);
+  if (c.heavy && c.rx.evo === 'lunge_flurry') flurry(pl, c, reach);
+  if (c.rx.evo === 'lunge_shade') shade(pl, c);
   const gap = c.target ? Math.hypot(c.target.x - pl.x, c.target.y - pl.y) - c.target.radius - 10 : 8;
   const v = (Math.max(0, Math.min(f.dash, gap)) * 1000) / f.dashMs;
   pl.lungeVec = { x: Math.cos(pl.facing) * v, y: Math.sin(pl.facing) * v };
@@ -180,36 +94,17 @@ function lunge(pl: Player, c: Cast) {
   sfx(c.heavy ? 'heavy' : 'swing');
 }
 
-/** 날아가는 것: step 이 true 를 돌려주거나 벽 · 사거리 끝에 닿으면 end */
-function fly(pl: Player, img: Phaser.GameObjects.Sprite, ang: number, speed: number, range: number, step: () => boolean, end: () => void) {
-  const scene = pl.scene;
-  let gone = 0;
-  const tick = (_t: number, delta: number) => {
-    const lost = !img.active || pl.dead || !pl.active;
-    if (!lost) {
-      const d = (speed * delta) / 1000;
-      img.x += Math.cos(ang) * d;
-      img.y += Math.sin(ang) * d;
-      gone += d;
-      if (!step() && gone < range && !pl.arena.solidAt(img.x, img.y + 4)) return;
-    }
-    scene.events.off('update', tick);
-    flyingNow.delete(img);
-    if (!lost) end();
-    if (img.active) img.destroy();
-  };
-  flyingNow.add(img);
-  scene.events.on('update', tick);
-}
-
 /** 검 「칼바람」 */
 function wave(pl: Player, c: Cast) {
   const f = MAIN_FX.wave;
-  const r = (c.heavy ? f.heavyRadius : f.radius) * c.rx.range;
+  const wide = c.rx.evo === 'wave_crescent';
+  const r = (c.heavy ? f.heavyRadius : f.radius) * c.rx.range * (wide ? EVO_FX.wave_crescent.width : 1);
+  if (wide) c.mult *= EVO_FX.wave_crescent.dmg;
   const pal = palOf(c, c.heavy ? 'gold' : 'steel');
   swingVisual(pl, { heavy: c.heavy, hit: false, reach: 20, ms: c.ms * 0.85, pal, tint: tintOf(c) });
   sfx(c.heavy ? 'heavy' : 'swing');
   const skip = new Set<Enemy>();
+  const backSkip = new Set<Enemy>();
   for (const ang of angles(c, pl.facing)) {
     if (tooMany()) return;
     const img = pl.scene.add.sprite(pl.x + Math.cos(ang) * 8, pl.y - 4 + Math.sin(ang) * 8, fxKey('slash', pal), 1).setRotation(ang).setDepth(9000);
@@ -222,7 +117,10 @@ function wave(pl: Player, c: Cast) {
       through += hits;
       return through >= f.pierce + c.rx.pierce;
     };
-    fly(pl, img, ang, f.speed, mainRange('wave', c.rx), step, () => fxOf(pl.scene).flash(img.x, img.y, tintOf(c) ?? 0xe8f0ff, 0.4, 0.8));
+    fly(pl, img, ang, f.speed, mainRange('wave', c.rx), step, () => {
+      fxOf(pl.scene).flash(img.x, img.y, tintOf(c) ?? 0xe8f0ff, 0.4, 0.8);
+      if (c.rx.evo === 'wave_return') comeBack(pl, c, img.x, img.y, r, backSkip);
+    });
   }
 }
 
@@ -246,6 +144,8 @@ function slam(pl: Player, c: Cast) {
     landed(pl, c, hits, x, y);
     fxOf(scene).groundHit(x, y, r, c.heavy ? 'fire' : 'earth', { crack: 'earth', debris: c.heavy ? 0x8a6a4a : undefined });
     if (c.rx.tint) fxOf(scene).play('shock', 'arcane', x, y, { size: r * 2.4, depth: 1.9, tint: TINT[c.rx.tint] });
+    if (c.heavy && c.rx.evo === 'slam_quake') rumble(pl, c, facing);
+    if (c.heavy && c.rx.evo === 'slam_lava') lava(pl, c, x, y, r);
     if (c.heavy) scene.cameras.main.shake(120, 0.007);
     sfx(c.heavy ? 'slam' : 'heavy');
   });
@@ -253,12 +153,15 @@ function slam(pl: Player, c: Cast) {
 
 /** 도끼 「휩쓸기」: 멈추지 않고 돌면서 걷는다 */
 function whirl(pl: Player, c: Cast) {
-  const reach = (MAIN_FX.whirl.reach + (c.heavy ? 5 : 0)) * c.rx.range;
+  const storming = c.rx.evo === 'whirl_typhoon' ? EVO_FX.whirl_typhoon : null;
+  const reach = (MAIN_FX.whirl.reach + (c.heavy ? 5 : 0)) * c.rx.range * (storming?.range ?? 1);
+  if (storming) c.mult *= storming.dmg;
   // 한 박자가 끝나도 이어서 돌 수 있게 조금 넉넉히
   pl.whirlUntil = c.time + c.ms + 60;
   pl.attackLockUntil = 0;
-  const hits = pl.arena.playerStrike({ reach, halfAngle: Math.PI, angle: pl.facing, ...spec(pl, c, 0.15) });
+  const hits = pl.arena.playerStrike({ reach, halfAngle: Math.PI, angle: pl.facing, ...spec(pl, c, storming?.knock ?? 0.15) });
   landed(pl, c, hits, pl.x, pl.y);
+  if (c.heavy && c.rx.evo === 'whirl_blades') blades(pl, c);
   const scene = pl.scene;
   pl.skin?.spin(c.ms);
   scene.tweens.killTweensOf(pl.sword);
@@ -277,18 +180,22 @@ function throwing(pl: Player, c: Cast) {
   // 갈래끼리는 같은 적을 갈 때 한 번 · 올 때 한 번만 맞힌다
   const count = new Map<Enemy, number>();
   const { facing } = pl;
-  for (const ang of angles(c, facing)) {
+  const twin = c.rx.evo === 'throw_twin' ? EVO_FX.throw_twin : null;
+  if (twin) c.mult *= twin.mult;
+  const most = MAINS.throw.hits * (twin ? 2 : 1);
+  for (const ang of angles(c, facing).flatMap((a) => (twin ? [a - twin.angle, a + twin.angle] : [a]))) {
     pl.facing = ang;
-    flyAxe(pl, mainRange('throw', c.rx), f.speed, (c.heavy ? 1.4 : 1) * Math.min(1.3, c.rx.range), (x, y, skip) => {
-      for (const [e, n] of count) if (n >= MAINS.throw.hits) skip.add(e);
-      const hits = pl.arena.playerBlast(x, y, (f.radius + (c.heavy ? 4 : 0)) * c.rx.range, {
+    flyAxe(pl, mainRange('throw', c.rx), f.speed, (c.heavy ? 1.4 : 1) * Math.min(1.3, c.rx.range) * (twin ? 1.15 : 1), (x, y, skip) => {
+      for (const [e, n] of count) if (n >= most) skip.add(e);
+      const hits = pl.arena.playerBlast(x, y, (f.radius + (c.heavy ? 4 : 0)) * c.rx.range * (twin?.radius ?? 1), {
         ...spec(pl, c, 0.3, MAINS.throw.hits, (e) => {
+          if (!count.size && c.rx.evo === 'throw_orbit') orbit(pl, c, e);
           count.set(e, (count.get(e) ?? 0) + 1);
         }),
         skip,
       });
       if (hits > 0) landed(pl, c, hits, x, y);
-    }, { tint: tintOf(c), trail: ang === facing });
+    }, { tint: tintOf(c), trail: ang === facing || (!!twin && c.rx.count === 1) });
   }
   pl.facing = facing;
   sfx(c.heavy ? 'heavy' : 'swing');
@@ -306,19 +213,38 @@ function raise(pl: Player, c: Cast) {
 function fireball(pl: Player, c: Cast) {
   const f = MAIN_FX.fireball;
   const scene = pl.scene;
-  const r = (c.heavy ? f.heavyRadius : f.radius) * c.rx.range;
+  const r0 = (c.heavy ? f.heavyRadius : f.radius) * c.rx.range;
   raise(pl, c);
   sfx('bolt');
   const skip = new Set<Enemy>();
   const tint = c.rx.tint === 'ember' ? undefined : tintOf(c);
-  const boom = (x: number, y: number) => {
+  const falling = c.heavy && c.rx.evo === 'fireball_meteor' ? EVO_FX.fireball_meteor : null;
+  if (falling) c.mult *= falling.mult;
+  let sparks = c.rx.evo === 'fireball_scatter';
+  const boom = (x: number, y: number, r = r0) => {
     // 불길 룬이 화상을 맡으면 기본 화상은 세기만 견준다 (둘 중 센 쪽)
     const hits = pl.arena.playerBlast(x, y, r, { ...spec(pl, c, 0.5, 1, (e) => void (e.alive && pl.arena.techDot(e, 'fire', f.burnPerSec, f.burnMs))), skip });
     landed(pl, c, hits, x, y);
     if (c.heavy && !tint && c.rx.count === 1) fxOf(scene).explode(x, y, r, 'fire', 0xffa040);
     else fxOf(scene).play('blast', tint ? 'arcane' : 'fire', x, y - 3, { size: r * 2.2, tint, alpha: c.rx.count > 1 ? 0.75 : 1 });
     if (c.heavy) sfx('blast');
+    if (sparks && hits > 0) {
+      sparks = false;
+      scatter(pl, c, x, y);
+    }
   };
+  if (falling) {
+    const far = c.target ? Math.min(MAINS.fireball.range, Math.hypot(c.target.x - pl.x, c.target.y - pl.y)) : 60;
+    for (const ang of angles(c, pl.facing)) {
+      const x = pl.x + Math.cos(ang) * far;
+      const y = pl.y + Math.sin(ang) * far;
+      meteor(pl, c, x, y, () => {
+        boom(x, y, r0 * falling.radius);
+        scene.cameras.main.shake(110, 0.005);
+      });
+    }
+    return;
+  }
   for (const ang of angles(c, pl.facing)) {
     if (tooMany()) return;
     const img = fxOf(scene).orb(tint ? 'arcane' : 'fire', pl.x + Math.cos(ang) * 6, pl.y - 6 + Math.sin(ang) * 6, ang, c.heavy ? 44 : 30);
@@ -362,12 +288,22 @@ function chain(pl: Player, c: Cast) {
     // 튕김의 룬으로 더 튄 둘은 그만큼 약하다
     const base = c.heavy ? f.heavyJumps : f.jumps;
     const hits = pl.arena.playerBlast(x, y, 99, { ...spec(pl, c, 0.2), mult: c.mult * (done.size > base ? c.rx.bounce : 1) }, e);
-    if (done.size === 1) landed(pl, c, hits, x, y);
+    if (done.size === 1) {
+      landed(pl, c, hits, x, y);
+      if (c.heavy && c.rx.evo === 'chain_smite') smite(pl, c, x, y);
+    }
     px = x;
     py = y - 4;
     if (left <= 1) return;
     const next = pl.arena.enemiesNear(x, y, f.range * c.rx.range).find((n) => !done.has(n) && !n.untargetable);
     if (next) scene.time.delayedCall(50, () => next.alive && jump(next, left - 1));
+    else if (c.rx.evo === 'chain_overload' && e.alive) {
+      scene.time.delayedCall(70, () => {
+        if (pl.dead || !pl.active || !e.active || !e.alive) return;
+        pl.arena.playerBlast(e.x, e.y, 99, side(pl, c, EVO_FX.chain_overload.mult * (left - 1)), e);
+        for (let i = 0; i < Math.min(3, left - 1); i++) fxOf(scene).lightning(e.x + (i - 1) * 14, e.y - 34, e.x, e.y - 4, 0.7);
+      });
+    }
   };
   jump(first, (c.heavy ? f.heavyJumps : f.jumps) + (c.rx.bounce > 0 ? 2 : 0));
 }
@@ -384,6 +320,8 @@ function frost(pl: Player, c: Cast) {
   const y = near ? near.y : pl.y + Math.sin(pl.facing) * 40;
   const field = scene.add.image(x, y, 'frost').setDepth(1.7).setAlpha(0).setScale((r * 2) / 64 * 0.6);
   scene.tweens.add({ targets: field, alpha: 0.7, scale: (r * 2) / 64, duration: 140, ease: 'Back.easeOut' });
+  const ticks = c.rx.evo === 'frost_blizzard' ? EVO_FX.frost_blizzard.ticks : f.ticks;
+  if (ticks > f.ticks) c.mult *= EVO_FX.frost_blizzard.dmg;
   let n = 0;
   const tick = () => {
     if (pl.dead || !pl.active) return;
@@ -392,8 +330,9 @@ function frost(pl: Player, c: Cast) {
     if (n === 1) landed(pl, c, hits, x, y);
     else if (hits > 0) pl.manaHit(false, false);
     fxOf(scene).play('ice', 'ice', x, y - 5, { tint: tintOf(c), size: r * (n === 1 ? 1.9 : 1.5), depth: y + 3, alpha: n === 1 ? 1 : 0.7 });
+    if (n === ticks && c.heavy && c.rx.evo === 'frost_spike') spike(pl, c, x, y, r);
   };
   tick();
-  scene.time.addEvent({ delay: f.tickMs, repeat: f.ticks - 2, callback: tick });
-  scene.tweens.add({ targets: field, alpha: 0, duration: 220, delay: f.tickMs * (f.ticks - 1) + 140, onComplete: () => field.destroy() });
+  scene.time.addEvent({ delay: f.tickMs, repeat: ticks - 2, callback: tick });
+  scene.tweens.add({ targets: field, alpha: 0, duration: 220, delay: f.tickMs * (ticks - 1) + 140, onComplete: () => field.destroy() });
 }
