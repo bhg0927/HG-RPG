@@ -1,5 +1,5 @@
 /**
- * 무기 기술 (변형 · 보스 고유 기술). Player.ts 에서 부른다.
+ * 특수 기술 (변형 · 보스 고유 기술). Player.ts 에서 부른다.
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
@@ -31,7 +31,7 @@ export function castSkill(pl: Player, power: number) {
   const w = weaponType();
   const rf = runeFx(run.save.techs, run.save.level);
   const mf = masteryTechFx(w, currentMasteryLevel());
-  const p = power * (1 + rf.dmgPct + mf.dmgPct + build().techPct);
+  const p = power * skillFx().techMult * (1 + skillFx().spinMult) * (1 + rf.dmgPct + mf.dmgPct + build().techPct);
   pl.siphonLeft = 5;
   sfx(id === 'sigwyrm' || id === 'sighydra' ? 'blast' : id === 'sigchief' || id === 'siggolem' ? 'slam' : id === 'frost' ? 'frost' : id === 'fireball' ? 'blast' : id === 'chain' ? 'bolt' : w === 'axe' ? 'slam' : 'spin');
   if (id === 'frost') frostField(pl, p);
@@ -294,32 +294,36 @@ export function whirlwind(pl: Player, power: number) {
 /** 도끼 「투척 도끼」: 갈 때 한 번, 돌아올 때 한 번 */
 export function throwAxe(pl: Player, power: number) {
   const c = TECH_FX.throw;
-  const time = pl.scene.time.now;
-  const scene = pl.scene;
-  const target = pl.arena.nearestEnemy(pl.x, pl.y, c.range * techRange());
-  if (target) pl.facing = Math.atan2(target.y - pl.y, target.x - pl.x);
-  pl.attackLockUntil = time + 200;
-  pl.nextAttackAt = time + 260;
   const range = c.range * techRange();
+  aimNearest(pl, range);
+  lockFor(pl, 220);
+  flyAxe(pl, range, c.speed, 1.3, (x, y, skip) => pl.arena.playerBlast(x, y, c.radius, { mult: c.mult * power, heavy: true, knock: 0.6, skip, tech: true, onHit: pl.techHit }));
+}
+
+/** 도끼가 날아갔다 돌아온다. hit 은 매 순간 불리고, skip 은 갈 때 · 올 때 따로 (적마다 한 번씩) */
+export function flyAxe(pl: Player, range: number, speed: number, scale: number, hit: (x: number, y: number, skip: Set<Enemy>) => void, look: { tint?: number; trail?: boolean } = {}) {
+  const { tint, trail = true } = look;
+  const scene = pl.scene;
   const sx = pl.x;
   const sy = pl.y - 5;
   const tx = sx + Math.cos(pl.facing) * range;
   const ty = sy + Math.sin(pl.facing) * range;
   pl.skin?.attack(200, pl.facing);
-  const axe = scene.add.image(sx, sy, 'axe').setDepth(9000).setScale(1.3);
+  const axe = scene.add.image(sx, sy, 'axe').setDepth(9000).setScale(scale);
+  if (tint !== undefined) axe.setTint(tint);
   let trailAt = 0;
   const outSkip = new Set<Enemy>();
   const backSkip = new Set<Enemy>();
   const hitAt = (skip: Set<Enemy>) => {
     if (!axe.active || pl.dead) return;
     axe.rotation += 0.5;
-    if (scene.time.now > trailAt) {
+    if (trail && scene.time.now > trailAt) {
       trailAt = scene.time.now + 55;
-      fxOf(scene).play('spin', 'earth', axe.x, axe.y, { size: 40, rot: axe.rotation, depth: 8999, ms: 150, alpha: 0.85 });
+      fxOf(scene).play('spin', tint === undefined ? 'earth' : 'steel', axe.x, axe.y, { tint, size: 40, rot: axe.rotation, depth: 8999, ms: 150, alpha: 0.85 });
     }
-    pl.arena.playerBlast(axe.x, axe.y + 4, c.radius, { mult: c.mult * power, heavy: true, knock: 0.6, skip, tech: true, onHit: pl.techHit });
+    hit(axe.x, axe.y + 4, skip);
   };
-  const outMs = (range / c.speed) * 1000;
+  const outMs = (range / speed) * 1000;
   scene.tweens.add({
     targets: axe,
     x: tx,
@@ -435,7 +439,7 @@ export function spinSlash(pl: Player, power: number) {
   const fx = skillFx();
   const time = pl.scene.time.now;
   const radius = PLAYER.skill.radius * techRange();
-  pl.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: (PLAYER.skill.mult + fx.spinMult) * power, angle: pl.facing, heavy: true, knock: skillKnock(1), tech: true, onHit: pl.techHit });
+  pl.arena.playerStrike({ reach: radius, halfAngle: Math.PI, mult: PLAYER.skill.mult * power, angle: pl.facing, heavy: true, knock: skillKnock(1), tech: true, onHit: pl.techHit });
   pl.attackLockUntil = time + 280;
   pl.skin?.spin(340);
   pl.nextAttackAt = time + 300;
@@ -463,7 +467,7 @@ export function spinSlash(pl: Player, power: number) {
     const y0 = pl.y - 3;
     scene.time.delayedCall(90, () => {
       if (pl.dead) return;
-      pl.arena.playerBlast(x0, y0, wv.radius * (1 + fx.spinRadiusPct * 0.5), { mult: wv.mult * power * (1 + fx.spinMult * 0.3), heavy: false, knock: 0.6 });
+      pl.arena.playerBlast(x0, y0, wv.radius * (1 + fx.spinRadiusPct * 0.5), { mult: wv.mult * power, heavy: false, knock: 0.6 });
     });
     for (let i = 0; i < 8; i++) {
       const a = (Math.PI * 2 * i) / 8;
@@ -475,7 +479,6 @@ export function spinSlash(pl: Player, power: number) {
 
 /** 지팡이 기술 「서리 장판」: 적 발밑에 얼음 장판. 여러 번 피해 + 얼림 (+ 숙련 15: 끝날 때 폭발) */
 export function frostField(pl: Player, power: number) {
-  const fx = skillFx();
   const sk = STAFF.skill;
   const time = pl.scene.time.now;
   const radius = sk.radius * techRange();
@@ -499,7 +502,7 @@ export function frostField(pl: Player, power: number) {
     n++;
     fxs.play('ice', 'ice', x, y - 6, { size: radius * 1.9, depth: y + 3, flip: false });
     fxs.shards(x, y, radius * 0.9, 3);
-    pl.arena.playerBlast(x, y, radius, { mult: (sk.mult + fx.spinMult * 0.25) * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: techStun(sk.stunMs), tech: true, onHit: pl.techHit });
+    pl.arena.playerBlast(x, y, radius, { mult: sk.mult * power, heavy: false, knock: skillFx().pull ? -0.6 : 0, stunMs: techStun(sk.stunMs), tech: true, onHit: pl.techHit });
     for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * radius;
@@ -510,7 +513,7 @@ export function frostField(pl: Player, power: number) {
       scene.tweens.add({ targets: field, alpha: 0, duration: 300, onComplete: () => field.destroy() });
       if (burst && !pl.dead) {
         sfx('blast');
-        pl.arena.playerBlast(x, y, radius * 1.2, { mult: STAFF.frostBurst * power * (1 + fx.spinMult * 0.3), heavy: true, knock: 1 });
+        pl.arena.playerBlast(x, y, radius * 1.2, { mult: STAFF.frostBurst * power, heavy: true, knock: 1 });
         fxs.play('shock', 'ice', x, y, { size: radius * 2.6, depth: 1.8 });
         fxs.play('ice', 'ice', x, y - 8, { size: radius * 2.6 });
         fxs.flash(x, y, 0xbfe6ff, 0.7, 2);
@@ -523,7 +526,6 @@ export function frostField(pl: Player, power: number) {
 
 /** 도끼 기술 「대지 강타」: 살짝 뛰어올라 내려찍어 주변 적을 기절시킨다 (+ 숙련 15: 여진) */
 export function groundSlam(pl: Player, power: number) {
-  const fx = skillFx();
   const sk = AXE.skill;
   const time = pl.scene.time.now;
   const radius = sk.radius * techRange();
@@ -548,13 +550,13 @@ export function groundSlam(pl: Player, power: number) {
     onComplete: () => {
       pl.sword.setVisible(false);
       if (pl.dead) return;
-      shock(radius, (sk.mult + fx.spinMult) * power, 0xffc27a);
+      shock(radius, sk.mult * power, 0xffc27a);
       if (perks().skill) {
         const af = AXE.aftershock;
         scene.time.delayedCall(af.delayMs, () => {
           if (pl.dead || !pl.active) return;
           sfx('slam');
-          shock(radius * af.radiusMult, (sk.mult + fx.spinMult) * power * af.mult, 0xff9a4a);
+          shock(radius * af.radiusMult, sk.mult * power * af.mult, 0xff9a4a);
         });
       }
     },

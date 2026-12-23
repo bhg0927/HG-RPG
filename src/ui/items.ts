@@ -28,6 +28,10 @@ export function itemMini(item: Item) {
   if (s.crit) parts.push(`치 ${s.crit}%`);
   if (s.moveSpeed) parts.push(`이속 ${s.moveSpeed}%`);
   if (s.attackSpeed) parts.push(`공속 ${s.attackSpeed}%`);
+  if (s.mana) parts.push(`마나 ${s.mana}`);
+  if (s.manaRegen) parts.push(`마나 회복 ${s.manaRegen}`);
+  if (s.manaHit) parts.push(`적중 마나 ${s.manaHit}`);
+  if (s.manaKill) parts.push(`처치 마나 ${s.manaKill}`);
   return parts.join(' · ');
 }
 
@@ -76,6 +80,10 @@ export function deltaHtml(item: Item): string {
     ['critDmg', '치명타 피해', 100],
     ['moveSpeed', '이동 속도', 100],
     ['attackSpeed', '공격 속도', 100],
+    ['maxMana', '최대 마나', 1],
+    ['manaRegen', '초당 마나 회복', 1],
+    ['manaHit', '적중 시 마나', 1],
+    ['manaKill', '처치 시 마나', 1],
   ];
   const changedRows = rows.map(([k, label, mul]) => ({ label, a: Math.round(cur[k] * mul), b: Math.round(next[k] * mul), pct: mul === 100 ? '%' : '' })).filter((r) => r.a !== r.b);
   return `<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${changedRows.map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;

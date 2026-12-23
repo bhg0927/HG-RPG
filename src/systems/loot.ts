@@ -2,7 +2,7 @@
  * 전리품 뽑기. 난수 함수(rng)를 받아서 테스트에서 결과를 고정할 수 있다.
  */
 import type { MaterialId, Materials } from '../data/crafting';
-import { AFFIXES, ITEM_BASES, RARITIES, rollAffix, SLOTS, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
+import { AFFIXES, affixWeight, ITEM_BASES, RARITIES, rollAffix, SLOTS, type Affix, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
 import { POWERS, type PowerId } from '../data/powers';
 
 export type Rng = () => number;
@@ -58,6 +58,18 @@ export function newUid(rng: Rng = Math.random): string {
   return Date.now().toString(36) + uidCounter.toString(36) + Math.floor(rng() * 1e6).toString(36);
 }
 
+/** 옵션 n개: 종류는 겹치지 않게 */
+export function rollAffixes(n: number, tier: number, rng: Rng): Affix[] {
+  let pool = Object.keys(AFFIXES) as StatKey[];
+  const out: Affix[] = [];
+  while (out.length < n && pool.length > 0) {
+    const stat = pickWeighted(pool, affixWeight, rng);
+    pool = pool.filter((s) => s !== stat);
+    out.push(rollAffix(stat, tier, rng()));
+  }
+  return out;
+}
+
 export interface MakeItemOptions {
   minRarity?: Rarity;
   allowBoss?: boolean;
@@ -98,12 +110,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
   }
   const rarity = opts.rarity ?? rollRarity(rng, opts.minRarity ?? 0, opts.luck ?? 1);
   const affixTier = Math.max(0, tier);
-  const pool = Object.keys(AFFIXES) as StatKey[];
-  const affixes = [];
-  for (let i = 0; i < RARITIES[rarity].affixes && pool.length > 0; i++) {
-    const stat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    affixes.push(rollAffix(stat, affixTier, rng()));
-  }
+  const affixes = rollAffixes(RARITIES[rarity].affixes, affixTier, rng);
   const item: Item = { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
   const power = base.power ?? (rarity >= 3 ? rollPower(base.slot, rng) : undefined);
   if (power) item.power = power;

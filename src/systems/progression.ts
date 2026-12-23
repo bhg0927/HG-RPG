@@ -8,6 +8,7 @@ import { itemStats } from './items';
 import { masteryBonus } from './growth';
 import { skillEffects } from './skills';
 import { rewardScale } from './levels';
+import { baseMana, MANA } from './mana';
 
 export const MAX_LEVEL = 60;
 
@@ -52,6 +53,12 @@ export interface DerivedStats {
   /** 배율 (1 = 기본) */
   moveSpeed: number;
   attackSpeed: number;
+  maxMana: number;
+  /** 초당 마나 회복 (기본 포함) */
+  manaRegen: number;
+  /** 적중 · 처치 때 마나 (장비 몫만) */
+  manaHit: number;
+  manaKill: number;
 }
 
 export function baseStats(level: number) {
@@ -89,6 +96,7 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
   let crit = 0;
   let move = 0;
   let aspd = 0;
+  const mana = { max: baseMana(level), regen: MANA.regen, hit: 0, kill: 0 };
   for (const item of equipped) {
     const s = itemStats(item);
     hp += s.hp ?? 0;
@@ -97,6 +105,10 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     crit += s.crit ?? 0;
     move += s.moveSpeed ?? 0;
     aspd += s.attackSpeed ?? 0;
+    mana.max += s.mana ?? 0;
+    mana.regen += s.manaRegen ?? 0;
+    mana.hit += s.manaHit ?? 0;
+    mana.kill += s.manaKill ?? 0;
   }
   const rawCrit = CRIT_BASE + crit / 100 + fx.critAdd + mb.critAdd + (bonus.critAdd ?? 0);
   return {
@@ -107,5 +119,9 @@ export function computeStats(level: number, equipped: Item[], skills: SkillRanks
     critDmg: CRIT_DMG + Math.max(0, rawCrit - CRIT_CAP) * CRIT_OVERFLOW,
     moveSpeed: Math.min(SPEED_CAP, 1 + move / 100 + fx.movePct + (bonus.movePct ?? 0)),
     attackSpeed: Math.min(ASPD_CAP.base, 1 + aspd / 100 + fx.aspdPct + (bonus.aspdPct ?? 0)),
+    maxMana: mana.max,
+    manaRegen: mana.regen,
+    manaHit: mana.hit,
+    manaKill: mana.kill,
   };
 }

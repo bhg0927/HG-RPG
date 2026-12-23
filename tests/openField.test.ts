@@ -5,7 +5,7 @@ import { ARRIVALS, findChar, MAPS, SOLID } from '../src/data/maps';
 import { VARIANTS } from '../src/data/variants';
 import { newSave, normalizeSave } from '../src/state/save';
 import { chestReady, dayKey, newRegionLog, reveal, sanitizeExplore, SEEN_CELL } from '../src/systems/explore';
-import { openScale, ZONE_SCALE } from '../src/systems/levels';
+import { openScale, zoneScale, ZONE_SCALE } from '../src/systems/levels';
 import { sanitizePortal } from '../src/systems/travel';
 
 const f = MAPS.field;
@@ -85,7 +85,7 @@ describe('넓은 초원 지도', () => {
 
 describe('구역 레벨', () => {
   it('초원과 초소 사이를 잇는다', () => {
-    expect(openScale(3).hp).toBeCloseTo(ZONE_SCALE.field.hp);
+    expect(openScale(3).hp).toBeCloseTo(zoneScale('field').hp);
     expect(openScale(7).atk).toBeCloseTo(ZONE_SCALE.dungeon.atk);
     expect(openScale(2).hp).toBeLessThan(openScale(5).hp);
   });

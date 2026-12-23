@@ -63,7 +63,7 @@ export function auxBomb(pl: Player) {
       if (pl.dead || !pl.active) return;
       sfx('explode');
       scene.cameras.main.shake(140, 0.006);
-      pl.arena.playerBlast(tx, ty, fx.radius, { mult: fx.mult, heavy: true, knock: 1 });
+      pl.arena.playerBlast(tx, ty, fx.radius, { mult: fx.mult, heavy: true, knock: 1, onHit: (e) => void (e.alive && pl.arena.techDot(e, 'fire', 0.15, 3000)) });
       fxOf(scene).explode(tx, ty, fx.radius, 'fire', 0xffa040);
       fxOf(scene).crack(tx, ty, fx.radius * 1.6, 'fire', 900);
       for (let i = 0; i < fx.fires; i++) {

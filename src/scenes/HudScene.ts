@@ -9,10 +9,12 @@ import Phaser from 'phaser';
 import { UI } from '../config';
 import { EV, type FloatKind } from '../events';
 import { controls, settings } from '../input/controls';
-import { run, stats, weaponType } from '../state/game';
+import { currentMain, run, stats, weaponType } from '../state/game';
+import { MAINS } from '../data/mains';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
+import { giftReady } from '../systems/mainRunes';
 import { pointsLeft } from '../systems/skills';
 import { TECHS } from '../data/techs';
 import { currentTech } from '../entities/player/moveset';
@@ -245,7 +247,7 @@ export class HudScene extends Phaser.Scene {
     around(this.potionBtn, 188, 146, 23);
     around(this.ultBtn, 278, 164, 33);
     this.view.setTop(this.top);
-    this.minimap.place(11, this.top + 84);
+    this.minimap.place(11, this.top + 96);
     place(this.menuBtn, w - 32, this.top + 21, 22);
     place(this.recallBtn, w - 32, this.top + 74, 20);
     this.view.placeClock(w - 32, this.top + 124);
@@ -477,7 +479,7 @@ export class HudScene extends Phaser.Scene {
 
     // 스킬 포인트가 남으면 메뉴 버튼에 별
     // 수첩에 새 목표가 생기면 !
-    const star = pointsLeft(s.level, s.skills) > 0 ? '★' : s.journalSeen !== currentGoal(s.flags, s.deepest).id ? '!' : '';
+    const star = pointsLeft(s.level, s.skills) > 0 || giftReady(s.techs, s.level) ? '★' : s.journalSeen !== currentGoal(s.flags, s.deepest).id ? '!' : '';
     this.view.badge('menu', star);
 
     // 귀환 버튼은 요새 밖에서만
@@ -533,7 +535,7 @@ export class HudScene extends Phaser.Scene {
       if (this.shownPower >= 0) this.view.powerChange(power - this.shownPower);
       this.shownPower = power;
     }
-    this.view.status({ level: s.level, hp: run.hp, maxHp: st.maxHp, exp: Phaser.Math.Clamp(s.exp / expToNext(s.level), 0, 1), gold: s.gold, power, title: titleName(s.title) });
+    this.view.status({ level: s.level, hp: run.hp, maxHp: st.maxHp, mana: run.mana, maxMana: st.maxMana, exp: Phaser.Math.Clamp(s.exp / expToNext(s.level), 0, 1), gold: s.gold, power, title: titleName(s.title) });
 
     // 연속 처치
     const combo = world.combo;
@@ -561,7 +563,11 @@ export class HudScene extends Phaser.Scene {
     this.view.boss(boss && boss.alive && boss.aggro ? { name: boss.enraged ? `${boss.stats.name} · 광폭` : boss.stats.name, ratio: Phaser.Math.Clamp(boss.hp / boss.maxHp, 0, 1), enraged: boss.enraged } : null);
 
     // 버튼 글자·쿨타임
+    const main = currentMain();
+    const dry = !!main && !!player?.manaDry;
+    this.view.manaRing(main && !controls.interact ? run.mana / st.maxMana : null, dry && !controls.interact);
     if (controls.interact) this.icon('attack', 'ico-talk');
+    else if (main && !dry) this.icon('attack', MAINS[main].icon);
     else if (s.equip.weapon) {
       const base = s.equip.weapon.base;
       this.view.icon('attack', base, () => iconHtml(base));
@@ -571,6 +577,7 @@ export class HudScene extends Phaser.Scene {
       const cd = player.cooldowns();
       this.view.cooldown('dodge', cd.dodge.ratio, 0);
       this.view.cooldown('skill', cd.skill.ratio, cd.skill.left);
+      this.view.prime('skill', cd.skill.ratio <= 0 && world.combat.primed);
       this.view.cooldown('aux', cd.aux.ratio, cd.aux.left);
       this.view.cooldown('ult', s.ultCd / ULT_FX.cooldownMs, s.ultCd);
       this.view.dim('potion', s.potions <= 0);

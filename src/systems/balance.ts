@@ -6,20 +6,24 @@
  * 기준 플레이어: 모든 칸에 그 단계 장비 · 옵션과 보석은 평균값 · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
  * 세트 · 전설 고유 효과 · 룬 · 용병 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
  */
-import { ASPD_CAP, PLAYER } from '../config';
+import { ASPD_CAP, AXE, PLAYER, STAFF, type ComboStep } from '../config';
 import { GEMS } from '../data/gems';
-import { affixAverage, AFFIXES, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { affixAverage, AFFIXES, affixWeight, type WeaponType, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
-import { TECHS } from '../data/techs';
+import { RUNE_TYPES, TECHS, type RuneType } from '../data/techs';
+import { MAINS, type MainId } from '../data/mains';
+import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
+import { manaFlow } from './mana';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
 import { computeDamage } from './combat';
 import { computeStats, type DerivedStats } from './progression';
-import { pointsTotal } from './skills';
+import { pointsTotal, skillEffects, type SkillEffects } from './skills';
+import { BURST, burstMult, type StateId } from './states';
 import { levelGap } from './levels';
 
 export interface RefPlayer {
@@ -37,10 +41,11 @@ export interface RefPlayer {
   empty?: readonly Slot[];
 }
 
-/** 옵션 평균: 여섯 종류가 고르게 붙는다고 보고 나눠 담는다 */
+/** 옵션 평균: 종류마다 뽑힐 가중치만큼 나눠 담는다 */
 function averageAffixes(tier: number, count: number): Item['affixes'] {
   const stats = Object.keys(AFFIXES) as StatKey[];
-  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count) / stats.length }));
+  const total = stats.reduce((s, k) => s + affixWeight(k), 0);
+  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count * affixWeight(stat)) / total }));
 }
 
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
@@ -89,6 +94,69 @@ export function refStats(p: RefPlayer): DerivedStats {
 const comboMult = PLAYER.combo.reduce((s, c) => s + c.mult, 0);
 const SWORD_AVG_MULT = comboMult / PLAYER.combo.length;
 const SWORD_MULT_PER_SEC = comboMult / (PLAYER.combo.reduce((s, c) => s + c.interval, 0) / 1000);
+/** 무기별 평타: 초당 공격력 배율 · 초당 횟수 (공격 속도 1배) */
+const COMBO: Record<WeaponType, ComboStep[]> = { sword: PLAYER.combo, axe: AXE.combo, staff: STAFF.combo };
+const perSec = (steps: { interval: number }[], total: number) => (total * 1000) / steps.reduce((s, c) => s + c.interval, 0);
+const byWeapon = (f: (c: ComboStep[]) => number) => ({ sword: f(COMBO.sword), axe: f(COMBO.axe), staff: f(COMBO.staff) });
+export const BASIC_MULT_PER_SEC: Record<WeaponType, number> = byWeapon((c) => perSec(c, c.reduce((s, x) => s + x.mult, 0)));
+export const BASIC_PER_SEC: Record<WeaponType, number> = byWeapon((c) => perSec(c, c.length));
+
+/** 주력 기술을 마나 걱정 없이 쓸 때, 한 적에게 주는 피해가 그 무기 평타의 몇 배인가 */
+export function mainRatio(id: MainId): number {
+  const d = MAINS[id];
+  return perSec(d.beats, d.beats.reduce((s, b) => s + b.mult, 0)) / BASIC_MULT_PER_SEC[d.weapon];
+}
+
+/** 룬까지 낀 주력 기술의 피해가 룬 없을 때의 몇 배인가 (마나 무한, 무리 = 넷) */
+export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
+  const d = MAINS[id];
+  const mps = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon];
+  // 닿는 적 수: 범위 · 갈래 · 관통으로 늘되 무리 크기를 넘지 않는다
+  const reach = (n: number) => Math.min(targets, 1 + (n - 1) * fx.range ** 1.3 + (fx.count > 1 ? 1.2 : 0) + (fx.pierce ? 0.8 : 0) + (fx.bounce && id === 'chain' ? 1.5 * fx.bounce : 0));
+  const base = Math.min(targets, d.cleave);
+  const n = reach(base);
+  const heavy = d.beats.filter((b) => b.heavy).reduce((s, b) => s + b.mult, 0) / d.beats.reduce((s, b) => s + b.mult, 0);
+  let per = fx.dmg * n;
+  if (fx.bounce && id !== 'chain' && targets > 1) per += fx.dmg * fx.bounce * Math.min(1, targets - n + 0.4);
+  if (fx.after) per += fx.dmg * heavy * fx.after * Math.min(targets, 3);
+  per *= fx.speed;
+  if (fx.tint === 'shock') per *= 1 + fx.tintValue;
+  if (fx.tint === 'ember') per += (fx.tintValue / mps) * n;
+  if (fx.tint === 'venom') per += per * (fx.tintValue / 0.8) * 0.8;
+  return per / base;
+}
+
+/** 마나 · 룬까지 셈한 실제 배수: 평타만 칠 때(한 적)의 몇 배인가 */
+export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets: 1 | 4): { uptime: number; gain: number } {
+  const w = MAINS[id].weapon;
+  const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], fx);
+  const main = mainRatio(id) * Math.min(targets, MAINS[id].cleave) * runeRatio(id, fx, targets);
+  return { uptime, gain: uptime * main + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
+}
+
+/** 특수 기술 한 번(깊이 3단계)이 무리에게 주는 상태 폭발 배율의 합 */
+export function burstTotal(states: readonly StateId[], fx: SkillEffects, targets: 1 | 4): number {
+  const near = targets - 1;
+  const k = (1 + fx.burstPct) * fx.techMult;
+  return states.reduce((sum, s) => sum + burstMult(s, 3, fx) + (s === 'burn' ? BURST.burnSplash * near * k : s === 'shock' ? BURST.shockArc * Math.min(near, BURST.spread) * k : 0), 0) * targets;
+}
+
+/** 전체 피해에서 특수 기술의 몫 (회전 베기, 준비될 때마다, 주력은 마나 걱정 없이) */
+export function techShare(id: MainId, st: DerivedStats, fx: SkillEffects, states: readonly StateId[], targets: 1 | 4): { share: number; total: number } {
+  const d = MAINS[id];
+  const main = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon] * Math.min(targets, d.cleave) * st.attackSpeed * (1 + fx.mainPct);
+  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
+  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * fx.techMult * targets + burstTotal(states, fx, targets)) / cd;
+  return { share: tech / (main + tech), total: main + tech };
+}
+
+/** 마나까지 셈한 실제 배수: 마나가 있을 때는 주력, 없을 때는 평타 */
+export function mainGain(id: MainId, st: DerivedStats): { uptime: number; gain: number } {
+  const w = MAINS[id].weapon;
+  const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w]);
+  return { uptime, gain: uptime * mainRatio(id) + 1 - uptime };
+}
+
 /** 보스전에서 실제로 때리는 시간 비율 (피하고 · 다가가고) */
 export const BOSS_UPTIME = 0.5;
 
@@ -104,7 +172,7 @@ export interface FightResult {
 }
 
 /** 치명타까지 친 평균 배율 */
-function critAvg(st: DerivedStats): number {
+export function critAvg(st: DerivedStats): number {
   return 1 + st.crit * (st.critDmg - 1);
 }
 
@@ -222,4 +290,41 @@ export function bestPowers(st: DerivedStats, slots: readonly Slot[], o: { target
   };
   walk(0, []);
   return best;
+}
+
+/** 그 레벨에서 흔히 낄 법한 주력 룬: 칸 수는 레벨대로, 등급은 30부터 2 · 60에 3 */
+export function refRunes(id: MainId, level: number): MainRuneFx[] {
+  const grade = level >= 60 ? 3 : level >= 30 ? 2 : 1;
+  const n = mainSlots(level);
+  const fit = RUNE_TYPES.filter((t) => !misfit(t, id));
+  const out: MainRuneFx[] = [];
+  const walk = (from: number, picked: RuneType[]) => {
+    if (picked.length === n) {
+      if (picked.filter((t) => TINTS.includes(t)).length === (n > 0 ? 1 : 0)) out.push(mainRuneFx(picked.map((t) => `${t}${grade}`)));
+      return;
+    }
+    for (let i = from; i < fit.length; i++) walk(i + 1, [...picked, fit[i]]);
+  };
+  walk(0, []);
+  return out;
+}
+
+const TINT_STATE: Record<Tint, StateId> = { ember: 'burn', frost: 'chill', shock: 'shock', venom: 'poison' };
+
+/**
+ * v0.8 기술(주력 + 룬 + 상태 연계)을 쓰면 예전 방식(평타 + 특수 기술)의 몇 배로 때리나.
+ * 룬 조합의 가운데 값, 마나까지 셈한다. 몬스터 체력을 정하는 근거.
+ */
+export function modernGain(id: MainId, level: number, st: DerivedStats, targets: 1 | 4): number {
+  const w = MAINS[id].weapon;
+  const fx = skillEffects(refSkills(level));
+  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
+  const basic = BASIC_MULT_PER_SEC[w] * st.attackSpeed;
+  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * targets) / cd;
+  // 평타는 앞쪽 부채꼴이라 무리에게 1.5명쯤 닿는다
+  const old = basic * (targets > 1 ? 1.5 : 1) + tech;
+  const all = refRunes(id, level)
+    .map((r) => (basic * buildGain(id, r, st, targets).gain + tech + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) / cd : 0)) / old)
+    .sort((a, b) => a - b);
+  return all[all.length >> 1];
 }

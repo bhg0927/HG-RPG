@@ -56,7 +56,7 @@ export function awakenScale(level: number) {
   const L = Math.max(0, Math.min(AWAKEN_MAX, Math.floor(level)));
   if (L === 0) return { hp: 1, atk: 1, def: 0, pace: 1, exp: 1, gold: 1, bonusItems: 0 };
   return {
-    hp: 2.24 * Math.pow(1.22, L - 1),
+    hp: 2.4 * Math.pow(1.22, L - 1),
     atk: 1.32 * Math.pow(1.08, L - 1),
     def: 6 * L,
     /** 공격 준비 동작이 빨라진다 (최대 1.4배) */

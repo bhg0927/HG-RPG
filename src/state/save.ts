@@ -30,10 +30,10 @@ import { sanitizeAux, type AuxId } from '../data/aux';
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
 /**
- * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4).
+ * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 8;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -64,6 +64,8 @@ export interface SaveData {
   shards: number;
   /** 스킬 트리 단계 */
   skills: SkillRanks;
+  /** 특성을 공짜로 한 번 초기화할 수 있다 (특성이 바뀐 업데이트 뒤) */
+  freeReset: boolean;
   /** 재료 개수 */
   materials: Materials;
   /** 시련의 굴 최고 층 */
@@ -90,7 +92,7 @@ export interface SaveData {
   title: string;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
-  /** 무기 기술 변형 · 기술 룬 */
+  /** 특수 기술 변형 · 기술 룬 */
   techs: TechState;
   /** 밸런스 규칙 판 (RULES_VERSION) */
   rules: number;
@@ -140,6 +142,7 @@ export function newSave(): SaveData {
     flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false },
     shards: 0,
     skills: {},
+    freeReset: false,
     materials: {},
     deepest: 0,
     deep: null,
@@ -272,10 +275,15 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 1200) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 4800) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
+  if (d.rules < 5) migrateRules5(d);
+  if (d.rules < 6) migrateRules6(d);
+  d.freeReset = r.freeReset === true;
+  if (d.rules < 7) migrateRules7(d);
+  if (d.rules < 8) migrateRules8(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -386,6 +394,40 @@ function migrateRules4(d: SaveData) {
     '■ 칸이 는 만큼 옵션과 보석 하나하나의 수치는 절반이 되고, 몬스터와 보스는 강해졌습니다. 무기 · 갑옷 · 장신구의 기본 능력치는 그대로입니다.\n' +
     '■ 치명타가 상한(60%)을 넘으면 넘친 만큼의 절반이 치명타 피해가 됩니다.\n' +
     `■ 가방이 ${INVENTORY_MAX}칸으로 늘고, 대장간에서 강화 단계를 다른 장비로 옮길 수 있습니다.`;
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 주력 기술 · 마나 안내 (고른 기술 · 룬은 특수 기술에 그대로) */
+function migrateRules5(d: SaveData) {
+  d.rules = 5;
+  const text =
+    '■ 공격 버튼에 「주력 기술」을 등록할 수 있습니다. 메뉴 → 스킬 → 기술에서 고르고, 누르고 있으면 평타처럼 계속 나갑니다. 고르지 않으면 지금처럼 평타입니다.\n' +
+    '■ 주력 기술은 마나를 씁니다. 바닥나면 같은 버튼에서 평타가 나가며 마나를 되찾고, 차면 다시 주력 기술이 나갑니다.\n' +
+    '■ 장비에 마나 옵션 넷(최대 · 초당 회복 · 적중 시 · 처치 시)이 생기고, 모든 반지에 마나 회복이 붙었습니다. 옵션은 대장간 재련으로 바꿀 수 있습니다.\n' +
+    '■ 전에 쓰던 무기 기술은 「특수 기술」로 이름만 바뀌었습니다. 특성 「기술 강화」가 일부 기술에만 듣던 오류를 고쳤습니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 주력 룬 안내 (가진 룬 · 특수 칸은 그대로) */
+function migrateRules8(d: SaveData) {
+  d.rules = 8;
+  const text = '■ 주력 기술 · 룬 · 상태 연계로 세진 만큼 몬스터와 보스의 체력을 올렸습니다 (몬스터 1.1~1.5배, 보스 1~1.5배). 공격력은 그대로입니다. 메뉴 → 스킬에서 주력 기술을 등록하면 전보다 빨리 잡습니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+function migrateRules7(d: SaveData) {
+  d.rules = 7;
+  d.freeReset = Object.keys(d.skills).length > 0;
+  const text =
+    '■ 상태 연계가 생겼습니다. 화상 · 한기 · 감전 · 출혈 · 중독이 묻은 적을 때리면 머리 위 칸이 셋까지 차고, 특수 기술로 맞히면 찬 만큼 세게 터집니다. 특수 버튼이 빛날 때 쓰면 가장 셉니다.\n' +
+    '■ 새 특성 5개와 핵심 특성 2개가 생겼습니다. 찍어 둔 특성은 그대로이고, 새로 고를 수 있게 특성 초기화를 한 번 무료로 드립니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+function migrateRules6(d: SaveData) {
+  d.rules = 6;
+  const text =
+    '■ 주력 기술에도 룬을 끼울 수 있습니다 (칸은 레벨 5 · 15 · 30). 세 갈래로 나가기, 튕기기, 얼리기처럼 기술의 모양과 속성을 바꾸는 룬 10종이 새로 나왔습니다. 메뉴 → 스킬 → 룬에서 끼웁니다.\n' +
+    '■ 룬 배치는 기술마다 따로 기억하고, 룬 하나를 여러 주력 기술에 함께 끼울 수 있습니다. 갖고 있던 위력 · 확장 · 불길의 룬도 쓸 수 있습니다.\n' +
+    '■ 룬이 모든 지역에서 떨어집니다. 레벨 5부터는 같은 화면에서 첫 룬 하나를 골라 받으세요.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

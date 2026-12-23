@@ -95,6 +95,248 @@ async function techs(list) {
   }
   await page.close();
 }
+/** 주력 기술: 공격 버튼을 누르고 있으면 계속 나가며 마나를 쓰고, 바닥나면 평타로 되찾은 뒤 다시 돌아오는지 */
+async function mains(only) {
+  const page = await open('주력');
+  await go(page, 'field');
+  await page.evaluate(() => {
+    const w = window.game.scene.getScene('world');
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    window.__home = { x: p.x, y: p.y };
+    window.__spots = [[22, 0], [30, 12], [28, -14]];
+    window.__dummies = window.__spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    // 밀려도 제자리에 선다 (계속 미끄러지면 넓은 지도가 멀어진 몬스터로 보고 치운다)
+    window.__dummies.forEach((e, i) => { const [x, y] = window.__spots[i]; e.tick = () => e.body.reset(window.__home.x + x, window.__home.y + y); });
+  });
+  for (const [weapon, type, ids] of [['seal_blade', 'sword', ['spin', 'lunge', 'wave']], ['seal_axe', 'axe', ['slam', 'whirl', 'throw']], ['seal_staff', 'staff', ['fireball', 'chain', 'frost']]].filter(([, t]) => t === only)) {
+    for (const id of ids) {
+      await page.evaluate(([weapon, type, id]) => {
+        const w = window.game.scene.getScene('world');
+        const { run, controls } = window.rpg;
+        const p = w.player;
+        run.save.equip = { ...run.save.equip, weapon: { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 } };
+        run.save.techs.main[type] = id;
+        run.version++;
+        p.body.reset(window.__home.x, window.__home.y);
+        window.__dummies.forEach((e, i) => { e.body.reset(p.x + window.__spots[i][0], p.y + window.__spots[i][1]); e.maxHp = e.hp = 1e7; });
+        run.mana = 45; p.manaDry = false; p.mainBeat = 0; p.nextAttackAt = 0;
+        window.__seen = { min: 999, dry: 0, back: 0, max: 0 };
+        window.__watch = setInterval(() => {
+          const s = window.__seen;
+          s.min = Math.min(s.min, run.mana);
+          if (p.manaDry) s.dry++; else if (s.dry) s.back++;
+        }, 40);
+        controls.attackHeld = true;
+      }, [weapon, type, id]);
+      await page.waitForTimeout(700);
+      await shot(page, `main-${id}`);
+      await page.waitForFunction(() => window.__seen.dry > 0, null, { timeout: 25000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if (id === 'wave') await shot(page, 'main-dry');
+      await page.waitForFunction(() => window.__seen.back > 0, null, { timeout: 40000 }).catch(() => {});
+      const r = await page.evaluate(() => {
+        window.rpg.controls.attackHeld = false;
+        clearInterval(window.__watch);
+        return { ...window.__seen, dealt: window.__dummies.map((e) => 1e7 - e.hp) };
+      });
+      console.log(`  주력 ${id}: 피해 ${r.dealt.join(' · ')}, 가장 적었던 마나 ${r.min.toFixed(1)}`);
+      if (!r.dealt.some((d) => d > 0) || !r.dry || !r.back || r.min < 0) problems.push(`[주력] ${id}: ${JSON.stringify(r)}`);
+      await page.waitForTimeout(900);
+    }
+  }
+  if (only !== 'sword') return page.close();
+  // 마나 전설 효과 셋: 끼웠을 때만 듣는지
+  const pw = await page.evaluate(async () => {
+    const { run } = window.rpg;
+    const p = window.game.scene.getScene('world').player;
+    const wear = (slot, base, power) => { run.save.equip = { weapon: run.save.equip.weapon, [slot]: { uid: 'pw', base, rarity: 3, tier: 6, affixes: [], plus: 0, power } }; run.version++; };
+    const out = {};
+    for (const power of [undefined, 'manafeast']) { wear('gloves', 'hide_gloves', power); p.manaHitAt = 1e12; run.mana = 10; p.manaHit(false, true); out[`feast_${!!power}`] = run.mana - 10; }
+    p.manaHitAt = 0;
+    for (const power of [undefined, 'wellspring']) { wear('ring', 'rune_ring', power); run.mana = 10; p.refillMana(1000); out[`well_${!!power}`] = run.mana - 10; }
+    for (const power of [undefined, 'bloodcast']) { wear('accessory', 'moon_pendant', power); run.hp = 800; run.mana = 0; p.manaDry = false; out[`blood_${!!power}`] = [p.payMain(10), run.hp]; }
+    return out;
+  });
+  console.log('  마나 전설 효과', JSON.stringify(pw));
+  if (pw.feast_false !== 0 || !(pw.feast_true > 5) || Math.abs(pw.well_true - pw.well_false * 2) > 0.01 || pw.blood_false[0] || !pw.blood_true[0] || !(pw.blood_true[1] < 800)) problems.push(`[주력] 마나 전설 효과: ${JSON.stringify(pw)}`);
+  await page.close();
+}
+/** 주력 룬: 기술마다 맞는 룬을 셋씩 바꿔 끼우며 오류 없이 피해가 들어가는지, 모양 룬이 실제로 다르게 듣는지 */
+// 상태 연계: 묻히기 → 쌓기 → 특수 기술로 터뜨리기 (상태마다), 특성 화면
+async function states() {
+  const page = await open('상태 연계');
+  await go(page, 'field');
+  const out = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    run.save.level = 40;
+    run.save.skills = { deepcut: 3 };
+    run.version++;
+    const home = { x: p.x, y: p.y };
+    const wait = async (ms) => { const t = w.time.now + ms; while (w.time.now < t) await new Promise((r) => setTimeout(r, 20)); };
+    const spots = [[4, -30], [-22, -22], [30, -24]];
+    const foes = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    foes.forEach((e, i) => { e.tick = (time) => { e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); e.drawHpBar(w.time.now); }; });
+    window.__foes = foes;
+    const e = foes[0];
+    const C = w.combat;
+    const put = { burn: () => w.techDot(e, 'fire', 0.01, 4000), bleed: () => w.techDot(e, 'bleed', 0.01, 4000), poison: () => w.combat.stackPoison(e, 0.01, 5, 4000), chill: () => e.slow(0.3, 4000), shock: () => w.shock(e, 0.05, 4000) };
+    const res = {};
+    const rnd = Math.random;
+    Math.random = () => 0.65 + rnd() * 0.35; // 치명타 운을 뺀다
+    const hit = () => C.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y });
+    const cast = async () => { const h = e.hp; const o = foes.slice(1).map((f) => f.hp); w.onTechUsed(); C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); const again = C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); await new Promise((r) => w.time.delayedCall(140, r)); return { self: h - e.hp, near: foes.slice(1).map((f, i) => o[i] - f.hp), left: C.statesOf(e), spread: C.statesOf(foes[1]), again }; };
+    const clean = async () => { C.dots.length = 0; for (const f of foes) { f.maxHp = f.hp = 1e7; f.thaw(); C.shocked.delete(f); } await wait(300); };
+    await clean();
+    res.none = await cast();
+    for (const k of Object.keys(put)) {
+      await clean();
+      put[k]();
+      res[k + 1] = await cast();
+      await clean();
+      put[k]();
+      for (let i = 0; i < 3; i++) { hit(); await wait(270); }
+      await wait(120);
+      const mark = [e.depth, e.marks.length];
+      const glow = document.querySelector('.hb.skill')?.classList.contains('prime');
+      p.hp = 10;
+      res[k] = { ...(await cast()), mark, glow, heal: p.hp > 10 };
+    }
+    // 깊은 상처: 묵직한 한 방이 출혈을 묻힌다
+    await clean();
+    C.hitEnemy(e, 0.01, { heavy: true, finisher: true, knock: 0, fromX: p.x, fromY: p.y });
+    res.cut = C.statesOf(e);
+    // 연쇄 반응: 대기가 줄고 상태가 옮는다
+    await clean();
+    run.save.skills = { ks_chainreact: 1 }; run.version++;
+    put.burn(); put.chill();
+    for (let i = 0; i < 3; i++) { hit(); await wait(270); }
+    p.skillReadyAt = w.time.now + 5000;
+    const before = p.skillReadyAt;
+    res.react = { ...(await cast()), cut: before - p.skillReadyAt };
+    // 찍을 그림: 상태 둘이 가득 쌓인 모습
+    await clean();
+    for (const f of foes) { w.techDot(f, 'fire', 0.01, 60000); f.slow(0.3, 60000); w.shock(f, 0.05, 60000); f.hp = f.maxHp * 0.6; f.hpBarUntil = 1e12; }
+    for (let i = 0; i < 3; i++) { for (const f of foes) C.hitEnemy(f, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); await wait(270); }
+    p.skillReadyAt = 0;
+    await wait(200);
+    Math.random = rnd;
+    return res;
+  });
+  await shot(page, 'states-full');
+  await page.evaluate(() => { const p = window.game.scene.getScene('world').player; p.useSkill(p.scene.time.now); });
+  await page.waitForTimeout(130);
+  await shot(page, 'states-burst');
+  const bad = (m) => problems.push(`[상태 연계] ${m}`);
+  for (const k of ['burn', 'chill', 'shock', 'bleed', 'poison']) {
+    const r = out[k];
+    if (r.mark[0] !== 3 || r.mark[1] !== 1 || !r.glow) bad(`${k}: 표시 ${r.mark} 빛 ${r.glow}`);
+    if (!(out[k + 1].self > out.none.self * 3 && r.self > out[k + 1].self * 1.5)) bad(`${k}: 폭발 피해 없음 ${out.none.self} → ${out[k + 1].self} → ${r.self}`);
+    if (r.left.length) bad(`${k}: 터진 뒤에도 남음 ${r.left}`);
+  }
+  if (!out.burn.near.some((x) => x > 0) || !out.shock.near.some((x) => x > 0)) bad('둘레 피해 없음');
+  if (!out.shock.spread.includes('shock') || !out.poison.spread.includes('poison')) bad('옮지 않음');
+  if (!out.bleed.heal) bad('출혈 회복 없음');
+  if (!out.cut.includes('bleed')) bad('깊은 상처 없음');
+  if (out.react.cut < 700 || !out.react.spread.includes('burn') || !out.react.spread.includes('chill')) bad(`연쇄 반응 ${JSON.stringify(out.react)}`);
+  console.log(`  상태 연계: ${['burn', 'chill', 'shock', 'bleed', 'poison'].map((k) => `${k} ${out[k + 1].self}→${out[k].self}`).join(' · ')}`);
+  // 특성 화면
+  await page.evaluate(() => { const { run } = window.rpg; run.save.skills = {}; run.save.freeReset = true; run.version++; });
+  await page.evaluate(() => window.rpg.ui.openMenu('skills'));
+  await page.click('[data-id=tree]');
+  await page.click('.states summary');
+  await shot(page, 'tree-top');
+  await page.click('[data-act=skauto]');
+  const after = await page.evaluate(() => { const b = document.querySelector('.ui-panel .ui-scroll'); b.scrollTop = 1e6; return { n: Object.values(window.rpg.run.save.skills).reduce((a, b) => a + b, 0), wide: b.scrollWidth - b.clientWidth, auto: !!document.querySelector('[data-act=skauto]') }; });
+  await shot(page, 'tree-end');
+  await page.click('[data-act=skreset]');
+  await page.click('[data-act=skreset]');
+  const reset = await page.evaluate(() => [Object.keys(window.rpg.run.save.skills).length, window.rpg.run.save.freeReset]);
+  if (after.n !== 39 || after.wide > 0 || after.auto) bad(`특성 화면 ${JSON.stringify(after)}`);
+  if (reset[0] !== 0 || reset[1]) bad(`무료 초기화 ${reset}`);
+  await page.close();
+}
+async function runes(type, weapon, ids) {
+  const page = await open('주력 룬');
+  await go(page, 'field');
+  await page.evaluate(([type, weapon]) => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    run.save.equip = { ...run.save.equip, weapon: { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 } };
+    run.version++;
+    const home = { x: p.x, y: p.y };
+    const spots = [[24, 0], [58, 26], [60, -28], [88, 2]];
+    window.__d = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    window.__d.forEach((e, i) => { e.tick = () => e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); });
+    // 한 박자(약 · 약 · 강)만 쏘고 적마다 받은 피해를 잰다
+    window.__volley = async (id, runes, ms = 1500) => {
+      const st = run.save.techs;
+      st.main[type] = id;
+      st.bag = Object.fromEntries(runes.map((k) => [k, 9]));
+      st.mainRunes[id] = [...runes, null, null, null].slice(0, 3);
+      window.rpg.controls.attackHeld = false;
+      await new Promise((r) => setTimeout(r, 700));
+      p.body.reset(home.x, home.y);
+      p.facing = 0; p.mainBeat = 0; p.nextAttackAt = 0; p.manaDry = false; run.mana = 1e9;
+      w.combat.dots.length = 0; // 앞 시험의 화상이 남아 있으면 맞은 것으로 센다
+      for (const e of window.__d) { e.maxHp = e.hp = 1e7; }
+      let slow = 0, stun = 0;
+      const t = setInterval(() => { run.mana = 100; if (window.__d.some((e) => e.slowPct > 0 && w.time.now < e.slowUntil)) slow = 1; if (window.__d.some((e) => e.stunned)) stun = 1; }, 30);
+      window.rpg.controls.attackHeld = true;
+      const until = w.time.now + ms;
+      while (w.time.now < until) await new Promise((r) => setTimeout(r, 40));
+      window.rpg.controls.attackHeld = false;
+      const end = w.time.now + 900;
+      while (w.time.now < end) await new Promise((r) => setTimeout(r, 40));
+      clearInterval(t);
+      return { d: window.__d.map((e) => Math.round(1e7 - e.hp)), slow, stun, shock: window.__d.some((e) => w.combat.shocked.get(e)), poison: Math.max(0, ...w.combat.dots.filter((x) => x.kind === 'poison').map((x) => x.stacks ?? 0)) };
+    };
+  }, [type, weapon]);
+  const volley = (id, r, ms) => page.evaluate(([id, r, ms]) => window.__volley(id, r, ms), [id, r, ms]);
+  const FIT = await page.evaluate(async () => {
+    const m = await import('/src/systems/mainRunes.ts');
+    const t = await import('/src/data/techs.ts');
+    const d = await import('/src/data/mains.ts');
+    return Object.fromEntries(Object.keys(d.MAINS).map((id) => [id, t.RUNE_TYPES.filter((r) => !m.misfit(r, id))]));
+  });
+  const hitCount = (r) => r.d.filter((x) => x > 0).length;
+  for (const id of ids) {
+    const fit = FIT[id];
+    const tints = ['ember', 'frost', 'shock', 'venom'];
+    const rest = fit.filter((t) => !tints.includes(t));
+    const base = await volley(id, []);
+    const out = [];
+    for (const [i, t] of tints.entries()) {
+      const set = [t, rest[(i * 2) % rest.length], rest[(i * 2 + 1) % rest.length]].map((x) => `${x}3`);
+      const r = await volley(id, set, 1800);
+      out.push(`${set.map((x) => x.slice(0, -1)).join('+')} ${hitCount(r)}명`);
+      if (!r.d.some((x) => x > 0)) problems.push(`[주력 룬] ${id} ${set}: 피해 없음`);
+      if (t === 'frost' && !r.slow) problems.push(`[주력 룬] ${id} 서리: 느려지지 않음`);
+      if (t === 'shock' && !r.shock) problems.push(`[주력 룬] ${id} 감전 안 됨`);
+      if (t === 'venom' && !(r.poison > 1)) problems.push(`[주력 룬] ${id} 독이 쌓이지 않음 ${r.poison}`);
+      if (i < 2) await shot(page, `rune-${id}-${t}`);
+    }
+    for (const t of ['multi', 'bounce']) {
+      if (!fit.includes(t)) continue;
+      const r = await volley(id, [`${t}3`]);
+      out.push(`${t} ${hitCount(base)}→${hitCount(r)}명`);
+      if (hitCount(r) < hitCount(base) || (hitCount(base) < 4 && hitCount(r) <= hitCount(base))) problems.push(`[주력 룬] ${id} ${t}: 더 많이 맞히지 못함 ${base.d} → ${r.d}`);
+    }
+    console.log(`  주력 룬 ${id}: ${out.join(' · ')}`);
+  }
+  await page.close();
+}
 /** 필살기: 화면의 적 전부가 맞는지, 보스는 최대 체력 12%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 async function ult() {
   const page = await open('필살기');
@@ -287,9 +529,14 @@ async function openRegion(map, next) {
     run.save.codex.items = []; run.save.inventory = [];
     const foe = king();
     for (let i = 0; i < 4 && foe?.alive; i++) foe.takeHit(1e9, false, 0, true);
-    await until(() => { if (king()) king().takeHit(1e9, false, 0, true); return w.pickups.some((x) => x.item) || run.save.inventory.length; });
-    for (const x of w.pickups) if (x.item) { p.body.reset(x.img.x, x.img.y); await wait(500); }
-    await until(() => run.save.inventory.length > 0);
+    // 앞서 떨어진 장비가 바닥에 남아 있을 수 있으니, 대표 장비를 주울 때까지 하나씩 줍는다
+    const sign = { forest: 'silverfang_ring', mine: 'bone_gauntlets', swamp: 'toadking_hide', volcano: 'lavadrake_ring' }[map];
+    await until(() => {
+      if (king()) king().takeHit(1e9, false, 0, true);
+      const x = w.pickups.find((x) => x.item?.base === sign) ?? w.pickups.find((x) => x.item);
+      if (x) p.body.reset(x.img.x, x.img.y);
+      return run.save.inventory.some((i) => i.base === sign);
+    });
     out.gear = run.save.inventory.map((i) => i.base + (i.power ? '★' : ''));
     for (const s of o.stones) await put(s.x, s.y + 1);
     out.stones = run.save.explore[map].stones.length;
@@ -925,7 +1172,8 @@ const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  giant, ult, menus, horde, openField, regionArt, powers, deep, music, weather,
+  giant, ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  states, mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

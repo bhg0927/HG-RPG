@@ -1,8 +1,11 @@
 /**
- * 무기 기술 변형 · 기술 룬 규칙 (순수 함수).
+ * 특수 기술 변형 · 기술 룬 규칙 (순수 함수).
  */
 import type { WeaponType } from '../data/items';
-import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, runeMergeGold, TECHS, TECHS_OF, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId, type TechId } from '../data/techs';
+import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, TECHS, TECHS_OF, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId, type TechId } from '../data/techs';
+import type { MainId } from '../data/mains';
+import { sanitizeMainRunes } from './mainRunes';
+import { sanitizeMains } from './mana';
 import { SET_OF_BASE } from '../data/sets';
 import { clearedStage, type AwakenState } from './awaken';
 import type { Rng } from './loot';
@@ -10,18 +13,24 @@ import type { Rng } from './loot';
 export type RuneBag = Record<string, number>;
 
 export interface TechState {
-  /** 무기별로 고른 기술 */
+  /** 무기별로 등록한 주력 기술 (없으면 평타) */
+  main: Partial<Record<WeaponType, MainId>>;
+  /** 무기별로 고른 특수 기술 */
   pick: Partial<Record<WeaponType, TechId>>;
   /** 보스 무기를 들면 고유 기술을 쓴다 */
   sig: boolean;
   /** 끼운 룬 (칸 순서) */
   runes: (string | null)[];
+  /** 주력 기술마다 끼운 룬 (가방에서 빼지 않는다) */
+  mainRunes: Partial<Record<MainId, (string | null)[]>>;
+  /** 레벨 5의 첫 룬을 받았는가 */
+  gift: boolean;
   /** 가진 룬 */
   bag: RuneBag;
 }
 
 export function newTechState(): TechState {
-  return { pick: {}, sig: false, runes: [null, null], bag: {} };
+  return { main: {}, pick: {}, sig: false, runes: [null, null], mainRunes: {}, gift: false, bag: {} };
 }
 
 export function techUnlocked(id: TechId, level: number): boolean {
@@ -72,14 +81,18 @@ export function runeName(key: string): string {
   return `${pre ? pre + ' ' : ''}${RUNES[r.type].name}`;
 }
 
-export function runeDesc(key: string): string {
+export function runeDesc(key: string, main = false): string {
   const r = parseRune(key);
   if (!r) return '';
-  const v = RUNES[r.type].values[r.grade - 1];
-  return RUNES[r.type].desc.replace('{v}', String(Math.round(v * 1000) / 10));
+  const d = (main && RUNES[r.type].main) || RUNES[r.type];
+  const v = d.values[r.grade - 1];
+  return d.desc.replace('{v}', String(Math.round(v * 1000) / 10));
 }
 
-/** 열린 룬 칸 수 */
+/** 특수 기술에 끼울 수 있는 룬인가 */
+export const isTechRune = (t: RuneType) => (TECH_RUNES as RuneType[]).includes(t);
+
+/** 특수 기술의 열린 룬 칸 수 */
 export function runeSlots(level: number): number {
   return RUNE_SLOT_LEVELS.filter((l) => level >= l).length;
 }
@@ -87,7 +100,8 @@ export function runeSlots(level: number): number {
 /** 끼우기: 가방에서 빼서 칸에 넣는다 (원래 있던 룬은 가방으로) */
 export function equipRune(st: TechState, slot: number, key: string, level: number): boolean {
   if (slot < 0 || slot >= runeSlots(level)) return false;
-  if (!parseRune(key) || (st.bag[key] ?? 0) <= 0) return false;
+  const rune = parseRune(key);
+  if (!rune || !isTechRune(rune.type) || (st.bag[key] ?? 0) <= 0) return false;
   // 같은 종류는 한 칸에만
   const type = parseRune(key)!.type;
   if (st.runes.some((k, i) => i !== slot && parseRune(k)?.type === type)) return false;
@@ -146,13 +160,13 @@ export function runeFx(st: TechState, level: number): RuneFx {
 }
 
 /**
- * 룬 떨어뜨리기: 30레벨 지역부터 보스는 반드시 1개(높은 등급 확률 ↑), 강화 몬스터 · 정예는 가끔.
- * 낮은 지역에선 안 나온다 (룬 칸이 30레벨에 열리므로).
+ * 룬 떨어뜨리기: 보스는 반드시 1개(높은 등급 확률 ↑), 강화 몬스터 · 정예는 가끔.
+ * 25레벨 아래 지역에서는 주력 기술에 쓸 수 있는 것만 나온다 (특수 룬 칸은 30레벨에 열리므로).
  */
 export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng): string | null {
-  if (zoneLv < 25) return null;
-  if (src === 'champion' && rng() >= 0.06) return null;
-  const type = RUNE_TYPES[Math.floor(rng() * RUNE_TYPES.length)];
+  if (src === 'champion' && rng() >= 0.1) return null;
+  const pool = zoneLv < 25 ? RUNE_TYPES.filter((t) => t !== 'flow' && t !== 'siphon') : RUNE_TYPES;
+  const type = pool[Math.floor(rng() * pool.length)];
   const g = rng();
   const grade = src === 'boss' ? (g < 0.15 + Math.max(0, zoneLv - 40) * 0.01 ? 2 : 1) : 1;
   return runeKey(type, grade);
@@ -176,6 +190,9 @@ export function sanitizeTechs(raw: unknown): TechState {
     const id = pick[w];
     if (typeof id === 'string' && id in TECHS && TECHS[id as TechId].weapon === w) out.pick[w] = id as TechId;
   }
+  out.main = sanitizeMains(r.main);
+  out.mainRunes = sanitizeMainRunes(r.mainRunes);
+  out.gift = r.gift === true;
   out.sig = r.sig === true;
   const bag = (r.bag ?? {}) as Record<string, unknown>;
   for (const [k, v] of Object.entries(bag)) {
@@ -186,7 +203,7 @@ export function sanitizeTechs(raw: unknown): TechState {
     out.runes = [0, 1].map((i) => {
       const k = r.runes ? (r.runes as unknown[])[i] : null;
       const p = typeof k === 'string' ? parseRune(k) : null;
-      if (!p || seen.has(p.type)) return null;
+      if (!p || !isTechRune(p.type) || seen.has(p.type)) return null;
       seen.add(p.type);
       return k as string;
     });

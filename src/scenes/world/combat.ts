@@ -14,19 +14,31 @@ import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
 import { bless, build, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
 import { computeDamage, inSector } from '../../systems/combat';
+import { BURST, burstMult, deepen, MAX_DEPTH, STATES, type StateId } from '../../systems/states';
 
 /** 무기마다 다른 타격 불꽃 색 */
 const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
 
 export class WorldCombat {
   /** 지속 피해 (불씨·맹독) */
-  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
+  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number }[] = [];
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
+  /** 감전된 적 */
+  readonly shocked = new WeakMap<Enemy, { pct: number; until: number }>();
+  /** 상태 깊이 */
+  private readonly depths = new WeakMap<Enemy, { n: number; next: number }>();
+  /** 이번 특수 기술이 이미 닿은 적 (한 번에 한 번만 터뜨린다) */
+  private castSeen = new Set<Enemy>();
+  private castBursts = 0;
+  /** 가까이에 상태가 가득 쌓인 적이 있다 (특수 버튼이 빛난다) */
+  primed = false;
+  private marksAt = 0;
   leechAcc = 0;
   /** 급소 찾기: 적마다 맞힌 횟수 */
   private readonly weakHits = new WeakMap<Enemy, number>();
   private nextHitStopAt = 0;
+  private mainChainAt = 0;
   /** 방금 공격에 치명타가 있었나 (타격감용) */
   private critHit = false;
   hitStopUntil = 0;
@@ -99,13 +111,15 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; main?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
     const pk = perks();
     const w = weaponType();
     let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * gapHere().dealt * this.w.player.dmgBuff();
+    const sh = this.shocked.get(e);
+    if (sh && this.w.time.now < sh.until) m *= 1 + sh.pct;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
@@ -120,9 +134,12 @@ export class WorldCombat {
       if (bl.has('overload') && !o.ult) add += o.tech ? BLESS_FX.overload.tech : BLESS_FX.overload.basic;
       m *= 1 + add;
     }
+    const states = o.ult ? [] : this.statesOf(e);
+    const frozen = e.stunned;
+    const full = !!o.tech && states.length > 0 && this.depthOf(e) >= MAX_DEPTH && !this.castSeen.has(e);
     const weak = b.powers.has('weakspot') && !o.ult && o.proc !== false && this.weakHit(e);
     if (weak) m *= POWER_FX.weakspot.mult;
-    const crit = !!o.forceCrit || weak || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0);
+    const crit = !!o.forceCrit || weak || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0) + (full ? skillFx().fullCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
     const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;
@@ -133,9 +150,128 @@ export class WorldCombat {
     fxOf(this.w).hitPal = 'steel';
     if (bl.has('frost') && e.alive) e.slow(BLESS_FX.frost.slow, BLESS_FX.frost.ms);
     if (o.stunMs && e.alive) e.stun(o.stunMs);
-    if (o.proc !== false) this.procs(e, dmg, crit);
+    if (o.proc !== false) this.procs(e, dmg, crit, o.main);
+    if (o.tech) this.detonate(e, states, frozen);
+    else if (o.proc !== false && !o.ult) {
+      this.deepenHit(e, states.length > 0);
+      const bleed = o.finisher ? skillFx().bleedPerSec : 0;
+      if (bleed > 0 && e.alive) this.techDot(e, 'bleed', bleed, BURST.bleedMs);
+    }
     o.onHit?.(e, dmg);
     return dmg;
+  }
+
+  /** 지금 묻어 있는 상태 */
+  statesOf(e: Enemy): StateId[] {
+    const now = this.w.time.now;
+    const out: StateId[] = [];
+    for (const d of this.dots) if (d.e === e && now <= d.until) out.push(d.kind === 'fire' ? 'burn' : d.kind);
+    if (e.chilled) out.push('chill');
+    if ((this.shocked.get(e)?.until ?? 0) > now) out.push('shock');
+    return out;
+  }
+
+  private depthOf(e: Enemy): number {
+    return Math.max(1, this.depths.get(e)?.n ?? 0);
+  }
+
+  private deepenHit(e: Enemy, stained: boolean) {
+    const now = this.w.time.now;
+    const d = this.depths.get(e);
+    if (stained && d && now < d.next) return;
+    this.depths.set(e, { n: deepen(d?.n ?? 0, stained), next: now + BURST.deepenMs });
+  }
+
+  /** 특수 기술을 새로 썼다 */
+  newCast() {
+    this.castSeen = new Set();
+    this.castBursts = 0;
+  }
+
+  /** 특수 기술이 닿음: 묻어 있던 상태가 모두 터진다. 기술이 스스로 묻힌 상태는 그 기술로 터지지 않는다 */
+  private detonate(e: Enemy, states: readonly StateId[], frozen: boolean) {
+    if (this.castSeen.has(e)) return;
+    this.castSeen.add(e);
+    if (!states.length) return;
+    const fx = skillFx();
+    const depth = this.depthOf(e);
+    const poison = this.dots.find((d) => d.e === e && d.kind === 'poison');
+    this.dots = this.dots.filter((d) => d.e !== e);
+    this.shocked.delete(e);
+    this.depths.delete(e);
+    e.thaw();
+    const nth = ++this.castBursts;
+    const p = this.w.player;
+    const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal : 0) : 0) * stats().maxHp;
+    if (heal > 0 && !p.dead) {
+      const before = p.hp;
+      p.hp = Math.min(stats().maxHp, p.hp + heal);
+      if (p.hp > before) this.w.onPlayerHealed(p.hp - before);
+    }
+    const react = fx.chainReact && depth >= MAX_DEPTH;
+    if (react && nth <= BURST.cutTargets) p.cutSkill(BURST.cutMs);
+    const { x, y } = e;
+    const near = this.w.enemiesNear(x, y, BURST.range).filter((n) => n !== e && !n.untargetable);
+    // 때린 순간 다음에 터져야 눈에 보인다
+    this.w.time.delayedCall(90, () => {
+      if (p.dead || !p.active) return;
+      const f = fxOf(this.w);
+      if (nth === 1) {
+        const top = states.reduce((a, s) => (BURST.self[s] > BURST.self[a] ? s : a));
+        this.w.floatText(x, y - 42, states.length > 1 ? `연쇄 ${STATES[top].burst}` : STATES[top].burst, `#${STATES[top].color.toString(16).padStart(6, '0')}`, depth >= MAX_DEPTH ? 17 : 12);
+      }
+      const hurt = (t: Enemy, m: number) => {
+        if (t.active && t.alive && !t.untargetable) this.hitEnemy(t, m, { heavy: false, knock: 0.3, proc: false, fromX: x, fromY: y });
+      };
+      hurt(e, states.reduce((sum, s) => sum + burstMult(s, depth, fx, frozen), 0));
+      const k = burstMult('burn', depth, fx) / BURST.self.burn;
+      for (const s of states) {
+        if (nth <= 4) f.play(s === 'chill' ? 'ice' : 'impact', s === 'chill' ? 'ice' : 'steel', x, y - 4, { size: 40 + depth * 14, depth: y + 3, tint: s === 'chill' ? undefined : STATES[s].color });
+        const three = near.slice(0, BURST.spread);
+        if (s === 'burn') for (const n of near) hurt(n, BURST.burnSplash * k);
+        if (s === 'shock')
+          for (const n of three) {
+            f.lightning(x, y - 4, n.x, n.y - 4);
+            hurt(n, BURST.shockArc * k);
+          }
+        for (const n of three) {
+          if (!n.active || !n.alive) continue;
+          if (s === 'shock') this.shock(n, BURST.shockPct, BURST.shockMs);
+          else if (s === 'poison' && poison) this.copyPoison(n, poison);
+          else if (react && s === 'chill') n.slow(0.3, 2000);
+          else if (react && s === 'burn') this.techDot(n, 'fire', 0.2, 3000);
+          else if (react && s === 'bleed') this.techDot(n, 'bleed', 0.2, 3000);
+        }
+      }
+    });
+  }
+
+  private copyPoison(e: Enemy, from: { perTick: number; stacks?: number }) {
+    this.addDot(e, 'poison', from.perTick, 3000);
+    const d = this.dots.find((x) => x.e === e && x.kind === 'poison')!;
+    d.stacks = Math.max(d.stacks ?? 0, from.stacks ?? 0);
+  }
+
+  /** 감전: 받는 피해가 늘어난다 */
+  shock(e: Enemy, pct: number, ms: number) {
+    const now = this.w.time.now;
+    const old = this.shocked.get(e);
+    this.shocked.set(e, { pct: old && old.until > now ? Math.max(old.pct, pct) : pct, until: now + ms });
+  }
+
+  /** 머리 위 표시와 특수 버튼 빛 */
+  updateMarks(time: number) {
+    if (time < this.marksAt) return;
+    this.marksAt = time + 90;
+    this.primed = false;
+    const p = this.w.player;
+    for (const e of this.w.livingEnemies()) {
+      const st = this.statesOf(e);
+      if (!st.length) this.depths.delete(e);
+      e.marks = st.map((s) => STATES[s].color);
+      e.depth = st.length ? this.depthOf(e) : 0;
+      if (e.depth >= MAX_DEPTH && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 90) this.primed = true;
+    }
   }
 
   /** 급소 찾기: 같은 적을 몇 번째 때렸나 세고, 다섯 번째면 true */
@@ -146,7 +282,7 @@ export class WorldCombat {
   }
 
   /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
-  procs(e: Enemy, dmg: number, crit: boolean) {
+  procs(e: Enemy, dmg: number, crit: boolean, main = false) {
     const b = build();
     const leech = (b.powers.has('leech') ? POWER_FX.leech.ratio : 0) + (bless().has.has('blood') ? BLESS_FX.blood.leech : 0);
     if (b.powers.size === 0 && !b.poison && !leech) return;
@@ -161,12 +297,27 @@ export class WorldCombat {
     }
     if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
     if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
-    if (crit && b.powers.has('chain')) this.chainLightning(e);
+    if (crit && b.powers.has('chain')) {
+      // 빠르게 여러 번 맞히는 주력 기술에서 번개가 쏟아지지 않게
+      const now = this.w.time.now;
+      if (main && now < this.mainChainAt) return;
+      if (main) this.mainChainAt = now + 300;
+      this.chainLightning(e);
+    }
   }
 
   /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
     this.addDot(e, kind, stats().atk * perSec * 0.5 * gapHere().dealt, ms);
+  }
+
+  /** 쌓이는 독 (맹독의 룬) */
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
+    const per = stats().atk * perSec * 0.5 * gapHere().dealt;
+    this.addDot(e, 'poison', per, ms);
+    const d = this.dots.find((x) => x.e === e && x.kind === 'poison')!;
+    d.stacks = Math.min(max, (d.stacks ?? 0) + 1);
+    d.perTick = Math.max(d.perTick, per * d.stacks);
   }
 
   addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {

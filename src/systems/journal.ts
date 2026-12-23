@@ -111,7 +111,7 @@ export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): s
   if (f.wolfDefeated && !o.mercOwned) out.push('용병대장 하르크가 요새에 와 있다. 돈을 내면 사냥터까지 함께 간다.');
   if (f.golemDefeated && !f.staffFound) out.push('안개 늪의 마녀들이 묘한 지팡이를 쓴다고 한다. 하나 빼앗아 볼까?');
   if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
-  if (o.level >= 25 && !f.dragonDefeated) out.push('무기 기술이 더 열렸다. 메뉴 → 스킬에서 싸우는 방식에 맞는 것을 골라 보자.');
+  if (o.level >= 25 && !f.dragonDefeated) out.push('특수 기술이 더 열렸다. 메뉴 → 스킬에서 싸우는 방식에 맞는 것을 골라 보자.');
   if (f.dragonDefeated) out.push('각성한 우두머리를 3단계까지 쓰러뜨리면, 그 우두머리의 무기에 잠든 고유 기술이 깨어난다고 한다.');
   return out;
 }

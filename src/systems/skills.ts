@@ -48,15 +48,39 @@ export function learn(level: number, ranks: SkillRanks, id: SkillId): SkillRanks
   return { ...ranks, [id]: rankOf(ranks, id) + 1 };
 }
 
+/** 「추천대로 찍기」 순서. 핵심 특성은 싸우는 방식을 바꾸므로 직접 고르게 남긴다 */
+const ADVICE: readonly [SkillId, number][] = [
+  ['sharp', 3], ['vigor', 3], ['spin_power', 1], ['burst', 2], ['precision', 2], ['focus', 2], ['guard', 2], ['finisher', 2], ['deepcut', 1],
+  ['focus', 3], ['burst', 3], ['spin_fast', 2], ['sharp', 6], ['vigor', 6], ['harvest', 1], ['lifesteal', 1], ['spin_wide', 1], ['exploit', 1],
+  ['focus', 5], ['deepcut', 3], ['burst', 5], ['guard', 4], ['sharp', 10], ['precision', 8], ['vigor', 10], ['finisher', 5],
+];
+
+/** 남은 포인트를 추천 순서로 찍는다. 이미 찍은 것은 그대로 */
+export function autoLearn(level: number, ranks: SkillRanks): SkillRanks {
+  let out = ranks;
+  for (const [id, to] of ADVICE) {
+    while (rankOf(out, id) < to) {
+      const next = learn(level, out, id);
+      if (next === out) break;
+      out = next;
+    }
+  }
+  return out;
+}
+
 /** 스킬 초기화 비용 (빌드를 바꿔 보기 쉽게 싸게) */
 export function resetCost(level: number): number {
   return 10 * level;
 }
 
+/** 기술 강화 한 단계: 특수 기술 피해 (모든 특수 기술에 똑같이 곱한다) */
+export const SPIN_POWER_PER_RANK = 0.14;
+
 export interface SkillEffects {
   atkPct: number;
   critAdd: number;
   finisherMult: number;
+  /** 특수 기술 피해 (+0.14 = 14%) */
   spinMult: number;
   spinCdMs: number;
   spinRadiusPct: number;
@@ -72,6 +96,19 @@ export interface SkillEffects {
   dmgTaken: number;
   dodgeCdPct: number;
   dodgeStrike: boolean;
+  /** 주력 기술 피해 (+0.04 = 4%) */
+  mainPct: number;
+  /** 묵직한 한 방의 출혈: 초당 공격력 배율 */
+  bleedPerSec: number;
+  /** 상태 폭발 피해 */
+  burstPct: number;
+  /** 상태가 가득 쌓인 적에게 특수 기술 치명타 */
+  fullCrit: number;
+  /** 터뜨린 적마다 회복 (최대 체력 비율) */
+  burstHeal: number;
+  /** 특수 기술 · 상태 폭발에 곱하는 값 (한 우물) */
+  techMult: number;
+  chainReact: boolean;
 }
 
 export function skillEffects(ranks: SkillRanks): SkillEffects {
@@ -81,7 +118,7 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
     atkPct: 0.03 * r('sharp'),
     critAdd: 0.02 * r('precision'),
     finisherMult: 0.25 * r('finisher') + (k('ks_executioner') ? 0.6 : 0),
-    spinMult: 0.3 * r('spin_power'),
+    spinMult: SPIN_POWER_PER_RANK * r('spin_power'),
     spinCdMs: 500 * r('spin_fast'),
     spinRadiusPct: 0.15 * r('spin_wide') + (k('ks_vortex') ? 0.3 : 0),
     hpPct: 0.05 * r('vigor') + (k('ks_bulwark') ? 0.2 : 0),
@@ -95,6 +132,13 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
     dmgTaken: k('ks_bulwark') ? 0.12 : 0,
     dodgeCdPct: k('ks_dancer') ? 0.45 : 0,
     dodgeStrike: k('ks_dancer'),
+    mainPct: 0.04 * r('focus') + (k('ks_devotion') ? 0.2 : 0),
+    bleedPerSec: 0.08 * r('deepcut'),
+    burstPct: 0.12 * r('burst'),
+    fullCrit: 0.1 * r('exploit'),
+    burstHeal: 0.007 * r('harvest'),
+    techMult: k('ks_devotion') ? 0.6 : 1,
+    chainReact: k('ks_chainreact'),
   };
 }
 

@@ -37,6 +37,7 @@ export class HudView {
         <div class="hud-lv"><b></b></div>
         <div class="hud-bars">
           <div class="bar hp"><i class="trail"></i><i class="fill"></i><span></span></div>
+          <div class="bar mp"><i class="fill"></i><span></span></div>
           <div class="bar exp"><i class="fill"></i></div>
           <div class="hud-line"><span class="gold"></span><span class="power"></span></div>
         </div>
@@ -121,8 +122,21 @@ export class HudView {
     this.flag(id, 'down', on);
   }
 
+  /** 지금 쓰면 좋다는 빛 */
+  prime(id: BtnId, on: boolean) {
+    this.flag(id, 'prime', on);
+  }
+
   dim(id: BtnId, on: boolean) {
     this.flag(id, 'dim', on);
+  }
+
+  /** 공격 버튼 둘레의 마나 고리. null = 주력 기술 없음, dry = 바닥나서 평타가 나가는 중 */
+  manaRing(ratio: number | null, dry: boolean) {
+    this.flag('attack', 'has-mana', ratio !== null);
+    this.flag('attack', 'dry', dry);
+    const v = `${(Math.round((ratio ?? 0) * 60) / 60).toFixed(3)}turn`;
+    if (this.changed('manaring', v)) this.btn.attack.el.style.setProperty('--mana', v);
   }
 
   icon(id: BtnId, key: string, html: () => string) {
@@ -162,7 +176,7 @@ export class HudView {
   }
 
   // ---- 상태창 ----
-  status(o: { level: number; hp: number; maxHp: number; exp: number; gold: number; power: number; title: string }) {
+  status(o: { level: number; hp: number; maxHp: number; mana: number; maxMana: number; exp: number; gold: number; power: number; title: string }) {
     const r = o.hp / o.maxHp;
     this.text('.hud-lv b', String(o.level));
     this.text('.bar.hp span', `${o.hp} / ${o.maxHp}`);
@@ -171,6 +185,8 @@ export class HudView {
     // 깎인 만큼 밝은 자국이 뒤따라 줄어든다
     this.hpTrail = Math.max(r, this.hpTrail - 0.012);
     this.width('.bar.hp .trail', this.hpTrail);
+    this.width('.bar.mp .fill', o.mana / o.maxMana);
+    this.text('.bar.mp span', `${Math.floor(o.mana)} / ${o.maxMana}`);
     this.width('.bar.exp .fill', o.exp);
     const turn = `${o.exp.toFixed(2)}turn`;
     if (this.changed('exp', turn)) this.q('.hud-lv').style.setProperty('--turn', turn);

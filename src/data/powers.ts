@@ -34,7 +34,10 @@ export type PowerId =
   | 'resonant'
   | 'afterglow'
   | 'stoneskin'
-  | 'stomp';
+  | 'stomp'
+  | 'bloodcast'
+  | 'manafeast'
+  | 'wellspring';
 
 export interface PowerDef {
   id: PowerId;
@@ -51,7 +54,7 @@ export const POWERS: PowerDef[] = [
   { id: 'chain', name: '연쇄 번개', desc: '치명타가 근처 적 2명에게 번개로 튑니다 (공격력 70%)', slot: 'weapon' },
   { id: 'execute', name: '처형', desc: '체력 30% 이하인 적에게 주는 피해 +60%', slot: 'weapon' },
   { id: 'frenzy', name: '광란', desc: '적을 쓰러뜨리면 4초간 공격 속도 +35%', slot: 'weapon' },
-  { id: 'echo', name: '메아리', desc: '무기 기술이 잠시 뒤 한 번 더 발동합니다 (위력 60%)', slot: 'weapon' },
+  { id: 'echo', name: '메아리', desc: '특수 기술이 잠시 뒤 한 번 더 발동합니다 (위력 60%)', slot: 'weapon' },
   { id: 'ignite', name: '불씨', desc: '맞힌 적을 3초간 불태웁니다 (초당 공격력 25%)', slot: 'weapon' },
   // 갑옷
   { id: 'flametrail', name: '불꽃 발자국', desc: '구른 자리에 불길이 남아 적을 태웁니다', slot: 'armor' },
@@ -66,6 +69,7 @@ export const POWERS: PowerDef[] = [
   { id: 'midas', name: '황금손', desc: '몬스터가 떨어뜨리는 골드 +50%', slot: 'accessory' },
   { id: 'hunter', name: '보물 사냥꾼', desc: '장비가 떨어질 확률 +40%, 희귀·전설 확률 2배', slot: 'accessory' },
   { id: 'ambush', name: '기습', desc: '구른 직후 첫 공격은 반드시 치명타 + 피해 +50%', slot: 'accessory' },
+  { id: 'bloodcast', name: '핏빛 시전', desc: '마나가 모자라면 대신 최대 체력의 2%를 내고 주력 기술을 씁니다 (체력 30% 위일 때)', slot: 'accessory' },
   // 투구
   { id: 'ironwill', name: '강철 의지', desc: '한 번에 체력 20% 이상을 잃으면 3초간 받는 피해 −50%', slot: 'helmet' },
   { id: 'potionburst', name: '끓는 물약', desc: '물약을 마시면 주변 적을 밀쳐 내고 1초 기절시킵니다 (공격력 150%)', slot: 'helmet' },
@@ -74,6 +78,7 @@ export const POWERS: PowerDef[] = [
   { id: 'magnet', name: '끌어당기는 손', desc: '묵직한 막타가 주변 적을 끌어모읍니다 (공격력 30%)', slot: 'gloves' },
   { id: 'weakspot', name: '급소 찾기', desc: '같은 적을 5번째 때릴 때마다 반드시 치명타 + 피해 +40%', slot: 'gloves' },
   { id: 'giantslayer', name: '거인 사냥', desc: '강화 몬스터 · 정예 · 거인에게 주는 피해 +25%', slot: 'gloves' },
+  { id: 'manafeast', name: '탐식의 손', desc: '묵직한 한 방이 적을 맞히면 최대 마나의 10%를 되찾습니다', slot: 'gloves' },
   // 신발
   { id: 'stomp', name: '거인의 발걸음', desc: '구르기가 끝난 자리에 충격파가 퍼집니다 (공격력 80%, 2.5초마다)', slot: 'boots', only: true },
   { id: 'doubleroll', name: '두 번 구르기', desc: '구른 뒤 기다리지 않고 한 번 더 구를 수 있습니다 (4초마다)', slot: 'boots' },
@@ -81,8 +86,9 @@ export const POWERS: PowerDef[] = [
   { id: 'perfect', name: '찰나', desc: '공격을 굴러서 흘려 내면 주변 적이 1.2초 기절합니다 (보스는 느려짐, 4초마다)', slot: 'boots' },
   // 반지
   { id: 'quickaux', name: '능숙한 손놀림', desc: '보조 기술 대기시간 −25%', slot: 'ring' },
-  { id: 'resonant', name: '공명', desc: '무기 기술 한 번으로 적 3마리 이상을 맞히면 기술 대기시간 −1초', slot: 'ring' },
+  { id: 'resonant', name: '공명', desc: '특수 기술 한 번으로 적 3마리 이상을 맞히면 기술 대기시간 −1초', slot: 'ring' },
   { id: 'afterglow', name: '잔광', desc: '필살기를 쓰면 8초간 공격 속도 +30%', slot: 'ring' },
+  { id: 'wellspring', name: '마르지 않는 샘', desc: '마나가 절반 아래면 초당 마나 회복이 2배가 됩니다', slot: 'ring' },
 ];
 
 export const POWER_BY_ID: Record<PowerId, PowerDef> = Object.fromEntries(POWERS.map((p) => [p.id, p])) as Record<PowerId, PowerDef>;
@@ -120,4 +126,7 @@ export const POWER_FX = {
   afterglow: { ms: 8000, aspd: 0.3 },
   stoneskin: { afterMs: 800, taken: 0.75 },
   stomp: { radius: 34, mult: 0.8, cooldownMs: 2500 },
+  bloodcast: { hp: 0.02, above: 0.3 },
+  manafeast: { mana: 0.1 },
+  wellspring: { below: 0.5, mult: 2 },
 };

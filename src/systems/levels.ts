@@ -83,6 +83,31 @@ export const ZONE_SCALE: Record<ZoneId, { hp: number; atk: number }> = {
   peak: { hp: 33, atk: 12.8 },
 };
 
+/**
+ * v0.8 체력 보정: 주력 기술 · 룬 · 상태 연계로 화력이 오른 만큼 (ZONE_SCALE · DEEP_CURVE 에 더 곱한다).
+ * 재 보니 한 적에게는 1.2~1.4배, 무리에게는 1.7~2배 (balance 의 modernGain, scripts/boss-bot · pack-bot).
+ * 보스는 오른 만큼, 보통 몬스터는 절반쯤만: 무리를 쓸어버리는 맛은 남기고, 평타만 써도 할 만하게.
+ * 난이도를 다시 만질 때는 여기만 바꾸면 된다. 공격력은 그대로.
+ */
+const HP_PUSH: [level: number, mob: number, boss: number][] = [
+  [3, 1.1, 1],
+  [7, 1.2, 1.1],
+  [12, 1.3, 1.2],
+  [25, 1.33, 1.22],
+  [34, 1.38, 1.28],
+  [44, 1.4, 1.3],
+  [60, 1.5, 1.4],
+];
+
+export function hpPush(level: number, boss = false): number {
+  const at = (r: (typeof HP_PUSH)[number]) => (boss ? r[2] : r[1]);
+  const n = HP_PUSH.findIndex((r) => r[0] >= level);
+  if (n === 0) return at(HP_PUSH[0]);
+  if (n < 0) return at(HP_PUSH[HP_PUSH.length - 1]);
+  const [a, b] = [HP_PUSH[n - 1], HP_PUSH[n]];
+  return at(a) + ((at(b) - at(a)) * (level - a[0])) / (b[0] - a[0]);
+}
+
 /** 시련의 굴 레벨별 배율: 사이는 직선으로 잇고, 60레벨 뒤로는 레벨마다 ×1.025 (만렙이 60이라 가파르면 40층부터 한 대에 쓰러진다) */
 const DEEP_CURVE: [number, number, number][] = [
   // [레벨, 체력, 공격]: 같은 레벨 이야기 지역의 "몬스터 실제 체력 · 공격"과 비슷하게 (슬라임·고블린·박쥐는 기본 수치가 낮아 배율이 크다)
@@ -148,18 +173,19 @@ export function openScale(level: number, mapId: string = 'field'): ZoneScale {
   // 보스 지역의 배율이 더 낮은 곳(화산)도 안쪽이 바깥쪽보다 약해지지는 않게
   const mix = (x: number, y: number) => x * Math.pow(Math.max(x, y) / x, t);
   const rw = rewardScale(level);
-  return { level, hp: mix(a.hp, b.hp), atk: mix(a.atk, b.atk), gold: rw.gold, exp: rw.exp * (EXP_BOOST[mapId] ?? 1) };
+  return { level, hp: mix(a.hp, b.hp) * hpPush(level), atk: mix(a.atk, b.atk), gold: rw.gold, exp: rw.exp * (EXP_BOOST[mapId] ?? 1) };
 }
 
 /** 지금 지도의 몬스터 배율 */
 export function zoneScale(mapId: string, depth = 0): ZoneScale {
   const level = zoneLevelOf(mapId, depth);
   const base = depth > 0 ? deepCurve(level) : (ZONE_SCALE[mapId as ZoneId] ?? { hp: 1, atk: 1 });
-  return { level, ...base, ...rewardScale(level) };
+  return { level, hp: base.hp * (level > 1 ? hpPush(level) : 1), atk: base.atk, ...rewardScale(level) };
 }
 
 /** 보스 수치: 기본 수치 × 보스 지역 배율 (보스 기본 수치는 config 에 1배 기준으로) */
 export function bossStats<T extends { hp: number; atk: number }>(base: T, mapId: string): T {
   const sc = zoneScale(mapId);
-  return { ...base, hp: Math.round(base.hp * sc.hp), atk: Math.round(base.atk * sc.atk) };
+  const hp = (sc.hp / hpPush(sc.level)) * hpPush(sc.level, true);
+  return { ...base, hp: Math.round(base.hp * hp), atk: Math.round(base.atk * sc.atk) };
 }

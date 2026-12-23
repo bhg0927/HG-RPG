@@ -5,12 +5,21 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, fight, gauge, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, modernGain, powerGain, refStats, techShare, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
+import { MAINS } from '../src/data/mains';
+import { RUNE_TYPES, RUNES } from '../src/data/techs';
+import { mainRuneFx, misfit, NO_RUNES, withRune } from '../src/systems/mainRunes';
+import { parseRune } from '../src/systems/techs';
+import { MANA } from '../src/systems/mana';
+import { computeStats } from '../src/systems/progression';
 import { POWER_BY_ID } from '../src/data/powers';
-import { deepLevel } from '../src/systems/levels';
+import type { SkillRanks } from '../src/data/skills';
+import { skillEffects } from '../src/systems/skills';
+import { STATE_IDS, STATES, type StateId } from '../src/systems/states';
+import { deepLevel, hpPush } from '../src/systems/levels';
 
 interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
 const ROWS: Row[] = [
@@ -105,4 +114,49 @@ const sample = (n: number) => {
   return `평균 ×${(g.reduce((a, b) => a + b, 0) / g.length).toFixed(2)} · 최고 ×${g[g.length - 1].toFixed(2)}`;
 };
 lines.push(`| 아무거나 3개 | ${sample(3)} |`, `| 아무거나 8개 | ${sample(8)} |`);
+// 주력 기술: 마나 장비에 따라 얼마나 오래 쓰고, 평타만 칠 때보다 한 적 · 무리에게 얼마나 센가
+const manaGear = [
+  ['마나 장비 없음 (Lv20)', { ...computeStats(20, []), attackSpeed: 1 }],
+  ['반지 + 옵션 1개', { ...computeStats(20, []), attackSpeed: 1, manaRegen: MANA.regen + 2, manaHit: 1 }],
+  ['Lv60 옵션 3~4개', { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 5, manaHit: 3 }],
+  ['Lv60 마나에 몰아 줌', { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 }],
+] as const;
+lines.push('', `| 주력 기술 (쓰는 비율 / 한 적 피해) | 마나 무한일 때 | ${manaGear.map(([n]) => n).join(' | ')} |`, `|---|---|${manaGear.map(() => '---').join('|')}|`);
+for (const d of Object.values(MAINS)) {
+  lines.push(`| ${d.name} | ×${mainRatio(d.id).toFixed(2)} (무리 넷 ×${(mainRatio(d.id) * d.cleave).toFixed(1)}) | ${manaGear.map(([, st]) => { const g = mainGain(d.id, st); return `${pct(g.uptime)} / ×${g.gain.toFixed(2)}`; }).join(' | ')} |`);
+}
+// 주력 룬: 셋을 끼웠을 때 가장 센 · 가운데 조합 (룬 없을 때 대비)
+const rich = { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 };
+const lean = { ...computeStats(20, []), attackSpeed: 1, manaRegen: MANA.regen + 2, manaHit: 1 };
+lines.push('', '| 주력 룬 3개 (룬 없을 때 대비) | 1등급 · 한 적 | 1등급 · 무리 넷 | 3등급 · 한 적 | 3등급 · 무리 넷 |', '|---|---|---|---|---|');
+for (const d of Object.values(MAINS)) {
+  const fit = RUNE_TYPES.filter((t) => !misfit(t, d.id));
+  const cell = (st: typeof rich, g: number, n: 1 | 4) => {
+    const base = buildGain(d.id, NO_RUNES, st, n).gain;
+    const all: { r: number; k: (string | null)[] }[] = [];
+    for (let a = 0; a < fit.length; a++) for (let b = a + 1; b < fit.length; b++) for (let c = b + 1; c < fit.length; c++) {
+      const k = [fit[a], fit[b], fit[c]].reduce<(string | null)[]>((s, t) => withRune(s, d.id, `${t}${g}`) ?? s, [null, null, null]);
+      if (!k.includes(null)) all.push({ r: buildGain(d.id, mainRuneFx(k), st, n).gain / base, k });
+    }
+    all.sort((x, y) => y.r - x.r);
+    return `최고 ×${all[0].r.toFixed(2)} (${all[0].k.map((k) => RUNES[parseRune(k)!.type].name.replace('의 룬', '')).join('·')}) · 가운데 ×${all[all.length >> 1].r.toFixed(2)}`;
+  };
+  lines.push(`| ${d.name} | ${cell(lean, 1, 1)} | ${cell(lean, 1, 4)} | ${cell(rich, 3, 1)} | ${cell(rich, 3, 4)} |`);
+}
+const TREES: [string, SkillRanks][] = [
+  ['특성 없음', {}],
+  ['연계 특성', { spin_power: 5, spin_fast: 4, burst: 5 }],
+  ['주력 특성 + 한 우물', { focus: 5, ks_devotion: 1 }],
+];
+lines.push('', `| 칼바람 + 회전 베기: 특수의 몫 (한 적 / 무리 넷) | 상태 없음 | ${STATE_IDS.map((k) => STATES[k].name).join(' | ')} |`, `|---|---|${STATE_IDS.map(() => '---').join('|')}|`);
+for (const [name, ranks] of TREES) {
+  const cell = (s: readonly StateId[]) => ([1, 4] as const).map((n) => pct(techShare('wave', lean, skillEffects(ranks), s, n).share)).join(' / ');
+  lines.push(`| ${name} | ${cell([])} | ${STATE_IDS.map((k) => cell([k])).join(' | ')} |`);
+}
+lines.push('', '| v0.8 화력 (평타 + 특수만 쓸 때의 몇 배, 주력 9종 낮은 값 / 가운데 / 높은 값) | 한 적 | 무리 넷 | 몬스터 체력 보정 | 보스 체력 보정 |', '|---|---|---|---|---|');
+for (const [lv, gear] of [[3, 0], [7, 1], [12, 3], [20, 5], [29, 6], [39, 7], [44, 7], [60, 8]] as const) {
+  const st = lv === 60 ? endSt : refStats({ level: lv, gearTier: gear, rarity: 1, plus: 2, gem: 0, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.03 });
+  const cell = (n: 1 | 4) => { const a = Object.values(MAINS).map((d) => modernGain(d.id, lv, st, n)).sort((x, y) => x - y); return `×${a[0].toFixed(2)} / ${a[4].toFixed(2)} / ${a[8].toFixed(2)}`; };
+  lines.push(`| Lv${lv} | ${cell(1)} | ${cell(4)} | ×${hpPush(lv).toFixed(2)} | ×${hpPush(lv, true).toFixed(2)} |`);
+}
 console.log(lines.join('\n'));

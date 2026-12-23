@@ -20,6 +20,8 @@ export interface StrikeSpec {
   finisher?: boolean;
   /** 기술로 맞힘 (룬 · 숙련 효과) */
   tech?: boolean;
+  /** 주력 기술로 맞힘: 연쇄 번개는 0.3초마다 한 번만 */
+  main?: boolean;
   /** 맞힌 직후 (적, 피해) */
   onHit?: (e: Enemy, dmg: number) => void;
   /** 반드시 치명타 */
@@ -38,6 +40,8 @@ export interface BlastSpec {
   /** 이미 맞은 적 (구르기 공격처럼 한 번만 맞히기) */
   skip?: Set<Enemy>;
   tech?: boolean;
+  /** 주력 기술로 맞힘: 연쇄 번개는 0.3초마다 한 번만 */
+  main?: boolean;
   onHit?: (e: Enemy, dmg: number) => void;
 }
 
@@ -61,13 +65,17 @@ export interface ArenaApi {
   enemiesNear(x: number, y: number, range: number): Enemy[];
   /** 지속 피해: 초당 공격력 × perSec */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
+  /** 쌓이는 독: 한 번 쌓일 때마다 초당 공격력 × perSec */
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number): void;
+  /** 감전: 받는 모든 피해가 늘어난다 */
+  shock(e: Enemy, pct: number, ms: number): void;
   /** 지금 켜진 용병 조합 */
   mercCombo(id: ComboId): boolean;
   /** 필살기 한 타: 화면에 보이는 적 전부 */
   playerUlt(mult: number, last: boolean): number;
   /** 필살기 시작 연출 */
   onUltStart(name: string, color: number, ms: number): void;
-  /** 내가 무기 기술을 썼다 (엄호 사격) */
+  /** 내가 특수 기술을 썼다 (엄호 사격) */
   onTechUsed(): void;
   /** 번개 한 줄기 (천둥 구르기) */
   boltTo(e: Enemy, mult: number): void;

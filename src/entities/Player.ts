@@ -4,11 +4,13 @@ import { FEEL, PLAYER, POTION, STAFF } from '../config';
 import { AUX, AUX_FX, auxUnlocked } from '../data/aux';
 import { BLESS_FX } from '../data/blessings';
 import { BASE_BY_ID } from '../data/items';
+import { MAIN_FX, MAINS } from '../data/mains';
 import { POWER_FX } from '../data/powers';
 import { SEAL_FX } from '../data/sets';
 import { TECHS } from '../data/techs';
 import type { Enemy } from './Enemy';
 import { attack } from './player/attack';
+import { attackMain } from './player/main';
 import { auxBomb, auxCry, auxDash, auxGuard } from './player/aux';
 import { currentTech, moveset } from './player/moveset';
 import { useUlt } from './player/ult';
@@ -17,9 +19,11 @@ import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
 import { LpcSkin } from '../scenes/lpc';
-import { bless, build, currentMasteryLevel, emberBreaksNow, gapHere, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { bless, build, currentMain, currentMainFx, currentMasteryLevel, emberBreaksNow, gapHere, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import { totalAttackSpeed } from '../systems/progression';
+import { mainRange, NO_RUNES } from '../systems/mainRunes';
+import { MANA, mainReady } from '../systems/mana';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
 type PlayerState = 'normal' | 'dodge' | 'dash' | 'knock' | 'dead';
@@ -29,6 +33,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private potionReadyAt = 0;
   pstate: PlayerState = 'normal';
   comboIndex = 0;
+  /** 주력 기술의 박자 */
+  mainBeat = 0;
+  /** 마나가 바닥나 평타로 되찾는 중 */
+  manaDry = false;
+  /** 휩쓸기: 이때까지 돌면서 걷는다 */
+  whirlUntil = 0;
+  private manaHitAt = 0;
   nextAttackAt = 0;
   lastAttackAt = -99999;
   attackLockUntil = 0;
@@ -165,6 +176,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (bl.has('harvest') && !this.dead) this.hp += Math.max(1, stats().maxHp * BLESS_FX.harvest.hp);
     if (b.hunt) this.huntUntil = time + 3000;
+    if (stats().manaKill > 0) this.mana += stats().manaKill;
     const cd = skillFx().killCdMs;
     if (cd > 0) this.skillReadyAt = Math.max(time, this.skillReadyAt - cd);
   }
@@ -231,6 +243,54 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     run.hp = Math.max(0, Math.min(stats().maxHp, Math.round(v)));
   }
 
+  get mana() {
+    return run.mana;
+  }
+  set mana(v: number) {
+    run.mana = Math.max(0, Math.min(stats().maxMana, v));
+  }
+
+  /** 저절로 차는 마나 */
+  private refillMana(delta: number) {
+    const st = stats();
+    if (run.mana >= st.maxMana) return;
+    const w = POWER_FX.wellspring;
+    const boost = run.zoneLv === 0 ? MANA.townRegen : build().powers.has('wellspring') && run.mana < st.maxMana * w.below ? w.mult : 1;
+    this.mana += (st.manaRegen * boost * delta) / 1000;
+  }
+
+  /** 공격 버튼의 공격이 맞았다: 평타는 조금 더 되찾는다. 0.4초마다 한 번 */
+  manaHit(basic: boolean, heavy: boolean) {
+    const st = stats();
+    if (heavy && build().powers.has('manafeast')) this.mana += st.maxMana * POWER_FX.manafeast.mana;
+    const now = this.scene.time.now;
+    const gain = st.manaHit + (basic ? MANA.basicHit : 0);
+    if (gain <= 0 || now < this.manaHitAt) return;
+    this.manaHitAt = now + MANA.hitEveryMs;
+    this.mana += gain;
+  }
+
+  /** 주력 기술의 마나를 낸다. 모자라면 false (평타가 나간다) */
+  private payMain(cost: number): boolean {
+    const max = stats().maxMana;
+    if (mainReady(this.manaDry, this.mana, cost, max)) {
+      this.manaDry = false;
+      this.mana -= cost;
+      return true;
+    }
+    const b = POWER_FX.bloodcast;
+    if (build().powers.has('bloodcast') && this.hp > stats().maxHp * b.above) {
+      this.hp -= Math.max(1, stats().maxHp * b.hp);
+      this.spark(0xff4040);
+      return true;
+    }
+    if (!this.manaDry) {
+      this.manaDry = true;
+      this.comboIndex = 0;
+    }
+    return false;
+  }
+
   get dead() {
     return this.pstate === 'dead';
   }
@@ -271,6 +331,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     this.recover(time);
+    this.refillMana(delta);
     this.blessTick(time);
 
     // ---- 버튼 입력 ----
@@ -328,16 +389,25 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const ms = moveset();
       if (this.sword.texture.key !== ms.tex) this.sword.setTexture(ms.tex);
       this.comboIndex %= ms.combo.length;
-      const reachNow = ms.combo[this.comboIndex].reach;
-      const target = this.arena.nearestEnemy(this.x, this.y, ms.tex === 'staff' ? STAFF.autoAimRange : PLAYER.autoAimRange);
+      const mainId = currentMain();
+      const rx = mainId ? currentMainFx() : NO_RUNES;
+      const cost = mainId ? MAINS[mainId].cost * rx.cost : 0;
+      // 다 찼으면 버튼 그림도 바로 돌아온다
+      if (this.manaDry && (!mainId || mainReady(true, this.mana, cost, stats().maxMana))) this.manaDry = false;
+      const reachNow = mainId && !this.manaDry ? mainRange(mainId, rx) : ms.combo[this.comboIndex].reach;
+      const target = this.arena.nearestEnemy(this.x, this.y, Math.max(ms.tex === 'staff' ? STAFF.autoAimRange : PLAYER.autoAimRange, mainId ? mainRange(mainId, rx) + 10 : 0));
       const autoWants = settings.autoAttack && target !== null && Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y) <= reachNow + 6;
       if (time - this.lastAttackAt > ms.resetMs) this.comboIndex = 0;
-      if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) attack(this, time, target);
+      if (time - this.lastAttackAt > MAIN_FX.resetMs) this.mainBeat = 0;
+      if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) {
+        if (mainId && this.payMain(cost)) attackMain(this, time, mainId, target, rx);
+        else attack(this, time, target);
+      }
 
       // ---- 이동 ----
       const attacking = time < this.attackLockUntil;
       const roam = this.arena.roamSpeed(Math.max(this.lastAttackAt, this.lastHurtAt));
-      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.huntUntil ? 1.15 : 1) * (attacking ? PLAYER.attackMoveFactor : 1);
+      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.huntUntil ? 1.15 : 1) * (time < this.whirlUntil ? MAIN_FX.whirl.moveFactor : attacking ? PLAYER.attackMoveFactor : 1);
       let vx = mx * speed;
       let vy = my * speed;
       if (time < this.lungeUntil) {
@@ -430,7 +500,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 무기 기술 공통: 대기시간을 걸고 기술을 쓴다. 메아리면 잠시 뒤 한 번 더 */
+  /** 특수 기술 공통: 대기시간을 걸고 기술을 쓴다. 메아리면 잠시 뒤 한 번 더 */
+  /** 특수 기술 대기를 줄인다 */
+  cutSkill(ms: number) {
+    this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - ms);
+  }
+
   private useSkill(time: number) {
     const w = weaponType();
     const fx = skillFx();
@@ -535,6 +610,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.dodgeUntil = time + PLAYER.dodge.duration;
     this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1);
     this.attackLockUntil = 0;
+    this.whirlUntil = 0;
     this.comboIndex = 0;
     this.setAlpha(0.65);
     this.scene.tweens.add({

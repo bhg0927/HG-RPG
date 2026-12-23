@@ -6,11 +6,17 @@
  * - 연속 처치: 짧은 간격으로 계속 잡으면 경험치 보너스, 고비마다 골드 보상.
  */
 import type { WeaponType } from '../data/items';
+import { MANA } from './mana';
 import type { DerivedStats } from './progression';
+
+/** 마나가 공격에 보태는 몫 (주력 기술을 더 오래 쓰는 만큼, 최대 +25%) */
+export function manaWorth(s: Pick<DerivedStats, 'maxMana' | 'manaRegen' | 'manaHit' | 'manaKill'>): number {
+  return Math.min(0.25, Math.max(0, s.manaRegen - MANA.regen) * 0.011 + s.manaHit * 0.018 + s.manaKill * 0.004 + Math.max(0, s.maxMana - MANA.base) * 0.0008);
+}
 
 /** 전투력 = 공격 쪽 × 12 + 버티기 쪽 × 1.2 */
 export function powerOf(s: DerivedStats): number {
-  const offense = s.atk * (1 + s.crit * (s.critDmg - 1)) * s.attackSpeed;
+  const offense = (1 + manaWorth(s)) * s.atk * (1 + s.crit * (s.critDmg - 1)) * s.attackSpeed;
   const defense = s.maxHp * (1 + s.def / 100);
   return Math.round(offense * 12 + defense * 1.2 + (s.moveSpeed - 1) * 150);
 }
@@ -59,21 +65,21 @@ export interface MasteryUnlock {
 export const MASTERY_UNLOCKS: Record<WeaponType, MasteryUnlock[]> = {
   sword: [
     { lv: 5, name: '4연격', desc: '3번째 베기 뒤 강한 찌르기가 이어집니다' },
-    { lv: 15, name: '검기', desc: '회전 베기가 사방으로 검기를 날립니다' },
+    { lv: 15, name: '검기', desc: '특수 기술 「회전 베기」가 사방으로 검기를 날립니다' },
     { lv: 30, name: '일섬', desc: '치명타 피해 1.5배 → 2.1배' },
-    { lv: 40, name: '연환', desc: '기술을 쓰면 다음 평타 3번의 피해 +40%' },
+    { lv: 40, name: '연환', desc: '특수 기술을 쓰면 다음 공격 3번의 피해 +40%' },
     { lv: 50, name: '검성', desc: '검 기술 대기시간 −20%' },
   ],
   axe: [
     { lv: 5, name: '회전 내려찍기', desc: '2번째 공격 뒤 360도 내려찍기가 이어집니다' },
-    { lv: 15, name: '여진', desc: '대지 강타 뒤 더 넓은 두 번째 충격이 옵니다' },
+    { lv: 15, name: '여진', desc: '특수 기술 「대지 강타」 뒤 더 넓은 두 번째 충격이 옵니다' },
     { lv: 30, name: '분쇄', desc: '기절한 적에게 주는 피해 +70%' },
     { lv: 40, name: '대지의 분노', desc: '도끼 기술의 기절 시간 +50%' },
     { lv: 50, name: '거인', desc: '도끼 기술 피해 +30%' },
   ],
   staff: [
     { lv: 5, name: '관통탄', desc: '마법탄이 적 하나를 뚫고 더 날아갑니다' },
-    { lv: 15, name: '서리 폭발', desc: '서리 장판이 끝날 때 폭발합니다 (공격력 250%)' },
+    { lv: 15, name: '서리 폭발', desc: '특수 기술 「서리 장판」이 끝날 때 폭발합니다 (공격력 250%)' },
     { lv: 30, name: '삼중탄', desc: '3번째 큰 마법탄이 세 갈래로 날아갑니다' },
     { lv: 40, name: '마력 순환', desc: '지팡이 기술로 적을 쓰러뜨리면 대기 −1초' },
     { lv: 50, name: '대마법사', desc: '지팡이 기술 범위 · 거리 +25%' },

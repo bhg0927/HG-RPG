@@ -1,6 +1,7 @@
 // 보스전 자동 조종 측정 (난이도 확인용). 개발 서버를 4199 로 띄우고:
 //   LV='{"golem":{"rush":19,"mid":22,"grown":25}}' node scripts/boss-bot.mjs golem rush,mid,grown 0.65 12
 // rush 앞 지역 장비로 바로 감 · mid 절반 성장 · grown 그 지역을 다 돈 상태. 0.65 = 공격을 피하는 비율 (가정)
+// MAIN=wave RUNES=ember,power,haste 로 주력 기술과 룬을 쓴다 (없으면 평타만)
 // POTS 물약 수 · GAP 레벨 차 보정 · BM 보스 [체력, 공격] 배율을 바꿔 시험할 수 있다 (게임 파일은 그대로)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -8,7 +9,7 @@ const [,,bosses,cases,skills,reps]=process.argv;
 const B={chief:['dungeon',1,2],bigwolf:['den',3,5],golem:['quarry',5,6],hydra:['lair',6,7],dragon:['peak',7,8],giant:['field',2,3]}; // giant = 초원의 이끼 거인 (rush 는 1단계 장비)
 const L=JSON.parse(process.env.LV);
 const b=await chromium.launch();
-await Promise.all(bosses.split(',').map(async(boss)=>{let p;const fresh=async()=>{await p?.close();p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>console.log('ERR',boss,e.message));await p.goto('http://localhost:4199/');await p.waitForFunction(()=>window.rpg&&document.querySelector('.title-logo'),null,{timeout:9000});await p.evaluate(([g,m,n])=>{window.__gap=g;window.__bm=m;window.__pots=n},[JSON.parse(process.env.GAP??'{}'),JSON.parse(process.env.BM??'{}'),+(process.env.POTS??10)]);};await fresh();
+await Promise.all(bosses.split(',').map(async(boss)=>{let p;const fresh=async()=>{await p?.close();p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>console.log('ERR',boss,e.message));await p.goto('http://localhost:4199/');await p.waitForFunction(()=>window.rpg&&document.querySelector('.title-logo'),null,{timeout:9000});await p.evaluate(([g,m,n,mn,ru])=>{window.__gap=g;window.__bm=m;window.__pots=n;window.__main=mn;window.__runes=ru},[JSON.parse(process.env.GAP??'{}'),JSON.parse(process.env.BM??'{}'),+(process.env.POTS??10),process.env.MAIN,(process.env.RUNES??'ember,power,haste').split(',')]);};await fresh();
 for(const c of cases.split(','))for(const av of skills.split(',').map(Number)){const rs=[];let miss=0;for(let i=0;i<+reps;i++){
 const [map,t0,t1]=B[boss];const lv=L[boss][c];
 await p.evaluate(async([map,boss,c,lv,t0,t1])=>{const bal=await import('/src/systems/balance.ts');const {SLOTS}=await import('/src/data/items.ts');const {masteryLevel}=await import('/src/systems/growth.ts');
@@ -18,6 +19,7 @@ const order=['chief','bigwolf','golem','hydra','dragon'],fl=['chiefDefeated','wo
 const g=c==='rush'?(boss==='chief'||boss==='giant'?[1,1,1]:[t0,2,4]):c==='mid'?[t1,1,3]:[t1,2,4];const gem=g[0]>=7?3:g[0]>=4?2:1;
 for(const sl of SLOTS){const it=bal.refItem(sl,{level:lv,gearTier:g[0],rarity:g[1],plus:g[2],masteryLv:0,codexAtkPct:0,gem:c==='rush'&&boss==='chief'?0:c==='mid'?Math.max(0,gem-1):gem});if(it)s.equip[sl]=it}
 s.skills=bal.refSkills(lv);let k=0;while(masteryLevel(k)<Math.floor(lv/3))k+=5;s.mastery.sword=k;
+if(window.__main){const n=lv>=30?3:lv>=15?2:lv>=5?1:0,gr=lv>=30?2:1;const r=window.__runes.slice(0,n).map(x=>x+gr);s.techs.main.sword=window.__main;s.techs.bag=Object.fromEntries(r.map(x=>[x,1]));s.techs.mainRunes[window.__main]=[...r,null,null,null].slice(0,3)}
 if(s.flags.wolfDefeated){s.mercs.owned=['archer'];if(s.flags.golemDefeated)s.mercs.owned.push('warden');s.mercs.party=s.mercs.owned.slice(0,lv>=30?2:1);for(const m of s.mercs.owned)s.mercs.train[m]=2}if(window.__nomerc)s.mercs.party=[];
 run.version++;run.hp=99999;window.rpg.ui.hooks.restartWorld({map,arrive:'a'});window.rpg.ui.close();const LV=await import('/src/systems/levels.ts');Object.assign(LV.BOSS_GAP,window.__gap??{});const G=await import('/src/state/game.ts');window.__st=()=>G.stats().maxHp},[map,boss,c,lv,t0,t1]);
 if(!(await p.waitForFunction(m=>{const w=window.game.scene.getScene('world');return w.map?.id===m&&w.player?.active&&(w.boss?.alive||(window.__giant&&(w.player.dead||w.player.body.reset(37*16,37*16),w.open?.giants.giant?.notice(),0)))&&window.game.scene.isActive('world')},map,{timeout:4000}).then(()=>1,()=>0)||(await fresh(),i--,0))){if(++miss>8)break;continue}await p.waitForTimeout(400);

@@ -2,8 +2,8 @@
  * 제작 규칙 (순수 함수).
  */
 import { MATERIAL_IDS, type Materials, type Recipe } from '../data/crafting';
-import { AFFIXES, RARITIES, rollAffix, type Affix, type Item, type StatKey } from '../data/items';
-import type { Rng } from './loot';
+import { RARITIES, type Affix, type Item } from '../data/items';
+import { rollAffixes, type Rng } from './loot';
 
 export interface Wallet {
   gold: number;
@@ -35,13 +35,7 @@ export function addMaterials(w: Wallet, got: Materials) {
 
 /** 옵션 개수와 단계는 그대로, 종류와 수치를 새로 뽑는다 */
 export function rerollAffixes(item: Item, rng: Rng): Affix[] {
-  const pool = Object.keys(AFFIXES) as StatKey[];
-  const out: Affix[] = [];
-  for (let i = 0; i < RARITIES[item.rarity].affixes && pool.length > 0; i++) {
-    const stat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    out.push(rollAffix(stat, item.tier, rng()));
-  }
-  return out;
+  return rollAffixes(RARITIES[item.rarity].affixes, item.tier, rng);
 }
 
 /** 대장간에서 만드는 장비의 단계: 2에서 시작해 보스 다섯을 잡을 때마다 +1, 시련의 굴 4층마다 +1 (최대 8) */

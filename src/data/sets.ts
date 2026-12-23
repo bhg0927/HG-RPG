@@ -21,7 +21,7 @@ export interface SetBonus {
   hunt?: boolean;
   poison?: boolean;
   blast?: boolean;
-  /** 무기 기술 피해 (0.2 = +20%) */
+  /** 특수 기술 피해 (0.2 = +20%) */
   techPct?: number;
   /** 기술을 쓰면 봉인의 파동 + 보호막 */
   sealWave?: boolean;
@@ -84,7 +84,7 @@ export const SETS: SetDef[] = [
     name: '봉인 수호자',
     boss: '',
     pieces: { weapon: ['seal_blade', 'seal_axe', 'seal_staff'], armor: ['seal_plate'], accessory: ['seal_core'] },
-    two: { desc: '무기 기술 피해 +25%', fx: { techPct: 0.25 } },
+    two: { desc: '특수 기술 피해 +25%', fx: { techPct: 0.25 } },
     three: { desc: '봉인의 파동: 기술을 쓰면 주변에 파동(공격력 150%)이 퍼지고, 4초 동안 피해를 한 번 막습니다 (보호막은 10초마다)', fx: { sealWave: true } },
   },
 ];

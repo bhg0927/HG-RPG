@@ -5,7 +5,7 @@
 import type { PowerId } from './powers';
 
 export type Slot = 'weapon' | 'armor' | 'accessory' | 'helmet' | 'gloves' | 'boots' | 'ring';
-export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed';
+export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed' | 'mana' | 'manaRegen' | 'manaHit' | 'manaKill';
 export type Rarity = 0 | 1 | 2 | 3;
 /** 무기 종류 = 싸우는 방식 (검: 빠른 3연타 / 도끼: 느리고 넓고 강한 2연타) */
 export type WeaponType = 'sword' | 'axe' | 'staff';
@@ -58,21 +58,21 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'heartstone_blade', name: '심장석 검', slot: 'weapon', tier: 6, stats: { atk: 29, crit: 7 }, bossOnly: true, price: 800 },
   { id: 'mistsilver_sword', name: '안개은 검', slot: 'weapon', tier: 7, stats: { atk: 29, crit: 6 }, price: 720 },
   { id: 'bog_cleaver', name: '늪지 도끼', slot: 'weapon', tier: 7, stats: { atk: 37, def: 3 }, price: 740, weapon: 'axe' },
-  // 마법 지팡이: 멀리서 싸우는 대신 공격력이 낮다
-  { id: 'apprentice_staff', name: '견습 마법사의 지팡이', slot: 'weapon', tier: 5, stats: { atk: 20, crit: 4 }, price: 420, weapon: 'staff' },
-  { id: 'reed_staff', name: '룬석 지팡이', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5 }, price: 560, weapon: 'staff' },
-  { id: 'swampwood_staff', name: '늪나무 지팡이', slot: 'weapon', tier: 7, stats: { atk: 28, crit: 7 }, price: 720, weapon: 'staff' },
+  // 마법 지팡이: 멀리서 싸우는 대신 공격력이 낮고, 마나가 많다
+  { id: 'apprentice_staff', name: '견습 마법사의 지팡이', slot: 'weapon', tier: 5, stats: { atk: 20, crit: 4, mana: 7 }, price: 420, weapon: 'staff' },
+  { id: 'reed_staff', name: '룬석 지팡이', slot: 'weapon', tier: 6, stats: { atk: 24, crit: 5, mana: 8 }, price: 560, weapon: 'staff' },
+  { id: 'swampwood_staff', name: '늪나무 지팡이', slot: 'weapon', tier: 7, stats: { atk: 28, crit: 7, mana: 9 }, price: 720, weapon: 'staff' },
   { id: 'obsidian_sword', name: '흑요석 검', slot: 'weapon', tier: 8, stats: { atk: 35, crit: 8 }, price: 900 },
   { id: 'magma_axe', name: '용암 도끼', slot: 'weapon', tier: 8, stats: { atk: 44, def: 4 }, price: 920, weapon: 'axe' },
-  { id: 'ember_staff', name: '잉걸불 지팡이', slot: 'weapon', tier: 8, stats: { atk: 33, crit: 9 }, price: 900, weapon: 'staff' },
+  { id: 'ember_staff', name: '잉걸불 지팡이', slot: 'weapon', tier: 8, stats: { atk: 33, crit: 9, mana: 10 }, price: 900, weapon: 'staff' },
   { id: 'wyrm_fang', name: '용의 송곳니', slot: 'weapon', tier: 8, stats: { atk: 42, crit: 12 }, bossOnly: true, price: 1400 },
   { id: 'wyrm_cleaver', name: '용 사냥 대도끼', slot: 'weapon', tier: 8, stats: { atk: 52, hp: 60 }, bossOnly: true, price: 1400, weapon: 'axe' },
-  { id: 'wyrm_staff', name: '용의 숨결 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 14 }, bossOnly: true, price: 1400, weapon: 'staff' },
-  { id: 'hydra_staff', name: '세 머리 지팡이', slot: 'weapon', tier: 7, stats: { atk: 34, crit: 9 }, bossOnly: true, price: 1000, weapon: 'staff' },
+  { id: 'wyrm_staff', name: '용의 숨결 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 14, mana: 10 }, bossOnly: true, price: 1400, weapon: 'staff' },
+  { id: 'hydra_staff', name: '세 머리 지팡이', slot: 'weapon', tier: 7, stats: { atk: 34, crit: 9, mana: 9 }, bossOnly: true, price: 1000, weapon: 'staff' },
   // 봉인 수호자 세트 (각성 3단계 이상 · 균열 보스)
   { id: 'seal_blade', name: '봉인 수호자의 검', slot: 'weapon', tier: 8, stats: { atk: 42, crit: 10, hp: 40 }, bossOnly: true, sealed: true, price: 1600 },
   { id: 'seal_axe', name: '봉인 수호자의 도끼', slot: 'weapon', tier: 8, stats: { atk: 52, def: 6 }, bossOnly: true, sealed: true, price: 1600, weapon: 'axe' },
-  { id: 'seal_staff', name: '봉인 수호자의 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 12, hp: 40 }, bossOnly: true, sealed: true, price: 1600, weapon: 'staff' },
+  { id: 'seal_staff', name: '봉인 수호자의 지팡이', slot: 'weapon', tier: 8, stats: { atk: 40, crit: 12, hp: 40, mana: 10 }, bossOnly: true, sealed: true, price: 1600, weapon: 'staff' },
   { id: 'seal_plate', name: '봉인 수호자의 갑주', slot: 'armor', tier: 8, stats: { def: 34, hp: 200 }, bossOnly: true, sealed: true, price: 1600 },
   { id: 'seal_core', name: '봉인석의 심장', slot: 'accessory', tier: 8, stats: { atk: 11, crit: 9, hp: 120 }, bossOnly: true, sealed: true, price: 1600 },
   // 갑옷
@@ -130,14 +130,14 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'deepiron_boots', name: '심층철 장화', slot: 'boots', tier: 6, stats: { def: 3, hp: 30, moveSpeed: 2 }, price: 400 },
   { id: 'scaled_boots', name: '비늘 장화', slot: 'boots', tier: 7, stats: { def: 4, hp: 35, moveSpeed: 2 }, price: 510 },
   { id: 'drake_boots', name: '드레이크 장화', slot: 'boots', tier: 8, stats: { def: 4, hp: 40, moveSpeed: 2 }, price: 640 },
-  // 반지: 공격 조금 · 체력 조금
-  { id: 'copper_band', name: '구리 반지', slot: 'ring', tier: 1, stats: { atk: 1, hp: 3 }, price: 45 },
-  { id: 'silver_ring', name: '은반지', slot: 'ring', tier: 2, stats: { atk: 2, hp: 5 }, price: 85 },
-  { id: 'moon_ring', name: '달빛 반지', slot: 'ring', tier: 4, stats: { atk: 4, hp: 10 }, price: 200 },
-  { id: 'hunter_ring', name: '사냥꾼의 반지', slot: 'ring', tier: 5, stats: { atk: 5, hp: 13 }, price: 290 },
-  { id: 'rune_ring', name: '룬새김 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 15 }, price: 400 },
-  { id: 'mist_ring', name: '안개 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 18 }, price: 510 },
-  { id: 'drakefire_ring', name: '드레이크의 불씨 반지', slot: 'ring', tier: 8, stats: { atk: 8, hp: 20 }, price: 640 },
+  // 반지: 공격 조금 · 체력 조금 · 마나 회복
+  { id: 'copper_band', name: '구리 반지', slot: 'ring', tier: 1, stats: { atk: 1, hp: 3, manaRegen: 1 }, price: 45 },
+  { id: 'silver_ring', name: '은반지', slot: 'ring', tier: 2, stats: { atk: 2, hp: 5, manaRegen: 1 }, price: 85 },
+  { id: 'moon_ring', name: '달빛 반지', slot: 'ring', tier: 4, stats: { atk: 4, hp: 10, manaRegen: 1 }, price: 200 },
+  { id: 'hunter_ring', name: '사냥꾼의 반지', slot: 'ring', tier: 5, stats: { atk: 5, hp: 13, manaRegen: 1 }, price: 290 },
+  { id: 'rune_ring', name: '룬새김 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 15, manaRegen: 2 }, price: 400 },
+  { id: 'mist_ring', name: '안개 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 18, manaRegen: 2 }, price: 510 },
+  { id: 'drakefire_ring', name: '드레이크의 불씨 반지', slot: 'ring', tier: 8, stats: { atk: 8, hp: 20, manaRegen: 2 }, price: 640 },
   // 지역 한정 (넓은 지역마다 다섯, 규칙은 systems/regional.ts). 능력치는 같은 단계 장비와 비슷하고, 정해진 고유 효과가 늘 붙는다
   // 변경 초원
   { id: 'horn_saber', name: '나팔수의 기병도', slot: 'weapon', tier: 2, stats: { atk: 9, crit: 2 }, region: 'field', power: 'frenzy', price: 160 },
@@ -152,7 +152,7 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'bramble_mail', name: '가시덤불 갑옷', slot: 'armor', tier: 4, stats: { def: 12, hp: 50 }, region: 'forest', power: 'thorns', price: 340 },
   { id: 'owl_pendant', name: '밤올빼미 펜던트', slot: 'accessory', tier: 4, stats: { atk: 2, crit: 5 }, region: 'forest', power: 'ambush', price: 330 },
   { id: 'trapper_gloves', name: '덫 사냥꾼의 장갑', slot: 'gloves', tier: 4, stats: { atk: 5, hp: 5 }, region: 'forest', power: 'weakspot', price: 240 },
-  { id: 'silverfang_ring', name: '은빛 송곳니 반지', slot: 'ring', tier: 4, stats: { atk: 5, hp: 8 }, region: 'forest', power: 'quickaux', king: true, price: 240 },
+  { id: 'silverfang_ring', name: '은빛 송곳니 반지', slot: 'ring', tier: 4, stats: { atk: 5, hp: 8, manaRegen: 1 }, region: 'forest', power: 'quickaux', king: true, price: 240 },
   // 버려진 광산
   { id: 'foreman_pick', name: '작업반장의 곡괭이 도끼', slot: 'weapon', tier: 6, stats: { atk: 32, hp: 15 }, region: 'mine', power: 'quake', price: 680, weapon: 'axe' },
   { id: 'crystal_plate', name: '수정 판금 갑옷', slot: 'armor', tier: 6, stats: { def: 20, hp: 90 }, region: 'mine', power: 'aegis', price: 680 },
@@ -160,17 +160,17 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'powder_charm', name: '화약 주머니 부적', slot: 'accessory', tier: 6, stats: { atk: 8, crit: 5 }, region: 'mine', power: 'corpseblast', price: 660 },
   { id: 'bone_gauntlets', name: '왕해골의 손', slot: 'gloves', tier: 6, stats: { atk: 8 }, region: 'mine', power: 'giantslayer', king: true, price: 480 },
   // 안개 늪
-  { id: 'wisp_staff', name: '도깨비불 지팡이', slot: 'weapon', tier: 7, stats: { atk: 29, crit: 6 }, region: 'swamp', power: 'chain', price: 860, weapon: 'staff' },
+  { id: 'wisp_staff', name: '도깨비불 지팡이', slot: 'weapon', tier: 7, stats: { atk: 29, crit: 6, mana: 9 }, region: 'swamp', power: 'chain', price: 860, weapon: 'staff' },
   { id: 'toadking_hide', name: '왕두꺼비 가죽 갑옷', slot: 'armor', tier: 7, stats: { def: 22, hp: 140 }, region: 'swamp', power: 'laststand', king: true, price: 880 },
   { id: 'leech_charm', name: '거머리 부적', slot: 'accessory', tier: 7, stats: { atk: 6, crit: 6, hp: 50 }, region: 'swamp', power: 'leech', price: 860 },
   { id: 'reed_boots', name: '갈대 장화', slot: 'boots', tier: 7, stats: { def: 3, hp: 35, moveSpeed: 3 }, region: 'swamp', power: 'frostwake', price: 610 },
-  { id: 'drowned_ring', name: '가라앉은 종의 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 20 }, region: 'swamp', power: 'resonant', price: 610 },
+  { id: 'drowned_ring', name: '가라앉은 종의 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 20, manaRegen: 2 }, region: 'swamp', power: 'resonant', price: 610 },
   // 잿불 화산
   { id: 'cinder_blade', name: '잿불 갈래검', slot: 'weapon', tier: 8, stats: { atk: 36, crit: 7 }, region: 'volcano', power: 'ignite', price: 1080 },
   { id: 'ashwalker_mail', name: '재걸음 갑옷', slot: 'armor', tier: 8, stats: { def: 28, hp: 150, moveSpeed: 2 }, region: 'volcano', power: 'flametrail', price: 1100 },
   { id: 'obsidian_helm', name: '흑요석 뿔투구', slot: 'helmet', tier: 8, stats: { def: 7, hp: 55 }, region: 'volcano', power: 'ironwill', price: 760 },
   { id: 'spark_boots', name: '불티 장화', slot: 'boots', tier: 8, stats: { def: 4, hp: 35, moveSpeed: 3 }, region: 'volcano', power: 'perfect', price: 760 },
-  { id: 'lavadrake_ring', name: '용암 드레이크의 반지', slot: 'ring', tier: 8, stats: { atk: 9, hp: 18 }, region: 'volcano', power: 'afterglow', king: true, price: 760 },
+  { id: 'lavadrake_ring', name: '용암 드레이크의 반지', slot: 'ring', tier: 8, stats: { atk: 9, hp: 18, manaRegen: 2 }, region: 'volcano', power: 'afterglow', king: true, price: 760 },
 ];
 
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));
@@ -203,20 +203,31 @@ export const STAT_LABEL: Record<StatKey, string> = {
   crit: '치명타',
   moveSpeed: '이동 속도',
   attackSpeed: '공격 속도',
+  mana: '최대 마나',
+  manaRegen: '초당 마나 회복',
+  manaHit: '적중 시 마나',
+  manaKill: '처치 시 마나',
 };
 
 /** % 로 표시하는 능력치 */
 export const PERCENT_STATS: ReadonlySet<StatKey> = new Set<StatKey>(['crit', 'moveSpeed', 'attackSpeed']);
 
 /** 랜덤 옵션 범위. 실제 값 = (min~max) + perTier × 아이템 단계를 반올림. 칸이 일곱이라 하나하나는 작다 */
-export const AFFIXES: Record<StatKey, { min: number; max: number; perTier: number }> = {
+export const AFFIXES: Record<StatKey, { min: number; max: number; perTier: number; /** 뽑힐 가중치 (기본 1) */ weight?: number }> = {
   atk: { min: 0, max: 1.5, perTier: 0.5 },
   def: { min: 0, max: 1.5, perTier: 0.5 },
   hp: { min: 1, max: 6.5, perTier: 2.5 },
   crit: { min: 0.5, max: 2, perTier: 0.5 },
   moveSpeed: { min: 1, max: 3, perTier: 0.5 },
   attackSpeed: { min: 1, max: 3, perTier: 0.5 },
+  // 마나 옵션 넷은 하나하나 덜 나온다 (넷을 합쳐 다른 옵션 두 종류 몫)
+  mana: { min: 2, max: 7, perTier: 1.2, weight: 0.5 },
+  manaRegen: { min: 0.5, max: 1.6, perTier: 0.12, weight: 0.5 },
+  manaHit: { min: 0.5, max: 1.5, perTier: 0.12, weight: 0.5 },
+  manaKill: { min: 1, max: 3, perTier: 0.4, weight: 0.5 },
 };
+
+export const affixWeight = (stat: StatKey) => AFFIXES[stat].weight ?? 1;
 
 /** 옵션 수치 뽑기 (roll 0~1) */
 export function rollAffix(stat: StatKey, tier: number, roll: number): Affix {
