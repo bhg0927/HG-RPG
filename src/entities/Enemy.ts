@@ -34,6 +34,14 @@ export interface EnemyHost {
  */
 export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | GiantKind;
 
+/** 바탕 움직임 위에 얹는 특기 (밤의 사냥꾼) */
+export interface EnemyTrick {
+  /** true 면 이번에는 바탕 움직임을 쉰다 */
+  tick(time: number, player: Player): boolean;
+  stop(): void;
+  destroy(): void;
+}
+
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
   hp: number;
@@ -55,6 +63,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** 맞고 번쩍인 뒤 돌아갈 색 */
   private baseTint: number | null = null;
   title?: Phaser.GameObjects.Text;
+  trick: EnemyTrick | null = null;
+  /** 맞아도 밀려나거나 하던 일이 끊기지 않는다 */
+  private steady = false;
   private stunStars?: Phaser.GameObjects.Text;
   /** 밀쳐내기 배율 (도끼는 크게 민다) */
   knockMult = 1;
@@ -166,7 +177,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (!this.aggro) {
         this.wander(time);
       } else {
-        this.think(time, delta, player);
+        if (this.trick?.tick(time, player)) this.halt();
+        else if (this.alive) this.think(time, delta, player);
         if (this.enrageEnabled && this.alive) this.updateRage(time, player);
       }
       // 이번에 새로 정한 속도만 줄인다 (한 번 정하고 쭉 가는 돌진이 매번 줄어 멈추지 않게)
@@ -224,6 +236,34 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setScale(v.scale);
     if (this.skin) this.skin.recolor(dyeOf(id), v);
     else this.setBaseTint(v.tint);
+  }
+
+  /** 밤의 사냥꾼: 보스처럼 밀려나거나 기절하지 않는다 */
+  beSteady() {
+    this.steady = true;
+    this.staggerable = false;
+  }
+
+  /** 하던 공격을 내려놓는다 */
+  drop() {
+    this.interrupt();
+    this.telegraph.clear();
+    this.setAngle(0);
+    this.halt();
+  }
+
+  /** 공격 동작 */
+  swing(ms: number, angle: number) {
+    this.skin?.attack(ms, angle);
+    this.setFlipX(Math.cos(angle) < 0);
+  }
+
+  /** 모습을 감춘다 · 드러낸다 */
+  veil(on: boolean) {
+    this.untargetable = on;
+    this.setAlpha(on ? 0 : 1);
+    this.shadowImg.setVisible(!on);
+    this.title?.setVisible(!on);
   }
 
   /** 성난 변종: 걸음과 달려드는 간격이 빨라진다 */
@@ -377,6 +417,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   calm() {
     if (!this.alive || !this.aggro) return;
     this.aggro = false;
+    this.trick?.stop();
     this.interrupt();
     this.telegraph.clear();
     this.setAngle(0);
@@ -429,7 +470,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
       if (this.baseTint === null) this.clearTint();
       else this.setTint(this.baseTint);
     });
-    this.onHurt();
+    if (!this.steady) this.onHurt();
     this.host.onEnemyDamaged(this, amount, crit);
     if (this.hp <= 0) this.die();
   }
@@ -454,6 +495,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected die() {
     this.alive = false;
+    this.trick?.destroy();
+    this.trick = null;
     this.telegraph.clear();
     this.hpBar.clear();
     this.title?.destroy();
@@ -488,8 +531,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   private drawHpBar(time: number) {
     this.hpBar.clear();
     if (this.marks.length && this.alive) this.drawMarks(time);
-    if (!this.showHpBar || time > this.hpBarUntil || this.hp >= this.maxHp) return;
-    const w = 14;
+    if (!this.showHpBar || (time > this.hpBarUntil && !(this.steady && this.aggro)) || this.untargetable || this.hp >= this.maxHp) return;
+    const w = this.steady ? 32 : 14;
     const x = this.x - w / 2;
     const y = this.y - this.headRoom - 4;
     this.hpBar.setDepth(this.y + 2);
@@ -541,6 +584,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   destroy(fromScene?: boolean) {
+    this.trick?.destroy();
+    this.trick = null;
     this.telegraph?.destroy();
     this.shadowImg?.destroy();
     if (this.skin && this.alive) this.skin.destroy();

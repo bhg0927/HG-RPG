@@ -1245,6 +1245,18 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   /** 마녀 순간이동용: (x, y) 에서 min~max 떨어진 빈 땅 */
+  /** 곧장 걸어갈 수 있는 빈자리 (물 건너나 벽 뒤가 아닌). 없으면 null */
+  openSpotNear(x: number, y: number, min: number, max: number): { x: number; y: number } | null {
+    for (let i = 0; i < 12; i++) {
+      const s = this.freeSpotNear(x, y, min, max);
+      if (!s) return null;
+      const n = Math.ceil(Math.hypot(s.x - x, s.y - y) / 6);
+      const clear = Array.from({ length: n }, (_, k) => tileAt(this.map, Math.floor((x + ((s.x - x) * k) / n) / TILE), Math.floor((y + ((s.y - y) * k) / n) / TILE))).every((c) => c && !SOLID.has(c));
+      if (clear) return s;
+    }
+    return null;
+  }
+
   freeSpotNear(x: number, y: number, min: number, max: number): { x: number; y: number } | null {
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI * 2;

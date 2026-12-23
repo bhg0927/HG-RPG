@@ -1100,6 +1100,24 @@ async function night(map) {
       const h = w.open.hunter;
       out.elite = h.champion === '밤' && h.variant === hunter;
       const exp = s.stats.kills;
+      // 특기: 알아챈 뒤 쓰고, 지친 틈이 생기고, 놓치면 땅 위의 것과 감춘 모습이 모두 돌아온다
+      const trick = h.trick, p = w.player;
+      const hold = () => { const q = h.untargetable ? null : w.openSpotNear(p.x, p.y, 35, 60); if (q && Math.hypot(h.x - p.x, h.y - p.y) > 120) h.setPosition(q.x, q.y); };
+      const near = w.openSpotNear(p.x, p.y, 35, 60); if (near) h.setPosition(near.x, near.y);
+      h.notice(); await wait(100);
+      for (const late of [false, true]) {
+        if (late) h.hp = h.maxHp * 0.4;
+        const n = trick.used;
+        trick.nextAt = w.time.now;
+        out[late ? 'trick2' : 'trick'] = await until(() => { hold(); return trick.used > n && !trick.busy && h.exposed && !h.untargetable && h.alpha === 1; }, 12000);
+        out[late ? 'rest2' : 'rest'] = await until(() => !h.exposed, 5000);
+      }
+      trick.nextAt = w.time.now; hold();
+      await until(() => trick.busy, 3000); await wait(400);
+      h.calm(); await wait(100);
+      out.stops = !trick.busy && !trick.dark && !h.untargetable && h.alpha === 1 && !trick.marks.length;
+      h.takeHit(1, false, 0, true); h.stun(1000);
+      out.steady = h.knockUntil <= w.time.now && !h.stunned;
       h.takeDamage?.(1e9, w.player.x, w.player.y, 0);
       if (h.alive) { h.hp = 0; h.die(); }
       await wait(300);
@@ -1335,7 +1353,7 @@ async function giantGear() {
     p.hp = 1e9; wear('geode_ring'); p.hp = stats().maxHp; const full = hit(); p.hp = stats().maxHp * 0.5; out.flawless = near(full / hit(), 1.12);
     wear('mirefang_gloves'); const dry = hit(); foe.slow(0.8, 3000); const states = w.combat.statesOf(foe).length; out.venomtouch = states > 0 && near(hit() / dry, 1.12); foe.thaw();
     wear('moonpaw_boots'); const calm = p.giantBuff(); p.endDodge(w.time.now); out.moonstep = calm === 1 && near(p.giantBuff(), 1.1);
-    wear('moonhide_hood'); p.howlUntil = 0; out.moonhowl = p.moonCrit() === 0; run.mana = 999; p.skillReadyAt = 0; window.rpg.controls.skillQueued = true; await wait(500); out.moonhowl &&= p.moonCrit() > 0.1;
+    wear('moonhide_hood'); p.howlUntil = 0; out.moonhowl = p.moonCrit() === 0; run.mana = 999; p.skillReadyAt = 0; for (let i = 0; i < 30 && !p.moonCrit(); i++) { run.mana = 999; window.rpg.controls.skillQueued = true; await wait(100); } out.moonhowl &&= p.moonCrit() > 0.1;
     wear('magma_fists'); p.lastHurtAt = w.time.now - 11000; const born = p.bornAt; p.bornAt = -1e9; out.unbroken = near(p.giantBuff(), 1.08); p.lastHurtAt = w.time.now; out.unbroken &&= p.giantBuff() === 1; p.bornAt = born;
     wear('mirescale_helm'); p.hp = stats().maxHp * 0.3; const h0 = p.hp; p.onKill(w.time.now); const small = p.hp - h0; const h1 = p.hp; p.onKill(w.time.now, true); out.regrowth = near(small / stats().maxHp, 0.02) && near((p.hp - h1) / stats().maxHp, 0.2);
     const smack = async () => { p.hp = stats().maxHp; p.invulnUntil = 0; p.knockUntil = 0; await wait(50); p.invulnUntil = 0; p.pstate = 'idle'; p.hurt(stats().def + 5, p.x + 10, p.y); return p.knockUntil > w.time.now; };

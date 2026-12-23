@@ -97,6 +97,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 상점에 들어오는 장비 | `src/data/shop.ts` |
 | 주력 기술 · 마나 | `src/data/mains.ts` · `src/systems/mana.ts`, 동작은 `src/entities/player/main.ts`, 설계는 [PLAN-v0.8](docs/PLAN-v0.8.md) |
 | 거대 필드 보스 (거인) | `src/data/giants.ts` · `src/systems/giants.ts`, 동작은 `src/entities/Giant.ts`, 설계는 [PLAN-giants](docs/PLAN-giants.md) |
+| 밤의 사냥꾼의 특기 | `src/data/hunters.ts`, 동작은 `src/scenes/world/hunter.ts` |
 | 진화 · 보스 무기 주력 | `src/data/evos.ts`, 동작은 `src/entities/player/mainEvo.ts` · `mainSig.ts` |
 | 특수 기술 · 룬 목록 | `src/data/techs.ts` (주력 룬 규칙은 `src/systems/mainRunes.ts`) |
 | 상태 연계 규칙 · 수치 | `src/systems/states.ts` (판정은 `src/scenes/world/combat.ts`) |

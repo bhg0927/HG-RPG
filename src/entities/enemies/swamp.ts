@@ -141,7 +141,8 @@ export class Witch extends Enemy {
         }
         // 거리 유지: 가까우면 물러나고 멀면 다가간다
         const ang = Math.atan2(player.y - this.y, player.x - this.x);
-        const dir = d < WITCH.keepDist - 10 ? -1 : d > WITCH.keepDist + 20 ? 1 : 0;
+        const keep = WITCH.keepDist * (this.trick ? 0.3 : 1); // 사냥꾼은 물러나지 않고 맞선다
+        const dir = d < keep - 10 ? -1 : d > keep + 20 ? 1 : 0;
         const side = Math.sin(time * 0.0015) * 0.6;
         body.setVelocity(Math.cos(ang) * this.stats.speed * dir + Math.cos(ang + Math.PI / 2) * this.stats.speed * side, Math.sin(ang) * this.stats.speed * dir + Math.sin(ang + Math.PI / 2) * this.stats.speed * side);
         break;
@@ -154,7 +155,7 @@ export class Witch extends Enemy {
         if (time >= this.stateUntil) {
           this.telegraph.clear();
           if (!player.dead && Phaser.Math.Distance.Between(this.target.x, this.target.y, player.x, player.y) <= WITCH.castRadius + 3) player.hurt(this.stats.atk, this.target.x, this.target.y);
-          this.host.poisonPool?.(this.target.x, this.target.y, WITCH.castRadius, WITCH.poolMs, this.stats.atk);
+          this.host.poisonPool?.(this.target.x, this.target.y, WITCH.castRadius, WITCH.poolMs * (this.trick ? 0.4 : 1), this.stats.atk);
           const burst = this.scene.add.circle(this.target.x, this.target.y, 4, 0x9ad04a, 0.8).setDepth(2);
           this.scene.tweens.add({ targets: burst, radius: WITCH.castRadius, alpha: 0, duration: 260, onComplete: () => burst.destroy() });
           this.s = 'roam';
@@ -166,14 +167,16 @@ export class Witch extends Enemy {
         this.halt();
         if (time >= this.stateUntil) {
           // 플레이어 반대편 쪽 먼 자리로
-          const host = this.host as EnemyHost & { freeSpotNear?(x: number, y: number, min: number, max: number): { x: number; y: number } | null };
-          const spot = host.freeSpotNear?.(player.x, player.y, 70, 100);
+          type Find = (x: number, y: number, min: number, max: number) => { x: number; y: number } | null;
+          const host = this.host as EnemyHost & { freeSpotNear?: Find; openSpotNear?: Find };
+          // 사냥꾼은 걸어서 다가갈 수 있는 곳으로만
+          const spot = this.trick ? host.openSpotNear?.(player.x, player.y, 45, 80) : host.freeSpotNear?.(player.x, player.y, 70, 100);
           if (spot) this.setPosition(spot.x, spot.y);
           this.scene.tweens.killTweensOf(this); // 느린 기기에서 사라지는 효과가 늦게 끝나 투명한 채로 남지 않게
           this.setAlpha(1).setScale(this.size);
           this.scene.tweens.add({ targets: this, scaleY: { from: 0.4 * this.size, to: this.size }, duration: 200 });
           this.s = 'roam';
-          this.blinkReadyAt = time + WITCH.blinkCdMs;
+          this.blinkReadyAt = time + WITCH.blinkCdMs * (this.trick ? 2.5 : 1);
           this.castReadyAt = Math.min(this.castReadyAt, time + 600);
         }
         break;

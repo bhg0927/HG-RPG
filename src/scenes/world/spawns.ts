@@ -22,6 +22,7 @@ import { bossRankLabel, bossRankReward, bossRankScale, rankOf } from '../../syst
 import { type VariantId, VARIANTS } from '../../data/variants';
 import { bossStats, openScale, zoneScale } from '../../systems/levels';
 import { ui } from '../../ui/ui';
+import { HunterTrick } from './hunter';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
@@ -171,6 +172,7 @@ export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: num
   if (v && variant) {
     e.setVariant(variant, v);
     if (v.title) e.setTitle(v.name, v.title);
+    if (v.hunter) e.trick = new HunterTrick(world, e, variant);
     if (v.king) e.champion = '왕'; // 전리품은 강화 몬스터처럼
   }
   if (world.map.floor === 'w') e.aggroRange = ENEMY_AI.dungeonAggroRange;

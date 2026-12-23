@@ -1,3 +1,5 @@
+import { HUNTERS, TRICK } from '../src/data/hunters';
+import { TITLES } from '../src/systems/titles';
 import { describe, expect, it } from 'vitest';
 import { castOf, variantsOf } from '../src/data/foes';
 import { MAPS } from '../src/data/maps';
@@ -60,6 +62,18 @@ describe('밤낮', () => {
       expect(VARIANTS[hunter].dye).toBe(foe);
       expect(VARIANTS[hunter].color).toEqual(VARIANTS[foe].color);
     }
+  });
+  it('사냥꾼마다 특기가 하나씩 다르고, 끝나면 숨 돌릴 틈이 있다', () => {
+    const hunters = Object.values(NIGHT_FOES).map((f) => f![1]);
+    expect(Object.keys(HUNTERS).sort()).toEqual([...hunters].sort());
+    expect(new Set(hunters.map((h) => HUNTERS[h]!.trick)).size).toBe(hunters.length);
+    expect(TRICK.everyMs[1]).toBeGreaterThan(TRICK.tiredMs);
+    // 예고는 늘 0.7초를 넘고, 불 고리는 걸어 나갈 만큼 끊겨 있다
+    for (const t of [TRICK.vanish, TRICK.phantoms, TRICK.curtain, TRICK.nightfire]) expect(t.windup).toBeGreaterThanOrEqual(700);
+    const n = TRICK.nightfire;
+    expect(((n.gap + 1) / n.count) * 2 * Math.PI * n.ring - 2 * n.dot).toBeGreaterThan(40);
+    expect(TITLES.find((t) => t.id === 'hunters')!.ok({ hunted: { field: 0, forest: 1, swamp: 2, volcano: 3 } } as never)).toBe(true);
+    expect(TITLES.find((t) => t.id === 'hunters')!.ok({ hunted: { field: 0 } } as never)).toBe(false);
   });
   it('쉴 모닥불이 요새와 네 지역에 있다', () => {
     expect(TOWN_PROPS.some((p) => p.tex === 'fire')).toBe(true);

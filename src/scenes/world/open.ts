@@ -10,6 +10,7 @@ import type { OpenArea, OpenChest, OpenSpawn } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
 import type { RegionId } from '../../data/items';
 import { dayIndex, isOutdoor, NIGHT_SHARE, nightHere } from '../../systems/daytime';
+import { HUNTERS } from '../../data/hunters';
 import { dyeOf, NIGHT_FOES, VARIANTS } from '../../data/variants';
 import type { Enemy } from '../../entities/Enemy';
 import { gainExp, lastEmberGain, persist, run } from '../../state/game';
@@ -271,7 +272,7 @@ export class OpenField {
     e.aggroRange = 130;
     this.hunter = e;
     sfx('roar');
-    ui.toast('🌙 밤의 사냥꾼이 가까이에서 어슬렁거립니다. 지도의 보랏빛 점입니다', 'danger');
+    ui.toast(`🌙 밤의 사냥꾼이 가까이에 있습니다 (지도의 보랏빛 점). ${HUNTERS[id]!.tell}`, 'danger');
   }
 
   /** 변종을 처음 만나면 무엇을 조심할지 알려 준다 */

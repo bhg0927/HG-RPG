@@ -50,7 +50,7 @@ export interface Variant {
   dye?: VariantId;
 }
 
-const HUNTER = { name: '밤의 사냥꾼', night: true, hunter: true, frenzy: 1.25, reward: 2.5, title: '#c8b4ff' } as const;
+const HUNTER = { name: '밤의 사냥꾼', night: true, hunter: true, frenzy: 1.25, reward: 4, title: '#c8b4ff' } as const;
 
 export const VARIANTS: Record<VariantId, Variant> = {
   poison: { base: 'slime', name: '독 슬라임', color: [285, 0.95, 1.05], tint: 0xd884ff, scale: 1, hp: 1.15, atk: 1, speed: 1, reward: 1.4, death: 'pool', hint: '보랏빛 독 슬라임은 쓰러진 자리에 독 웅덩이를 남깁니다' },
@@ -84,10 +84,10 @@ export const VARIANTS: Record<VariantId, Variant> = {
   moonwolf: { base: 'wolf', name: '달그림자 늑대', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.1, reward: 1.6, night: true, frenzy: 1.35, hint: '보랏빛 달그림자 늑대는 체력이 절반 아래로 떨어지면 빨라집니다' },
   nightwitch: { base: 'witch', name: '밤안개 마녀', color: [270, 0.6, 1.15], whole: true, tint: 0xc8a0ff, scale: 1.05, hp: 1.2, atk: 1.15, speed: 1.05, reward: 1.6, night: true, death: 'pool', hint: '보랏빛 밤안개 마녀는 쓰러진 자리에 독 웅덩이를 남깁니다' },
   nightdrake: { base: 'drake', name: '밤불 드레이크', color: [176, 0.7, 1.1], whole: true, tint: 0x80f0e0, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.05, reward: 1.6, night: true, death: 'blast', hint: '청록빛 밤불 드레이크는 쓰러지며 폭발합니다. 붉은 원에서 벗어나세요' },
-  huntgoblin: { ...HUNTER, base: 'goblin', dye: 'shade', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1.6, hp: 6, atk: 1.35, speed: 1.2 },
-  huntwolf: { ...HUNTER, base: 'wolf', dye: 'moonwolf', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.5, hp: 6, atk: 1.35, speed: 1.1 },
-  huntwitch: { ...HUNTER, base: 'witch', dye: 'nightwitch', color: [270, 0.6, 1.15], whole: true, tint: 0xc8a0ff, scale: 1.4, hp: 6, atk: 1.35, speed: 1.1 },
-  huntdrake: { ...HUNTER, base: 'drake', dye: 'nightdrake', color: [176, 0.7, 1.1], whole: true, tint: 0x80f0e0, scale: 1.5, hp: 5, atk: 1.35, speed: 1.05 },
+  huntgoblin: { ...HUNTER, base: 'goblin', dye: 'shade', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1.6, hp: 40, atk: 3, speed: 1.2 },
+  huntwolf: { ...HUNTER, base: 'wolf', dye: 'moonwolf', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.5, hp: 13, atk: 1.8, speed: 1.1 },
+  huntwitch: { ...HUNTER, base: 'witch', dye: 'nightwitch', color: [270, 0.6, 1.15], whole: true, tint: 0xc8a0ff, scale: 1.4, hp: 12, atk: 2, speed: 1.1 },
+  huntdrake: { ...HUNTER, base: 'drake', dye: 'nightdrake', color: [176, 0.7, 1.1], whole: true, tint: 0x80f0e0, scale: 1.5, hp: 13, atk: 1.7, speed: 1.05 },
 };
 
 /** 지역마다 밤에 나오는 몬스터 [보통, 사냥꾼]. 그 지역에 원래 있는 몬스터여야 한다 (그림을 따로 받지 않으므로) */
