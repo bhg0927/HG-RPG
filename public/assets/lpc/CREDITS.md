@@ -201,6 +201,7 @@
 | 갱도 문 · 등불 · 연장 · 광석 더미 · 바위 · 수직 굴 (mine.png) | bluecarrot16, Lanea Zimmerman (Sharm), Ivan Voirol, Reemax | CC-BY 4.0 | https://opengameart.org/content/lpc-mine |
 | 광차 · 선로 (mine.png) | Xenodora | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-mine-carts-and-tracks |
 | 골렘 (golem.png) | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
+| 이끼 거인 (giant.png) — 골렘 그림을 두 배로 다듬고 이끼 색을 입힘 | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
 
 해골 병사와 코볼트는 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다.
 

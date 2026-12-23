@@ -39,5 +39,5 @@ export const MAP_TRACK: Record<MapId, TrackId> = {
 export function trackFor(map: MapId, boss: EnemyKind | null): TrackId {
   if (!boss) return MAP_TRACK[map];
   if (boss === 'dragon') return 'dragon';
-  return boss === 'golem' || boss === 'hydra' ? 'boss2' : 'boss';
+  return boss === 'golem' || boss === 'hydra' || boss === 'giant' ? 'boss2' : 'boss';
 }

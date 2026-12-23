@@ -24,6 +24,7 @@ export const KIND_COLOR: Record<string, number> = {
   skeleton: 0xe8e2cc,
   kobold: 0xc08a5a,
   golem: 0xa89a90,
+  giant: 0x8fb860,
   toad: 0x6aa04a,
   witch: 0x9a6ac0,
   hydra: 0x5aa05a,

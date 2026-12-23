@@ -58,6 +58,9 @@ import { updatePoison, updateTraps } from './world/hazards';
 import { OpenField } from './world/open';
 import type { OpenChest } from '../data/openKit';
 import { VARIANTS } from '../data/variants';
+import { GIANTS } from '../data/giants';
+import type { RegionId } from '../data/items';
+import { rewardScale } from '../systems/levels';
 
 export interface WorldStart {
   map: MapId;
@@ -599,6 +602,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.leaving || this.player.dead) return;
     updateHorde(this, time);
     this.open?.update(time);
+    this.open?.giants.camera();
     this.updateInteract();
     updateBlocked(this);
     updateRecall(this, time);
@@ -852,11 +856,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.comboUntil = now + COMBO_WINDOW_MS;
     if (this.combo > run.save.stats.bestCombo) run.save.stats.bestCombo = this.combo;
 
-    const sc = tierScale(this, enemy);
+    const giant = enemy.kind === 'giant';
+    const sc = giant ? { ...tierScale(this, enemy), ...rewardScale(run.zoneLv), level: run.zoneLv } : tierScale(this, enemy);
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const awakenLv = enemy.awaken; // 각성 · 균열 보스
     const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
-    const tier = bossTier || Math.max(1, this.map.tier);
+    const tier = bossTier || (giant ? GIANTS[this.map.id as RegionId]!.tier : Math.max(1, this.map.tier));
     let table: DropTable = DROPS[kind];
     const body = this.map.depth ? DEEP_BODY[kind] : undefined;
     if (body) table = { ...table, exp: 10 * body.reward, gold: [4 * body.reward, 8 * body.reward], itemChance: Math.max(0.1, table.itemChance) };
@@ -909,11 +914,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const y = enemy.y;
     if (kind === 'goldslime' || kind === 'treasure') drop.gold = Math.round(drop.gold * sc.gold);
     const night = nightHere(this.map.id, run.save.clock);
+    if (giant) drop.gold = Math.round(drop.gold * sc.gold);
     drop.gold = Math.round(drop.gold * b.goldMult * rw.gold * (night ? NIGHT_BONUS.gold : 1));
     // 보석
-    const gemSrc: GemSource = bossTier || kind === 'treasure' ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
+    const gemSrc: GemSource = bossTier || giant || kind === 'treasure' ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
-    for (let i = 0; i < (bossTier ? 3 + rw.gems : 1); i++) {
+    for (let i = 0; i < (bossTier ? 3 + rw.gems : giant ? 2 : 1); i++) {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) spawnPickup(this, 'gem', x, y, 1, undefined, undefined, g);
     }
@@ -935,7 +941,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         drop.items.push(piece);
       }
     }
-    spawnDrop(this, drop, x, y, bossTier || kind === 'goldslime' || kind === 'treasure' ? 10 : enemy.champion ? 5 : 3);
+    spawnDrop(this, drop, x, y, bossTier || giant || kind === 'goldslime' || kind === 'treasure' ? 10 : enemy.champion ? 5 : 3);
     if (kind === 'goldslime') {
       this.cameras.main.flash(200, 255, 220, 90);
       ui.toast('황금 슬라임을 잡았다! 금화가 쏟아집니다', 'item', '#ffd54a');
@@ -999,7 +1005,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (enemy.kind === 'hydra') onHydraDefeated(this, x, y);
       if (enemy.kind === 'dragon') onDragonDefeated(this, x, y, awakenLv);
       else if (awakenLv > 0) stageUp(this, enemy.kind as BossId, awakenLv);
-      if (bossTier) newTitles(this, titles, 4500);
+      if (bossTier || giant) newTitles(this, titles, 4500);
     }
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) onFirstStaff(this, x, y);
   }
@@ -1101,6 +1107,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     });
   }
 
+  onGiantKneel(giant: Enemy) {
+    sfx('success');
+    this.floatAt(giant.x, giant.y - giant.headRoom * 0.7, '심장석 노출! 몰아치세요', '#ffb060', 18);
+  }
+
+  onGiantCrash(giant: Enemy) {
+    this.floatAt(giant.x, giant.y - giant.headRoom * 0.8, '덮쳐 온다! 멀리 달아나세요', '#ff6a5a', 17);
+  }
+
   onBossPhase(phase: number) {
     if (phase === -1) {
       // 골렘 심장석 노출: 짧고 눈에 띄게
@@ -1118,7 +1133,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       return;
     }
     ui.toast(
-      bk === 'bigwolf' ? '거대 늑대의 눈이 붉게 타오릅니다! 연속 공격이 늘어납니다' : bk === 'hydra' ? '히드라의 세 번째 머리가 깨어났습니다! 물어뜯기와 독 뱉기가 늘어납니다' : bk === 'golem' ? '골렘의 금이 붉게 달아오릅니다! 낙석이 늘어납니다' : '족장이 분노했습니다! 공격이 빨라집니다',
+      bk === 'bigwolf' ? '거대 늑대의 눈이 붉게 타오릅니다! 연속 공격이 늘어납니다' : bk === 'hydra' ? '히드라의 세 번째 머리가 깨어났습니다! 물어뜯기와 독 뱉기가 늘어납니다' : bk === 'golem' ? '골렘의 금이 붉게 달아오릅니다! 낙석이 늘어납니다' : bk === 'giant' ? '거인이 분노합니다! 온몸으로 덮쳐 오니 크게 물러서세요' : '족장이 분노했습니다! 공격이 빨라집니다',
       'danger',
     );
     this.cameras.main.shake(250, 0.006);

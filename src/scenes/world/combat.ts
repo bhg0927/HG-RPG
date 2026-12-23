@@ -110,7 +110,7 @@ export class WorldCombat {
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
-    if (b.powers.has('giantslayer') && (e.champion || e.elite)) m *= POWER_FX.giantslayer.mult;
+    if (b.powers.has('giantslayer') && (e.champion || e.elite || e.kind === 'giant')) m *= POWER_FX.giantslayer.mult;
     const bl = bless().has;
     if (bl.size) {
       // 조건이 붙은 축복은 서로 더한 뒤 한 번만 곱한다 (여러 개 모아도 폭주하지 않게)

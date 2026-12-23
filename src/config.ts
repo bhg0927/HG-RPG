@@ -145,12 +145,24 @@ export const ENEMY_AI = {
 };
 
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'giant' | 'chest';
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
   goblin: { exp: 11, gold: [4, 9], itemChance: 0.11, potionChance: 0.06, materials: [{ id: 'fang', chance: 0.4, min: 1, max: 1 }] },
   bat: { exp: 9, gold: [3, 7], itemChance: 0.08, potionChance: 0.05, materials: [{ id: 'wing', chance: 0.45, min: 1, max: 1 }] },
+  giant: {
+    exp: 110,
+    gold: [70, 100],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 2,
+    minRarity: 1,
+    materials: [
+      { id: 'ore', chance: 1, min: 4, max: 6 },
+      { id: 'jelly', chance: 1, min: 2, max: 4 },
+    ],
+  },
   elite: {
     exp: 45,
     gold: [20, 35],

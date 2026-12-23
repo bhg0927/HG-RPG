@@ -38,6 +38,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'golem', name: '광산의 골렘', where: '무쇠 채굴장', boss: true },
   { kind: 'hydra', name: '늪의 히드라', where: '히드라의 둥지', boss: true },
   { kind: 'dragon', name: '흑요 드래곤', where: '용의 둥지', boss: true },
+  { kind: 'giant', name: '이끼 거인', where: '변경 초원 · 옛 전쟁터', boss: true },
 ];
 const KINDS = new Set(CODEX_MONSTERS.map((m) => m.kind));
 

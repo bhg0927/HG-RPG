@@ -854,11 +854,78 @@ async function cinema(list) {
   await page.close();
   console.log(`  보스 등장 ${list.map(([, k]) => k).join(' · ')} 확인`);
 }
+/** 거인: 자고 · 깨고 · 싸우고 · 그만두고 · 쓰러지고 · 다음 날 다시 */
+async function giant() {
+  const page = await open('거인');
+  const bad = (m) => problems.push(`[거인] ${m}`);
+  await go(page, 'field');
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run, ui } = window.rpg;
+    const { DAY_MS, phaseAt } = await import('/src/systems/daytime.ts');
+    const p = w.player;
+    const s = run.save;
+    p.hurt = () => false;
+    const out = {};
+    const L = w.open.giants;
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const until = async (f, ms = 9000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return !!f(); };
+    const at = (phase, plus) => { let c = 0; while (phaseAt(c).phase !== phase) c += 1000; return c + plus; };
+    s.level = 10;
+    s.clock = at('day', 60000);
+    p.body.reset(37 * 16, 42 * 16);
+    out.sleep = await until(() => L.giant?.sleeping && L.state === 'asleep');
+    const g = L.giant;
+    out.quiet = !g.aggro && w.boss !== g;
+    s.clock = at('day', 125000);
+    out.wake = await until(() => !g.sleeping && L.state === 'awake');
+    g.notice();
+    out.fight = await until(() => w.boss === g && run.zoneLv === L.def.level);
+    // 모든 공격을 한 번씩: 예고가 뜨고 스스로 끝난다
+    const seen = new Set();
+    g.phase = 2; g.crashAt = 0;
+    await until(() => { p.body.reset(g.x + (seen.has('rock') ? 40 : 110), g.y + 20); g.nextAttackAt = Math.min(g.nextAttackAt, w.time.now + 100); seen.add(g.s); return ['stomp', 'sweep', 'rock', 'crack', 'crash'].every((k) => seen.has(k)); }, 45000);
+    out.attacks = ['stomp', 'sweep', 'rock', 'crack', 'crash'].filter((k) => !seen.has(k)).join(',') || 'ok';
+    g.takeHit(g.maxHp * 0.21 + 500, false, 0, true);
+    out.kneel = await until(() => g.exposed && g.s === 'kneel');
+    // 멀리 달아나면 그만두고 체력을 되찾는다
+    p.body.reset(37 * 16, 50 * 16);
+    out.quit = await until(() => w.boss !== g && g.hp === g.maxHp && run.zoneLv !== L.def.level);
+    p.body.reset(37 * 16, 40 * 16);
+    g.notice();
+    await until(() => w.boss === g);
+    s.codex.kills.giant = 0;
+    const h0 = s.hearts, inv = s.inventory.length;
+    g.takeHit(1e9, false, 0, true);
+    out.gone = await until(() => L.state === 'gone' && w.boss === null);
+    out.hearts = s.hearts - h0;
+    const gear = () => s.inventory.slice(inv).some((i) => ['mossrock_mail', 'giantstep_boots'].includes(i.base));
+    out.gear = await until(() => { if (ui.isOpen()) ui.close(); const k = w.pickups?.find?.((x) => x.kind === 'item'); if (k) p.body.reset(k.img?.x ?? g.x, k.img?.y ?? g.y); else p.body.reset(g.x, g.y); return gear(); });
+    await wait(600);
+    out.once = !L.giant;
+    out.title = s.codex.kills.giant === 1;
+    s.clock += DAY_MS;
+    out.back = await until(() => L.giant?.alive && L.state === 'awake');
+    // 싸우는 중에는 밤이 되어도 자러 가지 않고, 싸움이 끝나야 잔다
+    p.body.reset(37 * 16, 41 * 16);
+    L.giant.notice();
+    await until(() => w.boss === L.giant);
+    s.clock = at('night', 1000) + DAY_MS;
+    await wait(700);
+    out.stays = !L.giant.sleeping;
+    p.body.reset(37 * 16, 50 * 16);
+    out.night = await until(() => L.giant?.sleeping && L.state === 'asleep');
+    return out;
+  });
+  for (const [k, v] of Object.entries(r)) if (!(v === true || (k === 'hearts' && v === 1) || (k === 'attacks' && v === 'ok'))) bad(`${k}: ${v}`);
+  console.log(`  거인 ${JSON.stringify(r)}`);
+  await page.close();
+}
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, menus, horde, openField, regionArt, powers, deep, music, weather,
+  giant, ult, menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

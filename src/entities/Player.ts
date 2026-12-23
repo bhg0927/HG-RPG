@@ -305,6 +305,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const mx = controls.moveX;
     const my = controls.moveY;
     const moving = mx !== 0 || my !== 0;
+    if (moving || this.pstate !== 'normal') this.stillSince = time;
 
     if (this.lookVersion !== run.version) this.refreshLook();
     if (this.pstate === 'dash') {
@@ -546,12 +547,29 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     fxOf(this.scene).dust(this.x, this.y + 1, 5);
   }
 
+  /** 거인의 발걸음: 다음 충격파까지 · 바위 살갗: 멈춰 선 때 */
+  private stompAt = 0;
+  private stillSince = 0;
+
+  /** 바위 살갗이 켜져 있는가 */
+  get stony() {
+    return build().powers.has('stoneskin') && this.scene.time.now - this.stillSince >= POWER_FX.stoneskin.afterMs;
+  }
+
   private endDodge(time: number) {
     this.pstate = 'normal';
     this.setAlpha(1);
     if (build().powers.has('ambush')) {
       this.ambushUntil = time + POWER_FX.ambush.windowMs;
       this.spark(0xfff0a0);
+    }
+    if (build().powers.has('stomp') && time >= this.stompAt) {
+      const s = POWER_FX.stomp;
+      this.stompAt = time + s.cooldownMs;
+      this.arena.playerBlast(this.x, this.y, s.radius, { mult: s.mult, heavy: true, knock: 1.2, proc: false });
+      const ring = this.scene.add.circle(this.x, this.y, 6).setStrokeStyle(3, 0xc9d89a, 1).setDepth(2);
+      this.scene.tweens.add({ targets: ring, radius: s.radius, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+      this.dust(8);
     }
   }
 
@@ -645,7 +663,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const guarding = time < this.guardUntil;
     const gap = gapHere().taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
       this.undyingReadyAt = time + POWER_FX.undying.cooldownMs;

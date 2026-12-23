@@ -118,6 +118,10 @@ export interface SaveData {
   restAt: number;
   /** 지역마다 「밤의 사냥꾼」을 마지막으로 잡은 날 */
   hunted: Partial<Record<RegionId, number>>;
+  /** 지역마다 거인을 마지막으로 잡은 날 */
+  giants: Partial<Record<RegionId, number>>;
+  /** 거인의 심장석 */
+  hearts: number;
   savedAt: number;
 }
 
@@ -164,6 +168,8 @@ export function newSave(): SaveData {
     clock: 0,
     restAt: 0,
     hunted: {},
+    giants: {},
+    hearts: 0,
     savedAt: 0,
   };
 }
@@ -308,7 +314,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   const st = (r.settings ?? {}) as Record<string, unknown>;
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
-  d.met = Array.isArray(r.met) ? BOSS_IDS.filter((b) => (r.met as unknown[]).includes(b)) : [];
+  d.met = Array.isArray(r.met) ? [...BOSS_IDS, 'giant'].filter((b) => (r.met as unknown[]).includes(b)) : [];
   d.clock = num(r.clock, 0, 0, 1e12);
   d.restAt = num(r.restAt, 0, 0, d.stats.playMs);
   const hunted = (r.hunted ?? {}) as Record<string, unknown>;
@@ -316,6 +322,12 @@ export function normalizeSave(raw: unknown): SaveData | null {
     const n = num(hunted[k], -1, -1, 1e9);
     if (n >= 0) d.hunted[k] = n;
   }
+  const giants = (r.giants ?? {}) as Record<string, unknown>;
+  for (const k of ['field', 'forest', 'mine', 'swamp', 'volcano'] as const) {
+    const n = num(giants[k], -1, -1, 1e9);
+    if (n >= 0) d.giants[k] = n;
+  }
+  d.hearts = num(r.hearts, 0, 0, 999);
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;
 }

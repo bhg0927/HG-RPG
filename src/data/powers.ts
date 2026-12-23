@@ -32,13 +32,17 @@ export type PowerId =
   | 'perfect'
   | 'quickaux'
   | 'resonant'
-  | 'afterglow';
+  | 'afterglow'
+  | 'stoneskin'
+  | 'stomp';
 
 export interface PowerDef {
   id: PowerId;
   name: string;
   desc: string;
   slot: Slot;
+  /** 정해진 장비에만 붙는다 (전설에 무작위로 붙지 않는다) */
+  only?: boolean;
 }
 
 export const POWERS: PowerDef[] = [
@@ -54,6 +58,7 @@ export const POWERS: PowerDef[] = [
   { id: 'thorns', name: '가시 갑주', desc: '맞으면 주변 적에게 공격력 150% 반사 피해', slot: 'armor' },
   { id: 'laststand', name: '배수진', desc: '체력 35% 이하일 때 주는 피해 +35%, 공격 속도 +25%', slot: 'armor' },
   { id: 'aegis', name: '수호의 막', desc: '12초마다 피해를 한 번 막아 주는 보호막', slot: 'armor' },
+  { id: 'stoneskin', name: '바위 살갗', desc: '제자리에 0.8초 넘게 버티고 서 있으면 받는 피해 −25% (공격해도 유지)', slot: 'armor', only: true },
   { id: 'undying', name: '불사', desc: '쓰러질 피해를 받으면 체력 40%로 버팁니다 (90초에 한 번)', slot: 'armor' },
   // 장신구
   { id: 'corpseblast', name: '잔불 폭발', desc: '쓰러뜨린 적이 폭발합니다 (공격력 90%, 연쇄 가능)', slot: 'accessory' },
@@ -68,8 +73,9 @@ export const POWERS: PowerDef[] = [
   // 장갑
   { id: 'magnet', name: '끌어당기는 손', desc: '묵직한 막타가 주변 적을 끌어모읍니다 (공격력 30%)', slot: 'gloves' },
   { id: 'weakspot', name: '급소 찾기', desc: '같은 적을 5번째 때릴 때마다 반드시 치명타 + 피해 +40%', slot: 'gloves' },
-  { id: 'giantslayer', name: '거인 사냥', desc: '강화 몬스터와 정예에게 주는 피해 +25%', slot: 'gloves' },
+  { id: 'giantslayer', name: '거인 사냥', desc: '강화 몬스터 · 정예 · 거인에게 주는 피해 +25%', slot: 'gloves' },
   // 신발
+  { id: 'stomp', name: '거인의 발걸음', desc: '구르기가 끝난 자리에 충격파가 퍼집니다 (공격력 80%, 2.5초마다)', slot: 'boots', only: true },
   { id: 'doubleroll', name: '두 번 구르기', desc: '구른 뒤 기다리지 않고 한 번 더 구를 수 있습니다 (4초마다)', slot: 'boots' },
   { id: 'frostwake', name: '서리 발자국', desc: '구르며 지나친 적이 3초간 50% 느려집니다 (보스는 25%)', slot: 'boots' },
   { id: 'perfect', name: '찰나', desc: '공격을 굴러서 흘려 내면 주변 적이 1.2초 기절합니다 (보스는 느려짐, 4초마다)', slot: 'boots' },
@@ -112,4 +118,6 @@ export const POWER_FX = {
   quickaux: { cdPct: 0.25 },
   resonant: { targets: 3, refundMs: 1000 },
   afterglow: { ms: 8000, aspd: 0.3 },
+  stoneskin: { afterMs: 800, taken: 0.75 },
+  stomp: { radius: 34, mult: 0.8, cooldownMs: 2500 },
 };

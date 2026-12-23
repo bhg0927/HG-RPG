@@ -385,6 +385,8 @@ interface SkinDef {
   dieByDir?: boolean;
   run?: Clip;
   howl?: Clip;
+  /** 옆모습이 칸 가운데에서 벗어난 만큼 (px). 왼쪽 그림은 오른쪽으로, 오른쪽 그림은 왼쪽으로 치우쳐 있다 */
+  side?: number;
 }
 
 const SKINS = {
@@ -409,6 +411,8 @@ const SKINS = {
   spirit: { tex: 'lpc-spirit', cols: 8, foot: 72, mid: 46, head: 30, shadow: 0.8, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 10 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
   // 늘 날갯짓하며 떠 있다 (foot 을 그림의 발보다 아래에 두어 그림자와 떨어지게)
   drake: { tex: 'lpc-drake', cols: 8, foot: 76, mid: 48, head: 27, shadow: 1.3, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 9 }, attack: { row: 4, from: 1, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
+  // 골렘 그림을 두 배로 다듬은 것 (위쪽 빈 줄은 잘라 냈다)
+  giant: { tex: 'lpc-giant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -485,6 +489,8 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   private down = false;
   /** 공격 동작의 한 장면에 멈춰 있기 (null 이면 평소대로) */
   pose: number | null = null;
+  /** 쓰러지는 동작의 한 장면에 멈춰 있기 (거인이 무릎을 꿇음) */
+  slump: number | null = null;
   /** 땅속으로 가라앉은 정도 (0 = 다 보임, 1 = 완전히 잠김) */
   sunk = 0;
   /** 무너져 누워 있기 (해골 병사) */
@@ -579,6 +585,8 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (this.lying && d.die) {
       const i = Math.min(d.die.n - 1, Math.floor(((time - this.lying.from) / this.lying.ms) * d.die.n));
       this.show(d.die, this.lying.rise ? d.die.n - 1 - i : i, 0);
+    } else if (this.slump !== null && d.die) {
+      this.show(d.die, this.slump, 0);
     } else if (this.pose !== null) {
       this.show(d.attack, this.pose);
     } else if (this.atkMs > 0 && t < this.atkMs) {
@@ -612,7 +620,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     // 몸 가운데를 축으로 (구르기 회전이 자연스럽게). 뛰어오르면 host 의 원점이 내려가므로 그만큼 위로
     const lift = (h.originY - (h.originY < 0.79 ? 0.75 : 0.8)) * h.height;
     this.setOrigin(0.5, d.mid / fh);
-    this.setPosition(h.x, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY);
+    const row = d.side ? Math.floor(Number(this.frame.name) / d.cols) : 0;
+    const side = d.side && row < 8 && row % 2 ? (row % 4 === 1 ? -d.side : d.side) * K * h.scaleX : 0;
+    this.setPosition(h.x + side, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY);
     if (this.sunk > 0) this.setCrop(0, 0, this.frame.realWidth, d.foot * (1 - this.sunk));
     else if (this.isCropped) this.setCrop();
     this.setScale(K * h.scaleX, K * h.scaleY).setAngle(angle);

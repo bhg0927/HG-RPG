@@ -7,7 +7,7 @@
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 import type { VariantId } from './variants';
 
-export const FIELD_REV = 2;
+export const FIELD_REV = 3;
 const SOUTH: OpenArea = { id: 'south', name: '강 남쪽 초원', level: 2 };
 const NORTH: OpenArea = { id: 'north', name: '강 북쪽 들판', level: 5 };
 
@@ -75,15 +75,19 @@ export function buildField(): { rows: string[]; open: OpenInfo } {
   foe(22, 102, 'slime');
 
   // 옛 전쟁터
+  // 이끼 거인의 터(반지름 7칸, data/giants.ts)라 가운데는 비워 두고 막히는 것은 가장자리에
   clear(37, 29, 10);
+  clear(37, 33, 9);
   place('battle', '옛 전쟁터', 37, 29, 9, 'big');
-  for (const [x, y, t] of [[30, 25, 'pillar1'], [44, 26, 'pillar1'], [33, 35, 'pillar0'], [42, 34, 'pillar1']] as [number, number, string][]) prop('dungeon', t, x, y, 1, 1, { tall: t === 'pillar0' });
+  for (const [x, y, t] of [[28, 25, 'pillar1'], [46, 26, 'pillar1'], [28, 37, 'pillar0'], [46, 37, 'pillar1']] as [number, number, string][]) prop('dungeon', t, x, y, 1, 1, { tall: t === 'pillar0' });
   for (const [x, y, t] of [[34, 27, 'bones'], [40, 29, 'skull'], [36, 32, 'bones'], [39, 24, 'stain'], [32, 30, 'stain'], [41, 31, 'bones'], [35, 23, 'skull']] as [number, number, string][]) prop('dungeon', t, x, y, 1, 0);
-  prop('dungeon', 'bonepile', 38, 26);
-  prop('dungeon', 'skulls', 31, 32);
+  prop('dungeon', 'bonepile', 32, 21);
+  prop('dungeon', 'skulls', 44, 22);
   prop('town', 'banner', 36, 21);
   prop('town', 'banner-blue', 40, 21);
-  prop('mine', 'helm', 37, 30, 1, 0);
+  prop('mine', 'helm', 34, 24, 1, 0);
+  prop('mine', 'chunks', 27, 33, 2);
+  prop('mine', 'chunks', 47, 32, 2);
   chest('battle', 38, 21);
   foe(35, 29, 'goblin');
   foe(40, 27, 'goblin', { variant: 'lancer' });

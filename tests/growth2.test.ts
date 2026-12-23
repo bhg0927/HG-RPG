@@ -74,7 +74,7 @@ describe('전설 고유 효과', () => {
   });
 
   it('부위마다 고유 효과가 있다 (기존 부위 5개 이상, 새 부위 3개)', () => {
-    for (const slot of EXTRA_SLOTS) expect(POWERS.filter((p) => p.slot === slot)).toHaveLength(3);
+    for (const slot of EXTRA_SLOTS) expect(POWERS.filter((p) => p.slot === slot && !p.only)).toHaveLength(3);
     for (const slot of ['weapon', 'armor', 'accessory'] as const) expect(POWERS.filter((p) => p.slot === slot).length).toBeGreaterThanOrEqual(5);
   });
 

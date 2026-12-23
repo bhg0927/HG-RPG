@@ -36,7 +36,7 @@ export function pityLuck(pity: number): number {
 
 /** 전설 고유 효과 고르기 (부위에 맞는 것) */
 export function rollPower(slot: Slot, rng: Rng): PowerId {
-  const list = POWERS.filter((p) => p.slot === slot);
+  const list = POWERS.filter((p) => p.slot === slot && !p.only);
   return list[Math.floor(rng() * list.length)].id;
 }
 

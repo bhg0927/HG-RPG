@@ -129,7 +129,7 @@ export function collect(world: WorldScene, pk: Pickup) {
     const setId = SET_OF_BASE[pk.item.base];
     ui.toast(`[${r.name}] ${itemName(pk.item)} 획득${setId ? ` · 세트 「${SET_BY_ID[setId].name}」 조각` : ''}`, 'item', setId ? '#6fffd2' : r.color);
     const region = BASE_BY_ID[pk.item.base].region;
-    if (region) ui.banner(`◆ ${itemName(pk.item)}`, `${regionTag(pk.item.base)} (${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length}) · 「${POWER_BY_ID[pk.item.power!].name}」 — ${POWER_BY_ID[pk.item.power!].desc}`, '#8fd8ff');
+    if (region) ui.banner(`◆ ${itemName(pk.item)}`, `${regionTag(pk.item.base)}${BASE_BY_ID[pk.item.base].giant ? '' : ` (${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length})`} · 「${POWER_BY_ID[pk.item.power!].name}」 — ${POWER_BY_ID[pk.item.power!].desc}`, '#8fd8ff');
     else if (pk.item.power) ui.banner(`★ ${itemName(pk.item)}`, `고유 효과 「${POWER_BY_ID[pk.item.power].name}」 — ${POWER_BY_ID[pk.item.power].desc}`, '#ffb43a');
     persist();
   }

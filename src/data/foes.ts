@@ -36,6 +36,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   witch: [128, 128],
   hydra: [192, 176],
   dragon: [205, 161],
+  giant: [192, 228], // 거인의 터에 다가갈 때만 (scenes/world/giant.ts)
   drake: [104, 82],
   spirit: [64, 80],
   bat: [96, 96],

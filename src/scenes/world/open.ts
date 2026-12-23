@@ -22,6 +22,7 @@ import { ui } from '../../ui/ui';
 import { dyeSheet } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
 import type { WorldScene } from '../WorldScene';
+import { GiantLair } from './giant';
 import { scheduleHorde } from './horde';
 import { addSolid } from './mapBuild';
 import { makeElite, makeEnemy, maybeGoldSlime, maybeTreasureGoblin } from './spawns';
@@ -56,6 +57,7 @@ export class OpenField {
   version = 0;
   private tickAt = 0;
   hunter: Enemy | null = null;
+  readonly giants: GiantLair;
   private hunterAt = 0;
   private eventAt: number;
   private areaShownAt = -99999;
@@ -85,6 +87,7 @@ export class OpenField {
       lpc.onDrop = (c) => this.dropChunk(c);
       lpc.sync(world.player.x, world.player.y, true);
     } else for (const c of o.chests) this.addChest(c);
+    this.giants = new GiantLair(world);
     this.populate(true);
     this.look();
   }
@@ -224,7 +227,7 @@ export class OpenField {
     for (const s of posts) {
       if (s.def.camp) continue;
       if (awake >= OPEN.maxAwake) break;
-      if (s.enemy || now < s.readyAt || !inside(near, s.x, s.y) || (!first && inside(see, s.x, s.y)) || (lpc && !lpc.has(s.x, s.y))) continue;
+      if (s.enemy || now < s.readyAt || !inside(near, s.x, s.y) || (!first && inside(see, s.x, s.y)) || (lpc && !lpc.has(s.x, s.y)) || this.giants.blocks(s.x, s.y)) continue;
       this.wake(s);
       awake++;
     }
@@ -259,7 +262,7 @@ export class OpenField {
       this.hunter = null;
       this.hunterAt = time + HUNTER_WAIT;
     }
-    if (this.hunter || !this.night || time < this.hunterAt || world.horde || world.player.dead) return;
+    if (this.hunter || !this.night || time < this.hunterAt || world.horde || world.player.dead || this.giants.fighting) return;
     if (run.save.hunted[world.map.id as RegionId] === dayIndex(run.save.clock)) return;
     const spot = world.freeSpotNear(world.player.x, world.player.y, 170, 230);
     if (!spot || (world.lpc?.open && !world.lpc.open.has(spot.x, spot.y))) return;
@@ -328,6 +331,7 @@ export class OpenField {
 
   /** 변종이 쓰러진 뒤 */
   onKilled(e: Enemy) {
+    this.giants.onKilled(e);
     const { world } = this;
     const v = e.variant ? VARIANTS[e.variant] : null;
     if (v?.death === 'pool') world.poisonPool(e.x, e.y, 15, 5000, e.stats.atk);
@@ -390,6 +394,7 @@ export class OpenField {
   }
 
   private checkArea() {
+    if (this.giants.fighting) return; // 싸우는 동안에는 거인의 레벨로
     const a = this.areaNow();
     if (a.id === this.area.id) return;
     this.area = a;
@@ -415,7 +420,8 @@ export class OpenField {
     this.hint();
     this.behave();
     this.hunt(time);
-    if (time >= this.eventAt && !this.paused) {
+    if (!this.paused) this.giants.update();
+    if (time >= this.eventAt && !this.paused && !this.giants.fighting) {
       this.eventAt = time + OPEN.eventMs;
       const guest = this.world.livingEnemies().some((e) => e.kind === 'goldslime' || e.kind === 'treasure');
       if (!guest) {

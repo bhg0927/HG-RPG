@@ -31,7 +31,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'giant';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
@@ -72,6 +72,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
   protected showHpBar = true;
+  /** 어슬렁거리다 집으로 돌아가는 거리 */
+  protected wanderRange = 36;
   private wanderUntil = 0;
   private wanderVec = { x: 0, y: 0 };
   /** 변종 (색 · 행동이 다른 몬스터) */
@@ -376,7 +378,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.wanderVec = { x: 0, y: 0 };
       } else {
         // 집에서 멀어졌으면 돌아가는 쪽으로
-        const ang = dHome > 36 ? Math.atan2(this.home.y - this.y, this.home.x - this.x) : Math.random() * Math.PI * 2;
+        const ang = dHome > this.wanderRange ? Math.atan2(this.home.y - this.y, this.home.x - this.x) : Math.random() * Math.PI * 2;
         const sp = this.stats.speed * ENEMY_AI.wanderSpeed;
         this.wanderVec = { x: Math.cos(ang) * sp, y: Math.sin(ang) * sp };
         if (this.wanderVec.x !== 0) this.setFlipX(this.wanderVec.x < 0);

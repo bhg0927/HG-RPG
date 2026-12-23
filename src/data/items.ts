@@ -33,6 +33,8 @@ export interface ItemBase {
   power?: PowerId;
   /** 그 지역의 강적만 떨어뜨린다 */
   king?: boolean;
+  /** 그 지역의 거인만 준다 (대장간에서 심장석으로도 만든다) */
+  giant?: boolean;
   /** 무기 종류 (무기만, 없으면 검) */
   weapon?: WeaponType;
 }
@@ -143,6 +145,8 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'raider_gloves', name: '약탈자의 갈고리 장갑', slot: 'gloves', tier: 2, stats: { atk: 2, hp: 4 }, region: 'field', power: 'magnet', price: 110 },
   { id: 'breeze_boots', name: '들바람 장화', slot: 'boots', tier: 2, stats: { def: 1, hp: 8, moveSpeed: 1 }, region: 'field', power: 'doubleroll', price: 110 },
   { id: 'clover_charm', name: '네잎 부적', slot: 'accessory', tier: 2, stats: { crit: 3, hp: 15 }, region: 'field', power: 'midas', price: 160 },
+  { id: 'mossrock_mail', name: '이끼바위 갑옷', slot: 'armor', tier: 4, stats: { def: 13, hp: 58 }, region: 'field', power: 'stoneskin', giant: true, price: 380 },
+  { id: 'giantstep_boots', name: '거인의 발걸음', slot: 'boots', tier: 4, stats: { def: 3, hp: 24 }, region: 'field', power: 'stomp', giant: true, price: 280 },
   // 검은 숲
   { id: 'howl_axe', name: '울부짖는 도끼', slot: 'weapon', tier: 4, stats: { atk: 20, crit: 2 }, region: 'forest', power: 'execute', price: 320, weapon: 'axe' },
   { id: 'bramble_mail', name: '가시덤불 갑옷', slot: 'armor', tier: 4, stats: { def: 12, hp: 50 }, region: 'forest', power: 'thorns', price: 340 },

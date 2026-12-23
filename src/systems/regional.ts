@@ -7,7 +7,7 @@ import { MAPS } from '../data/maps';
 import { makeItem, type Rng } from './loot';
 
 export const REGIONS: RegionId[] = ['field', 'forest', 'mine', 'swamp', 'volcano'];
-export const REGIONAL = Object.fromEntries(REGIONS.map((r) => [r, ITEM_BASES.filter((b) => b.region === r)])) as Record<RegionId, ItemBase[]>;
+export const REGIONAL = Object.fromEntries(REGIONS.map((r) => [r, ITEM_BASES.filter((b) => b.region === r && !b.giant)])) as Record<RegionId, ItemBase[]>;
 
 /** 어디서 나오나: 강적 · 야영지 상자 · 보물 상자 · 야영지 대장과 강화 몬스터 · 보통 몬스터 */
 export type RegionalSource = 'king' | 'camp' | 'chest' | 'elite' | 'mob';
@@ -39,6 +39,6 @@ export function rollRegional(map: string, source: RegionalSource, found: readonl
 
 /** 「검은 숲 한정」. 지역 장비가 아니면 null */
 export function regionTag(baseId: string): string | null {
-  const r = BASE_BY_ID[baseId]?.region;
-  return r ? `${MAPS[r].name} 한정` : null;
+  const b = BASE_BY_ID[baseId];
+  return b?.region ? `${MAPS[b.region].name} ${b.giant ? '거인 장비' : '한정'}` : null;
 }
