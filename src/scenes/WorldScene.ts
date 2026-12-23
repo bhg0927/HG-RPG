@@ -44,6 +44,7 @@ import { type DropTable, makeItem, rollDrop } from '../systems/loot';
 import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
 import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
 import { pointsTotal } from '../systems/skills';
+import { EVO_MASTERY } from '../data/evos';
 import { mainUnlockedAt } from '../data/mains';
 import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
 import { earnedTitles } from '../systems/titles';
@@ -997,6 +998,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         if (first) run.save.techs.main[weaponType()] = main.id;
         this.bigMoment(0x8ac8ff);
         ui.banner(`주력 기술 「${main.name}」 해금!`, first ? '공격 버튼을 누르고 있으면 나갑니다. 마나가 바닥나면 평타로 되찾습니다' : `${main.desc} (메뉴 → 스킬에서 고르기)`, '#8ac8ff');
+      } else if (mastery === EVO_MASTERY) {
+        this.bigMoment(0xffd27a);
+        ui.banner(`${name} 숙련 ${mastery} · 주력 기술 진화!`, '기술마다 두 갈래 중 하나. 메뉴 → 스킬에서 고르고 언제든 바꿉니다', '#ffd27a');
       } else if (un) {
         this.bigMoment(0xffb070);
         ui.banner(`${name} 숙련 ${mastery} · 「${un.name}」 해금!`, un.desc, '#ffb070');

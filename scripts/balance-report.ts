@@ -156,7 +156,7 @@ for (const [name, ranks] of TREES) {
 lines.push('', '| v0.8 화력 (평타 + 특수만 쓸 때의 몇 배, 주력 9종 낮은 값 / 가운데 / 높은 값) | 한 적 | 무리 넷 | 몬스터 체력 보정 | 보스 체력 보정 |', '|---|---|---|---|---|');
 for (const [lv, gear] of [[3, 0], [7, 1], [12, 3], [20, 5], [29, 6], [39, 7], [44, 7], [60, 8]] as const) {
   const st = lv === 60 ? endSt : refStats({ level: lv, gearTier: gear, rarity: 1, plus: 2, gem: 0, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.03 });
-  const cell = (n: 1 | 4) => { const a = Object.values(MAINS).map((d) => modernGain(d.id, lv, st, n)).sort((x, y) => x - y); return `×${a[0].toFixed(2)} / ${a[4].toFixed(2)} / ${a[8].toFixed(2)}`; };
+  const cell = (n: 1 | 4) => { const a = Object.values(MAINS).filter((d) => d.mastery).map((d) => modernGain(d.id, lv, st, n)).sort((x, y) => x - y); return `×${a[0].toFixed(2)} / ${a[4].toFixed(2)} / ${a[8].toFixed(2)}`; };
   lines.push(`| Lv${lv} | ${cell(1)} | ${cell(4)} | ×${hpPush(lv).toFixed(2)} | ×${hpPush(lv, true).toFixed(2)} |`);
 }
 console.log(lines.join('\n'));

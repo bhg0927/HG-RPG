@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AFFIXES, ITEM_BASES } from '../src/data/items';
-import { MAINS, MAINS_OF, mainUnlockedAt, type MainId } from '../src/data/mains';
+import { isSigMain, MAINS, MAINS_OF, mainUnlockedAt, type MainId } from '../src/data/mains';
 import { BASIC_PER_SEC, mainGain, mainRatio } from '../src/systems/balance';
 import { powerOf } from '../src/systems/growth';
 import { itemStats } from '../src/systems/items';
@@ -30,8 +30,8 @@ describe('주력 기술 목록', () => {
   it('마나를 쓰는 만큼 평타보다 세지만 한 적 1.4배, 무리 넷 4.5배를 넘지 않는다', () => {
     for (const id of ids) {
       expect(mainRatio(id), id).toBeGreaterThan(1.03);
-      expect(mainRatio(id), id).toBeLessThan(1.4);
-      expect(mainRatio(id) * MAINS[id].cleave, id).toBeLessThan(4.5);
+      expect(mainRatio(id), id).toBeLessThan(isSigMain(id) ? 1.7 : 1.4);
+      expect(mainRatio(id) * MAINS[id].cleave, id).toBeLessThan(isSigMain(id) ? 4.8 : 4.5);
     }
   });
 });

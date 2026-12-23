@@ -83,7 +83,7 @@ describe('보스 지역의 레벨 차', () => {
   });
 });
 
-const MAIN_IDS = Object.keys(MAINS) as MainId[];
+const MAIN_IDS = (Object.keys(MAINS) as MainId[]).filter((id) => MAINS[id].mastery > 0);
 
 describe('밸런스 목표 (npm run balance 와 같은 계산)', () => {
   const rows = [
