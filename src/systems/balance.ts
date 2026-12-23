@@ -47,7 +47,7 @@ function averageAffixes(tier: number, count: number): Item['affixes'] {
 }
 
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
-function refItem(slot: Slot, p: RefPlayer): Item | null {
+export function refItem(slot: Slot, p: RefPlayer): Item | null {
   if (p.empty?.includes(slot)) return null;
   const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && !b.region && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
   if (!pool.length) return null;
@@ -152,8 +152,9 @@ export function fight(
   zoneLv: number,
   enemy: { hp: number; atk: number; def: number },
   boss?: { hp: number; atk: number; def: number },
+  bossRoom = false,
 ): FightResult {
-  const g = levelGap(playerLv, zoneLv);
+  const g = levelGap(playerLv, zoneLv, bossRoom);
   const hit = avgHit(st, enemy.def, g.dealt);
   const taken = Math.max(1, computeDamage(enemy.atk, 1, st.def, false, 0.5) * g.taken);
   const out: FightResult = { hitsToKill: enemy.hp / hit, hitsToDie: st.maxHp / taken };

@@ -35,6 +35,7 @@ export class BossCinema {
       persist();
     }
     const cam = this.world.cameras.main;
+    if (this.boss) cam.setZoom(this.zoom); // 겹쳐 시작해도 확대된 채로 남지 않게
     this.plan = introPlan(met);
     this.boss = boss;
     this.from = now;

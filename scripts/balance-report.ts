@@ -6,7 +6,7 @@ import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
 import { bestPowers, blessGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
-import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
+import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
 import { MAINS } from '../src/data/mains';
@@ -57,7 +57,7 @@ for (const r of ROWS) {
   ];
   for (const c of cases) {
     const st = refStats({ level: Math.max(1, c.lv), gearTier: c.gear, rarity: c.rarity, plus: c.plus, gem: c.gem, masteryLv: Math.floor(c.lv / 3), codexAtkPct: Math.min(14, c.lv / 3) * 0.005 });
-    const res = fight(st, c.lv, zl, mob, boss);
+    const res = fight(st, c.lv, zl, mob, boss, isBossRoom(r.zone));
     if (boss && c.label === '막 진입' && process.env.NEED) {
       const tgt = { dungeon: [60, 0.15], den: [90, 0.2], quarry: [100, 0.22], lair: [110, 0.25], peak: [120, 0.3] }[r.zone as 'den']!;
       const zs = zoneScale(r.zone);

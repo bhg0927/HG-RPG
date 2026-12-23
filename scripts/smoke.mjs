@@ -871,15 +871,17 @@ async function cinema(list) {
     const wake = async () => { await page.evaluate(() => { const w = window.game.scene.getScene('world'); const b = w.boss; const spot = w.freeSpotNear(b.x, b.y, 60, 90); w.player.body.reset(spot.x, spot.y); w.player.hurt = () => false; }); await page.waitForTimeout(500); await page.evaluate(() => window.game.scene.getScene('world').boss.notice()); };
     const bad = (what, v) => problems.push(`[보스 등장] ${kind} ${what}: ${JSON.stringify(v)}`);
     // 들어서자마자 깨어나는 보스(늑대)도 있으므로 연출이 끝나기를 기다렸다가 처음부터 다시 본다
-    const settle = () => page.waitForFunction(() => { const h = window.game.scene.getScene('hud'); return !h.cinema.on && window.game.scene.isActive('world'); }, null, { timeout: 5000 });
+    const settle = () => page.waitForFunction(() => { const h = window.game.scene.getScene('hud'); const w = window.game.scene.getScene('world'); return !h.cinema.on && !(w.boss.aggro && h.bossIntroSeen !== w.entryCount) && window.game.scene.isActive('world'); }, null, { timeout: 5000 });
     const lit = async () => { const f = await page.evaluate(() => { const h = window.game.scene.getScene('hud'); return h.cinema.on && window.game.scene.getScene('world').cameras.main.fadeEffect.isRunning; }); if (f) bad('어두운 채로 시작', f); };
     await go(page, map);
     await lit();
     await settle();
     const zoom = (await view()).zoom;
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.aggroRange = 0; w.boss.calm(); window.game.scene.getScene('hud').bossIntroSeen = -1; window.rpg.run.save.met = []; });
+    // 연출이 시작되고 ms 가 지날 때까지 (바쁜 컴퓨터에서는 늦게 시작한다)
+    const began = (ms) => page.waitForFunction((t) => { const h = window.game.scene.getScene('hud'); return h.cinema.on && h.time.now - h.cinema.from > t; }, ms, { timeout: 5000, polling: 30 }).catch(() => {});
     await wake();
-    await page.waitForTimeout(1400);
+    await began(1100);
     const mid = await view();
     if (!mid.on || !mid.paused || mid.zoom <= zoom) bad('비추지 않음', mid);
     if (OUT) await shot(page, `boss-${kind}`);
@@ -890,7 +892,7 @@ async function cinema(list) {
     await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); const b = w.boss; w.player.body.reset(b.x + 30, b.y + 20); return b.s !== 'chase'; }, null, { timeout: 8000 }).catch(() => bad('연출 뒤 공격하지 않음', end));
     // 절반 체력
     await page.evaluate(() => { const b = window.game.scene.getScene('world').boss; b.hp = Math.floor(b.maxHp * 0.45); });
-    await page.waitForTimeout(900);
+    await page.waitForFunction(() => window.game.scene.getScene('hud').heat.alpha >= 0.2, null, { timeout: 4000 }).catch(() => {});
     const hot = await view();
     const rate = await page.evaluate(async () => (await import('/src/audio/music.ts')).musicState().rate);
     if (hot.heat < 0.15 || rate <= 1) bad('달아오르지 않음', { ...hot, rate });
@@ -902,7 +904,7 @@ async function cinema(list) {
     await settle();
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.aggroRange = 0; w.boss.calm(); window.game.scene.getScene('hud').bossIntroSeen = -1; });
     await wake();
-    await page.waitForTimeout(450);
+    await began(400);
     if (!(await view()).on) bad('두 번째 연출이 없음', await view());
     await page.touchscreen.tap(200, 200);
     await page.waitForTimeout(120);

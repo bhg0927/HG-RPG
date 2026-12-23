@@ -19,10 +19,9 @@ import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
 import { LpcSkin } from '../scenes/lpc';
-import { bless, build, currentMain, currentMasteryLevel, emberBreaksNow, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { bless, build, currentMain, currentMasteryLevel, emberBreaksNow, gapHere, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import { totalAttackSpeed } from '../systems/progression';
-import { levelGap } from '../systems/levels';
 import { MANA, mainReady } from '../systems/mana';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
@@ -713,7 +712,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return false;
     }
     const guarding = time < this.guardUntil;
-    const gap = levelGap(run.save.level, run.zoneLv || run.save.level).taken;
+    const gap = gapHere().taken;
     let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (this.hp - amount <= 0 && b.powers.has('undying') && time >= this.undyingReadyAt) {
       // 불사: 쓰러질 피해를 버틴다
