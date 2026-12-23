@@ -500,6 +500,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** 특수 기술 공통: 대기시간을 걸고 기술을 쓴다. 메아리면 잠시 뒤 한 번 더 */
+  /** 특수 기술 대기를 줄인다 */
+  cutSkill(ms: number) {
+    this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - ms);
+  }
+
   private useSkill(time: number) {
     const w = weaponType();
     const fx = skillFx();

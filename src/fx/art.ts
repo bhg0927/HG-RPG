@@ -200,7 +200,7 @@ export type FxShape = 'slash' | 'cleave' | 'spin' | 'thrust' | 'impact' | 'shock
 const USED: Record<FxShape, FxPal[]> = {
   slash: ['steel', 'gold', 'blood', 'fire'],
   cleave: ['earth', 'gold', 'fire'],
-  spin: ['steel', 'gold', 'earth', 'fire'],
+  spin: ['steel', 'gold', 'earth', 'fire', 'ice'],
   thrust: ['steel', 'gold', 'blood'],
   impact: ['steel', 'gold', 'earth', 'fire', 'poison', 'arcane', 'violet', 'ice', 'blood'],
   shock: ['earth', 'fire', 'gold', 'ice', 'violet', 'arcane'],
@@ -210,6 +210,13 @@ const USED: Record<FxShape, FxPal[]> = {
   blade: ['gold'],
   crack: ['earth', 'fire'],
 };
+
+/** 만들어 둔 조합인가. 없으면 그 모양의 첫 색 (그림 없음 상자가 보이지 않게) */
+export function fxPal(shape: FxShape, pal: FxPal): FxPal {
+  if (USED[shape].includes(pal)) return pal;
+  console.error(`효과 그림 없음: ${shape} ${pal}`);
+  return USED[shape][0];
+}
 
 export const fxKey = (shape: FxShape, pal: FxPal) => `fx-${shape}-${pal}`;
 export const fxMs = (shape: FxShape) => FIELDS[shape].ms;

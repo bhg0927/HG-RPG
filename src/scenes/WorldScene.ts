@@ -593,6 +593,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.lpc?.update(delta, this.player.x, this.player.y);
     updatePoison(this, time);
     this.combat.updateDots(time);
+    this.combat.updateMarks(time);
     this.combat.updateFires(time);
     this.fog?.setPosition(this.player.x, this.player.y - 4);
     this.fx.follow(this.cameras.main);
@@ -745,7 +746,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   shock(e: Enemy, pct: number, ms: number) {
-    this.combat.shocked.set(e, { pct, until: this.time.now + ms });
+    this.combat.shock(e, pct, ms);
   }
 
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
@@ -1172,6 +1173,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   onTechUsed() {
+    this.combat.newCast();
     if (!this.combos.has('cover')) return;
     for (const c of this.companions) c.coverShot();
   }

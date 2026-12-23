@@ -5,7 +5,7 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, techShare, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
@@ -16,6 +16,9 @@ import { parseRune } from '../src/systems/techs';
 import { MANA } from '../src/systems/mana';
 import { computeStats } from '../src/systems/progression';
 import { POWER_BY_ID } from '../src/data/powers';
+import type { SkillRanks } from '../src/data/skills';
+import { skillEffects } from '../src/systems/skills';
+import { STATE_IDS, STATES, type StateId } from '../src/systems/states';
 import { deepLevel } from '../src/systems/levels';
 
 interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
@@ -139,5 +142,15 @@ for (const d of Object.values(MAINS)) {
     return `최고 ×${all[0].r.toFixed(2)} (${all[0].k.map((k) => RUNES[parseRune(k)!.type].name.replace('의 룬', '')).join('·')}) · 가운데 ×${all[all.length >> 1].r.toFixed(2)}`;
   };
   lines.push(`| ${d.name} | ${cell(lean, 1, 1)} | ${cell(lean, 1, 4)} | ${cell(rich, 3, 1)} | ${cell(rich, 3, 4)} |`);
+}
+const TREES: [string, SkillRanks][] = [
+  ['특성 없음', {}],
+  ['연계 특성', { spin_power: 5, spin_fast: 4, burst: 5 }],
+  ['주력 특성 + 한 우물', { focus: 5, ks_devotion: 1 }],
+];
+lines.push('', `| 칼바람 + 회전 베기: 특수의 몫 (한 적 / 무리 넷) | 상태 없음 | ${STATE_IDS.map((k) => STATES[k].name).join(' | ')} |`, `|---|---|${STATE_IDS.map(() => '---').join('|')}|`);
+for (const [name, ranks] of TREES) {
+  const cell = (s: readonly StateId[]) => ([1, 4] as const).map((n) => pct(techShare('wave', lean, skillEffects(ranks), s, n).share)).join(' / ');
+  lines.push(`| ${name} | ${cell([])} | ${STATE_IDS.map((k) => cell([k])).join(' | ')} |`);
 }
 console.log(lines.join('\n'));

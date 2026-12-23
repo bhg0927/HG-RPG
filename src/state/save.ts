@@ -33,7 +33,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 6;
+export const RULES_VERSION = 7;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -64,6 +64,8 @@ export interface SaveData {
   shards: number;
   /** 스킬 트리 단계 */
   skills: SkillRanks;
+  /** 특성을 공짜로 한 번 초기화할 수 있다 (특성이 바뀐 업데이트 뒤) */
+  freeReset: boolean;
   /** 재료 개수 */
   materials: Materials;
   /** 시련의 굴 최고 층 */
@@ -136,6 +138,7 @@ export function newSave(): SaveData {
     flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false },
     shards: 0,
     skills: {},
+    freeReset: false,
     materials: {},
     deepest: 0,
     deep: null,
@@ -266,12 +269,14 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 3600) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 4400) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
   if (d.rules < 5) migrateRules5(d);
   if (d.rules < 6) migrateRules6(d);
+  d.freeReset = r.freeReset === true;
+  if (d.rules < 7) migrateRules7(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -391,6 +396,14 @@ function migrateRules5(d: SaveData) {
 }
 
 /** 주력 룬 안내 (가진 룬 · 특수 칸은 그대로) */
+function migrateRules7(d: SaveData) {
+  d.rules = 7;
+  d.freeReset = Object.keys(d.skills).length > 0;
+  const text =
+    '■ 상태 연계가 생겼습니다. 화상 · 한기 · 감전 · 출혈 · 중독이 묻은 적을 때리면 머리 위 칸이 셋까지 차고, 특수 기술로 맞히면 찬 만큼 세게 터집니다. 특수 버튼이 빛날 때 쓰면 가장 셉니다.\n' +
+    '■ 새 특성 5개와 핵심 특성 2개가 생겼습니다. 찍어 둔 특성은 그대로이고, 새로 고를 수 있게 특성 초기화를 한 번 무료로 드립니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
 function migrateRules6(d: SaveData) {
   d.rules = 6;
   const text =

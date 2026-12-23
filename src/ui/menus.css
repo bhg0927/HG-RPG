@@ -109,8 +109,13 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .n-why { font-size: 11px; line-height: 1.3; color: var(--ink-3); padding: 4px 0; }
 .n-why.full { color: var(--gold); font-weight: 700; font-size: 12px; }
 .ui-panel .node button { padding: 4px 0; min-height: 36px; font-size: 13px; }
-.ks-pair { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+.ks-pair { display: grid; grid-template-columns: 34px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 7px; }
 .ks-pair > span { display: flex; align-items: center; justify-content: center; border-radius: 6px; font: 800 13px/1.2 var(--title-font); color: #fff4df; background: color-mix(in srgb, var(--cc) 40%, #0f0b08); }
+.states { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font-size: 12.5px; line-height: 1.45; }
+.states summary { font-weight: 700; color: var(--gold); min-height: 24px; }
+.states p { margin: 6px 0; color: var(--ink-2); }
+.states div { display: grid; grid-template-columns: 10px 34px 1fr; gap: 7px; align-items: baseline; margin: 3px 0; }
+.states i { width: 10px; height: 10px; border-radius: 2px; }
 .node.ks.has { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 180, 60, 0.3); }
 .rune-top { display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
 .rslots { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

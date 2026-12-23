@@ -577,6 +577,7 @@ export class HudScene extends Phaser.Scene {
       const cd = player.cooldowns();
       this.view.cooldown('dodge', cd.dodge.ratio, 0);
       this.view.cooldown('skill', cd.skill.ratio, cd.skill.left);
+      this.view.prime('skill', cd.skill.ratio <= 0 && world.combat.primed);
       this.view.cooldown('aux', cd.aux.ratio, cd.aux.left);
       this.view.cooldown('ult', s.ultCd / ULT_FX.cooldownMs, s.ultCd);
       this.view.dim('potion', s.potions <= 0);

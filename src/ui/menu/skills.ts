@@ -16,8 +16,9 @@ import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS,
 import { weaponTypeOf } from '../../systems/items';
 import { eulReul } from '../../systems/travel';
 import { MAX_LEVEL } from '../../systems/progression';
-import { canLearn, keystoneOf, learn, pointsLeft, rankOf, resetCost } from '../../systems/skills';
+import { autoLearn, canLearn, keystoneOf, learn, pointsLeft, rankOf, resetCost } from '../../systems/skills';
 import { activeTech, canMergeRune, equipRune, isTechRune, mergeRune, nextReward, parseRune, pickTech, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, techUnlocked, unequipRune } from '../../systems/techs';
+import { STATE_IDS, STATES } from '../../systems/states';
 import { iconHtml, lootHtml } from '../icons';
 import { goldHtml, meter, subTabs, techIcon } from '../parts';
 import { ui } from '../ui';
@@ -26,6 +27,8 @@ import { renderMenu } from './index';
 /** 특성마다 어울리는 그림 (장비 그림판에서 빌려 쓴다) */
 const SKILL_ART: Record<SkillId, string> = {
   sharp: 'runed_sword', precision: 'fang_necklace', finisher: 'chief_greatblade',
+  focus: 'blackiron_sword', deepcut: 'wolfclaw_gloves', burst: 'lavadrake_ring', exploit: 'moon_ring', harvest: 'forest_boots',
+  ks_devotion: 'runed_sword', ks_chainreact: 'silverfang_ring',
   spin_power: 'ember_ring', spin_fast: 'mist_charm', spin_wide: 'moon_pendant',
   vigor: 'wyrm_heart', guard: 'guard_plate', lifesteal: 'potion',
   ks_executioner: 'alpha_cleaver', ks_tempest: 'mistsilver_sword', ks_vortex: 'hydra_eye',
@@ -295,7 +298,9 @@ function treePart(acts: Actions): string {
   };
   const cols = SKILL_COLUMNS.map((title, c) => `<div class="tree-col ${COL_CLASS[c]}"><h4>${title}</h4>${SKILLS.filter((k) => k.col === c && !k.keystone).sort((a, b) => a.row - b.row).map(node).join('<i class="link"></i>')}</div>`).join('');
   const ks = SKILL_COLUMNS.map((title, c) => `<div class="ks-pair ${COL_CLASS[c]}"><span>${title}</span>${SKILLS.filter((k) => k.col === c && k.keystone).map(node).join('')}</div>`).join('');
-  const cost = resetCost(s.level);
+  const cost = s.freeReset ? 0 : resetCost(s.level);
+  const price = s.freeReset ? '무료 1회' : goldHtml(cost);
+  const advice = autoLearn(s.level, s.skills) !== s.skills;
   const armed = view.confirm === 'skreset';
   acts.learn = (el) => {
     const id = el.dataset.id as SkillId;
@@ -309,12 +314,20 @@ function treePart(acts: Actions): string {
     }
     renderMenu();
   };
+  acts.skauto = () => {
+    s.skills = autoLearn(s.level, s.skills);
+    changed();
+    persist();
+    sfx('legend');
+    renderMenu();
+  };
   acts.skreset = () => {
     if (view.confirm !== 'skreset') {
       view.confirm = 'skreset';
     } else if (s.gold >= cost) {
       s.gold -= cost;
       s.skills = {};
+      s.freeReset = false;
       changed();
       persist();
       view.confirm = null;
@@ -323,9 +336,9 @@ function treePart(acts: Actions): string {
     renderMenu();
   };
   return `<div class="points ${pts ? 'have' : ''}"><span>남은 포인트</span><b>${pts}</b><small>40까지 레벨마다 1점, 그 뒤 2레벨마다 1점. 다 찍을 수 없으니 골라서</small></div>
-    <div class="ui-scroll"><div class="tree">${cols}</div>
-    <h4 class="sect">핵심 특성 <small>레벨 ${KEYSTONE_LEVEL}부터 갈래마다 둘 중 하나</small></h4>${ks}
-    <div class="btns"><button class="wide-btn ${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${goldHtml(cost)})` : `특성 초기화 ${goldHtml(cost)}`}</button></div></div>`;
+    <div class="ui-scroll"><details class="states"><summary>상태 연계: 묻히고, 쌓고, 터뜨리기</summary><p>상태가 묻은 적을 주력 · 평타로 때리면 머리 위 칸이 셋까지 찹니다. 특수 기술로 맞히면 찬 만큼(40 · 70 · 100%) 세게 터지고 사라집니다.</p>${STATE_IDS.map((k) => `<div><i style="background:#${STATES[k].color.toString(16).padStart(6, '0')}"></i><b>${STATES[k].name}</b><span>${STATES[k].desc}</span></div>`).join('')}<p>속성 룬 · 특성 「깊은 상처」 · 화염구 · 서리 장판 · 화염병 · 전설 효과로 묻힙니다.</p></details>${advice ? '<div class="btns"><button class="wide-btn" data-act="skauto">남은 포인트 추천대로 찍기</button></div>' : ''}<div class="tree">${cols}</div>
+    <h4 class="sect">핵심 특성 <small>레벨 ${KEYSTONE_LEVEL}부터 갈래마다 하나만</small></h4>${ks}
+    <div class="btns"><button class="wide-btn ${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${price})` : `특성 초기화 ${price}`}</button></div></div>`;
 }
 
 function emberPart(acts: Actions): string {

@@ -8,7 +8,7 @@ import { MAIN_FX, MAINS, type MainBeat, type MainId } from '../../data/mains';
 import { fxKey, type FxPal } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { settings } from '../../input/controls';
-import { build, stats } from '../../state/game';
+import { build, skillFx, stats } from '../../state/game';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { beatMult, magnet, quake, swingVisual } from './attack';
@@ -109,7 +109,7 @@ export function attackMain(pl: Player, time: number, id: MainId, target: Enemy |
   if (target && id !== 'whirl') pl.facing = Math.atan2(target.y - pl.y, target.x - pl.x);
   const crit = pl.takeAmbush(time);
   const ms = beat.interval / (pl.aspd(time) * rx.speed);
-  const c: Cast = { time, beat, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg, crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
+  const c: Cast = { time, beat, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (1 + skillFx().mainPct), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
   pl.nextAttackAt = time + ms;
   pl.attackLockUntil = time + ms * 0.65;
   pl.lastAttackAt = time;

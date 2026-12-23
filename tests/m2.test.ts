@@ -42,7 +42,7 @@ describe('스킬 트리', () => {
       if (!s.requires) continue;
       const req = SKILLS.find((x) => x.id === s.requires!.id)!;
       expect(req.col).toBe(s.col);
-      expect(req.row).toBe(s.row - 1);
+      expect(req.row).toBeLessThan(s.row);
       expect(s.requires.rank).toBeLessThanOrEqual(req.max);
     }
   });

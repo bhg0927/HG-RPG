@@ -165,6 +165,104 @@ async function mains(only) {
   await page.close();
 }
 /** 주력 룬: 기술마다 맞는 룬을 셋씩 바꿔 끼우며 오류 없이 피해가 들어가는지, 모양 룬이 실제로 다르게 듣는지 */
+// 상태 연계: 묻히기 → 쌓기 → 특수 기술로 터뜨리기 (상태마다), 특성 화면
+async function states() {
+  const page = await open('상태 연계');
+  await go(page, 'field');
+  const out = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    run.save.level = 40;
+    run.save.skills = { deepcut: 3 };
+    run.version++;
+    const home = { x: p.x, y: p.y };
+    const wait = async (ms) => { const t = w.time.now + ms; while (w.time.now < t) await new Promise((r) => setTimeout(r, 20)); };
+    const spots = [[4, -30], [-22, -22], [30, -24]];
+    const foes = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    foes.forEach((e, i) => { e.tick = (time) => { e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); e.drawHpBar(w.time.now); }; });
+    window.__foes = foes;
+    const e = foes[0];
+    const C = w.combat;
+    const put = { burn: () => w.techDot(e, 'fire', 0.01, 4000), bleed: () => w.techDot(e, 'bleed', 0.01, 4000), poison: () => w.combat.stackPoison(e, 0.01, 5, 4000), chill: () => e.slow(0.3, 4000), shock: () => w.shock(e, 0.05, 4000) };
+    const res = {};
+    const rnd = Math.random;
+    Math.random = () => 0.65 + rnd() * 0.35; // 치명타 운을 뺀다
+    const hit = () => C.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y });
+    const cast = async () => { const h = e.hp; const o = foes.slice(1).map((f) => f.hp); w.onTechUsed(); C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); const again = C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); await new Promise((r) => w.time.delayedCall(140, r)); return { self: h - e.hp, near: foes.slice(1).map((f, i) => o[i] - f.hp), left: C.statesOf(e), spread: C.statesOf(foes[1]), again }; };
+    const clean = async () => { C.dots.length = 0; for (const f of foes) { f.maxHp = f.hp = 1e7; f.thaw(); C.shocked.delete(f); } await wait(300); };
+    await clean();
+    res.none = await cast();
+    for (const k of Object.keys(put)) {
+      await clean();
+      put[k]();
+      res[k + 1] = await cast();
+      await clean();
+      put[k]();
+      for (let i = 0; i < 3; i++) { hit(); await wait(270); }
+      await wait(120);
+      const mark = [e.depth, e.marks.length];
+      const glow = document.querySelector('.hb.skill')?.classList.contains('prime');
+      p.hp = 10;
+      res[k] = { ...(await cast()), mark, glow, heal: p.hp > 10 };
+    }
+    // 깊은 상처: 묵직한 한 방이 출혈을 묻힌다
+    await clean();
+    C.hitEnemy(e, 0.01, { heavy: true, finisher: true, knock: 0, fromX: p.x, fromY: p.y });
+    res.cut = C.statesOf(e);
+    // 연쇄 반응: 대기가 줄고 상태가 옮는다
+    await clean();
+    run.save.skills = { ks_chainreact: 1 }; run.version++;
+    put.burn(); put.chill();
+    for (let i = 0; i < 3; i++) { hit(); await wait(270); }
+    p.skillReadyAt = w.time.now + 5000;
+    const before = p.skillReadyAt;
+    res.react = { ...(await cast()), cut: before - p.skillReadyAt };
+    // 찍을 그림: 상태 둘이 가득 쌓인 모습
+    await clean();
+    for (const f of foes) { w.techDot(f, 'fire', 0.01, 60000); f.slow(0.3, 60000); w.shock(f, 0.05, 60000); f.hp = f.maxHp * 0.6; f.hpBarUntil = 1e12; }
+    for (let i = 0; i < 3; i++) { for (const f of foes) C.hitEnemy(f, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); await wait(270); }
+    p.skillReadyAt = 0;
+    await wait(200);
+    Math.random = rnd;
+    return res;
+  });
+  await shot(page, 'states-full');
+  await page.evaluate(() => { const p = window.game.scene.getScene('world').player; p.useSkill(p.scene.time.now); });
+  await page.waitForTimeout(130);
+  await shot(page, 'states-burst');
+  const bad = (m) => problems.push(`[상태 연계] ${m}`);
+  for (const k of ['burn', 'chill', 'shock', 'bleed', 'poison']) {
+    const r = out[k];
+    if (r.mark[0] !== 3 || r.mark[1] !== 1 || !r.glow) bad(`${k}: 표시 ${r.mark} 빛 ${r.glow}`);
+    if (!(out[k + 1].self > out.none.self * 3 && r.self > out[k + 1].self * 1.5)) bad(`${k}: 폭발 피해 없음 ${out.none.self} → ${out[k + 1].self} → ${r.self}`);
+    if (r.left.length) bad(`${k}: 터진 뒤에도 남음 ${r.left}`);
+  }
+  if (!out.burn.near.some((x) => x > 0) || !out.shock.near.some((x) => x > 0)) bad('둘레 피해 없음');
+  if (!out.shock.spread.includes('shock') || !out.poison.spread.includes('poison')) bad('옮지 않음');
+  if (!out.bleed.heal) bad('출혈 회복 없음');
+  if (!out.cut.includes('bleed')) bad('깊은 상처 없음');
+  if (out.react.cut < 700 || !out.react.spread.includes('burn') || !out.react.spread.includes('chill')) bad(`연쇄 반응 ${JSON.stringify(out.react)}`);
+  console.log(`  상태 연계: ${['burn', 'chill', 'shock', 'bleed', 'poison'].map((k) => `${k} ${out[k + 1].self}→${out[k].self}`).join(' · ')}`);
+  // 특성 화면
+  await page.evaluate(() => { const { run } = window.rpg; run.save.skills = {}; run.save.freeReset = true; run.version++; });
+  await page.evaluate(() => window.rpg.ui.openMenu('skills'));
+  await page.click('[data-id=tree]');
+  await page.click('.states summary');
+  await shot(page, 'tree-top');
+  await page.click('[data-act=skauto]');
+  const after = await page.evaluate(() => { const b = document.querySelector('.ui-panel .ui-scroll'); b.scrollTop = 1e6; return { n: Object.values(window.rpg.run.save.skills).reduce((a, b) => a + b, 0), wide: b.scrollWidth - b.clientWidth, auto: !!document.querySelector('[data-act=skauto]') }; });
+  await shot(page, 'tree-end');
+  await page.click('[data-act=skreset]');
+  await page.click('[data-act=skreset]');
+  const reset = await page.evaluate(() => [Object.keys(window.rpg.run.save.skills).length, window.rpg.run.save.freeReset]);
+  if (after.n !== 39 || after.wide > 0 || after.auto) bad(`특성 화면 ${JSON.stringify(after)}`);
+  if (reset[0] !== 0 || reset[1]) bad(`무료 초기화 ${reset}`);
+  await page.close();
+}
 async function runes(type, weapon, ids) {
   const page = await open('주력 룬');
   await go(page, 'field');
@@ -1003,7 +1101,7 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
-  mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
+  states, mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

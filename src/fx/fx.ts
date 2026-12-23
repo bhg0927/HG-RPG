@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import type { WeaponType } from '../data/items';
 import { settings } from '../input/controls';
 
-import { fxKey, fxMs, type FxPal, type FxShape } from './art';
+import { fxKey, fxPal, fxMs, type FxPal, type FxShape } from './art';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -112,7 +112,7 @@ export class Fx {
    * 땅에 깔리는 효과는 depth 2 아래로: 적의 빨간 공격 예고(depth 2)를 가리지 않는다.
    */
   play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean; tint?: number } = {}) {
-    const key = fxKey(shape, pal);
+    const key = fxKey(shape, fxPal(shape, pal));
     const sp = this.pool.pop() ?? this.scene.add.sprite(0, 0, key);
     sp.setTexture(key, 0).setActive(true).setVisible(true).setPosition(x, y);
     const k = o.size ? o.size / sp.frame.realWidth : 0.5;

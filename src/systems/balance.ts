@@ -22,7 +22,8 @@ import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
 import { computeDamage } from './combat';
 import { computeStats, type DerivedStats } from './progression';
-import { pointsTotal } from './skills';
+import { pointsTotal, type SkillEffects } from './skills';
+import { BURST, burstMult, type StateId } from './states';
 import { levelGap } from './levels';
 
 export interface RefPlayer {
@@ -131,6 +132,22 @@ export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets:
   const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], fx);
   const main = mainRatio(id) * Math.min(targets, MAINS[id].cleave) * runeRatio(id, fx, targets);
   return { uptime, gain: uptime * main + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
+}
+
+/** 특수 기술 한 번(깊이 3단계)이 무리에게 주는 상태 폭발 배율의 합 */
+export function burstTotal(states: readonly StateId[], fx: SkillEffects, targets: 1 | 4): number {
+  const near = targets - 1;
+  const k = (1 + fx.burstPct) * fx.techMult;
+  return states.reduce((sum, s) => sum + burstMult(s, 3, fx) + (s === 'burn' ? BURST.burnSplash * near * k : s === 'shock' ? BURST.shockArc * Math.min(near, BURST.spread) * k : 0), 0) * targets;
+}
+
+/** 전체 피해에서 특수 기술의 몫 (회전 베기, 준비될 때마다, 주력은 마나 걱정 없이) */
+export function techShare(id: MainId, st: DerivedStats, fx: SkillEffects, states: readonly StateId[], targets: 1 | 4): { share: number; total: number } {
+  const d = MAINS[id];
+  const main = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon] * Math.min(targets, d.cleave) * st.attackSpeed * (1 + fx.mainPct);
+  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
+  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * fx.techMult * targets + burstTotal(states, fx, targets)) / cd;
+  return { share: tech / (main + tech), total: main + tech };
 }
 
 /** 마나까지 셈한 실제 배수: 마나가 있을 때는 주력, 없을 때는 평타 */

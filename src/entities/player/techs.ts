@@ -31,7 +31,7 @@ export function castSkill(pl: Player, power: number) {
   const w = weaponType();
   const rf = runeFx(run.save.techs, run.save.level);
   const mf = masteryTechFx(w, currentMasteryLevel());
-  const p = power * (1 + skillFx().spinMult) * (1 + rf.dmgPct + mf.dmgPct + build().techPct);
+  const p = power * skillFx().techMult * (1 + skillFx().spinMult) * (1 + rf.dmgPct + mf.dmgPct + build().techPct);
   pl.siphonLeft = 5;
   sfx(id === 'sigwyrm' || id === 'sighydra' ? 'blast' : id === 'sigchief' || id === 'siggolem' ? 'slam' : id === 'frost' ? 'frost' : id === 'fireball' ? 'blast' : id === 'chain' ? 'bolt' : w === 'axe' ? 'slam' : 'spin');
   if (id === 'frost') frostField(pl, p);

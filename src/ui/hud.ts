@@ -122,6 +122,11 @@ export class HudView {
     this.flag(id, 'down', on);
   }
 
+  /** 지금 쓰면 좋다는 빛 */
+  prime(id: BtnId, on: boolean) {
+    this.flag(id, 'prime', on);
+  }
+
   dim(id: BtnId, on: boolean) {
     this.flag(id, 'dim', on);
   }
