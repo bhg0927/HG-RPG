@@ -44,7 +44,7 @@ function averageAffixes(tier: number, count: number): Item['affixes'] {
 }
 
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
-function refItem(slot: Slot, p: RefPlayer): Item | null {
+export function refItem(slot: Slot, p: RefPlayer): Item | null {
   if (p.empty?.includes(slot)) return null;
   const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && !b.region && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
   if (!pool.length) return null;
