@@ -802,7 +802,7 @@ async function cinema(list) {
     const wake = async () => { await page.evaluate(() => { const w = window.game.scene.getScene('world'); const b = w.boss; const spot = w.freeSpotNear(b.x, b.y, 60, 90); w.player.body.reset(spot.x, spot.y); w.player.hurt = () => false; }); await page.waitForTimeout(500); await page.evaluate(() => window.game.scene.getScene('world').boss.notice()); };
     const bad = (what, v) => problems.push(`[보스 등장] ${kind} ${what}: ${JSON.stringify(v)}`);
     // 들어서자마자 깨어나는 보스(늑대)도 있으므로 연출이 끝나기를 기다렸다가 처음부터 다시 본다
-    const settle = () => page.waitForFunction(() => { const h = window.game.scene.getScene('hud'); return !h.cinema.on && window.game.scene.isActive('world'); }, null, { timeout: 5000 });
+    const settle = () => page.waitForFunction(() => { const h = window.game.scene.getScene('hud'); const w = window.game.scene.getScene('world'); return !h.cinema.on && !(w.boss.aggro && h.bossIntroSeen !== w.entryCount) && window.game.scene.isActive('world'); }, null, { timeout: 5000 });
     const lit = async () => { const f = await page.evaluate(() => { const h = window.game.scene.getScene('hud'); return h.cinema.on && window.game.scene.getScene('world').cameras.main.fadeEffect.isRunning; }); if (f) bad('어두운 채로 시작', f); };
     await go(page, map);
     await lit();
