@@ -1424,6 +1424,24 @@ function hudIcons(scene: Phaser.Scene) {
     '.......OO.......',
     '................',
   ], { O: 0x1a1414, w: 0xfff3c4, g: 0xf2c14e });
+  pixelTexture(scene, 'ico-wave', [
+    '................',
+    '......OOOO......',
+    '....OOwwwwOO....',
+    '......OOwwwwO...',
+    '..OOO...OOwwwO..',
+    '.OgggOO...OwwO..',
+    '..OOgggO..OwwwO.',
+    '....OOggO..OwwO.',
+    '....OOggO..OwwO.',
+    '..OOgggO..OwwwO.',
+    '.OgggOO...OwwO..',
+    '..OOO...OOwwwO..',
+    '......OOwwwwO...',
+    '....OOwwwwOO....',
+    '......OOOO......',
+    '................',
+  ], { O: 0x1a1414, w: 0xfff3c4, g: 0x9fd8ff });
   pixelTexture(scene, 'ico-slam', [
     '.......OO.......',
     '......OwwO......',

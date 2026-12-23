@@ -29,12 +29,7 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
     return;
   }
 
-  let mult = (step.mult + (step.heavy ? skillFx().finisherMult : 0)) * (ambush ? POWER_FX.ambush.mult : 1);
-  if (pl.empowerLeft > 0 && time < pl.empowerUntil) {
-    pl.empowerLeft--;
-    mult *= 1 + masteryTechFx(weaponType(), currentMasteryLevel()).empowerMult;
-    pl.spark(0xfff0a0);
-  }
+  const mult = beatMult(pl, time, step, ambush);
   const hits = pl.arena.playerStrike({
     reach: step.reach,
     halfAngle: step.halfAngle,
@@ -45,6 +40,7 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
     finisher: step.heavy,
     forceCrit: ambush,
   });
+  if (hits > 0) pl.manaHit(true, step.heavy);
   if (step.heavy && build().powers.has('magnet')) magnet(pl, pl.x + Math.cos(pl.facing) * 14, pl.y + Math.sin(pl.facing) * 14);
   if (step.heavy && build().powers.has('quake')) quake(pl);
 
@@ -65,8 +61,19 @@ export function attack(pl: Player, time: number, target: Enemy | null) {
   pl.comboIndex = (pl.comboIndex + 1) % ms.combo.length;
 }
 
+/** 이번 한 박자의 배율: 묵직한 한 방 특성 · 기습 · 연환까지 (평타와 주력 기술이 함께 쓴다) */
+export function beatMult(pl: Player, time: number, step: { mult: number; heavy: boolean }, ambush: boolean): number {
+  let mult = (step.mult + (step.heavy ? skillFx().finisherMult : 0)) * (ambush ? POWER_FX.ambush.mult : 1);
+  if (pl.empowerLeft > 0 && time < pl.empowerUntil) {
+    pl.empowerLeft--;
+    mult *= 1 + masteryTechFx(weaponType(), currentMasteryLevel()).empowerMult;
+    pl.spark(0xfff0a0);
+  }
+  return mult;
+}
+
 /** 끌어당기는 손: 막타 자리로 주변 적을 모은다 */
-function magnet(pl: Player, x: number, y: number) {
+export function magnet(pl: Player, x: number, y: number) {
   const m = POWER_FX.magnet;
   pl.arena.playerBlast(x, y, m.radius, { mult: m.mult, heavy: false, knock: m.knock, proc: false });
   const ring = pl.scene.add.circle(x, y, m.radius).setStrokeStyle(2, 0xc9a0ff, 0.8).setDepth(1.8);
@@ -74,10 +81,10 @@ function magnet(pl: Player, x: number, y: number) {
 }
 
 /** 대지의 울림: 막타 충격파 */
-export function quake(pl: Player) {
+export function quake(pl: Player, at?: { x: number; y: number }) {
   const q = POWER_FX.quake;
-  const x = pl.x + Math.cos(pl.facing) * 12;
-  const y = pl.y + Math.sin(pl.facing) * 12;
+  const x = at?.x ?? pl.x + Math.cos(pl.facing) * 12;
+  const y = at?.y ?? pl.y + Math.sin(pl.facing) * 12;
   pl.scene.time.delayedCall(80, () => {
     if (pl.dead) return;
     pl.arena.playerBlast(x, y, q.radius, { mult: q.mult, heavy: false, knock: build().powers.has('magnet') ? -0.5 : 0.8, proc: false });
@@ -172,11 +179,12 @@ export function fireBolt(pl: Player, step: ComboStep, target: Enemy | null, ang:
     if (heavy) {
       sfx('blast');
       const r = STAFF.bolt.blastRadius * (quake ? 1.6 : 1);
-      pl.arena.playerBlast(bx, by + 4, r, { mult: mult + (quake ? 0.6 : 0), heavy: true, knock: 0.7, finisher: true, forceCrit: ambush });
+      if (pl.arena.playerBlast(bx, by + 4, r, { mult: mult + (quake ? 0.6 : 0), heavy: true, knock: 0.7, finisher: true, forceCrit: ambush }) > 0) pl.manaHit(true, true);
       if (build().powers.has('magnet')) magnet(pl, bx, by + 4);
       fxOf(scene).explode(bx, by + 2, r, quake ? 'earth' : 'violet', quake ? 0xffc27a : 0xb79bff);
     } else if (hitEnemy) {
       pl.arena.playerBlast(bx, by, 99, { mult, heavy: false, knock: 0.5, forceCrit: ambush }, hitEnemy);
+      pl.manaHit(true, false);
     }
     for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;

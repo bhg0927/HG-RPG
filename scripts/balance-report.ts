@@ -5,10 +5,13 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, fight, gauge, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
 import { bossStats, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
+import { MAINS } from '../src/data/mains';
+import { MANA } from '../src/systems/mana';
+import { computeStats } from '../src/systems/progression';
 import { POWER_BY_ID } from '../src/data/powers';
 import { deepLevel } from '../src/systems/levels';
 
@@ -105,4 +108,15 @@ const sample = (n: number) => {
   return `평균 ×${(g.reduce((a, b) => a + b, 0) / g.length).toFixed(2)} · 최고 ×${g[g.length - 1].toFixed(2)}`;
 };
 lines.push(`| 아무거나 3개 | ${sample(3)} |`, `| 아무거나 8개 | ${sample(8)} |`);
+// 주력 기술: 마나 장비에 따라 얼마나 오래 쓰고, 평타만 칠 때보다 한 적 · 무리에게 얼마나 센가
+const manaGear = [
+  ['마나 장비 없음 (Lv20)', { ...computeStats(20, []), attackSpeed: 1 }],
+  ['반지 + 옵션 1개', { ...computeStats(20, []), attackSpeed: 1, manaRegen: MANA.regen + 2, manaHit: 1 }],
+  ['Lv60 옵션 3~4개', { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 5, manaHit: 3 }],
+  ['Lv60 마나에 몰아 줌', { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 }],
+] as const;
+lines.push('', `| 주력 기술 (쓰는 비율 / 한 적 피해) | 마나 무한일 때 | ${manaGear.map(([n]) => n).join(' | ')} |`, `|---|---|${manaGear.map(() => '---').join('|')}|`);
+for (const d of Object.values(MAINS)) {
+  lines.push(`| ${d.name} | ×${mainRatio(d.id).toFixed(2)} (무리 넷 ×${(mainRatio(d.id) * d.cleave).toFixed(1)}) | ${manaGear.map(([, st]) => { const g = mainGain(d.id, st); return `${pct(g.uptime)} / ×${g.gain.toFixed(2)}`; }).join(' | ')} |`);
+}
 console.log(lines.join('\n'));

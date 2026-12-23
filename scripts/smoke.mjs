@@ -95,6 +95,75 @@ async function techs(list) {
   }
   await page.close();
 }
+/** 주력 기술: 공격 버튼을 누르고 있으면 계속 나가며 마나를 쓰고, 바닥나면 평타로 되찾은 뒤 다시 돌아오는지 */
+async function mains(only) {
+  const page = await open('주력');
+  await go(page, 'field');
+  await page.evaluate(() => {
+    const w = window.game.scene.getScene('world');
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    window.__home = { x: p.x, y: p.y };
+    window.__spots = [[22, 0], [30, 12], [28, -14]];
+    window.__dummies = window.__spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    // 밀려도 제자리에 선다 (계속 미끄러지면 넓은 지도가 멀어진 몬스터로 보고 치운다)
+    window.__dummies.forEach((e, i) => { const [x, y] = window.__spots[i]; e.tick = () => e.body.reset(window.__home.x + x, window.__home.y + y); });
+  });
+  for (const [weapon, type, ids] of [['seal_blade', 'sword', ['spin', 'lunge', 'wave']], ['seal_axe', 'axe', ['slam', 'whirl', 'throw']], ['seal_staff', 'staff', ['fireball', 'chain', 'frost']]].filter(([, t]) => t === only)) {
+    for (const id of ids) {
+      await page.evaluate(([weapon, type, id]) => {
+        const w = window.game.scene.getScene('world');
+        const { run, controls } = window.rpg;
+        const p = w.player;
+        run.save.equip = { ...run.save.equip, weapon: { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 } };
+        run.save.techs.main[type] = id;
+        run.version++;
+        p.body.reset(window.__home.x, window.__home.y);
+        window.__dummies.forEach((e, i) => { e.body.reset(p.x + window.__spots[i][0], p.y + window.__spots[i][1]); e.maxHp = e.hp = 1e7; });
+        run.mana = 45; p.manaDry = false; p.mainBeat = 0; p.nextAttackAt = 0;
+        window.__seen = { min: 999, dry: 0, back: 0, max: 0 };
+        window.__watch = setInterval(() => {
+          const s = window.__seen;
+          s.min = Math.min(s.min, run.mana);
+          if (p.manaDry) s.dry++; else if (s.dry) s.back++;
+        }, 40);
+        controls.attackHeld = true;
+      }, [weapon, type, id]);
+      await page.waitForTimeout(700);
+      await shot(page, `main-${id}`);
+      await page.waitForFunction(() => window.__seen.dry > 0, null, { timeout: 25000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if (id === 'wave') await shot(page, 'main-dry');
+      await page.waitForFunction(() => window.__seen.back > 0, null, { timeout: 40000 }).catch(() => {});
+      const r = await page.evaluate(() => {
+        window.rpg.controls.attackHeld = false;
+        clearInterval(window.__watch);
+        return { ...window.__seen, dealt: window.__dummies.map((e) => 1e7 - e.hp) };
+      });
+      console.log(`  주력 ${id}: 피해 ${r.dealt.join(' · ')}, 가장 적었던 마나 ${r.min.toFixed(1)}`);
+      if (!r.dealt.some((d) => d > 0) || !r.dry || !r.back || r.min < 0) problems.push(`[주력] ${id}: ${JSON.stringify(r)}`);
+      await page.waitForTimeout(900);
+    }
+  }
+  if (only !== 'sword') return page.close();
+  // 마나 전설 효과 셋: 끼웠을 때만 듣는지
+  const pw = await page.evaluate(async () => {
+    const { run } = window.rpg;
+    const p = window.game.scene.getScene('world').player;
+    const wear = (slot, base, power) => { run.save.equip = { weapon: run.save.equip.weapon, [slot]: { uid: 'pw', base, rarity: 3, tier: 6, affixes: [], plus: 0, power } }; run.version++; };
+    const out = {};
+    for (const power of [undefined, 'manafeast']) { wear('gloves', 'hide_gloves', power); p.manaHitAt = 1e12; run.mana = 10; p.manaHit(false, true); out[`feast_${!!power}`] = run.mana - 10; }
+    p.manaHitAt = 0;
+    for (const power of [undefined, 'wellspring']) { wear('ring', 'rune_ring', power); run.mana = 10; p.refillMana(1000); out[`well_${!!power}`] = run.mana - 10; }
+    for (const power of [undefined, 'bloodcast']) { wear('accessory', 'moon_pendant', power); run.hp = 800; run.mana = 0; p.manaDry = false; out[`blood_${!!power}`] = [p.payMain(10), run.hp]; }
+    return out;
+  });
+  console.log('  마나 전설 효과', JSON.stringify(pw));
+  if (pw.feast_false !== 0 || !(pw.feast_true > 5) || Math.abs(pw.well_true - pw.well_false * 2) > 0.01 || pw.blood_false[0] || !pw.blood_true[0] || !(pw.blood_true[1] < 800)) problems.push(`[주력] 마나 전설 효과: ${JSON.stringify(pw)}`);
+  await page.close();
+}
 /** 필살기: 화면의 적 전부가 맞는지, 보스는 최대 체력 12%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 async function ult() {
   const page = await open('필살기');
@@ -856,7 +925,7 @@ const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, menus, horde, openField, regionArt, powers, deep, music, weather,
+  ult, mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

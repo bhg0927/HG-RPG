@@ -9,7 +9,8 @@ import Phaser from 'phaser';
 import { UI } from '../config';
 import { EV, type FloatKind } from '../events';
 import { controls, settings } from '../input/controls';
-import { run, stats, weaponType } from '../state/game';
+import { currentMain, run, stats, weaponType } from '../state/game';
+import { MAINS } from '../data/mains';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
@@ -245,7 +246,7 @@ export class HudScene extends Phaser.Scene {
     around(this.potionBtn, 188, 146, 23);
     around(this.ultBtn, 278, 164, 33);
     this.view.setTop(this.top);
-    this.minimap.place(11, this.top + 84);
+    this.minimap.place(11, this.top + 96);
     place(this.menuBtn, w - 32, this.top + 21, 22);
     place(this.recallBtn, w - 32, this.top + 74, 20);
     this.view.placeClock(w - 32, this.top + 124);
@@ -533,7 +534,7 @@ export class HudScene extends Phaser.Scene {
       if (this.shownPower >= 0) this.view.powerChange(power - this.shownPower);
       this.shownPower = power;
     }
-    this.view.status({ level: s.level, hp: run.hp, maxHp: st.maxHp, exp: Phaser.Math.Clamp(s.exp / expToNext(s.level), 0, 1), gold: s.gold, power, title: titleName(s.title) });
+    this.view.status({ level: s.level, hp: run.hp, maxHp: st.maxHp, mana: run.mana, maxMana: st.maxMana, exp: Phaser.Math.Clamp(s.exp / expToNext(s.level), 0, 1), gold: s.gold, power, title: titleName(s.title) });
 
     // 연속 처치
     const combo = world.combo;
@@ -561,7 +562,11 @@ export class HudScene extends Phaser.Scene {
     this.view.boss(boss && boss.alive && boss.aggro ? { name: boss.enraged ? `${boss.stats.name} · 광폭` : boss.stats.name, ratio: Phaser.Math.Clamp(boss.hp / boss.maxHp, 0, 1), enraged: boss.enraged } : null);
 
     // 버튼 글자·쿨타임
+    const main = currentMain();
+    const dry = !!main && !!player?.manaDry;
+    this.view.manaRing(main && !controls.interact ? run.mana / st.maxMana : null, dry && !controls.interact);
     if (controls.interact) this.icon('attack', 'ico-talk');
+    else if (main && !dry) this.icon('attack', MAINS[main].icon);
     else if (s.equip.weapon) {
       const base = s.equip.weapon.base;
       this.view.icon('attack', base, () => iconHtml(base));

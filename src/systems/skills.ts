@@ -53,10 +53,14 @@ export function resetCost(level: number): number {
   return 10 * level;
 }
 
+/** 기술 강화 한 단계: 특수 기술 피해 (모든 특수 기술에 똑같이 곱한다) */
+export const SPIN_POWER_PER_RANK = 0.14;
+
 export interface SkillEffects {
   atkPct: number;
   critAdd: number;
   finisherMult: number;
+  /** 특수 기술 피해 (+0.14 = 14%) */
   spinMult: number;
   spinCdMs: number;
   spinRadiusPct: number;
@@ -81,7 +85,7 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
     atkPct: 0.03 * r('sharp'),
     critAdd: 0.02 * r('precision'),
     finisherMult: 0.25 * r('finisher') + (k('ks_executioner') ? 0.6 : 0),
-    spinMult: 0.3 * r('spin_power'),
+    spinMult: SPIN_POWER_PER_RANK * r('spin_power'),
     spinCdMs: 500 * r('spin_fast'),
     spinRadiusPct: 0.15 * r('spin_wide') + (k('ks_vortex') ? 0.3 : 0),
     hpPct: 0.05 * r('vigor') + (k('ks_bulwark') ? 0.2 : 0),

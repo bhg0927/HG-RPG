@@ -1,8 +1,10 @@
 /**
- * 무기 기술 변형 · 기술 룬 규칙 (순수 함수).
+ * 특수 기술 변형 · 기술 룬 규칙 (순수 함수).
  */
 import type { WeaponType } from '../data/items';
 import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, runeMergeGold, TECHS, TECHS_OF, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId, type TechId } from '../data/techs';
+import type { MainId } from '../data/mains';
+import { sanitizeMains } from './mana';
 import { SET_OF_BASE } from '../data/sets';
 import { clearedStage, type AwakenState } from './awaken';
 import type { Rng } from './loot';
@@ -10,7 +12,9 @@ import type { Rng } from './loot';
 export type RuneBag = Record<string, number>;
 
 export interface TechState {
-  /** 무기별로 고른 기술 */
+  /** 무기별로 등록한 주력 기술 (없으면 평타) */
+  main: Partial<Record<WeaponType, MainId>>;
+  /** 무기별로 고른 특수 기술 */
   pick: Partial<Record<WeaponType, TechId>>;
   /** 보스 무기를 들면 고유 기술을 쓴다 */
   sig: boolean;
@@ -21,7 +25,7 @@ export interface TechState {
 }
 
 export function newTechState(): TechState {
-  return { pick: {}, sig: false, runes: [null, null], bag: {} };
+  return { main: {}, pick: {}, sig: false, runes: [null, null], bag: {} };
 }
 
 export function techUnlocked(id: TechId, level: number): boolean {
@@ -176,6 +180,7 @@ export function sanitizeTechs(raw: unknown): TechState {
     const id = pick[w];
     if (typeof id === 'string' && id in TECHS && TECHS[id as TechId].weapon === w) out.pick[w] = id as TechId;
   }
+  out.main = sanitizeMains(r.main);
   out.sig = r.sig === true;
   const bag = (r.bag ?? {}) as Record<string, unknown>;
   for (const [k, v] of Object.entries(bag)) {

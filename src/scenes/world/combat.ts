@@ -28,6 +28,7 @@ export class WorldCombat {
   /** 급소 찾기: 적마다 맞힌 횟수 */
   private readonly weakHits = new WeakMap<Enemy, number>();
   private nextHitStopAt = 0;
+  private mainChainAt = 0;
   /** 방금 공격에 치명타가 있었나 (타격감용) */
   private critHit = false;
   hitStopUntil = 0;
@@ -100,7 +101,7 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; main?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
@@ -134,7 +135,7 @@ export class WorldCombat {
     fxOf(this.w).hitPal = 'steel';
     if (bl.has('frost') && e.alive) e.slow(BLESS_FX.frost.slow, BLESS_FX.frost.ms);
     if (o.stunMs && e.alive) e.stun(o.stunMs);
-    if (o.proc !== false) this.procs(e, dmg, crit);
+    if (o.proc !== false) this.procs(e, dmg, crit, o.main);
     o.onHit?.(e, dmg);
     return dmg;
   }
@@ -147,7 +148,7 @@ export class WorldCombat {
   }
 
   /** 맞힐 때 붙는 고유 효과: 흡혈 · 불씨 · 맹독 · 연쇄 번개 */
-  procs(e: Enemy, dmg: number, crit: boolean) {
+  procs(e: Enemy, dmg: number, crit: boolean, main = false) {
     const b = build();
     const leech = (b.powers.has('leech') ? POWER_FX.leech.ratio : 0) + (bless().has.has('blood') ? BLESS_FX.blood.leech : 0);
     if (b.powers.size === 0 && !b.poison && !leech) return;
@@ -162,7 +163,13 @@ export class WorldCombat {
     }
     if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
     if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
-    if (crit && b.powers.has('chain')) this.chainLightning(e);
+    if (crit && b.powers.has('chain')) {
+      // 빠르게 여러 번 맞히는 주력 기술에서 번개가 쏟아지지 않게
+      const now = this.w.time.now;
+      if (main && now < this.mainChainAt) return;
+      if (main) this.mainChainAt = now + 300;
+      this.chainLightning(e);
+    }
   }
 
   /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */

@@ -7,6 +7,8 @@ import { BASE_BY_ID, SLOTS, type Item, type Slot } from '../data/items';
 import { settings } from '../input/controls';
 import { masteryLevel, masteryPerks, type MasteryPerks } from '../systems/growth';
 import { codexBonus, recordItem, recordKill } from '../systems/codex';
+import type { MainId } from '../data/mains';
+import { activeMain } from '../systems/mana';
 import { weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/progression';
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
@@ -29,6 +31,8 @@ function storage(): KeyValueStore | null {
 export const run = {
   save: newSave(),
   hp: 100,
+  /** 마나 (저장하지 않는다: 켜면 가득) */
+  mana: 60,
   /** 장비·레벨이 바뀔 때마다 증가 → 능력치 캐시 갱신 */
   version: 0,
   /** 지금 지도의 몬스터 레벨 (0 = 안전 지대) */
@@ -76,6 +80,11 @@ export function weaponType() {
 /** 지금 든 무기의 숙련 레벨 */
 export function currentMasteryLevel(): number {
   return masteryLevel(run.save.mastery[weaponType()] ?? 0);
+}
+
+/** 공격 버튼에 등록한 주력 기술 (null = 평타) */
+export function currentMain(): MainId | null {
+  return activeMain(run.save.techs.main, weaponType(), currentMasteryLevel());
 }
 
 /** 처치 1회를 숙련도에 더한다. 숙련 레벨이 오르면 새 레벨을 돌려준다 */
@@ -135,6 +144,7 @@ export function codexKill(kind: string): boolean {
 export function changed() {
   run.version++;
   run.hp = Math.min(run.hp, stats().maxHp);
+  run.mana = Math.min(run.mana, stats().maxMana);
 }
 
 export function hasSave(): boolean {
@@ -169,6 +179,7 @@ export function useSave(s: SaveData) {
   setIgnoreSilent(s.settings.ignoreSilent);
   run.version++;
   run.hp = stats().maxHp;
+  run.mana = stats().maxMana;
   resumeClock();
 }
 
@@ -268,7 +279,8 @@ export function gainExp(amount: number): number {
   run.save.exp = r.exp;
   if (r.gained > 0) {
     changed();
-    run.hp = stats().maxHp; // 레벨 업 하면 체력 회복
+    run.hp = stats().maxHp; // 레벨 업 하면 체력 · 마나 회복
+    run.mana = stats().maxMana;
   }
   return r.gained;
 }

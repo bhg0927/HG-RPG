@@ -55,7 +55,7 @@ export const BLESSINGS: BlessingDef[] = [
   { id: 'stone', name: '돌 갑옷', desc: `받는 피해 −${p(1 - F.stone.taken)}`, cost: `이동 속도 −${p(1 - F.stone.move)}`, art: 'guard_plate' },
   { id: 'blood', name: '피의 계약', desc: `입힌 피해의 ${p(F.blood.leech)}만큼 체력 회복`, cost: `최대 체력 −${p(1 - F.blood.hp)}`, art: 'alpha_mantle' },
   { id: 'gale', name: '질풍', desc: `구르기 대기시간 −${p(1 - F.gale.roll)}, 이동 속도 +${p(F.gale.move - 1)}`, cost: `최대 체력 −${p(1 - F.gale.hp)}`, art: 'drake_boots' },
-  { id: 'overload', name: '마력 폭주', desc: `무기 기술 피해 +${p(F.overload.tech)}, 대기시간 −${p(1 - F.overload.cd)}`, cost: `평타 피해 −${p(F.overload.basic)}`, art: 'hydra_staff' },
+  { id: 'overload', name: '마력 폭주', desc: `특수 기술 피해 +${p(F.overload.tech)}, 대기시간 −${p(1 - F.overload.cd)}`, cost: `공격 버튼 피해 −${p(F.overload.basic)}`, art: 'hydra_staff' },
 ];
 
 export const BLESSING_BY_ID = Object.fromEntries(BLESSINGS.map((b) => [b.id, b])) as Record<BlessingId, BlessingDef>;

@@ -30,10 +30,10 @@ import { sanitizeAux, type AuxId } from '../data/aux';
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
 /**
- * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4).
+ * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -90,7 +90,7 @@ export interface SaveData {
   title: string;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
-  /** 무기 기술 변형 · 기술 룬 */
+  /** 특수 기술 변형 · 기술 룬 */
   techs: TechState;
   /** 밸런스 규칙 판 (RULES_VERSION) */
   rules: number;
@@ -266,10 +266,11 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 1200) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 2400) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
+  if (d.rules < 5) migrateRules5(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -374,6 +375,17 @@ function migrateRules4(d: SaveData) {
     '■ 칸이 는 만큼 옵션과 보석 하나하나의 수치는 절반이 되고, 몬스터와 보스는 강해졌습니다. 무기 · 갑옷 · 장신구의 기본 능력치는 그대로입니다.\n' +
     '■ 치명타가 상한(60%)을 넘으면 넘친 만큼의 절반이 치명타 피해가 됩니다.\n' +
     `■ 가방이 ${INVENTORY_MAX}칸으로 늘고, 대장간에서 강화 단계를 다른 장비로 옮길 수 있습니다.`;
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 주력 기술 · 마나 안내 (고른 기술 · 룬은 특수 기술에 그대로) */
+function migrateRules5(d: SaveData) {
+  d.rules = 5;
+  const text =
+    '■ 공격 버튼에 「주력 기술」을 등록할 수 있습니다. 메뉴 → 스킬 → 기술에서 고르고, 누르고 있으면 평타처럼 계속 나갑니다. 고르지 않으면 지금처럼 평타입니다.\n' +
+    '■ 주력 기술은 마나를 씁니다. 바닥나면 같은 버튼에서 평타가 나가며 마나를 되찾고, 차면 다시 주력 기술이 나갑니다.\n' +
+    '■ 장비에 마나 옵션 넷(최대 · 초당 회복 · 적중 시 · 처치 시)이 생기고, 모든 반지에 마나 회복이 붙었습니다. 옵션은 대장간 재련으로 바꿀 수 있습니다.\n' +
+    '■ 전에 쓰던 무기 기술은 「특수 기술」로 이름만 바뀌었습니다. 특성 「기술 강화」가 일부 기술에만 듣던 오류를 고쳤습니다.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

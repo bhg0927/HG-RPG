@@ -44,6 +44,7 @@ import { type DropTable, makeItem, rollDrop } from '../systems/loot';
 import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
 import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
 import { pointsTotal } from '../systems/skills';
+import { mainUnlockedAt } from '../data/mains';
 import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
 import { earnedTitles } from '../systems/titles';
 import { type PortalSave } from '../systems/travel';
@@ -338,6 +339,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.map.safe) {
       const wasHurt = run.hp < stats().maxHp;
       run.hp = stats().maxHp;
+      run.mana = stats().maxMana;
       if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 쉬어 체력을 회복했습니다');
     }
     ui.here = this.map.id;
@@ -972,7 +974,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const name = WEAPON_LABEL[weaponType()];
       this.floatAt(this.player.x, this.player.y - 30, `${name} 숙련 ${mastery}`, '#ffb070', 16);
       const un = unlockAt(weaponType(), mastery);
-      if (un) {
+      const main = mainUnlockedAt(weaponType(), mastery);
+      if (main) {
+        // 처음 열린 주력 기술은 바로 공격 버튼에 넣어 준다 (그 뒤로는 직접 고른다)
+        const first = !run.save.techs.main[weaponType()] && main.mastery === 1;
+        if (first) run.save.techs.main[weaponType()] = main.id;
+        this.bigMoment(0x8ac8ff);
+        ui.banner(`주력 기술 「${main.name}」 해금!`, first ? '공격 버튼을 누르고 있으면 나갑니다. 마나가 바닥나면 평타로 되찾습니다' : `${main.desc} (메뉴 → 스킬에서 고르기)`, '#8ac8ff');
+      } else if (un) {
         this.bigMoment(0xffb070);
         ui.banner(`${name} 숙련 ${mastery} · 「${un.name}」 해금!`, un.desc, '#ffb070');
       } else {

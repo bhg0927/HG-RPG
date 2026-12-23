@@ -1,14 +1,16 @@
 /**
- * 메뉴 「스킬」 탭: 무기 기술과 보조 기술 · 기술 룬 · 특성 트리 · 잔불 각인
+ * 메뉴 「스킬」 탭: 특수 기술과 보조 기술 · 기술 룬 · 특성 트리 · 잔불 각인
  */
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
+import { MAINS, MAINS_OF, type MainId } from '../../data/mains';
 import { AUX, AUX_IDS, auxUnlocked } from '../../data/aux';
-import { WEAPON_LABEL } from '../../data/items';
 import { KEYSTONE_LEVEL, SKILL_BY_ID, SKILL_COLUMNS, SKILLS, type SkillDef, type SkillId } from '../../data/skills';
 import { RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNES, SIG_STAGE, TECHS, TECHS_OF, type TechId } from '../../data/techs';
 import { ULT, ULT_FX, ultUnlocked } from '../../data/ult';
-import { changed, persist, run } from '../../state/game';
+import { changed, currentMain, currentMasteryLevel, persist, run, stats } from '../../state/game';
+import { BASIC_PER_SEC } from '../../systems/balance';
+import { mainUnlocked, manaFlow } from '../../systems/mana';
 import { canInvest, EMBER_BREAK_DMG, EMBER_BREAK_EVERY, EMBER_DEFS, EMBER_STATS, emberBreaks, emberExpFor, emberLeft, emberSpent, invest, type EmberStat } from '../../systems/ember';
 import { weaponTypeOf } from '../../systems/items';
 import { MAX_LEVEL } from '../../systems/progression';
@@ -68,8 +70,21 @@ function techPart(acts: Actions): string {
   const { wt, sig, cur } = curTech();
   const ultOpen = ultUnlocked(s.level);
   const load = (icon: string, kind: string, name: string) => `<div>${icon}<small>${kind}</small><b>${esc(name)}</b></div>`;
-  const loadout = `<div class="loadout">
-    ${load(techIcon(TECHS[cur].icon, 'violet'), '무기 기술', TECHS[cur].name)}
+  const main = currentMain();
+  const mLv = currentMasteryLevel();
+  const st = stats();
+  const mains = MAINS_OF[wt].map((id) => {
+    const m = MAINS[id];
+    const open = mainUnlocked(id, mLv);
+    const f = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[wt]);
+    const flow = f.uptime >= 1 ? '<i class="up">마나가 마르지 않음</i>' : `계속 때릴 때 ${Math.round(f.uptime * 100)}%는 이 기술, 나머지는 평타`;
+    return `<div class="card tcard ${id === main ? 'on' : open ? 'open' : 'lock'}">${techIcon(m.icon, 'fire', open ? '' : 'dim')}<div class="c-main"><div class="c-title">${esc(m.name)}<small class="mana-t">마나 ${m.cost}${m.id === 'whirl' ? ' (한 바퀴)' : ''}</small></div><p>${esc(m.desc)}</p>${open ? `<p class="flow">${flow}</p>` : ''}</div><div class="c-side">${id === main ? USING : open ? `<button class="primary" data-act="main" data-id="${id}">고르기</button>` : lock(`숙련 ${m.mastery}`)}</div></div>`;
+  });
+  const wIcon = `<span class="tico fire">${s.equip.weapon ? iconHtml(s.equip.weapon.base) : ''}</span>`;
+  mains.unshift(`<div class="card tcard ${main ? 'open' : 'on'}">${wIcon}<div class="c-main"><div class="c-title">평타<small>마나 없음</small></div><p>기본 연속 공격만 씁니다. 맞힐 때마다 마나를 조금 되찾습니다</p></div><div class="c-side">${main ? '<button class="primary" data-act="main" data-id="">고르기</button>' : USING}</div></div>`);
+  const loadout = `<div class="loadout four">
+    <div>${main ? techIcon(MAINS[main].icon, 'fire') : wIcon}<small>공격 버튼</small><b>${main ? esc(MAINS[main].name) : '평타'}</b></div>
+    ${load(techIcon(TECHS[cur].icon, 'violet'), '특수 기술', TECHS[cur].name)}
     ${load(techIcon(`ico-${s.aux}`, 'green'), '보조 기술', AUX[s.aux].name)}
     ${load(techIcon(`ico-ult-${wt}`, 'fire', ultOpen ? '' : 'dim'), '필살기', ultOpen ? ULT[wt].name : `Lv ${ULT_FX.level}에 열림`)}
   </div>`;
@@ -91,6 +106,15 @@ function techPart(acts: Actions): string {
     const ok = auxUnlocked(id, s.level);
     return techCard(techIcon(`ico-${id}`, 'green', ok ? '' : 'dim'), d.name, d.cooldown, d.desc, on ? 'on' : ok ? 'open' : 'lock', on ? USING : ok ? `<button class="primary" data-act="aux" data-id="${id}">고르기</button>` : lock(`Lv ${d.level}`));
   });
+  acts.main = (el) => {
+    const id = el.dataset.id as MainId | '';
+    if (!id) delete s.techs.main[wt];
+    else if (mainUnlocked(id, mLv)) s.techs.main[wt] = id;
+    else return;
+    persist();
+    ui.toast(id ? `공격 버튼에 「${MAINS[id].name}」` : '공격 버튼에 평타', 'good');
+    renderMenu();
+  };
   acts.tech = (el) => {
     const id = el.dataset.id as TechId;
     if (pickTech(s.techs, id, s.level)) {
@@ -115,7 +139,8 @@ function techPart(acts: Actions): string {
   };
   const nr = nextReward(s.level);
   return `${loadout}<div class="ui-scroll">
-    <h4 class="sect">${esc(WEAPON_LABEL[wt])} 기술</h4><div class="list">${techs.join('')}</div>
+    <h4 class="sect">주력 기술 <small>공격 버튼을 누르고 있으면 계속</small></h4><div class="list">${mains.join('')}</div>
+    <h4 class="sect">특수 기술 <small>기술 버튼, 마나 없이 대기시간만</small></h4><div class="list">${techs.join('')}</div>
     <h4 class="sect">보조 기술 <small>무기와 상관없이 하나</small></h4><div class="list">${auxs.join('')}</div>
     <h4 class="sect">필살기</h4><div class="list">${techCard(techIcon(`ico-ult-${wt}`, 'fire', ultOpen ? '' : 'dim'), ULT[wt].name, ULT_FX.cooldownMs, ULT[wt].desc, ultOpen ? 'on' : 'lock', ultOpen ? '' : lock(`Lv ${ULT_FX.level}`))}</div>
     ${nr ? `<p class="note">다음 구간 보상 <b>Lv ${nr.level}</b> ${esc(nr.text)}</p>` : ''}</div>`;
@@ -164,7 +189,7 @@ function runePart(acts: Actions): string {
     renderMenu();
   };
   return `<div class="rune-top">${techIcon(TECHS[cur].icon, 'violet')}<div class="rslots">${slotHtml}</div></div>
-    <p class="note">룬은 지금 쓰는 무기 기술 「${esc(TECHS[cur].name)}」에 힘을 더합니다. 같은 룬 3개는 한 등급 위로 합칠 수 있습니다.</p>
+    <p class="note">룬은 특수 기술 「${esc(TECHS[cur].name)}」에 힘을 더합니다. 같은 룬 3개는 한 등급 위로 합칠 수 있습니다.</p>
     <div class="ui-scroll"><h4 class="sect">가진 룬 <small>${bag.length}종</small></h4>
     <div class="list">${bagHtml || '<div class="empty-note">가진 룬이 없습니다.<br><small>25레벨 이상 지역의 보스는 반드시, 강화 몬스터와 정예는 가끔 떨어뜨립니다.</small></div>'}</div></div>`;
 }

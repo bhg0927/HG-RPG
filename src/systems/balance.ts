@@ -6,14 +6,16 @@
  * 기준 플레이어: 모든 칸에 그 단계 장비 · 옵션과 보석은 평균값 · 스킬 포인트를 무난히 찍음 · 무기 숙련 조금.
  * 세트 · 전설 고유 효과 · 룬 · 용병 · 잔불 각인은 넣지 않는다 (있으면 그만큼 쉬워진다).
  */
-import { ASPD_CAP, PLAYER } from '../config';
+import { ASPD_CAP, AXE, PLAYER, STAFF, type ComboStep } from '../config';
 import { GEMS } from '../data/gems';
-import { affixAverage, AFFIXES, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { affixAverage, AFFIXES, affixWeight, type WeaponType, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { TECHS } from '../data/techs';
+import { MAINS, type MainId } from '../data/mains';
+import { manaFlow } from './mana';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
@@ -37,10 +39,11 @@ export interface RefPlayer {
   empty?: readonly Slot[];
 }
 
-/** 옵션 평균: 여섯 종류가 고르게 붙는다고 보고 나눠 담는다 */
+/** 옵션 평균: 종류마다 뽑힐 가중치만큼 나눠 담는다 */
 function averageAffixes(tier: number, count: number): Item['affixes'] {
   const stats = Object.keys(AFFIXES) as StatKey[];
-  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count) / stats.length }));
+  const total = stats.reduce((s, k) => s + affixWeight(k), 0);
+  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count * affixWeight(stat)) / total }));
 }
 
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
@@ -89,6 +92,26 @@ export function refStats(p: RefPlayer): DerivedStats {
 const comboMult = PLAYER.combo.reduce((s, c) => s + c.mult, 0);
 const SWORD_AVG_MULT = comboMult / PLAYER.combo.length;
 const SWORD_MULT_PER_SEC = comboMult / (PLAYER.combo.reduce((s, c) => s + c.interval, 0) / 1000);
+/** 무기별 평타: 초당 공격력 배율 · 초당 횟수 (공격 속도 1배) */
+const COMBO: Record<WeaponType, ComboStep[]> = { sword: PLAYER.combo, axe: AXE.combo, staff: STAFF.combo };
+const perSec = (steps: { interval: number }[], total: number) => (total * 1000) / steps.reduce((s, c) => s + c.interval, 0);
+const byWeapon = (f: (c: ComboStep[]) => number) => ({ sword: f(COMBO.sword), axe: f(COMBO.axe), staff: f(COMBO.staff) });
+export const BASIC_MULT_PER_SEC: Record<WeaponType, number> = byWeapon((c) => perSec(c, c.reduce((s, x) => s + x.mult, 0)));
+export const BASIC_PER_SEC: Record<WeaponType, number> = byWeapon((c) => perSec(c, c.length));
+
+/** 주력 기술을 마나 걱정 없이 쓸 때, 한 적에게 주는 피해가 그 무기 평타의 몇 배인가 */
+export function mainRatio(id: MainId): number {
+  const d = MAINS[id];
+  return perSec(d.beats, d.beats.reduce((s, b) => s + b.mult, 0)) / BASIC_MULT_PER_SEC[d.weapon];
+}
+
+/** 마나까지 셈한 실제 배수: 마나가 있을 때는 주력, 없을 때는 평타 */
+export function mainGain(id: MainId, st: DerivedStats): { uptime: number; gain: number } {
+  const w = MAINS[id].weapon;
+  const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w]);
+  return { uptime, gain: uptime * mainRatio(id) + 1 - uptime };
+}
+
 /** 보스전에서 실제로 때리는 시간 비율 (피하고 · 다가가고) */
 export const BOSS_UPTIME = 0.5;
 

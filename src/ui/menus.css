@@ -77,6 +77,11 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 
 /* ---- 스킬 ---- */
 .loadout { display: grid; grid-template-columns: repeat(3, 1fr); padding: 9px 4px 8px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
+.loadout.four { grid-template-columns: repeat(4, 1fr); }
+.loadout.four b { font-size: 12.5px; }
+.mana-t { color: #7ab8ff; }
+.tcard .flow { color: var(--ink-3); font-size: 11.5px; }
+.tcard .flow .up { font-style: normal; color: var(--good); }
 .loadout div { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .loadout div + div { border-left: 1px solid rgba(255, 220, 150, 0.12); }
 .loadout small { margin-top: 5px; font-size: 11px; color: var(--ink-3); line-height: 1.3; }

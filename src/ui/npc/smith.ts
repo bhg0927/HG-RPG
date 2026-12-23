@@ -41,7 +41,7 @@ export function renderSmith() {
       const maxed = chance <= 0;
       const now = itemStats(it);
       const up = itemStats({ ...it, plus: it.plus + 1 });
-      const diff = maxed ? '' : ([['atk', '공격력'], ['def', '방어력'], ['hp', '체력']] as const).filter(([k]) => now[k] !== up[k]).map(([k, label]) => `${label} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
+      const diff = maxed ? '' : ([['atk', '공격력'], ['def', '방어력'], ['hp', '체력'], ['mana', '마나'], ['manaRegen', '마나 회복']] as const).filter(([k]) => now[k] !== up[k]).map(([k, label]) => `${label} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
       return itemCard(it, maxed ? '최대 강화' : `${diff}<br>${meter(chance, chance >= 0.7 ? '#6fae5c' : chance >= 0.4 ? '#d9a441' : '#d0583f', `성공 ${Math.round(chance * 100)}%`)}`, `<button class="price" data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `+${it.plus + 1} 강화<small>${goldHtml(cost)}</small>`}</button>`);
     }).join('');
     body = `<p class="note">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않지만 비용은 사라집니다.</p>
