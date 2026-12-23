@@ -1,6 +1,7 @@
 /**
  * 칭호 (순수 함수). 저장 기록에서 바로 계산한다. 능력치에는 영향이 없다.
  */
+import { GIANT_DEFS } from '../data/giants';
 import { BOSS_IDS, clearedStage, type AwakenState, type BossId } from './awaken';
 
 export interface TitleInput {
@@ -26,7 +27,8 @@ const boss = (id: BossId, stage: number, name: string, who: string): TitleDef =>
 
 export const TITLES: TitleDef[] = [
   { id: 'knight', name: '변경의 기사', how: '흑요 드래곤 처치', ok: (s) => s.flags.dragonDefeated },
-  { id: 'giant1', name: '거인을 무릎 꿇린 자', how: '이끼 거인 처치', ok: (s) => (s.codex?.kills.giant ?? 0) > 0 },
+  ...GIANT_DEFS.map((d) => ({ id: d.kind === 'giant' ? 'giant1' : d.kind, name: d.title, how: `${d.name} 처치`, ok: (s: TitleInput) => (s.codex?.kills[d.kind] ?? 0) > 0 })),
+  { id: 'giants', name: '거인들의 왕', how: '거인 다섯 모두 처치', ok: (s) => GIANT_DEFS.every((d) => (s.codex?.kills[d.kind] ?? 0) > 0) },
   boss('chief', 5, '고블린 왕의 천적', '고블린 족장'),
   boss('bigwolf', 5, '잿빛 숲의 주인', '거대 늑대'),
   boss('golem', 5, '무쇠를 부순 자', '골렘'),

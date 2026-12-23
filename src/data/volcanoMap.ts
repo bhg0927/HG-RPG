@@ -4,7 +4,7 @@
  */
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 
-const REV = 1;
+const REV = 2;
 const SOUTH: OpenArea = { id: 'south', name: '화산 기슭', level: 39 };
 const NORTH: OpenArea = { id: 'north', name: '화산 중턱', level: 42 };
 
@@ -108,6 +108,8 @@ export function buildVolcano(): { rows: string[]; open: OpenInfo } {
   for (const [x, y] of [[82, 94], [83, 94], [84, 94], [82, 95], [83, 95], [84, 95], [85, 95], [85, 94]] as Pt[]) set(x, y, '&');
   chest('spring', 84, 98);
 
+  // 용암 거인의 터 (data/giants.ts): 불기둥과 예고가 겹치지 않게 비운다
+  clear(76, 35, 9);
   clear(84, 28, 5);
   place('altar', '봉인의 제단', 84, 28, 5, 'small');
   prop('dungeon', 'pillar0', 81, 26, 1, 1, { tall: true });

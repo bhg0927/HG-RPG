@@ -170,7 +170,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** 적을 쓰러뜨림: 광란·사냥 본능·기술 순환 */
-  onKill(time: number) {
+  onKill(time: number, big = false) {
     const b = build();
     if (b.powers.has('frenzy')) this.frenzyUntil = time + POWER_FX.frenzy.ms;
     const bl = bless().has;
@@ -180,9 +180,25 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (bl.has('harvest') && !this.dead) this.hp += Math.max(1, stats().maxHp * BLESS_FX.harvest.hp);
     if (b.hunt) this.huntUntil = time + 3000;
+    if (b.powers.has('regrowth') && !this.dead) this.hp += Math.max(1, stats().maxHp * (big ? POWER_FX.regrowth.bossHp : POWER_FX.regrowth.hp));
     if (stats().manaKill > 0) this.mana += stats().manaKill;
     const cd = skillFx().killCdMs;
     if (cd > 0) this.skillReadyAt = Math.max(time, this.skillReadyAt - cd);
+  }
+
+  /** 거인 장비: 달빛 걸음 · 식지 않는 주먹의 피해 */
+  giantBuff(): number {
+    const { powers } = build();
+    const now = this.scene.time.now;
+    let m = powers.has('moonstep') && now < this.moonUntil ? POWER_FX.moonstep.mult : 1;
+    const u = POWER_FX.unbroken;
+    if (powers.has('unbroken')) m *= 1 + u.per * Math.min(u.max, Math.floor((now - Math.max(this.lastHurtAt, this.bornAt)) / u.everyMs));
+    return m;
+  }
+
+  /** 달의 부름: 특수 기술 뒤의 치명타 */
+  moonCrit(): number {
+    return this.scene.time.now < this.howlUntil ? POWER_FX.moonhowl.crit : 0;
   }
 
   /** 사냥의 열기로 더해지는 피해 */
@@ -411,7 +427,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // ---- 이동 ----
       const attacking = time < this.attackLockUntil;
       const roam = this.arena.roamSpeed(Math.max(this.lastAttackAt, this.lastHurtAt));
-      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.huntUntil ? 1.15 : 1) * (time < this.whirlUntil ? MAIN_FX.whirl.moveFactor : attacking ? PLAYER.attackMoveFactor : 1);
+      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.moonUntil ? POWER_FX.moonstep.speed : 1) * (time < this.huntUntil ? 1.15 : 1) * (time < this.whirlUntil ? MAIN_FX.whirl.moveFactor : attacking ? PLAYER.attackMoveFactor : 1);
       let vx = mx * speed;
       let vy = my * speed;
       if (time < this.lungeUntil) {
@@ -521,6 +537,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.skillReadyAt = time + this.skillCooldown;
     this.techTargets = new Set();
     this.arena.onTechUsed();
+    if (build().powers.has('moonhowl')) {
+      this.howlUntil = time + POWER_FX.moonhowl.ms;
+      this.spark(0xbfe8ff);
+    }
     if (mf.empowerHits > 0) {
       this.empowerLeft = mf.empowerHits;
       this.empowerUntil = time + 4000;
@@ -630,6 +650,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** 거인의 발걸음: 다음 충격파까지 · 바위 살갗: 멈춰 선 때 */
   private stompAt = 0;
   private stillSince = 0;
+  /** 달빛 걸음 · 달의 부름 · 타오르는 심장 */
+  private moonUntil = 0;
+  private howlUntil = 0;
+  private cinderAt = 0;
+  private readonly bornAt = this.scene.time.now;
 
   /** 바위 살갗이 켜져 있는가 */
   get stony() {
@@ -642,6 +667,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (build().powers.has('ambush')) {
       this.ambushUntil = time + POWER_FX.ambush.windowMs;
       this.spark(0xfff0a0);
+    }
+    if (build().powers.has('moonstep')) {
+      this.moonUntil = time + POWER_FX.moonstep.ms;
+      this.spark(0xbfe8ff);
     }
     if (build().powers.has('stomp') && time >= this.stompAt) {
       const s = POWER_FX.stomp;
@@ -784,7 +813,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnUntil = time + PLAYER.hurtInvulnMs;
     const ang = Math.atan2(this.y - fromY, this.x - fromX);
     this.knockVec = { x: Math.cos(ang) * PLAYER.hurtKnockback, y: Math.sin(ang) * PLAYER.hurtKnockback };
-    if (!guarding) {
+    if (!guarding && !b.powers.has('steadfast')) {
       this.knockUntil = time + 120;
       this.pstate = 'knock';
       this.attackLockUntil = 0;
@@ -805,6 +834,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.arena.playerBlast(this.x, this.y, t.radius, { mult: t.mult, heavy: false, knock: 1.2, proc: false });
       const ring = this.scene.add.circle(this.x, this.y - 3, 6).setStrokeStyle(2, 0xd0d0d0, 1).setDepth(this.y + 1);
       this.scene.tweens.add({ targets: ring, radius: t.radius, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+    }
+
+    const c = POWER_FX.cinderheart;
+    if (b.powers.has('cinderheart') && this.hp > 0 && time >= this.cinderAt && this.hp < stats().maxHp * c.below) {
+      this.cinderAt = time + c.cooldownMs;
+      this.arena.playerBlast(this.x, this.y, c.radius, { mult: c.mult, heavy: true, knock: 1.6, proc: false });
+      fxOf(this.scene).play('shock', 'fire', this.x, this.y, { size: c.radius * 2.1, depth: 1.8 });
+      sfx('explode');
+      this.arena.floatText(this.x, this.y - 24, '타오르는 심장!', '#ff9a40', 15);
     }
 
     if (this.hp <= 0) {

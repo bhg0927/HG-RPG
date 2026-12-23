@@ -1,6 +1,7 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
+import { GIANT_DEFS } from '../data/giants';
 import type { RegionId } from '../data/items';
 import { ULT_FX } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
@@ -323,7 +324,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   const st = (r.settings ?? {}) as Record<string, unknown>;
   d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
-  d.met = Array.isArray(r.met) ? [...BOSS_IDS, 'giant'].filter((b) => (r.met as unknown[]).includes(b)) : [];
+  d.met = Array.isArray(r.met) ? [...BOSS_IDS, ...GIANT_DEFS.map((g) => g.kind)].filter((b) => (r.met as unknown[]).includes(b)) : [];
   d.clock = num(r.clock, 0, 0, 1e12);
   d.restAt = num(r.restAt, 0, 0, d.stats.playMs);
   const hunted = (r.hunted ?? {}) as Record<string, unknown>;

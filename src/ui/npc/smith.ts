@@ -11,9 +11,9 @@ import { canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
 import { canTransfer, enhanceChance, enhanceCost, itemName, statLines, itemStats, transferCost, transferPlus } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
-import { HEART_COST } from '../../data/giants';
+import { GIANTS, HEART_COST } from '../../data/giants';
 import { POWER_BY_ID } from '../../data/powers';
-import { GIANT_REGIONS, giantGear, tradeHearts } from '../../systems/giants';
+import { beaten, GIANT_REGIONS, giantGear, tradeHearts } from '../../systems/giants';
 import { lootHtml, iconHtml } from '../icons';
 import { STAT_NAMES, costHtml, formatStatShort, matsHtml, itemCard } from '../items';
 import { ui } from '../ui';
@@ -25,7 +25,7 @@ const CRAFT_ART: Record<string, string> = { weapon: 'iron_sword', armor: 'chain_
 export function renderSmith() {
   const s = run.save;
   // 「거인」은 심장석을 얻어 본 다음부터
-  const giant = s.hearts > 0 || !!s.codex.kills.giant;
+  const giant = s.hearts > 0 || Object.keys(s.giants).length > 0;
   if (view.smithTab === 'giant' && !giant) view.smithTab = 'enhance';
   const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : [])] as const)
     .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석', giant: '거인' }[t]}</button>`)
@@ -133,12 +133,13 @@ export function renderSmith() {
     const full = s.inventory.length >= INVENTORY_MAX;
     const can = s.hearts >= HEART_COST && !full;
     const rows = GIANT_REGIONS.flatMap(giantGear).map((b) => {
+      if (!beaten(s, b.region!)) return `<div class="card lock"><span class="gem-box">?</span><div class="c-main"><div class="c-title">???<small>${SLOT_LABEL[b.slot]} · ${b.tier}단계</small></div><p>${esc(GIANTS[b.region!]!.name)}을(를) 먼저 쓰러뜨려야 합니다</p></div></div>`;
       const pw = POWER_BY_ID[b.power!];
       const has = s.codex.items.includes(b.id);
       return `<div class="card"><span class="gem-box r2">${iconHtml(b.id)}</span><div class="c-main"><div class="c-title">${esc(b.name)}<small>${SLOT_LABEL[b.slot]} · ${b.tier}단계${has ? ' · 얻음' : ''}</small></div><p>★ ${esc(pw.name)} — ${esc(pw.desc)}</p></div>
         <div class="c-side"><button data-act="forge" data-id="${b.id}" class="${can ? 'primary' : ''}" ${can ? '' : 'disabled'}>${full ? '가득' : `만들기<small>심장석 ${HEART_COST}</small>`}</button></div></div>`;
     }).join('');
-    body = `<p class="note">거인의 심장석 <b>${s.hearts}개</b>. ${HEART_COST}개로 원하는 거인 장비를 희귀 이상으로 만듭니다. 심장석은 거인을 잡을 때마다 하나씩 나옵니다.</p>
+    body = `<p class="note">거인의 심장석 <b>${s.hearts}개</b>. ${HEART_COST}개로 원하는 거인 장비를 희귀 이상으로 만듭니다. 잡아 본 거인의 장비만 만들 수 있고, 심장석은 거인을 잡을 때마다 하나씩 나옵니다.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.forge = (el) => {
       if (s.inventory.length >= INVENTORY_MAX) return;

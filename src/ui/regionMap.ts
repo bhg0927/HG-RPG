@@ -3,7 +3,7 @@
  * 작은 지도, 큰 지도, 길잡이 돌 화면이 함께 쓴다. 게임이 돌고 있지 않은 지역도 그릴 수 있다.
  */
 import { MAPS, type MapDef } from '../data/maps';
-import { GIANT_TELL_LV, GIANTS } from '../data/giants';
+import { GIANTS, tellLevel } from '../data/giants';
 import type { RegionId } from '../data/items';
 import { run } from '../state/game';
 import { chestReady, type RegionLog, SEEN_CELL } from '../systems/explore';
@@ -69,7 +69,7 @@ export function marks(m: MapDef, log: RegionLog): Mark[] {
   const giant = GIANTS[m.id as RegionId];
   const state = giant && giantState(s.clock, s.giants[m.id as RegionId]);
   const here = giant && log.seen.includes(Math.floor(giant.y / SEEN_CELL) * Math.ceil(m.rows[0].length / SEEN_CELL) + Math.floor(giant.x / SEEN_CELL));
-  if (giant && state !== 'gone' && (here || (state === 'awake' && s.level >= GIANT_TELL_LV))) out.push({ kind: 'giant', x: giant.x, y: giant.y + 8, color: state === 'awake' ? '#a6f04a' : '#7d8a68', r: state === 'awake' ? 3.2 : 2.2, label: `${giant.name}${state === 'awake' ? ` Lv ${giant.level}` : ' (잠듦)'}` });
+  if (giant && state !== 'gone' && (here || (state === 'awake' && s.level >= tellLevel(giant)))) out.push({ kind: 'giant', x: giant.x, y: giant.y + 8, color: state === 'awake' ? '#a6f04a' : '#7d8a68', r: state === 'awake' ? 3.2 : 2.2, label: `${giant.name}${state === 'awake' ? ` Lv ${giant.level}` : ' (잠듦)'}` });
   for (const [ch, ex] of Object.entries(m.exits)) {
     const y = m.rows.findIndex((r) => r.includes(ch));
     if (y < 0) continue;

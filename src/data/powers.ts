@@ -35,6 +35,14 @@ export type PowerId =
   | 'afterglow'
   | 'stoneskin'
   | 'stomp'
+  | 'moonhowl'
+  | 'moonstep'
+  | 'flawless'
+  | 'steadfast'
+  | 'regrowth'
+  | 'venomtouch'
+  | 'unbroken'
+  | 'cinderheart'
   | 'bloodcast'
   | 'manafeast'
   | 'wellspring'
@@ -77,21 +85,29 @@ export const POWERS: PowerDef[] = [
   { id: 'hunter', name: '보물 사냥꾼', desc: '장비가 떨어질 확률 +40%, 희귀·전설 확률 2배', slot: 'accessory' },
   { id: 'ambush', name: '기습', desc: '구른 직후 첫 공격은 반드시 치명타 + 피해 +50%', slot: 'accessory' },
   { id: 'bloodcast', name: '핏빛 시전', desc: '마나가 모자라면 대신 최대 체력의 2%를 내고 주력 기술을 씁니다 (체력 30% 위일 때)', slot: 'accessory' },
+  { id: 'cinderheart', name: '타오르는 심장', desc: '체력이 절반 아래로 떨어지면 주변에 불길이 터집니다 (공격력 300%, 20초마다)', slot: 'accessory', only: true },
   // 투구
+  { id: 'moonhowl', name: '달의 부름', desc: '특수 기술을 쓰면 4초간 치명타 확률 +15%', slot: 'helmet', only: true },
+  { id: 'regrowth', name: '되살아나는 살', desc: '적을 쓰러뜨리면 체력 2% 회복 (거인 · 보스는 20%)', slot: 'helmet', only: true },
   { id: 'ironwill', name: '강철 의지', desc: '한 번에 체력 20% 이상을 잃으면 3초간 받는 피해 −50%', slot: 'helmet' },
   { id: 'potionburst', name: '끓는 물약', desc: '물약을 마시면 주변 적을 밀쳐 내고 1초 기절시킵니다 (공격력 150%)', slot: 'helmet' },
   { id: 'recover', name: '고요한 숨', desc: '5초 동안 맞지 않으면 1초마다 체력 1.5% 회복', slot: 'helmet' },
   // 장갑
+  { id: 'venomtouch', name: '독 묻은 손', desc: '화상 · 독 · 출혈 · 한기 · 감전에 걸린 적에게 주는 피해 +12%', slot: 'gloves', only: true },
+  { id: 'unbroken', name: '식지 않는 주먹', desc: '맞지 않고 버틴 5초마다 주는 피해 +4% (최대 +16%, 맞으면 사라짐)', slot: 'gloves', only: true },
   { id: 'magnet', name: '끌어당기는 손', desc: '묵직한 막타가 주변 적을 끌어모읍니다 (공격력 30%)', slot: 'gloves' },
   { id: 'weakspot', name: '급소 찾기', desc: '같은 적을 5번째 때릴 때마다 반드시 치명타 + 피해 +40%', slot: 'gloves' },
   { id: 'giantslayer', name: '거인 사냥', desc: '강화 몬스터 · 정예 · 거인에게 주는 피해 +25%', slot: 'gloves' },
   { id: 'manafeast', name: '탐식의 손', desc: '묵직한 한 방이 적을 맞히면 최대 마나의 10%를 되찾습니다', slot: 'gloves' },
   // 신발
+  { id: 'moonstep', name: '달빛 걸음', desc: '구른 뒤 2초 동안 이동 속도 +20%, 주는 피해 +10%', slot: 'boots', only: true },
+  { id: 'steadfast', name: '버티는 발', desc: '맞아도 밀려나지 않고, 하던 공격도 끊기지 않습니다', slot: 'boots', only: true },
   { id: 'stomp', name: '거인의 발걸음', desc: '구르기가 끝난 자리에 충격파가 퍼집니다 (공격력 80%, 2.5초마다)', slot: 'boots', only: true },
   { id: 'doubleroll', name: '두 번 구르기', desc: '구른 뒤 기다리지 않고 한 번 더 구를 수 있습니다 (4초마다)', slot: 'boots' },
   { id: 'frostwake', name: '서리 발자국', desc: '구르며 지나친 적이 3초간 50% 느려집니다 (보스는 25%)', slot: 'boots' },
   { id: 'perfect', name: '찰나', desc: '공격을 굴러서 흘려 내면 주변 적이 1.2초 기절합니다 (보스는 느려짐, 4초마다)', slot: 'boots' },
   // 반지
+  { id: 'flawless', name: '흠 없는 수정', desc: '체력이 80% 이상일 때 주는 피해 +12%', slot: 'ring', only: true },
   { id: 'quickaux', name: '능숙한 손놀림', desc: '보조 기술 대기시간 −25%', slot: 'ring' },
   { id: 'resonant', name: '공명', desc: '특수 기술 한 번으로 적 3마리 이상을 맞히면 기술 대기시간 −1초', slot: 'ring' },
   { id: 'afterglow', name: '잔광', desc: '필살기를 쓰면 8초간 공격 속도 +30%', slot: 'ring' },
@@ -141,6 +157,13 @@ export const POWER_FX = {
   afterglow: { ms: 8000, aspd: 0.3 },
   stoneskin: { afterMs: 800, taken: 0.75 },
   stomp: { radius: 34, mult: 0.8, cooldownMs: 2500 },
+  moonhowl: { ms: 4000, crit: 0.15 },
+  moonstep: { ms: 2000, speed: 1.2, mult: 1.1 },
+  flawless: { above: 0.8, mult: 1.12 },
+  regrowth: { hp: 0.02, bossHp: 0.2 },
+  venomtouch: { mult: 1.12 },
+  unbroken: { everyMs: 5000, per: 0.04, max: 4 },
+  cinderheart: { below: 0.5, radius: 52, mult: 3, cooldownMs: 20000 },
   bloodcast: { hp: 0.02, above: 0.3 },
   manafeast: { mana: 0.1 },
   wellspring: { below: 0.5, mult: 2 },

@@ -4,7 +4,7 @@
  */
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 
-const REV = 1;
+const REV = 2;
 const SOUTH: OpenArea = { id: 'south', name: '검은 숲 바깥쪽', level: 12 };
 const NORTH: OpenArea = { id: 'north', name: '검은 숲 깊은 곳', level: 14 };
 
@@ -59,14 +59,16 @@ export function buildForest(): { rows: string[]; open: OpenInfo } {
   foe(87, 98, 'slinger');
   foe(92, 97, 'goblin');
 
+  // 달빛 늑대의 터 (data/giants.ts): 가운데는 비워 두고 막히는 것은 가장자리에
   clear(38, 38, 9);
+  clear(37, 33, 9);
   place('bones', '늑대 뼈밭', 38, 38, 8, 'big');
-  for (const [x, y, t] of [[33, 35, 'bones'], [41, 34, 'skull'], [36, 41, 'bones'], [43, 39, 'bones'], [39, 43, 'skull'], [35, 38, 'stain']] as [number, number, string][]) prop('dungeon', t, x, y, 1, 0);
-  prop('dungeon', 'bonepile', 40, 36);
-  prop('dungeon', 'bonepile', 34, 42);
-  prop('forest', 'dead1', 44, 35, 1, 1, { tall: true });
-  prop('forest', 'dead4', 31, 40, 1, 1, { tall: true });
-  chest('bones', 38, 33);
+  for (const [x, y, t] of [[33, 35, 'bones'], [41, 34, 'skull'], [36, 41, 'bones'], [43, 39, 'bones'], [41, 42, 'skull'], [35, 38, 'stain']] as [number, number, string][]) prop('dungeon', t, x, y, 1, 0);
+  prop('dungeon', 'bonepile', 46, 38);
+  prop('dungeon', 'bonepile', 34, 44);
+  prop('forest', 'dead1', 47, 33, 1, 1, { tall: true });
+  prop('forest', 'dead4', 30, 43, 1, 1, { tall: true });
+  chest('bones', 38, 43);
   foe(36, 37, 'wolf', { variant: 'howler' });
   foe(41, 40, 'wolf');
   foe(38, 41, 'wolf', { variant: 'blood' });

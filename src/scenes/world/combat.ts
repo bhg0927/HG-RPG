@@ -1,6 +1,7 @@
 /**
  * 전투 판정: 플레이어 공격이 적에게 닿는 순간부터 피해 · 고유 효과 · 지속 피해 · 타격 멈춤까지.
  */
+import { isGiant } from '../../data/giants';
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
@@ -124,7 +125,10 @@ export class WorldCombat {
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
-    if (b.powers.has('giantslayer') && (e.champion || e.elite || e.kind === 'giant')) m *= POWER_FX.giantslayer.mult;
+    if (b.powers.has('giantslayer') && (e.champion || e.elite || isGiant(e.kind))) m *= POWER_FX.giantslayer.mult;
+    if (b.powers.has('flawless') && run.hp >= st.maxHp * POWER_FX.flawless.above) m *= POWER_FX.flawless.mult;
+    if (b.powers.has('venomtouch') && this.statesOf(e).length) m *= POWER_FX.venomtouch.mult;
+    m *= this.w.player.giantBuff();
     const bl = bless().has;
     if (bl.size) {
       // 조건이 붙은 축복은 서로 더한 뒤 한 번만 곱한다 (여러 개 모아도 폭주하지 않게)
@@ -139,7 +143,7 @@ export class WorldCombat {
     const full = !!o.tech && states.length > 0 && this.depthOf(e) >= MAX_DEPTH && !this.castSeen.has(e);
     const weak = b.powers.has('weakspot') && !o.ult && o.proc !== false && this.weakHit(e);
     if (weak) m *= POWER_FX.weakspot.mult;
-    const crit = !!o.forceCrit || weak || Math.random() < st.crit + (o.finisher ? skillFx().finisherCrit : 0) + (full ? skillFx().fullCrit : 0);
+    const crit = !!o.forceCrit || weak || Math.random() < st.crit + this.w.player.moonCrit() + (o.finisher ? skillFx().finisherCrit : 0) + (full ? skillFx().fullCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
     const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;

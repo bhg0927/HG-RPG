@@ -2,6 +2,7 @@
  * 도감 (순수 함수): 잡은 몬스터 종류와 손에 넣은 장비 종류를 기록한다.
  * 채울수록 소소한 영구 보너스 → 수집 자체가 성장으로 이어지게.
  */
+import { GIANT_DEFS } from '../data/giants';
 import { BASE_BY_ID, ITEM_BASES } from '../data/items';
 
 export interface Codex {
@@ -38,7 +39,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'golem', name: '광산의 골렘', where: '무쇠 채굴장', boss: true },
   { kind: 'hydra', name: '늪의 히드라', where: '히드라의 둥지', boss: true },
   { kind: 'dragon', name: '흑요 드래곤', where: '용의 둥지', boss: true },
-  { kind: 'giant', name: '이끼 거인', where: '변경 초원 · 옛 전쟁터', boss: true },
+  ...GIANT_DEFS.map((d) => ({ kind: d.kind, name: d.name, where: d.where, boss: true })),
 ];
 const KINDS = new Set(CODEX_MONSTERS.map((m) => m.kind));
 

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GIANT, GIANTS, HEART_COST } from '../src/data/giants';
+import { GIANT, GIANT_DEFS, GIANTS, HEART_COST } from '../src/data/giants';
 import { BASE_BY_ID } from '../src/data/items';
 import { MAPS, SOLID } from '../src/data/maps';
 import { POWERS } from '../src/data/powers';
 import { newSave, normalizeSave } from '../src/state/save';
 import { dayIndex, DAY_MS, phaseAt } from '../src/systems/daytime';
 import { GIANT_REGIONS, giantGear, giantReward, giantState, tradeHearts, WAKE_AFTER_MS } from '../src/systems/giants';
+import { TITLES } from '../src/systems/titles';
 import { makeItem, seededRng } from '../src/systems/loot';
 
 /** 하루를 5초씩 훑는다 */
@@ -47,13 +48,17 @@ describe('거인', () => {
   });
 
   it('심장석 교환: 모자라면 안 되고, 되면 값을 치른다. 다른 장비는 못 만든다', () => {
-    const s = { hearts: HEART_COST - 1 };
+    const s = { hearts: HEART_COST - 1, giants: { field: 3 } };
     const id = giantGear('field')[0].id;
     expect(tradeHearts(s, id, seededRng(1))).toBeNull();
     s.hearts = HEART_COST;
     expect(tradeHearts(s, 'iron_sword', seededRng(1))).toBeNull();
     expect(tradeHearts(s, id, seededRng(1))!.base).toBe(id);
     expect(s.hearts).toBe(0);
+    // 잡아 보지 않은 거인의 장비는 심장석이 있어도 못 만든다
+    s.hearts = HEART_COST;
+    expect(tradeHearts(s, giantGear('volcano')[0].id, seededRng(1))).toBeNull();
+    expect(s.hearts).toBe(HEART_COST);
   });
 
   it('거인 장비의 효과는 보통 전설에 붙지 않는다', () => {
@@ -63,6 +68,23 @@ describe('거인', () => {
       const it = makeItem(6, rng, { rarity: 3 });
       if (!BASE_BY_ID[it.base].region) expect(only).not.toContain(it.power);
     }
+  });
+
+  it('다섯 지역에 하나씩, 지역마다 장비 둘 · 도감 · 칭호가 있다', () => {
+    expect(GIANT_REGIONS).toHaveLength(5);
+    expect(new Set(GIANT_DEFS.map((d) => d.kind)).size).toBe(5);
+    for (const r of GIANT_REGIONS) {
+      const gear = giantGear(r);
+      expect(gear, r).toHaveLength(2);
+      for (const g of gear) {
+        expect(g.tier).toBeGreaterThanOrEqual(GIANTS[r]!.tier - 1);
+        expect(POWERS.find((p) => p.id === g.power)?.only, g.id).toBe(true);
+      }
+    }
+    const lv = GIANT_DEFS.map((d) => d.level);
+    expect(lv).toEqual([...lv].sort((a, b) => a - b));
+    const s = newSave();
+    for (const d of GIANT_DEFS) expect(TITLES.some((t) => t.id !== 'giants' && t.ok({ ...s, codex: { ...s.codex, kills: { [d.kind]: 1 } } } as never)), d.kind).toBe(true);
   });
 
   it('싸움터 가운데는 비어 있다: 걸어 다니는 안쪽에 막힌 칸이 없다', () => {

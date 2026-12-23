@@ -62,7 +62,7 @@ function safeInsets() {
  * 화면 위 조작 UI: 조이스틱, 버튼, 체력·경험치, 보스 체력, 지역 이름, 떠오르는 숫자.
  */
 /** 보스마다의 빛. 붉은색은 체력이 낮다는 표시라 쓰지 않는다 */
-const HEAT_COLOR: Partial<Record<string, number>> = { chief: 0xffb03a, bigwolf: 0x8ac0ff, golem: 0xb08aff, giant: 0x9be05a, hydra: 0x8aff6a, dragon: 0xffa020 };
+const HEAT_COLOR: Partial<Record<string, number>> = { chief: 0xffb03a, bigwolf: 0x8ac0ff, golem: 0xb08aff, hydra: 0x8aff6a, dragon: 0xffa020 };
 
 /** 연출 중에 눌린 버튼이 끝나자마자 나가지 않게 (누르고 있는 이동 · 공격은 그대로) */
 const resetQueued = () => Object.assign(controls, { dodgeQueued: false, skillQueued: false, auxQueued: false, ultQueued: false, potionQueued: false, recallQueued: false, interactQueued: false });

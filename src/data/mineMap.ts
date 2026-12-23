@@ -4,7 +4,7 @@
  */
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 
-const REV = 1;
+const REV = 2;
 const UPPER: OpenArea = { id: 'upper', name: '광산 위층 갱도', level: 20 };
 const LOWER: OpenArea = { id: 'lower', name: '광산 아래층 갱도', level: 23 };
 
@@ -13,7 +13,7 @@ const ROOMS: Record<string, [number, number, number, number]> = {
   gate: [15, 12, 20, 12],
   carts: [48, 14, 22, 14],
   lamp: [72, 22, 12, 9],
-  gems: [98, 14, 24, 15],
+  gems: [98, 15, 26, 21], // 수정 거인의 터 (data/giants.ts)
   works: [110, 40, 20, 17],
   hall: [62, 44, 30, 21],
   mess: [20, 38, 21, 15],
@@ -107,8 +107,9 @@ export function buildMine(): { rows: string[]; open: OpenInfo } {
   put('lamp', 'box1', 0, -2);
 
   named('gems', '수정 동굴', 'big');
-  for (const [dx, dy, k] of [[-8, -4, 2], [-5, -5, 0], [-2, -4, 2], [3, -5, 1], [6, -4, 2], [9, -2, 0], [-9, 3, 2], [8, 4, 2], [-5, 5, 1]]) put('gems', `crystal${k}`, dx, dy, 1, k === 2);
-  box('gems', 0, -4);
+  for (const [dx, dy, k] of [[-9, -5, 2], [-6, -7, 0], [-3, -7, 2], [4, -7, 1], [7, -6, 2], [10, -3, 0], [-10, 4, 2], [9, 6, 2], [-7, 7, 1]]) put('gems', `crystal${k}`, dx, dy, 1, k === 2);
+  b.clear(98, 16, 7);
+  box('gems', 0, -8);
   mob('gems', -3, 1, 'skeleton');
   mob('gems', 4, 0, 'skeleton', { variant: 'knight' });
   mob('gems', 0, 4, 'bat');

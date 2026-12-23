@@ -1,3 +1,5 @@
+// @ts-expect-error 노드 타입은 설치하지 않았다 (테스트에서만 씀)
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ITEM_BASES } from '../src/data/items';
 import { MATERIAL_IDS } from '../src/data/crafting';
@@ -22,6 +24,14 @@ describe('장비 아이콘', () => {
       expect(LOOT_ORDER.indexOf(`${t}${GEM_MAX_GRADE}`)).toBe(10 + i * 5 + 4);
     });
     expect(lootHtml('sapphire1')).toContain('--c:5;--r:1');
+  });
+
+  it('그림판이 목록을 다 담고, 화면이 쓰는 줄 수와 같다', () => {
+    const png = readFileSync('public/assets/items.png');
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    expect(w).toBe(340);
+    expect((w / 34) * (h / 34)).toBeGreaterThanOrEqual(ICON_ORDER.length);
+    expect(readFileSync('src/ui/ui.css', 'utf8')).toContain(`background-size: calc(10 * var(--s)) calc(${h / 34} * var(--s))`);
   });
 
   it('모르는 장비는 빈 칸으로 (오류 없이)', () => {

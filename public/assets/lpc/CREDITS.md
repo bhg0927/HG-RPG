@@ -105,7 +105,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| wolf, bigwolf | Stephen "Redshrike" Challener (그림), William.Thompsonj (기여) | OGA-BY 3.0 / CC-BY 3.0·4.0 / GPL 2.0·3.0 | [LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) | 동작을 다시 배열, 잿빛으로 색 변경, 거대 늑대는 1.5배로 키움 |
+| wolf, bigwolf, moonwolf | Stephen "Redshrike" Challener (그림), William.Thompsonj (기여) | OGA-BY 3.0 / CC-BY 3.0·4.0 / GPL 2.0·3.0 | [LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) | 동작을 다시 배열, 잿빛으로 색 변경, 거대 늑대는 1.5배로 키움 |
 | forest (마른 나무) | "[LPC] Trees Mega-Pack" by bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener and the Open Surge team (http://opensnc.sourceforge.net), Gaurav Munjal, Ivan Voirol (Silver IV), Guido Bos, Yar, Paulina Riva (PauR), William.Thompsonj, Casper Nilsson, ansimuz, qubodup, Bart K., Blarumyrran, Lanea Zimmerman (Sharm), Leonard Pabin, Chris Phillips, Barbara Rivera, Talosaurus | **CC-BY-SA 3.0** | [LPC Trees](https://opengameart.org/content/lpc-trees) | 필요한 부분만 잘라 합침 |
 | forest (고사리 · 버섯 · 그루터기 · 통나무 · 덤불 · 부들 · 연잎) | "[LPC] Flowers / Plants / Fungi / Wood" by bluecarrot16, Guido Bos, Ivan Voirol (Silver IV), SpiderDave, William.Thompsonj, Yar, Stephen Challener and the Open Surge team, Gaurav Munjal, Johann Charlot, Casper Nilsson, Jetrel, Zabin, Hyptosis, Surt, Lanea Zimmerman, George Bailey, ansimuz, Buch, Open Pixel Project contributors (OpenPixelProject.com) | **CC-BY-SA 3.0** | [LPC Flowers / Plants / Fungi / Wood](https://opengameart.org/content/lpc-flowers-plants-fungi-wood) | 필요한 부분만 잘라 합침 |
 | forest (이끼 통나무 · 거미줄) | Reemax (Tuomo Untinen), Hyptosis | CC-BY-SA 3.0 / GPL 2.0·3.0 | [LPC Forest Tiles](https://opengameart.org/content/lpc-forest-tiles) | 필요한 부분만 잘라 합침 |
@@ -202,6 +202,7 @@
 | 광차 · 선로 (mine.png) | Xenodora | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-mine-carts-and-tracks |
 | 골렘 (golem.png) | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
 | 이끼 거인 (giant.png) — 골렘 그림을 두 배로 다듬고 이끼 색을 입힘 | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
+| 수정 거인 · 용암 거인 (crystalgiant.png, lavagiant.png) — 골렘 그림을 두 배로 다듬고 색을 바꿈 | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
 
 해골 병사와 코볼트는 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다.
 
@@ -229,7 +230,7 @@
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
 | toad | Stephen Challener (Redshrike) and Evert, hosted by OpenGameArt.org. 옆으로 뛰는 다리 동작: Puffolotti | CC-BY 3.0 / OGA-BY 3.0 | [LPC Frogman](https://opengameart.org/content/lpc-frogman) | 삼지창을 지우고, 초록을 갈색으로 바꾸고, 1.5배로 키움 |
-| hydra | 머리: Buko Studios (http://www.buko-studios.com/), PlayCraft 의뢰작, ZaPaper 가 올림 | CC-BY 3.0 | [Red Dragon](https://opengameart.org/content/red-dragon) | 붉은 용의 머리만 오려 초록으로 바꾸고, 목 · 몸통 · 꼬리 · 정면 뿔을 새로 그려 세 머리로 합성 |
+| hydra, mirehydra (보랏빛으로 바꾼 것) | 머리: Buko Studios (http://www.buko-studios.com/), PlayCraft 의뢰작, ZaPaper 가 올림 | CC-BY 3.0 | [Red Dragon](https://opengameart.org/content/red-dragon) | 붉은 용의 머리만 오려 초록으로 바꾸고, 목 · 몸통 · 꼬리 · 정면 뿔을 새로 그려 세 머리로 합성 |
 
 ### 늪 마녀(witch) 부위별
 

@@ -1234,10 +1234,10 @@ async function cinema(list) {
   console.log(`  보스 등장 ${list.map(([, k]) => k).join(' · ')} 확인`);
 }
 /** 거인: 자고 · 깨고 · 싸우고 · 그만두고 · 쓰러지고 · 다음 날 다시 */
-async function giant() {
-  const page = await open('거인');
-  const bad = (m) => problems.push(`[거인] ${m}`);
-  await go(page, 'field');
+async function giant(region) {
+  const page = await open(`거인 ${region}`);
+  const bad = (m) => problems.push(`[거인 ${region}] ${m}`);
+  await go(page, region);
   const r = await page.evaluate(async () => {
     const w = window.game.scene.getScene('world');
     const { run, ui } = window.rpg;
@@ -1247,12 +1247,15 @@ async function giant() {
     p.hurt = () => false;
     const out = {};
     const L = w.open.giants;
+    const { giantGear } = await import('/src/systems/giants.ts');
+    const { moves } = L.def, [cx, cy] = [L.def.x * 16, L.def.y * 16];
+    const kinds = [...new Set([...moves.near, ...moves.mid, ...moves.far, moves.big])];
     const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
     const until = async (f, ms = 9000) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100); } return !!f(); };
     const at = (phase, plus) => { let c = 0; while (phaseAt(c).phase !== phase) c += 1000; return c + plus; };
-    s.level = 10;
+    s.level = L.def.level;
     s.clock = at('day', 60000);
-    p.body.reset(37 * 16, 42 * 16);
+    p.body.reset(cx, cy + 176);
     out.sleep = await until(() => L.giant?.sleeping && L.state === 'asleep');
     const g = L.giant;
     out.quiet = !g.aggro && w.boss !== g;
@@ -1262,49 +1265,104 @@ async function giant() {
     out.fight = await until(() => w.boss === g && run.zoneLv === L.def.level);
     // 모든 공격을 한 번씩: 예고가 뜨고 스스로 끝난다
     const seen = new Set();
+    let turn = 0;
     g.phase = 2; g.crashAt = 0;
-    await until(() => { p.body.reset(g.x + (seen.has('rock') ? 40 : 110), g.y + 20); g.nextAttackAt = Math.min(g.nextAttackAt, w.time.now + 100); seen.add(g.s); return ['stomp', 'sweep', 'rock', 'crack', 'crash'].every((k) => seen.has(k)); }, 45000);
-    out.attacks = ['stomp', 'sweep', 'rock', 'crack', 'crash'].filter((k) => !seen.has(k)).join(',') || 'ok';
+    // 아직 안 본 공격만 고르게 해서 운에 기대지 않는다
+    const all = { ...moves };
+    await until(() => { const left = kinds.filter((k) => !seen.has(k) && k !== all.big); if (left.length) moves.near = moves.mid = moves.far = left; p.body.reset(g.x + [30, 75, 115][((turn += 1) % 48) >> 4], g.y + 20); g.nextAttackAt = Math.min(g.nextAttackAt, w.time.now + 100); seen.add(g.s); return kinds.every((k) => seen.has(k)); }, 45000);
+    Object.assign(moves, all);
+    out.attacks = kinds.filter((k) => !seen.has(k)).join(',') || 'ok';
     g.takeHit(g.maxHp * 0.21 + 500, false, 0, true);
     out.kneel = await until(() => g.exposed && g.s === 'kneel');
     // 멀리 달아나면 그만두고 체력을 되찾는다
-    p.body.reset(37 * 16, 50 * 16);
+    p.body.reset(cx, cy + (L.def.leash + 5) * 16);
     out.quit = await until(() => w.boss !== g && g.hp === g.maxHp && run.zoneLv !== L.def.level);
-    p.body.reset(37 * 16, 40 * 16);
+    p.body.reset(cx, cy + 144);
     g.notice();
     await until(() => w.boss === g);
-    s.codex.kills.giant = 0;
+    s.codex.kills[L.def.kind] = 0;
     const h0 = s.hearts, inv = s.inventory.length;
     g.takeHit(1e9, false, 0, true);
     out.gone = await until(() => L.state === 'gone' && w.boss === null);
     out.hearts = s.hearts - h0;
-    const gear = () => s.inventory.slice(inv).some((i) => ['mossrock_mail', 'giantstep_boots'].includes(i.base));
+    const gear = () => s.inventory.slice(inv).some((i) => giantGear(L.region).some((b) => b.id === i.base));
     out.gear = await until(() => { if (ui.isOpen()) ui.close(); const k = w.pickups?.find?.((x) => x.kind === 'item'); if (k) p.body.reset(k.img?.x ?? g.x, k.img?.y ?? g.y); else p.body.reset(g.x, g.y); return gear(); });
     await wait(600);
     out.once = !L.giant;
-    out.title = s.codex.kills.giant === 1;
+    out.title = s.codex.kills[L.def.kind] === 1;
     s.clock += DAY_MS;
     out.back = await until(() => L.giant?.alive && L.state === 'awake');
     // 싸우는 중에는 밤이 되어도 자러 가지 않고, 싸움이 끝나야 잔다
-    p.body.reset(37 * 16, 41 * 16);
+    p.body.reset(cx, cy + 144);
     L.giant.notice();
     await until(() => w.boss === L.giant);
     s.clock = at('night', 1000) + DAY_MS;
     await wait(700);
     out.stays = !L.giant.sleeping;
-    p.body.reset(37 * 16, 50 * 16);
+    p.body.reset(cx, cy + (L.def.leash + 5) * 16);
     out.night = await until(() => L.giant?.sleeping && L.state === 'asleep');
     return out;
   });
   for (const [k, v] of Object.entries(r)) if (!(v === true || (k === 'hearts' && v === 1) || (k === 'attacks' && v === 'ok'))) bad(`${k}: ${v}`);
-  console.log(`  거인 ${JSON.stringify(r)}`);
+  console.log(`  거인 ${region} ${JSON.stringify(r)}`);
+  await page.close();
+}
+/** 거인 장비 효과 여덟 가지와 대장간의 거인 탭 */
+async function giantGear() {
+  const page = await open('거인 장비');
+  await go(page, 'field');
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world'), p = w.player;
+    const { run, ui } = window.rpg;
+    const { ITEM_BASES } = await import('/src/data/items.ts');
+    const { makeItem } = await import('/src/systems/loot.ts');
+    const { stats } = await import('/src/state/game.ts');
+    const out = {};
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const wear = (id) => {
+      const b = ITEM_BASES.find((x) => x.id === id);
+      run.save.equip = { ...run.save.equip, helmet: undefined, gloves: undefined, boots: undefined, ring: undefined, accessory: undefined };
+      let it; for (let i = 0; i < 400 && it?.base !== id; i++) it = makeItem(b.tier, Math.random, { base: id, rarity: 3 });
+      run.save.equip[b.slot] = { ...it, base: id, rarity: 3, power: b.power };
+      run.version++;
+    };
+    const near = (a, b) => Math.abs(a - b) < 0.02;
+    run.save.level = 40;
+    const foe = w.livingEnemies()[0];
+    foe.maxHp = foe.hp = 1e9; foe.stats = { ...foe.stats, def: 0 };
+    // 치명타 · 흔들림을 없애고 한 대의 피해를 잰다
+    const hit = () => { const rnd = Math.random; const told = w.onEnemyDamaged; w.onEnemyDamaged = () => {}; /* 숫자 그림 이름이 난수라 겹친다 */ Math.random = () => 0.999; const d = w.combat.hitEnemy(foe, 1, { heavy: false, proc: false, fromX: p.x, fromY: p.y }); Math.random = rnd; w.onEnemyDamaged = told; return d; };
+    p.hp = 1e9; wear('geode_ring'); p.hp = stats().maxHp; const full = hit(); p.hp = stats().maxHp * 0.5; out.flawless = near(full / hit(), 1.12);
+    wear('mirefang_gloves'); const dry = hit(); foe.slow(0.8, 3000); const states = w.combat.statesOf(foe).length; out.venomtouch = states > 0 && near(hit() / dry, 1.12); foe.thaw();
+    wear('moonpaw_boots'); const calm = p.giantBuff(); p.endDodge(w.time.now); out.moonstep = calm === 1 && near(p.giantBuff(), 1.1);
+    wear('moonhide_hood'); p.howlUntil = 0; out.moonhowl = p.moonCrit() === 0; run.mana = 999; p.skillReadyAt = 0; window.rpg.controls.skillQueued = true; await wait(500); out.moonhowl &&= p.moonCrit() > 0.1;
+    wear('magma_fists'); p.lastHurtAt = w.time.now - 11000; const born = p.bornAt; p.bornAt = -1e9; out.unbroken = near(p.giantBuff(), 1.08); p.lastHurtAt = w.time.now; out.unbroken &&= p.giantBuff() === 1; p.bornAt = born;
+    wear('mirescale_helm'); p.hp = stats().maxHp * 0.3; const h0 = p.hp; p.onKill(w.time.now); const small = p.hp - h0; const h1 = p.hp; p.onKill(w.time.now, true); out.regrowth = near(small / stats().maxHp, 0.02) && near((p.hp - h1) / stats().maxHp, 0.2);
+    const smack = async () => { p.hp = stats().maxHp; p.invulnUntil = 0; p.knockUntil = 0; await wait(50); p.invulnUntil = 0; p.pstate = 'idle'; p.hurt(stats().def + 5, p.x + 10, p.y); return p.knockUntil > w.time.now; };
+    wear('geode_ring'); const pushed = await smack(); await wait(900); wear('bedrock_boots'); out.steadfast = pushed && !(await smack());
+    await wait(900); wear('coreflame_charm'); p.cinderAt = 0; foe.setPosition(p.x + 20, p.y); foe.body.reset(p.x + 20, p.y); p.hp = stats().maxHp * 0.505; p.invulnUntil = 0; const f0 = foe.hp; p.hurt(stats().def + stats().maxHp * 0.1, p.x + 10, p.y); out.cinderheart = p.cinderAt > w.time.now && foe.hp < f0;
+    // 대장간: 잡아 본 거인의 장비만 만들 수 있다
+    run.save.giants = { field: 1 }; run.save.hearts = 9;
+    ui.talk('smith');
+    await new Promise((res) => setTimeout(res, 300));
+    document.querySelector('.ui-panel [data-act=c0]')?.click();
+    await new Promise((res) => setTimeout(res, 200));
+    document.querySelector('.ui-panel [data-act=tab][data-tab=giant]')?.click();
+    await new Promise((res) => setTimeout(res, 200));
+    out.smith = document.querySelectorAll('.ui-panel .card.lock').length === 8 && document.querySelector('.ui-panel').textContent.includes('이끼바위 갑옷');
+    if (!out.smith) out.smith = document.querySelector('.ui-panel').textContent.slice(0, 300);
+    return out;
+  });
+  await shot(page, 'giant-smith');
+  for (const [k, v] of Object.entries(r)) if (v !== true) problems.push(`[거인 장비] ${k}: ${v}`);
+  console.log(`  거인 장비 ${JSON.stringify(r)}`);
   await page.close();
 }
 const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  giant, ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
   states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),

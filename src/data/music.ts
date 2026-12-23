@@ -1,6 +1,7 @@
 /**
  * 배경음악 목록과 어디서 무엇이 나오는지. 파일은 public/assets/music (출처: 같은 폴더의 CREDITS.md)
  */
+import { isGiant } from './giants';
 import type { EnemyKind } from '../entities/Enemy';
 import type { MapId } from './maps';
 
@@ -39,5 +40,5 @@ export const MAP_TRACK: Record<MapId, TrackId> = {
 export function trackFor(map: MapId, boss: EnemyKind | null): TrackId {
   if (!boss) return MAP_TRACK[map];
   if (boss === 'dragon') return 'dragon';
-  return boss === 'golem' || boss === 'hydra' || boss === 'giant' ? 'boss2' : 'boss';
+  return boss === 'golem' || boss === 'hydra' || isGiant(boss) ? 'boss2' : 'boss';
 }

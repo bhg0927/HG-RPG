@@ -4,7 +4,7 @@
  */
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 
-const REV = 1;
+const REV = 2;
 const SOUTH: OpenArea = { id: 'south', name: '늪 어귀', level: 29 };
 const NORTH: OpenArea = { id: 'north', name: '늪 깊은 곳', level: 32 };
 
@@ -132,10 +132,11 @@ export function buildSwamp(): { rows: string[]; open: OpenInfo } {
   prop('dungeon', 'skull', 13, 93, 1, 0);
   chest('tree', 14, 91);
 
-  clear(116, 66, 5);
-  place('reeds', '갈대섬', 116, 66, 5, 'small');
-  for (const [x, y, k] of [[113, 64, 0], [115, 63, 1], [118, 65, 0], [114, 68, 1], [118, 68, 1]]) prop('forest', `reed${k}`, x, y, 1, 0);
-  chest('reeds', 117, 66);
+  // 늪의 어미가 사는 곳 (data/giants.ts): 돌면서 싸울 수 있게 섬을 넓힌다
+  clear(115, 65, 9);
+  place('reeds', '갈대섬', 116, 66, 7, 'small');
+  for (const [x, y, k] of [[108, 61, 0], [121, 60, 1], [122, 68, 0], [109, 70, 1], [119, 72, 1]]) prop('forest', `reed${k}`, x, y, 1, 0);
+  chest('reeds', 116, 73);
 
   clear(46, 86, 4);
   place('cart', '가라앉은 짐마차', 46, 86, 4, 'small');

@@ -2,6 +2,8 @@
  * 조작감·전투 수치. 손맛 조정은 대부분 이 파일만 고치면 된다.
  * 시간 단위는 ms, 거리 단위는 월드 픽셀(타일 1칸 = 16px).
  */
+import type { MaterialId } from './data/crafting';
+import type { GiantKind } from './data/giants';
 import type { DropTable } from './systems/loot';
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -145,24 +147,28 @@ export const ENEMY_AI = {
 };
 
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'giant' | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | GiantKind | 'chest';
+
+/** 거인의 전리품 (심장석과 거인 장비는 systems/giants.ts) */
+const giantDrop = (mats: [MaterialId, number, number][]): DropTable => ({
+  exp: 110,
+  gold: [70, 100],
+  itemChance: 1,
+  potionChance: 0,
+  potions: 2,
+  minRarity: 1,
+  materials: mats.map(([id, min, max]) => ({ id, chance: 1, min, max })),
+});
 
 export const DROPS: Record<DropKind, DropTable> = {
   slime: { exp: 6, gold: [2, 5], itemChance: 0.06, potionChance: 0.05, materials: [{ id: 'jelly', chance: 0.45, min: 1, max: 1 }] },
   goblin: { exp: 11, gold: [4, 9], itemChance: 0.11, potionChance: 0.06, materials: [{ id: 'fang', chance: 0.4, min: 1, max: 1 }] },
   bat: { exp: 9, gold: [3, 7], itemChance: 0.08, potionChance: 0.05, materials: [{ id: 'wing', chance: 0.45, min: 1, max: 1 }] },
-  giant: {
-    exp: 110,
-    gold: [70, 100],
-    itemChance: 1,
-    potionChance: 0,
-    potions: 2,
-    minRarity: 1,
-    materials: [
-      { id: 'ore', chance: 1, min: 4, max: 6 },
-      { id: 'jelly', chance: 1, min: 2, max: 4 },
-    ],
-  },
+  giant: giantDrop([['ore', 4, 6], ['jelly', 2, 4]]),
+  moonwolf: giantDrop([['pelt', 5, 7], ['fang', 3, 5]]),
+  crystalgiant: giantDrop([['ore', 7, 9], ['bone', 3, 5]]),
+  mirehydra: giantDrop([['venom', 6, 8], ['ore', 3, 5]]),
+  lavagiant: giantDrop([['scale', 6, 8], ['ore', 5, 7]]),
   elite: {
     exp: 45,
     gold: [20, 35],

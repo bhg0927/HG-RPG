@@ -147,6 +147,15 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'clover_charm', name: '네잎 부적', slot: 'accessory', tier: 2, stats: { crit: 3, hp: 15 }, region: 'field', power: 'midas', price: 160 },
   { id: 'mossrock_mail', name: '이끼바위 갑옷', slot: 'armor', tier: 4, stats: { def: 13, hp: 58 }, region: 'field', power: 'stoneskin', giant: true, price: 380 },
   { id: 'giantstep_boots', name: '거인의 발걸음', slot: 'boots', tier: 4, stats: { def: 3, hp: 24 }, region: 'field', power: 'stomp', giant: true, price: 280 },
+  // 거인 장비: 숲 · 광산 · 늪 · 화산 (그 지역의 다른 한정 장비와 부위가 겹치지 않게)
+  { id: 'moonhide_hood', name: '달가죽 두건', slot: 'helmet', tier: 5, stats: { def: 4, hp: 40 }, region: 'forest', power: 'moonhowl', giant: true, price: 400 },
+  { id: 'moonpaw_boots', name: '달빛 발바닥', slot: 'boots', tier: 5, stats: { def: 2, hp: 22, moveSpeed: 2 }, region: 'forest', power: 'moonstep', giant: true, price: 400 },
+  { id: 'geode_ring', name: '수정심 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 16, manaRegen: 2 }, region: 'mine', power: 'flawless', giant: true, price: 540 },
+  { id: 'bedrock_boots', name: '암반 장화', slot: 'boots', tier: 6, stats: { def: 5, hp: 36 }, region: 'mine', power: 'steadfast', giant: true, price: 540 },
+  { id: 'mirescale_helm', name: '어미 비늘 투구', slot: 'helmet', tier: 7, stats: { def: 5, hp: 56 }, region: 'swamp', power: 'regrowth', giant: true, price: 690 },
+  { id: 'mirefang_gloves', name: '늪독니 장갑', slot: 'gloves', tier: 7, stats: { atk: 8 }, region: 'swamp', power: 'venomtouch', giant: true, price: 690 },
+  { id: 'magma_fists', name: '용암 주먹', slot: 'gloves', tier: 8, stats: { atk: 9, hp: 5 }, region: 'volcano', power: 'unbroken', giant: true, price: 860 },
+  { id: 'coreflame_charm', name: '타오르는 심장 부적', slot: 'accessory', tier: 8, stats: { atk: 8, crit: 8, hp: 70 }, region: 'volcano', power: 'cinderheart', giant: true, price: 1200 },
   // 검은 숲
   { id: 'howl_axe', name: '울부짖는 도끼', slot: 'weapon', tier: 4, stats: { atk: 20, crit: 2 }, region: 'forest', power: 'execute', price: 320, weapon: 'axe' },
   { id: 'bramble_mail', name: '가시덤불 갑옷', slot: 'armor', tier: 4, stats: { def: 12, hp: 50 }, region: 'forest', power: 'thorns', price: 340 },

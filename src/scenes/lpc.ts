@@ -383,6 +383,8 @@ interface SkinDef {
   die?: Clip;
   /** 쓰러지는 그림이 방향마다 있다 */
   dieByDir?: boolean;
+  /** 잠들 때는 쓰러지는 동작의 이만큼만 (히드라는 다 가라앉지 않고 고개만 떨군다) */
+  rest?: number;
   run?: Clip;
   howl?: Clip;
   /** 옆모습이 칸 가운데에서 벗어난 만큼 (px). 왼쪽 그림은 오른쪽으로, 오른쪽 그림은 왼쪽으로 치우쳐 있다 */
@@ -413,6 +415,10 @@ const SKINS = {
   drake: { tex: 'lpc-drake', cols: 8, foot: 76, mid: 48, head: 27, shadow: 1.3, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 9 }, attack: { row: 4, from: 1, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
   // 골렘 그림을 두 배로 다듬은 것 (위쪽 빈 줄은 잘라 냈다)
   giant: { tex: 'lpc-giant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  crystalgiant: { tex: 'lpc-crystalgiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  lavagiant: { tex: 'lpc-lavagiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  moonwolf: { tex: 'lpc-moonwolf', cols: 10, foot: 192, mid: 156, head: 54, shadow: 4.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
+  mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -583,10 +589,11 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     const t = time - this.atkFrom;
     if (this.lying && d.die && time - this.lying.from >= this.lying.ms && this.lying.rise) this.lying = null;
     if (this.lying && d.die) {
-      const i = Math.min(d.die.n - 1, Math.floor(((time - this.lying.from) / this.lying.ms) * d.die.n));
-      this.show(d.die, this.lying.rise ? d.die.n - 1 - i : i, 0);
+      const n = d.rest ?? d.die.n;
+      const i = Math.min(n - 1, Math.floor(((time - this.lying.from) / this.lying.ms) * n));
+      this.show(d.die, this.lying.rise ? n - 1 - i : i, d.dieByDir ? this.dir : 0);
     } else if (this.slump !== null && d.die) {
-      this.show(d.die, this.slump, 0);
+      this.show(d.die, this.slump, d.dieByDir ? this.dir : 0);
     } else if (this.pose !== null) {
       this.show(d.attack, this.pose);
     } else if (this.atkMs > 0 && t < this.atkMs) {

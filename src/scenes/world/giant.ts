@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
-import { GIANT_TELL_LV, GIANTS, type GiantDef, HEART_COST } from '../../data/giants';
+import { GIANTS, type GiantDef, HEART_COST, tellLevel } from '../../data/giants';
 import type { RegionId } from '../../data/items';
 import type { Enemy } from '../../entities/Enemy';
 import { Giant } from '../../entities/Giant';
@@ -23,7 +23,7 @@ const NEAR = 30;
 const FAR = 40;
 
 /** 이번에 켠 동안 깨어났다고 알린 날 */
-let toldDay = -1;
+const told: Partial<Record<RegionId, number>> = {};
 
 export class GiantLair {
   readonly def: GiantDef | null;
@@ -72,7 +72,7 @@ export class GiantLair {
     const g = this.giant;
     if (!g) {
       if (this.state !== 'gone' && d < NEAR) this.appear();
-      else if (d > FAR) dropSheet(world, 'giant');
+      else if (d > FAR) dropSheet(world, def.kind);
     } else if (d > FAR && !g.aggro) {
       g.destroy();
       this.giant = null;
@@ -93,7 +93,7 @@ export class GiantLair {
   private appear() {
     if (this.loading) return;
     this.loading = true;
-    loadSheet(this.world, 'giant', () => {
+    loadSheet(this.world, this.def!.kind, () => {
       this.loading = false;
       const { world, def } = this;
       if (world.leaving || !world.player?.active || this.giant || world.open?.giants !== this || this.now() === 'gone') return;
@@ -108,11 +108,11 @@ export class GiantLair {
     const { world, def } = this;
     const today = dayIndex(run.save.clock);
     const near = Phaser.Math.Distance.Between(world.player.x, world.player.y, this.x, this.y) < NEAR * TILE;
-    if (toldDay === today || (!near && run.save.level < GIANT_TELL_LV)) return;
-    toldDay = today;
+    if (told[this.region] === today || (!near && run.save.level < tellLevel(def!))) return;
+    told[this.region] = today;
     if (!near) sfx('roar');
     world.cameras.main.shake(600, near ? 0.005 : 0.002);
-    ui.toast(`${def!.wake} (권장 Lv ${def!.level} · 지도의 연두색 점)`, 'danger');
+    ui.toast(`${def!.say.wake} (권장 Lv ${def!.level} · 지도의 연두색 점)`, 'danger');
   }
 
   /** 거인이 일어나면 둘레의 몬스터는 달아난다 */
@@ -132,20 +132,22 @@ export class GiantLair {
     run.zoneLv = def!.level;
     run.bossRoom = true;
     world.hordeAt = 0;
+    world.openFog(true);
     if (run.save.level < def!.level - 2) world.time.delayedCall(1200, () => this.fighting && ui.toast('아직 버거운 상대입니다! 거인은 느리니 멀리 달아나면 쫓아오지 않습니다', 'danger'));
-    else if (!run.save.codex.kills.giant) world.time.delayedCall(1200, () => this.fighting && ui.toast('다리를 계속 때리면 무릎을 꿇고 가슴의 심장석이 드러납니다', 'warn'));
+    else if (!run.save.codex.kills[def!.kind]) world.time.delayedCall(1200, () => this.fighting && ui.toast(def!.say.tip, 'warn'));
   }
 
   private quit(giant: Giant) {
     giant.giveUp();
     this.end();
-    if (!this.world.player.dead) ui.toast('거인이 발길을 돌렸습니다. 상처는 이끼가 메웁니다', 'info');
+    if (!this.world.player.dead) ui.toast(this.def!.say.quit, 'info');
   }
 
   /** 싸움이 끝나 구역 레벨 · 카메라를 되돌린다 */
   private end() {
     const { world } = this;
     world.boss = null;
+    world.openFog(false);
     run.bossRoom = false;
     run.zoneLv = world.open?.area.level ?? run.zoneLv;
   }
@@ -173,7 +175,7 @@ export class GiantLair {
     if (e !== this.giant) return;
     const { world, def, region } = this;
     const s = run.save;
-    const first = s.codex.kills.giant === 1;
+    const first = s.codex.kills[def!.kind] === 1;
     this.end();
     this.state = 'gone';
     this.giant = null;
@@ -183,7 +185,7 @@ export class GiantLair {
     s.hearts += hearts;
     if (item) world.time.delayedCall(1300, () => !world.leaving && spawnPickup(world, 'item', e.x, e.y, 1, item));
     persist();
-    world.bigMoment(0x9be05a);
+    world.bigMoment(def!.look.glow);
     ui.banner(`${eulReul(def!.name)} 쓰러뜨렸다!`, `거인의 심장석 +${hearts} (가진 것 ${s.hearts}개 · 대장간에서 ${HEART_COST}개로 거인 장비를 만듭니다). 내일 다시 일어납니다`, '#b8f08a');
   }
 }

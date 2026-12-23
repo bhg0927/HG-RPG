@@ -60,7 +60,7 @@ import { updatePoison, updateTraps } from './world/hazards';
 import { OpenField } from './world/open';
 import type { OpenChest } from '../data/openKit';
 import { VARIANTS } from '../data/variants';
-import { GIANTS } from '../data/giants';
+import { GIANTS, giantOf, isGiant } from '../data/giants';
 import type { RegionId } from '../data/items';
 import { rewardScale } from '../systems/levels';
 
@@ -460,6 +460,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 동행 중인 용병 */
   get party(): readonly Companion[] {
     return this.companions;
+  }
+
+  /** 거인과 싸우는 동안 안개를 밀어내 온몸이 보이게 한다 */
+  openFog(on: boolean) {
+    if (this.fog) this.tweens.add({ targets: this.fog, scale: on ? 13 : 8, duration: 900 });
   }
 
   /** 늪의 안개: 밤에는 어둠과 겹쳐 앞이 안 보이므로 물들이면서 옅게 */
@@ -868,7 +873,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.comboUntil = now + COMBO_WINDOW_MS;
     if (this.combo > run.save.stats.bestCombo) run.save.stats.bestCombo = this.combo;
 
-    const giant = enemy.kind === 'giant';
+    const giant = isGiant(enemy.kind);
     const sc = giant ? { ...tierScale(this, enemy), ...rewardScale(run.zoneLv), level: run.zoneLv } : tierScale(this, enemy);
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const awakenLv = enemy.awaken; // 각성 · 균열 보스
@@ -967,7 +972,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
 
     this.open?.onKilled(enemy);
-    this.player.onKill(now);
+    this.player.onKill(now, enemy === this.boss || isGiant(enemy.kind));
     if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
 
     const heal = skillFx().healOnKillPct;
@@ -1131,11 +1136,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   onGiantKneel(giant: Enemy) {
     sfx('success');
-    this.floatAt(giant.x, giant.y - giant.headRoom * 0.7, '심장석 노출! 몰아치세요', '#ffb060', 18);
+    this.floatAt(giant.x, giant.y - giant.headRoom * 0.7, giantOf(giant.kind)!.say.kneel, '#ffb060', 18);
   }
 
   onGiantCrash(giant: Enemy) {
-    this.floatAt(giant.x, giant.y - giant.headRoom * 0.8, '덮쳐 온다! 멀리 달아나세요', '#ff6a5a', 17);
+    this.floatAt(giant.x, giant.y - giant.headRoom * 0.8, giantOf(giant.kind)!.say.big, '#ff6a5a', 17);
   }
 
   onBossPhase(phase: number) {
@@ -1155,7 +1160,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       return;
     }
     ui.toast(
-      bk === 'bigwolf' ? '거대 늑대의 눈이 붉게 타오릅니다! 연속 공격이 늘어납니다' : bk === 'hydra' ? '히드라의 세 번째 머리가 깨어났습니다! 물어뜯기와 독 뱉기가 늘어납니다' : bk === 'golem' ? '골렘의 금이 붉게 달아오릅니다! 낙석이 늘어납니다' : bk === 'giant' ? '거인이 분노합니다! 온몸으로 덮쳐 오니 크게 물러서세요' : '족장이 분노했습니다! 공격이 빨라집니다',
+      bk === 'bigwolf' ? '거대 늑대의 눈이 붉게 타오릅니다! 연속 공격이 늘어납니다' : bk === 'hydra' ? '히드라의 세 번째 머리가 깨어났습니다! 물어뜯기와 독 뱉기가 늘어납니다' : bk === 'golem' ? '골렘의 금이 붉게 달아오릅니다! 낙석이 늘어납니다' : isGiant(bk) ? giantOf(bk)!.say.rage : '족장이 분노했습니다! 공격이 빨라집니다',
       'danger',
     );
     this.cameras.main.shake(250, 0.006);

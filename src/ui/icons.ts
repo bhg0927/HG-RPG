@@ -28,6 +28,7 @@ export const ICON_ORDER = [
   'clover_charm', 'howl_axe', 'bramble_mail', 'owl_pendant', 'trapper_gloves', 'silverfang_ring', 'foreman_pick', 'crystal_plate', 'lamp_helm', 'powder_charm',
   'bone_gauntlets', 'wisp_staff', 'toadking_hide', 'leech_charm', 'reed_boots', 'drowned_ring', 'cinder_blade', 'ashwalker_mail', 'obsidian_helm', 'spark_boots',
   'lavadrake_ring', 'mossrock_mail', 'giantstep_boots',
+  'moonhide_hood', 'moonpaw_boots', 'geode_ring', 'bedrock_boots', 'mirescale_helm', 'mirefang_gloves', 'magma_fists', 'coreflame_charm',
 ];
 
 /** 목록에 없는 새 장비가 생기면 종류별 기본 그림을 쓴다 */

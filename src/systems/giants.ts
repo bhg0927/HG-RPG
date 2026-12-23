@@ -35,10 +35,13 @@ export function giantReward(region: RegionId, found: readonly string[], first: b
   return { hearts: 1, item: make(pool[Math.floor(rng() * pool.length)], rng, luck) };
 }
 
+/** 그 지역의 거인을 잡아 본 적이 있는가 (쉬운 거인만 잡아서 뒤 지역 장비를 만들지 못하게) */
+export const beaten = (s: { giants: Partial<Record<RegionId, number>> }, region: RegionId) => s.giants[region] !== undefined;
+
 /** 대장간: 심장석으로 원하는 거인 장비를 만든다. 모자라면 null */
-export function tradeHearts(s: { hearts: number }, baseId: string, rng: Rng): Item | null {
+export function tradeHearts(s: { hearts: number; giants: Partial<Record<RegionId, number>> }, baseId: string, rng: Rng): Item | null {
   const base = ITEM_BASES.find((b) => b.id === baseId && b.giant);
-  if (!base || s.hearts < HEART_COST) return null;
+  if (!base || s.hearts < HEART_COST || !beaten(s, base.region!)) return null;
   s.hearts -= HEART_COST;
   return make(base, rng, 1);
 }

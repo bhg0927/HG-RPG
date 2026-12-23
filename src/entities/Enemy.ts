@@ -1,6 +1,7 @@
 import { dyeOf } from '../data/variants';
 import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
+import type { GiantKind } from '../data/giants';
 import { ENEMY_AI, FEEL, PLAYER, RAGE, type EnemyStats } from '../config';
 import { LpcSkin } from '../scenes/lpc';
 import { fxOf, KIND_COLOR } from '../fx/fx';
@@ -31,7 +32,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'giant';
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | GiantKind;
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   abstract readonly kind: EnemyKind;
