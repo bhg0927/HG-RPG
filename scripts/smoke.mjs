@@ -529,9 +529,14 @@ async function openRegion(map, next) {
     run.save.codex.items = []; run.save.inventory = [];
     const foe = king();
     for (let i = 0; i < 4 && foe?.alive; i++) foe.takeHit(1e9, false, 0, true);
-    await until(() => { if (king()) king().takeHit(1e9, false, 0, true); return w.pickups.some((x) => x.item) || run.save.inventory.length; });
-    for (const x of w.pickups) if (x.item) { p.body.reset(x.img.x, x.img.y); await wait(500); }
-    await until(() => run.save.inventory.length > 0);
+    // 앞서 떨어진 장비가 바닥에 남아 있을 수 있으니, 대표 장비를 주울 때까지 하나씩 줍는다
+    const sign = { forest: 'silverfang_ring', mine: 'bone_gauntlets', swamp: 'toadking_hide', volcano: 'lavadrake_ring' }[map];
+    await until(() => {
+      if (king()) king().takeHit(1e9, false, 0, true);
+      const x = w.pickups.find((x) => x.item?.base === sign) ?? w.pickups.find((x) => x.item);
+      if (x) p.body.reset(x.img.x, x.img.y);
+      return run.save.inventory.some((i) => i.base === sign);
+    });
     out.gear = run.save.inventory.map((i) => i.base + (i.power ? '★' : ''));
     for (const s of o.stones) await put(s.x, s.y + 1);
     out.stones = run.save.explore[map].stones.length;

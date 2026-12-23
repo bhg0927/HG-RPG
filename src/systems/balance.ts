@@ -13,16 +13,16 @@ import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
-import { TECHS } from '../data/techs';
+import { RUNE_TYPES, TECHS, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
-import type { MainRuneFx } from './mainRunes';
+import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
 import { manaFlow } from './mana';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
 import { computeDamage } from './combat';
 import { computeStats, type DerivedStats } from './progression';
-import { pointsTotal, type SkillEffects } from './skills';
+import { pointsTotal, skillEffects, type SkillEffects } from './skills';
 import { BURST, burstMult, type StateId } from './states';
 import { levelGap } from './levels';
 
@@ -290,4 +290,41 @@ export function bestPowers(st: DerivedStats, slots: readonly Slot[], o: { target
   };
   walk(0, []);
   return best;
+}
+
+/** 그 레벨에서 흔히 낄 법한 주력 룬: 칸 수는 레벨대로, 등급은 30부터 2 · 60에 3 */
+export function refRunes(id: MainId, level: number): MainRuneFx[] {
+  const grade = level >= 60 ? 3 : level >= 30 ? 2 : 1;
+  const n = mainSlots(level);
+  const fit = RUNE_TYPES.filter((t) => !misfit(t, id));
+  const out: MainRuneFx[] = [];
+  const walk = (from: number, picked: RuneType[]) => {
+    if (picked.length === n) {
+      if (picked.filter((t) => TINTS.includes(t)).length === (n > 0 ? 1 : 0)) out.push(mainRuneFx(picked.map((t) => `${t}${grade}`)));
+      return;
+    }
+    for (let i = from; i < fit.length; i++) walk(i + 1, [...picked, fit[i]]);
+  };
+  walk(0, []);
+  return out;
+}
+
+const TINT_STATE: Record<Tint, StateId> = { ember: 'burn', frost: 'chill', shock: 'shock', venom: 'poison' };
+
+/**
+ * v0.8 기술(주력 + 룬 + 상태 연계)을 쓰면 예전 방식(평타 + 특수 기술)의 몇 배로 때리나.
+ * 룬 조합의 가운데 값, 마나까지 셈한다. 몬스터 체력을 정하는 근거.
+ */
+export function modernGain(id: MainId, level: number, st: DerivedStats, targets: 1 | 4): number {
+  const w = MAINS[id].weapon;
+  const fx = skillEffects(refSkills(level));
+  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
+  const basic = BASIC_MULT_PER_SEC[w] * st.attackSpeed;
+  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * targets) / cd;
+  // 평타는 앞쪽 부채꼴이라 무리에게 1.5명쯤 닿는다
+  const old = basic * (targets > 1 ? 1.5 : 1) + tech;
+  const all = refRunes(id, level)
+    .map((r) => (basic * buildGain(id, r, st, targets).gain + tech + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) / cd : 0)) / old)
+    .sort((a, b) => a - b);
+  return all[all.length >> 1];
 }

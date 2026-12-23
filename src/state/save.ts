@@ -33,7 +33,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 7;
+export const RULES_VERSION = 8;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -269,7 +269,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 4400) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 4800) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
@@ -277,6 +277,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 6) migrateRules6(d);
   d.freeReset = r.freeReset === true;
   if (d.rules < 7) migrateRules7(d);
+  if (d.rules < 8) migrateRules8(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -396,6 +397,11 @@ function migrateRules5(d: SaveData) {
 }
 
 /** 주력 룬 안내 (가진 룬 · 특수 칸은 그대로) */
+function migrateRules8(d: SaveData) {
+  d.rules = 8;
+  const text = '■ 주력 기술 · 룬 · 상태 연계로 세진 만큼 몬스터와 보스의 체력을 올렸습니다 (몬스터 1.1~1.5배, 보스 1~1.5배). 공격력은 그대로입니다. 메뉴 → 스킬에서 주력 기술을 등록하면 전보다 빨리 잡습니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
 function migrateRules7(d: SaveData) {
   d.rules = 7;
   d.freeReset = Object.keys(d.skills).length > 0;

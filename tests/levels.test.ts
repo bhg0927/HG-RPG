@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BIGWOLF, CHIEF, DRAGON, DRAKE, GOLEM, HYDRA, SKELETON, KOBOLD, TOAD, WITCH, WOLF, SLINGER, SPIRIT } from '../src/config';
-import { fight, refStats } from '../src/systems/balance';
+import { fight, refStats, modernGain } from '../src/systems/balance';
+import { MAINS, type MainId } from '../src/data/mains';
 import { bossStats, deepLevel, isBossRoom, openScale, rewardScale, levelGap, zoneLevelOf, zoneScale, ZONE_LEVEL } from '../src/systems/levels';
 import { pointsTotal } from '../src/systems/skills';
 import { addExp, expToNext, MAX_LEVEL } from '../src/systems/progression';
@@ -82,6 +83,8 @@ describe('보스 지역의 레벨 차', () => {
   });
 });
 
+const MAIN_IDS = Object.keys(MAINS) as MainId[];
+
 describe('밸런스 목표 (npm run balance 와 같은 계산)', () => {
   const rows = [
     { z: 'forest', mobs: [WOLF, SLINGER], prev: 3 },
@@ -90,7 +93,7 @@ describe('밸런스 목표 (npm run balance 와 같은 계산)', () => {
     { z: 'volcano', mobs: [SPIRIT, DRAKE], prev: 7 },
   ] as const;
   for (const r of rows) {
-    it(`${r.z}: 권장 레벨로 막 들어가면 보통 몬스터 5~8대, 버티는 건 6~11대`, () => {
+    it(`${r.z}: 권장 레벨로 막 들어가면 보통 몬스터 평타 6~9대 · 주력 기술로 4~8대, 버티는 건 6~11대`, () => {
       const lv = ZONE_LEVEL[r.z];
       const sc = zoneScale(r.z);
       const mob = {
@@ -100,8 +103,12 @@ describe('밸런스 목표 (npm run balance 와 같은 계산)', () => {
       };
       const st = refStats({ level: lv, gearTier: r.prev, rarity: 1, plus: 2, masteryLv: Math.floor(lv / 3), codexAtkPct: Math.min(14, lv / 3) * 0.005 });
       const res = fight(st, lv, lv, mob);
-      expect(res.hitsToKill).toBeGreaterThan(5);
-      expect(res.hitsToKill).toBeLessThan(8);
+      expect(res.hitsToKill).toBeGreaterThan(6);
+      expect(res.hitsToKill).toBeLessThan(9.2);
+      const gains = MAIN_IDS.map((id) => modernGain(id, lv, st, 1)).sort((a, b) => a - b);
+      const main = res.hitsToKill / gains[gains.length >> 1];
+      expect(main).toBeGreaterThan(4);
+      expect(main).toBeLessThan(8);
       expect(res.hitsToDie).toBeGreaterThan(6);
       expect(res.hitsToDie).toBeLessThan(11);
     });
@@ -114,14 +121,19 @@ describe('밸런스 목표 (npm run balance 와 같은 계산)', () => {
     { z: 'peak', b: DRAGON, prev: 7 },
   ] as const;
   for (const r of bosses) {
-    it(`${r.z} 보스: 권장 레벨이면 50~130초, 레벨을 올리면 확실히 빨라진다`, () => {
+    it(`${r.z} 보스: 권장 레벨이면 평타 50~150초 · 주력 기술로 50~125초, 레벨을 올리면 확실히 빨라진다`, () => {
       const lv = ZONE_LEVEL[r.z];
       const boss = bossStats(r.b.stats, r.z);
       const mob = { hp: 100, atk: 10, def: 0 };
       const a = fight(refStats({ level: lv, gearTier: r.prev, rarity: 1, plus: 2, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.05 }), lv, lv, mob, boss);
       const b = fight(refStats({ level: lv + 3, gearTier: r.prev + 1, rarity: 2, plus: 4, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.05 }), lv + 3, lv, mob, boss);
       expect(a.bossSec!).toBeGreaterThan(50);
-      expect(a.bossSec!).toBeLessThan(130);
+      expect(a.bossSec!).toBeLessThan(150);
+      const st = refStats({ level: lv, gearTier: r.prev, rarity: 1, plus: 2, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.05 });
+      const gains = MAIN_IDS.map((id) => modernGain(id, lv, st, 1)).sort((x, y) => x - y);
+      const main = a.bossSec! / gains[gains.length >> 1];
+      expect(main).toBeGreaterThan(50);
+      expect(main).toBeLessThan(125);
       expect(b.bossSec!).toBeLessThan(a.bossSec! * 0.75);
     });
   }

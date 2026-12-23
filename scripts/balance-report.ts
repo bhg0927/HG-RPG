@@ -5,7 +5,7 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, techShare, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, modernGain, powerGain, refStats, techShare, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
@@ -19,7 +19,7 @@ import { POWER_BY_ID } from '../src/data/powers';
 import type { SkillRanks } from '../src/data/skills';
 import { skillEffects } from '../src/systems/skills';
 import { STATE_IDS, STATES, type StateId } from '../src/systems/states';
-import { deepLevel } from '../src/systems/levels';
+import { deepLevel, hpPush } from '../src/systems/levels';
 
 interface Row { zone: ZoneId; name: string; mobs: EnemyStats[]; gear: number; prevGear: number; boss?: EnemyStats }
 const ROWS: Row[] = [
@@ -152,5 +152,11 @@ lines.push('', `| 칼바람 + 회전 베기: 특수의 몫 (한 적 / 무리 넷
 for (const [name, ranks] of TREES) {
   const cell = (s: readonly StateId[]) => ([1, 4] as const).map((n) => pct(techShare('wave', lean, skillEffects(ranks), s, n).share)).join(' / ');
   lines.push(`| ${name} | ${cell([])} | ${STATE_IDS.map((k) => cell([k])).join(' | ')} |`);
+}
+lines.push('', '| v0.8 화력 (평타 + 특수만 쓸 때의 몇 배, 주력 9종 낮은 값 / 가운데 / 높은 값) | 한 적 | 무리 넷 | 몬스터 체력 보정 | 보스 체력 보정 |', '|---|---|---|---|---|');
+for (const [lv, gear] of [[3, 0], [7, 1], [12, 3], [20, 5], [29, 6], [39, 7], [44, 7], [60, 8]] as const) {
+  const st = lv === 60 ? endSt : refStats({ level: lv, gearTier: gear, rarity: 1, plus: 2, gem: 0, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.03 });
+  const cell = (n: 1 | 4) => { const a = Object.values(MAINS).map((d) => modernGain(d.id, lv, st, n)).sort((x, y) => x - y); return `×${a[0].toFixed(2)} / ${a[4].toFixed(2)} / ${a[8].toFixed(2)}`; };
+  lines.push(`| Lv${lv} | ${cell(1)} | ${cell(4)} | ×${hpPush(lv).toFixed(2)} | ×${hpPush(lv, true).toFixed(2)} |`);
 }
 console.log(lines.join('\n'));
