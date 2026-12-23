@@ -12,6 +12,7 @@ import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/p
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
 import { addEmberExp, emberBreaks } from '../systems/ember';
 import { type BlessFx, blessFx, NO_BLESS } from '../systems/deepRun';
+import { levelGap } from '../systems/levels';
 import { skillEffects, type SkillEffects } from '../systems/skills';
 import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
@@ -35,6 +36,8 @@ export const run = {
   zoneLv: 0,
   /** 각성 보스 · 균열이 있는 지도 (레벨 차는 zoneLv 대신 각성 기준 레벨로) */
   elevated: false,
+  /** 보스 지역 (레벨이 모자라면 더 버겁다) */
+  bossRoom: false,
   /** 시련의 굴 안인가 (축복은 굴 안에서만 켜진다) */
   inDeep: false,
 };
@@ -131,6 +134,9 @@ export function codexKill(kind: string): boolean {
   if (first) changed();
   return first;
 }
+
+/** 지금 자리의 레벨 차 보정 */
+export const gapHere = () => levelGap(run.save.level, run.zoneLv || run.save.level, run.bossRoom && !run.elevated);
 
 export function changed() {
   run.version++;

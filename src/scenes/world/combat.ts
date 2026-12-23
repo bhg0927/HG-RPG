@@ -12,9 +12,8 @@ import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
 import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
-import { bless, build, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { bless, build, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
 import { computeDamage, inSector } from '../../systems/combat';
-import { levelGap } from '../../systems/levels';
 
 /** 무기마다 다른 타격 불꽃 색 */
 const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
@@ -106,7 +105,7 @@ export class WorldCombat {
     const b = build();
     const pk = perks();
     const w = weaponType();
-    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * levelGap(run.save.level, run.zoneLv || run.save.level).dealt * this.w.player.dmgBuff();
+    let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * gapHere().dealt * this.w.player.dmgBuff();
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
@@ -167,7 +166,7 @@ export class WorldCombat {
 
   /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
-    this.addDot(e, kind, stats().atk * perSec * 0.5 * levelGap(run.save.level, run.zoneLv || run.save.level).dealt, ms);
+    this.addDot(e, kind, stats().atk * perSec * 0.5 * gapHere().dealt, ms);
   }
 
   addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {

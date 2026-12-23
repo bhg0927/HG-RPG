@@ -18,7 +18,7 @@ const g=c==='rush'?(boss==='chief'?[1,1,1]:[t0,2,4]):c==='mid'?[t1,1,3]:[t1,2,4]
 for(const sl of SLOTS){const it=bal.refItem(sl,{level:lv,gearTier:g[0],rarity:g[1],plus:g[2],masteryLv:0,codexAtkPct:0,gem:c==='rush'&&boss==='chief'?0:c==='mid'?Math.max(0,gem-1):gem});if(it)s.equip[sl]=it}
 s.skills=bal.refSkills(lv);let k=0;while(masteryLevel(k)<Math.floor(lv/3))k+=5;s.mastery.sword=k;
 if(s.flags.wolfDefeated){s.mercs.owned=['archer'];if(s.flags.golemDefeated)s.mercs.owned.push('warden');s.mercs.party=s.mercs.owned.slice(0,lv>=30?2:1);for(const m of s.mercs.owned)s.mercs.train[m]=2}if(window.__nomerc)s.mercs.party=[];
-run.version++;run.hp=99999;window.rpg.ui.hooks.restartWorld({map,arrive:'a'});window.rpg.ui.close();const LV=await import('/src/systems/levels.ts');Object.assign(LV.GAP,window.__gap??{});const G=await import('/src/state/game.ts');window.__st=()=>G.stats().maxHp},[map,boss,c,lv,t0,t1]);
+run.version++;run.hp=99999;window.rpg.ui.hooks.restartWorld({map,arrive:'a'});window.rpg.ui.close();const LV=await import('/src/systems/levels.ts');Object.assign(LV.BOSS_GAP,window.__gap??{});const G=await import('/src/state/game.ts');window.__st=()=>G.stats().maxHp},[map,boss,c,lv,t0,t1]);
 if(!(await p.waitForFunction(m=>{const w=window.game.scene.getScene('world');return w.map?.id===m&&w.player?.active&&w.boss?.alive&&window.game.scene.isActive('world')},map,{timeout:4000}).then(()=>1,()=>0)||(await fresh(),i--,0))){if(++miss>8)break;continue}await p.waitForTimeout(400);
 rs.push(await p.evaluate(async([av])=>{const g=window.game,w=g.scene.getScene('world'),pl=w.player,bo=w.boss,run=window.rpg.run,C=window.rpg.controls,ui=window.rpg.ui;
 const {PLAYER}=await import('/src/config.ts');

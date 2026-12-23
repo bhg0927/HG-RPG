@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BIGWOLF, CHIEF, DRAGON, DRAKE, GOLEM, HYDRA, SKELETON, KOBOLD, TOAD, WITCH, WOLF, SLINGER, SPIRIT } from '../src/config';
 import { fight, refStats } from '../src/systems/balance';
-import { bossStats, deepLevel, levelGap, zoneLevelOf, zoneScale, ZONE_LEVEL } from '../src/systems/levels';
+import { bossStats, deepLevel, isBossRoom, openScale, rewardScale, levelGap, zoneLevelOf, zoneScale, ZONE_LEVEL } from '../src/systems/levels';
 import { pointsTotal } from '../src/systems/skills';
 import { addExp, expToNext, MAX_LEVEL } from '../src/systems/progression';
 import { emberExpFor, legacyEmberExp } from '../src/systems/ember';
@@ -57,6 +57,28 @@ describe('만렙 60 · 성장 속도', () => {
   });
   it('잔불 각인 포인트는 예전보다 비싸다', () => {
     expect(emberExpFor(0)).toBeGreaterThan(5000);
+  });
+});
+
+describe('보스 지역의 레벨 차', () => {
+  it('모자라면 다른 곳보다 버겁고 8레벨에서 멈춘다', () => {
+    expect(levelGap(22, 25, true).dealt).toBeCloseTo(0.76);
+    expect(levelGap(22, 25, true).taken).toBeCloseTo(1.24);
+    expect(levelGap(10, 25, true)).toEqual(levelGap(17, 25, true));
+    expect(levelGap(17, 25, true).dealt).toBeCloseTo(0.36);
+    expect(levelGap(22, 25, true).exp).toBe(levelGap(22, 25).exp);
+  });
+  it('권장 레벨 이상이면 같다. 족장과 보통 지역은 빠진다', () => {
+    for (const lv of [25, 28, 40]) expect(levelGap(lv, 25, true)).toEqual(levelGap(lv, 25));
+    expect(['den', 'quarry', 'lair', 'peak'].every(isBossRoom)).toBe(true);
+    expect(['dungeon', 'field', 'swamp', 'deep'].some(isBossRoom)).toBe(false);
+  });
+  it('늪 · 화산은 경험치만 1.4배 (골드는 그대로)', () => {
+    for (const [m, lv] of [['swamp', 29], ['volcano', 39]] as const) {
+      expect(openScale(lv, m).exp / rewardScale(lv).exp).toBeCloseTo(1.4);
+      expect(openScale(lv, m).gold).toBeCloseTo(rewardScale(lv).gold);
+    }
+    expect(openScale(12, 'forest').exp).toBeCloseTo(rewardScale(12).exp);
   });
 });
 

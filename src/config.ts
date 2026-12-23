@@ -488,7 +488,7 @@ export const HYDRA = {
 };
 
 export const GOLEM = {
-  stats: { name: '광산의 골렘 「무쇠심장」', hp: 880, atk: 35, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
+  stats: { name: '광산의 골렘 「무쇠심장」', hp: 1056, atk: 45.5, def: 24, speed: 34, radius: 11, knockbackTaken: 0 } as EnemyStats,
   slam: { range: 40, reach: 46, halfAngle: deg(70), windup: 950 },
   rockfall: { count: 4, radius: 15, delay: 1150, spread: 64 },
   shockwave: { radius: 62, windup: 1300, safe: 0 },

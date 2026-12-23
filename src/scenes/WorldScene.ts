@@ -22,7 +22,7 @@ import { DARKNESS, Darkness, type LightSpot } from './fx';
 import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
-import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
+import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, gapHere, lastEmberGain, persist, run, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
 import { bossRankLabel, bossRankReward, rankDown, rankUp } from '../systems/bossRank';
 import { computeDamage, nearest } from '../systems/combat';
@@ -39,7 +39,7 @@ import { trackFor } from '../data/music';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, unlockAt } from '../systems/growth';
 import { sellPrice } from '../systems/items';
 import { type BossFlag } from '../systems/journal';
-import { deepLevel, levelGap, zoneScale } from '../systems/levels';
+import { deepLevel, isBossRoom, levelGap, zoneScale } from '../systems/levels';
 import { type DropTable, makeItem, rollDrop } from '../systems/loot';
 import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
 import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
@@ -260,6 +260,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     run.zoneLv = this.map.safe ? 0 : tierScale(this).level;
     run.elevated = false;
+    run.bossRoom = isBossRoom(this.map.id);
     this.solids = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
 
@@ -406,7 +407,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 지역 레벨 안내: 내 레벨보다 높은 곳에 들어오면 알려 준다
     if (run.zoneLv > 0 && !run.elevated) {
       const d = run.zoneLv - run.save.level;
-      if (d >= 3) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (나보다 ${d} 높음: 주는 피해 −${Math.round((1 - levelGap(run.save.level, run.zoneLv).dealt) * 100)}%)`, 'warn'));
+      if (d >= 3) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (나보다 ${d} 높음: 주는 피해 −${Math.round((1 - gapHere().dealt) * 100)}%)`, 'warn'));
       else if (d <= -6) this.time.delayedCall(900, () => ui.toast(`${this.map.name} · 몬스터 Lv ${run.zoneLv} (너무 쉬운 곳: 경험치 ${Math.round(levelGap(run.save.level, run.zoneLv).exp * 100)}%)`));
     }
   }
@@ -1166,7 +1167,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   mercHit(id: MercId, enemy: Enemy, fromX: number, fromY: number, stunMs?: number, mult = 1) {
     if (!enemy.alive) return;
-    let m = mult * (enemy.exposed ? enemy.exposeMult : 1) * levelGap(run.save.level, run.zoneLv || run.save.level).dealt;
+    let m = mult * (enemy.exposed ? enemy.exposeMult : 1) * gapHere().dealt;
     if (id === 'archer' && this.combos.has('icearrow') && enemy.stunned) m *= 1.6;
     const crit = Math.random() < gearBonus(run.save.mercs.gear[id]).crit;
     const dmg = computeDamage(this.mercBase(id), m, enemy.exposed ? 0 : enemy.stats.def, crit, Math.random());

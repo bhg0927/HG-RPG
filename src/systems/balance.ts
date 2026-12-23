@@ -129,8 +129,9 @@ export function fight(
   zoneLv: number,
   enemy: { hp: number; atk: number; def: number },
   boss?: { hp: number; atk: number; def: number },
+  bossRoom = false,
 ): FightResult {
-  const g = levelGap(playerLv, zoneLv);
+  const g = levelGap(playerLv, zoneLv, bossRoom);
   const hit = avgHit(st, enemy.def, g.dealt);
   const taken = Math.max(1, computeDamage(enemy.atk, 1, st.def, false, 0.5) * g.taken);
   const out: FightResult = { hitsToKill: enemy.hp / hit, hitsToDie: st.maxHp / taken };
