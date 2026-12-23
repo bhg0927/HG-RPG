@@ -20,9 +20,11 @@ const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
 
 export class WorldCombat {
   /** 지속 피해 (불씨·맹독) */
-  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number }[] = [];
+  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number }[] = [];
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
+  /** 감전된 적 */
+  readonly shocked = new WeakMap<Enemy, { pct: number; until: number }>();
   leechAcc = 0;
   /** 급소 찾기: 적마다 맞힌 횟수 */
   private readonly weakHits = new WeakMap<Enemy, number>();
@@ -107,6 +109,8 @@ export class WorldCombat {
     const pk = perks();
     const w = weaponType();
     let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * gapHere().dealt * this.w.player.dmgBuff();
+    const sh = this.shocked.get(e);
+    if (sh && this.w.time.now < sh.until) m *= 1 + sh.pct;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
     if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
@@ -174,6 +178,15 @@ export class WorldCombat {
   /** 기술의 지속 피해 (화상 · 출혈): 초당 공격력 × perSec (0.5초마다 한 번) */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
     this.addDot(e, kind, stats().atk * perSec * 0.5 * gapHere().dealt, ms);
+  }
+
+  /** 쌓이는 독 (맹독의 룬) */
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
+    const per = stats().atk * perSec * 0.5 * gapHere().dealt;
+    this.addDot(e, 'poison', per, ms);
+    const d = this.dots.find((x) => x.e === e && x.kind === 'poison')!;
+    d.stacks = Math.min(max, (d.stacks ?? 0) + 1);
+    d.perTick = Math.max(d.perTick, per * d.stacks);
   }
 
   addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {

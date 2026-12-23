@@ -19,9 +19,10 @@ import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
 import { LpcSkin } from '../scenes/lpc';
-import { bless, build, currentMain, currentMasteryLevel, emberBreaksNow, gapHere, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
+import { bless, build, currentMain, currentMainFx, currentMasteryLevel, emberBreaksNow, gapHere, run, setCountsOf, skillFx, stats, weaponType } from '../state/game';
 import { computeDamage } from '../systems/combat';
 import { totalAttackSpeed } from '../systems/progression';
+import { mainRange, NO_RUNES } from '../systems/mainRunes';
 import { MANA, mainReady } from '../systems/mana';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
@@ -388,15 +389,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.sword.texture.key !== ms.tex) this.sword.setTexture(ms.tex);
       this.comboIndex %= ms.combo.length;
       const mainId = currentMain();
+      const rx = mainId ? currentMainFx() : NO_RUNES;
+      const cost = mainId ? MAINS[mainId].cost * rx.cost : 0;
       // 다 찼으면 버튼 그림도 바로 돌아온다
-      if (this.manaDry && (!mainId || mainReady(true, this.mana, MAINS[mainId].cost, stats().maxMana))) this.manaDry = false;
-      const reachNow = mainId && !this.manaDry ? MAINS[mainId].range : ms.combo[this.comboIndex].reach;
-      const target = this.arena.nearestEnemy(this.x, this.y, Math.max(ms.tex === 'staff' ? STAFF.autoAimRange : PLAYER.autoAimRange, mainId ? MAINS[mainId].range + 10 : 0));
+      if (this.manaDry && (!mainId || mainReady(true, this.mana, cost, stats().maxMana))) this.manaDry = false;
+      const reachNow = mainId && !this.manaDry ? mainRange(mainId, rx) : ms.combo[this.comboIndex].reach;
+      const target = this.arena.nearestEnemy(this.x, this.y, Math.max(ms.tex === 'staff' ? STAFF.autoAimRange : PLAYER.autoAimRange, mainId ? mainRange(mainId, rx) + 10 : 0));
       const autoWants = settings.autoAttack && target !== null && Phaser.Math.Distance.Between(this.x, this.y, target.x, target.y) <= reachNow + 6;
       if (time - this.lastAttackAt > ms.resetMs) this.comboIndex = 0;
       if (time - this.lastAttackAt > MAIN_FX.resetMs) this.mainBeat = 0;
       if ((controls.attackHeld || controls.attackKey || autoWants) && time >= this.nextAttackAt) {
-        if (mainId && this.payMain(MAINS[mainId].cost)) attackMain(this, time, mainId, target);
+        if (mainId && this.payMain(cost)) attackMain(this, time, mainId, target, rx);
         else attack(this, time, target);
       }
 

@@ -301,7 +301,8 @@ export function throwAxe(pl: Player, power: number) {
 }
 
 /** 도끼가 날아갔다 돌아온다. hit 은 매 순간 불리고, skip 은 갈 때 · 올 때 따로 (적마다 한 번씩) */
-export function flyAxe(pl: Player, range: number, speed: number, scale: number, hit: (x: number, y: number, skip: Set<Enemy>) => void) {
+export function flyAxe(pl: Player, range: number, speed: number, scale: number, hit: (x: number, y: number, skip: Set<Enemy>) => void, look: { tint?: number; trail?: boolean } = {}) {
+  const { tint, trail = true } = look;
   const scene = pl.scene;
   const sx = pl.x;
   const sy = pl.y - 5;
@@ -309,15 +310,16 @@ export function flyAxe(pl: Player, range: number, speed: number, scale: number, 
   const ty = sy + Math.sin(pl.facing) * range;
   pl.skin?.attack(200, pl.facing);
   const axe = scene.add.image(sx, sy, 'axe').setDepth(9000).setScale(scale);
+  if (tint !== undefined) axe.setTint(tint);
   let trailAt = 0;
   const outSkip = new Set<Enemy>();
   const backSkip = new Set<Enemy>();
   const hitAt = (skip: Set<Enemy>) => {
     if (!axe.active || pl.dead) return;
     axe.rotation += 0.5;
-    if (scene.time.now > trailAt) {
+    if (trail && scene.time.now > trailAt) {
       trailAt = scene.time.now + 55;
-      fxOf(scene).play('spin', 'earth', axe.x, axe.y, { size: 40, rot: axe.rotation, depth: 8999, ms: 150, alpha: 0.85 });
+      fxOf(scene).play('spin', tint === undefined ? 'earth' : 'steel', axe.x, axe.y, { tint, size: 40, rot: axe.rotation, depth: 8999, ms: 150, alpha: 0.85 });
     }
     hit(axe.x, axe.y + 4, skip);
   };

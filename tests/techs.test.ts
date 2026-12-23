@@ -66,15 +66,19 @@ describe('기술 룬', () => {
     expect(runeFx(st, 30).cdPct).toBe(0);
     expect(runeFx(st, 50).cdPct).toBeCloseTo(0.1);
   });
-  it('룬은 25레벨 지역부터, 보스는 반드시', () => {
+  it('룬은 어디서나 보스는 반드시, 25레벨 아래에서는 주력에 쓸 수 있는 것만', () => {
     const rng = seededRng(3);
-    expect(rollRune(20, 'boss', rng)).toBeNull();
+    for (let i = 0; i < 200; i++) expect(['flow', 'siphon']).not.toContain(parseRune(rollRune(5, 'boss', rng))!.type);
     for (let i = 0; i < 20; i++) expect(parseRune(rollRune(30, 'boss', rng))).not.toBeNull();
     let n = 0;
     for (let i = 0; i < 2000; i++) if (rollRune(40, 'champion', rng)) n++;
-    expect(n).toBeGreaterThan(60);
-    expect(n).toBeLessThan(200);
-    expect(RUNE_TYPES.length).toBe(5);
+    expect(n).toBeGreaterThan(140);
+    expect(n).toBeLessThan(270);
+    expect(RUNE_TYPES.length).toBe(15);
+    // 모양 룬은 특수 칸에 못 끼운다
+    const st = newTechState();
+    st.bag = { multi1: 1 };
+    expect(equipRune(st, 0, 'multi1', 60)).toBe(false);
   });
   it('저장 검증: 이상한 값은 버린다', () => {
     const t = sanitizeTechs({ pick: { sword: 'slam', axe: 'whirl' }, runes: ['might1', 'might2', 'x'], bag: { flow2: 3, bad: 5, ember1: -1 } });

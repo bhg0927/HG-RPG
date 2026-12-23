@@ -8,6 +8,7 @@ import { settings } from '../input/controls';
 import { masteryLevel, masteryPerks, type MasteryPerks } from '../systems/growth';
 import { codexBonus, recordItem, recordKill } from '../systems/codex';
 import type { MainId } from '../data/mains';
+import { mainRuneFx, mainRunes, NO_RUNES, type MainRuneFx } from '../systems/mainRunes';
 import { activeMain } from '../systems/mana';
 import { weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/progression';
@@ -88,6 +89,12 @@ export function currentMasteryLevel(): number {
 /** 공격 버튼에 등록한 주력 기술 (null = 평타) */
 export function currentMain(): MainId | null {
   return activeMain(run.save.techs.main, weaponType(), currentMasteryLevel());
+}
+
+/** 지금 주력 기술에 끼운 룬의 효과 */
+export function currentMainFx(): MainRuneFx {
+  const id = currentMain();
+  return id ? mainRuneFx(mainRunes(run.save.techs, id, run.save.level)) : NO_RUNES;
 }
 
 /** 처치 1회를 숙련도에 더한다. 숙련 레벨이 오르면 새 레벨을 돌려준다 */

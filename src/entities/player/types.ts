@@ -65,6 +65,10 @@ export interface ArenaApi {
   enemiesNear(x: number, y: number, range: number): Enemy[];
   /** 지속 피해: 초당 공격력 × perSec */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
+  /** 쌓이는 독: 한 번 쌓일 때마다 초당 공격력 × perSec */
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number): void;
+  /** 감전: 받는 모든 피해가 늘어난다 */
+  shock(e: Enemy, pct: number, ms: number): void;
   /** 지금 켜진 용병 조합 */
   mercCombo(id: ComboId): boolean;
   /** 필살기 한 타: 화면에 보이는 적 전부 */

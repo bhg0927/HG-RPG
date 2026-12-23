@@ -63,11 +63,11 @@ export interface ManaStats {
 }
 
 /** 초당 마나 흐름: 계속 때릴 때 주력 기술이 쓰는 양과 되찾는 양 */
-export function manaFlow(id: MainId, st: ManaStats, attackSpeed: number, basicPerSec: number): { drain: number; mainGain: number; basicGain: number; uptime: number } {
+export function manaFlow(id: MainId, st: ManaStats, attackSpeed: number, basicPerSec: number, mod: { speed: number; cost: number } = { speed: 1, cost: 1 }): { drain: number; mainGain: number; basicGain: number; uptime: number } {
   const d = MAINS[id];
-  const casts = (d.beats.length * 1000 * attackSpeed) / d.beats.reduce((s, b) => s + b.interval, 0);
+  const casts = (d.beats.length * 1000 * attackSpeed * mod.speed) / d.beats.reduce((s, b) => s + b.interval, 0);
   const cap = 1000 / MANA.hitEveryMs;
-  const drain = casts * d.cost;
+  const drain = casts * d.cost * mod.cost;
   const mainGain = st.manaRegen + Math.min(casts * d.hits, cap) * st.manaHit;
   const basicGain = st.manaRegen + Math.min(basicPerSec * attackSpeed, cap) * (MANA.basicHit + st.manaHit);
   // 주력으로 쓰는 시간 비율 u: u × (쓰는 양 − 되찾는 양) = (1 − u) × 평타로 되찾는 양

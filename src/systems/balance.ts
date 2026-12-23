@@ -15,6 +15,7 @@ import { AUX, AUX_FX } from '../data/aux';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { TECHS } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
+import type { MainRuneFx } from './mainRunes';
 import { manaFlow } from './mana';
 import { ULT_FX, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
@@ -105,6 +106,33 @@ export function mainRatio(id: MainId): number {
   return perSec(d.beats, d.beats.reduce((s, b) => s + b.mult, 0)) / BASIC_MULT_PER_SEC[d.weapon];
 }
 
+/** 룬까지 낀 주력 기술의 피해가 룬 없을 때의 몇 배인가 (마나 무한, 무리 = 넷) */
+export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
+  const d = MAINS[id];
+  const mps = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon];
+  // 닿는 적 수: 범위 · 갈래 · 관통으로 늘되 무리 크기를 넘지 않는다
+  const reach = (n: number) => Math.min(targets, 1 + (n - 1) * fx.range ** 1.3 + (fx.count > 1 ? 1.2 : 0) + (fx.pierce ? 0.8 : 0) + (fx.bounce && id === 'chain' ? 1.5 * fx.bounce : 0));
+  const base = Math.min(targets, d.cleave);
+  const n = reach(base);
+  const heavy = d.beats.filter((b) => b.heavy).reduce((s, b) => s + b.mult, 0) / d.beats.reduce((s, b) => s + b.mult, 0);
+  let per = fx.dmg * n;
+  if (fx.bounce && id !== 'chain' && targets > 1) per += fx.dmg * fx.bounce * Math.min(1, targets - n + 0.4);
+  if (fx.after) per += fx.dmg * heavy * fx.after * Math.min(targets, 3);
+  per *= fx.speed;
+  if (fx.tint === 'shock') per *= 1 + fx.tintValue;
+  if (fx.tint === 'ember') per += (fx.tintValue / mps) * n;
+  if (fx.tint === 'venom') per += per * (fx.tintValue / 0.8) * 0.8;
+  return per / base;
+}
+
+/** 마나 · 룬까지 셈한 실제 배수: 평타만 칠 때(한 적)의 몇 배인가 */
+export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets: 1 | 4): { uptime: number; gain: number } {
+  const w = MAINS[id].weapon;
+  const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], fx);
+  const main = mainRatio(id) * Math.min(targets, MAINS[id].cleave) * runeRatio(id, fx, targets);
+  return { uptime, gain: uptime * main + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
+}
+
 /** 마나까지 셈한 실제 배수: 마나가 있을 때는 주력, 없을 때는 평타 */
 export function mainGain(id: MainId, st: DerivedStats): { uptime: number; gain: number } {
   const w = MAINS[id].weapon;
@@ -127,7 +155,7 @@ export interface FightResult {
 }
 
 /** 치명타까지 친 평균 배율 */
-function critAvg(st: DerivedStats): number {
+export function critAvg(st: DerivedStats): number {
   return 1 + st.crit * (st.critDmg - 1);
 }
 

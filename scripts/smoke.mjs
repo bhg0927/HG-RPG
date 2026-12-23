@@ -164,6 +164,81 @@ async function mains(only) {
   if (pw.feast_false !== 0 || !(pw.feast_true > 5) || Math.abs(pw.well_true - pw.well_false * 2) > 0.01 || pw.blood_false[0] || !pw.blood_true[0] || !(pw.blood_true[1] < 800)) problems.push(`[주력] 마나 전설 효과: ${JSON.stringify(pw)}`);
   await page.close();
 }
+/** 주력 룬: 기술마다 맞는 룬을 셋씩 바꿔 끼우며 오류 없이 피해가 들어가는지, 모양 룬이 실제로 다르게 듣는지 */
+async function runes(type, weapon, ids) {
+  const page = await open('주력 룬');
+  await go(page, 'field');
+  await page.evaluate(([type, weapon]) => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    p.hurt = () => false;
+    run.save.equip = { ...run.save.equip, weapon: { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 } };
+    run.version++;
+    const home = { x: p.x, y: p.y };
+    const spots = [[24, 0], [58, 26], [60, -28], [88, 2]];
+    window.__d = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    window.__d.forEach((e, i) => { e.tick = () => e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); });
+    // 한 박자(약 · 약 · 강)만 쏘고 적마다 받은 피해를 잰다
+    window.__volley = async (id, runes, ms = 1500) => {
+      const st = run.save.techs;
+      st.main[type] = id;
+      st.bag = Object.fromEntries(runes.map((k) => [k, 9]));
+      st.mainRunes[id] = [...runes, null, null, null].slice(0, 3);
+      window.rpg.controls.attackHeld = false;
+      await new Promise((r) => setTimeout(r, 700));
+      p.body.reset(home.x, home.y);
+      p.facing = 0; p.mainBeat = 0; p.nextAttackAt = 0; p.manaDry = false; run.mana = 1e9;
+      w.combat.dots.length = 0; // 앞 시험의 화상이 남아 있으면 맞은 것으로 센다
+      for (const e of window.__d) { e.maxHp = e.hp = 1e7; }
+      let slow = 0, stun = 0;
+      const t = setInterval(() => { run.mana = 100; if (window.__d.some((e) => e.slowPct > 0 && w.time.now < e.slowUntil)) slow = 1; if (window.__d.some((e) => e.stunned)) stun = 1; }, 30);
+      window.rpg.controls.attackHeld = true;
+      const until = w.time.now + ms;
+      while (w.time.now < until) await new Promise((r) => setTimeout(r, 40));
+      window.rpg.controls.attackHeld = false;
+      const end = w.time.now + 900;
+      while (w.time.now < end) await new Promise((r) => setTimeout(r, 40));
+      clearInterval(t);
+      return { d: window.__d.map((e) => Math.round(1e7 - e.hp)), slow, stun, shock: window.__d.some((e) => w.combat.shocked.get(e)), poison: Math.max(0, ...w.combat.dots.filter((x) => x.kind === 'poison').map((x) => x.stacks ?? 0)) };
+    };
+  }, [type, weapon]);
+  const volley = (id, r, ms) => page.evaluate(([id, r, ms]) => window.__volley(id, r, ms), [id, r, ms]);
+  const FIT = await page.evaluate(async () => {
+    const m = await import('/src/systems/mainRunes.ts');
+    const t = await import('/src/data/techs.ts');
+    const d = await import('/src/data/mains.ts');
+    return Object.fromEntries(Object.keys(d.MAINS).map((id) => [id, t.RUNE_TYPES.filter((r) => !m.misfit(r, id))]));
+  });
+  const hitCount = (r) => r.d.filter((x) => x > 0).length;
+  for (const id of ids) {
+    const fit = FIT[id];
+    const tints = ['ember', 'frost', 'shock', 'venom'];
+    const rest = fit.filter((t) => !tints.includes(t));
+    const base = await volley(id, []);
+    const out = [];
+    for (const [i, t] of tints.entries()) {
+      const set = [t, rest[(i * 2) % rest.length], rest[(i * 2 + 1) % rest.length]].map((x) => `${x}3`);
+      const r = await volley(id, set, 1800);
+      out.push(`${set.map((x) => x.slice(0, -1)).join('+')} ${hitCount(r)}명`);
+      if (!r.d.some((x) => x > 0)) problems.push(`[주력 룬] ${id} ${set}: 피해 없음`);
+      if (t === 'frost' && !r.slow) problems.push(`[주력 룬] ${id} 서리: 느려지지 않음`);
+      if (t === 'shock' && !r.shock) problems.push(`[주력 룬] ${id} 감전 안 됨`);
+      if (t === 'venom' && !(r.poison > 1)) problems.push(`[주력 룬] ${id} 독이 쌓이지 않음 ${r.poison}`);
+      if (i < 2) await shot(page, `rune-${id}-${t}`);
+    }
+    for (const t of ['multi', 'bounce']) {
+      if (!fit.includes(t)) continue;
+      const r = await volley(id, [`${t}3`]);
+      out.push(`${t} ${hitCount(base)}→${hitCount(r)}명`);
+      if (hitCount(r) < hitCount(base) || (hitCount(base) < 4 && hitCount(r) <= hitCount(base))) problems.push(`[주력 룬] ${id} ${t}: 더 많이 맞히지 못함 ${base.d} → ${r.d}`);
+    }
+    console.log(`  주력 룬 ${id}: ${out.join(' · ')}`);
+  }
+  await page.close();
+}
 /** 필살기: 화면의 적 전부가 맞는지, 보스는 최대 체력 12%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 async function ult() {
   const page = await open('필살기');
@@ -927,7 +1002,8 @@ const t0 = Date.now();
 const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
-  ult, mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
+  ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

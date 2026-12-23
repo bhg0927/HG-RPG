@@ -5,11 +5,14 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, powerGain, refStats, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
 import { MAINS } from '../src/data/mains';
+import { RUNE_TYPES, RUNES } from '../src/data/techs';
+import { mainRuneFx, misfit, NO_RUNES, withRune } from '../src/systems/mainRunes';
+import { parseRune } from '../src/systems/techs';
 import { MANA } from '../src/systems/mana';
 import { computeStats } from '../src/systems/progression';
 import { POWER_BY_ID } from '../src/data/powers';
@@ -118,5 +121,23 @@ const manaGear = [
 lines.push('', `| 주력 기술 (쓰는 비율 / 한 적 피해) | 마나 무한일 때 | ${manaGear.map(([n]) => n).join(' | ')} |`, `|---|---|${manaGear.map(() => '---').join('|')}|`);
 for (const d of Object.values(MAINS)) {
   lines.push(`| ${d.name} | ×${mainRatio(d.id).toFixed(2)} (무리 넷 ×${(mainRatio(d.id) * d.cleave).toFixed(1)}) | ${manaGear.map(([, st]) => { const g = mainGain(d.id, st); return `${pct(g.uptime)} / ×${g.gain.toFixed(2)}`; }).join(' | ')} |`);
+}
+// 주력 룬: 셋을 끼웠을 때 가장 센 · 가운데 조합 (룬 없을 때 대비)
+const rich = { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 };
+const lean = { ...computeStats(20, []), attackSpeed: 1, manaRegen: MANA.regen + 2, manaHit: 1 };
+lines.push('', '| 주력 룬 3개 (룬 없을 때 대비) | 1등급 · 한 적 | 1등급 · 무리 넷 | 3등급 · 한 적 | 3등급 · 무리 넷 |', '|---|---|---|---|---|');
+for (const d of Object.values(MAINS)) {
+  const fit = RUNE_TYPES.filter((t) => !misfit(t, d.id));
+  const cell = (st: typeof rich, g: number, n: 1 | 4) => {
+    const base = buildGain(d.id, NO_RUNES, st, n).gain;
+    const all: { r: number; k: (string | null)[] }[] = [];
+    for (let a = 0; a < fit.length; a++) for (let b = a + 1; b < fit.length; b++) for (let c = b + 1; c < fit.length; c++) {
+      const k = [fit[a], fit[b], fit[c]].reduce<(string | null)[]>((s, t) => withRune(s, d.id, `${t}${g}`) ?? s, [null, null, null]);
+      if (!k.includes(null)) all.push({ r: buildGain(d.id, mainRuneFx(k), st, n).gain / base, k });
+    }
+    all.sort((x, y) => y.r - x.r);
+    return `최고 ×${all[0].r.toFixed(2)} (${all[0].k.map((k) => RUNES[parseRune(k)!.type].name.replace('의 룬', '')).join('·')}) · 가운데 ×${all[all.length >> 1].r.toFixed(2)}`;
+  };
+  lines.push(`| ${d.name} | ${cell(lean, 1, 1)} | ${cell(lean, 1, 4)} | ${cell(rich, 3, 1)} | ${cell(rich, 3, 4)} |`);
 }
 console.log(lines.join('\n'));

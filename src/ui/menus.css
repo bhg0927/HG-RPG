@@ -114,6 +114,18 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .node.ks.has { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 180, 60, 0.3); }
 .rune-top { display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
 .rslots { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rslots.three { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.rslots.three b { font-size: 12px; line-height: 1.25; }
+.rune-lines { margin: 7px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; }
+.rune-lines li { padding-left: 14px; position: relative; }
+.rune-lines li + li { margin-top: 3px; }
+.rune-lines li::before { content: '◆'; position: absolute; left: 0; color: var(--g); font-size: 9px; top: 2px; }
+.rune-dps { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px; margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); font-size: 11.5px; color: var(--ink-3); }
+.rune-dps b { display: block; font-size: 15px; color: var(--ink); }
+.up { font-style: normal; color: var(--good); }
+.down { font-style: normal; color: #e07a5a; }
+.mini-runes { display: inline-flex; margin-left: 5px; vertical-align: middle; }
+.mini-runes .rune { width: 17px; height: 17px; margin: 0 1px; font-size: 9px; }
 .rslot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 13px; }
 .rslot small { font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
 .ui-panel .rslot button { min-height: 34px; padding: 3px 14px; font-size: 13px; }

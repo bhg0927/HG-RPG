@@ -30,10 +30,10 @@ import { sanitizeAux, type AuxId } from '../data/aux';
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
 /**
- * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나 (v0.8).
+ * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -266,11 +266,12 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 2400) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 3600) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
   if (d.rules < 5) migrateRules5(d);
+  if (d.rules < 6) migrateRules6(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -386,6 +387,16 @@ function migrateRules5(d: SaveData) {
     '■ 주력 기술은 마나를 씁니다. 바닥나면 같은 버튼에서 평타가 나가며 마나를 되찾고, 차면 다시 주력 기술이 나갑니다.\n' +
     '■ 장비에 마나 옵션 넷(최대 · 초당 회복 · 적중 시 · 처치 시)이 생기고, 모든 반지에 마나 회복이 붙었습니다. 옵션은 대장간 재련으로 바꿀 수 있습니다.\n' +
     '■ 전에 쓰던 무기 기술은 「특수 기술」로 이름만 바뀌었습니다. 특성 「기술 강화」가 일부 기술에만 듣던 오류를 고쳤습니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 주력 룬 안내 (가진 룬 · 특수 칸은 그대로) */
+function migrateRules6(d: SaveData) {
+  d.rules = 6;
+  const text =
+    '■ 주력 기술에도 룬을 끼울 수 있습니다 (칸은 레벨 5 · 15 · 30). 세 갈래로 나가기, 튕기기, 얼리기처럼 기술의 모양과 속성을 바꾸는 룬 10종이 새로 나왔습니다. 메뉴 → 스킬 → 룬에서 끼웁니다.\n' +
+    '■ 룬 배치는 기술마다 따로 기억하고, 룬 하나를 여러 주력 기술에 함께 끼울 수 있습니다. 갖고 있던 위력 · 확장 · 불길의 룬도 쓸 수 있습니다.\n' +
+    '■ 룬이 모든 지역에서 떨어집니다. 레벨 5부터는 같은 화면에서 첫 룬 하나를 골라 받으세요.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

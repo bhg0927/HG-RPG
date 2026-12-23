@@ -111,7 +111,7 @@ export class Fx {
    * 효과 그림 한 번 재생. size = 화면에서의 가로 크기(게임 단위), 없으면 그림 원래 크기의 절반.
    * 땅에 깔리는 효과는 depth 2 아래로: 적의 빨간 공격 예고(depth 2)를 가리지 않는다.
    */
-  play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean } = {}) {
+  play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean; tint?: number } = {}) {
     const key = fxKey(shape, pal);
     const sp = this.pool.pop() ?? this.scene.add.sprite(0, 0, key);
     sp.setTexture(key, 0).setActive(true).setVisible(true).setPosition(x, y);
@@ -121,6 +121,8 @@ export class Fx {
       .setAlpha(o.alpha ?? 1)
       .setDepth(o.depth ?? 9050)
       .setBlendMode(o.glow ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+    if (o.tint === undefined) sp.clearTint();
+    else sp.setTint(o.tint);
     sp.play({ key, duration: o.ms ?? fxMs(shape) });
     sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       sp.setActive(false).setVisible(false);

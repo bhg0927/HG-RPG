@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { MAINS, type MainId } from '../src/data/mains';
+import { RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
+import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
+import { buildGain, runeRatio } from '../src/systems/balance';
+import {
+  equipMainRune, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
+} from '../src/systems/mainRunes';
+import { MANA } from '../src/systems/mana';
+import { computeStats } from '../src/systems/progression';
+import { mergeRune, newTechState } from '../src/systems/techs';
+
+const ids = Object.keys(MAINS) as MainId[];
+const fits = (id: MainId) => RUNE_TYPES.filter((t) => !misfit(t, id));
+
+describe('주력 룬 끼우기', () => {
+  it('칸은 레벨 5 · 15 · 30', () => {
+    expect([4, 5, 15, 30, 60].map(mainSlots)).toEqual([0, 1, 2, 3, 3]);
+  });
+
+  it('가방에서 빠지지 않아 여러 기술에 함께 끼운다', () => {
+    const st = newTechState();
+    st.bag = { haste1: 1 };
+    expect(equipMainRune(st, 'spin', 'haste1', 4)).toBe(false);
+    expect(equipMainRune(st, 'spin', 'haste1', 5)).toBe(true);
+    expect(equipMainRune(st, 'wave', 'haste1', 5)).toBe(true);
+    expect(st.bag.haste1).toBe(1);
+    expect(mainRunes(st, 'spin', 5)).toEqual(['haste1']);
+    unequipMainRune(st, 'spin', 0, 5);
+    expect(mainRunes(st, 'spin', 5)).toEqual([null]);
+    expect(mainRunes(st, 'wave', 5)).toEqual(['haste1']);
+    expect(equipMainRune(st, 'spin', 'might1', 60)).toBe(false); // 없는 룬
+  });
+
+  it('같은 종류 · 다른 속성은 그 자리를 바꾸고, 가득 차면 못 끼운다', () => {
+    expect(withRune(['ember1', null, null], 'spin', 'frost1')).toEqual(['frost1', null, null]);
+    expect(withRune(['might1', 'haste1', null], 'spin', 'might2')).toEqual(['might2', 'haste1', null]);
+    expect(withRune(['might1', 'haste1', 'wide1'], 'spin', 'frost1')).toBeNull();
+  });
+
+  it('모양에 안 맞는 룬은 이유와 함께 막는다', () => {
+    expect(misfit('multi', 'slam')).toContain('날아가는');
+    expect(misfit('multi', 'wave')).toBeNull();
+    expect(misfit('focus', 'wave')).not.toBeNull();
+    for (const id of ids) {
+      expect(misfit('flow', id)).not.toBeNull();
+      expect(misfit('siphon', id)).not.toBeNull();
+      expect(fits(id).length, id).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('특수 칸에 끼운 룬도 주력에 쓸 수 있고, 합쳐서 사라지면 새 등급으로 바뀐다', () => {
+    const st = newTechState();
+    st.runes = ['might1', null];
+    expect(equipMainRune(st, 'spin', 'might1', 30)).toBe(true);
+    st.bag = { haste1: 3 };
+    equipMainRune(st, 'spin', 'haste1', 30);
+    mergeRune(st.bag, 'haste1', 9999);
+    upgradeMainRunes(st, 'haste1', 'haste2');
+    expect(mainRunes(st, 'spin', 30)).toEqual(['might1', 'haste2', null]);
+  });
+
+  it('첫 룬은 레벨 5에 한 번', () => {
+    expect(giftReady({ gift: false }, 4)).toBe(false);
+    expect(giftReady({ gift: false }, 5)).toBe(true);
+    expect(giftReady({ gift: true }, 60)).toBe(false);
+    expect(misfit(GIFT_RUNES.sword[0], 'spin')).toBeNull();
+    for (const t of GIFT_RUNES.staff) expect(misfit(t, 'fireball')).toBeNull();
+  });
+});
+
+describe('저장', () => {
+  it('이상한 배치는 버리고, 옮긴 저장은 룬을 그대로 가진다', () => {
+    expect(sanitizeMainRunes({ spin: ['multi1', 'frost2', 'ember1'], nope: ['might1'], wave: 3 })).toEqual({ spin: ['ember1', null, null] });
+    const s = JSON.parse(JSON.stringify(newSave())) as Record<string, unknown>;
+    s.rules = 5;
+    s.migrated = '';
+    (s.techs as Record<string, unknown>).bag = { might2: 4 };
+    delete (s.techs as Record<string, unknown>).mainRunes;
+    const d = normalizeSave(s)!;
+    expect(d.rules).toBe(RULES_VERSION);
+    expect(d.migrated).toContain('주력 기술에도 룬');
+    expect(d.techs.bag).toEqual({ might2: 4 });
+    d.techs.mainRunes.spin = ['might2', null, null];
+    d.techs.gift = true;
+    const again = normalizeSave(JSON.parse(JSON.stringify(d)))!;
+    expect(again.techs.mainRunes).toEqual({ spin: ['might2', null, null] });
+    expect(again.techs.gift).toBe(true);
+  });
+});
+
+describe('밸런스', () => {
+  const rich = { ...computeStats(60, []), attackSpeed: 1.3, manaRegen: MANA.regen + 8, manaHit: 5 };
+  const combos = (id: MainId, g: number) => {
+    const f = fits(id);
+    const out: string[][] = [];
+    for (let a = 0; a < f.length; a++) for (let b = a + 1; b < f.length; b++) for (let c = b + 1; c < f.length; c++) {
+      const set = [f[a], f[b], f[c]].reduce<(string | null)[]>((s, t) => withRune(s, id, `${t}${g}`) ?? s, [null, null, null]);
+      if (!set.includes(null)) out.push(set as string[]);
+    }
+    return out;
+  };
+
+  it('룬이 없으면 1배', () => {
+    for (const id of ids) for (const n of [1, 4] as const) expect(runeRatio(id, NO_RUNES, n)).toBeCloseTo(1);
+  });
+
+  it('기술마다 가장 센 조합도 가운데 조합의 1.6배를 넘지 않고, 룬 없을 때의 2배를 넘지 않는다', () => {
+    for (const id of ids) for (const n of [1, 4] as const) {
+      const all = combos(id, 3).map((k) => buildGain(id, mainRuneFx(k), rich, n).gain).sort((a, b) => a - b);
+      const top = all[all.length - 1];
+      expect(top / all[all.length >> 1], `${id} ×${n}`).toBeLessThan(1.6);
+      expect(top / buildGain(id, NO_RUNES, rich, n).gain, `${id} ×${n}`).toBeLessThan(2);
+    }
+  });
+
+  it('무기마다 한 적 · 무리에서 기술 사이 차이가 1.8배를 넘지 않는다 (최고 조합끼리)', () => {
+    for (const w of ['sword', 'axe', 'staff'] as const) for (const n of [1, 4] as const) {
+      const best = ids.filter((id) => MAINS[id].weapon === w).map((id) => Math.max(...combos(id, 3).map((k) => buildGain(id, mainRuneFx(k), rich, n).gain)));
+      expect(Math.max(...best) / Math.min(...best), `${w} ×${n}`).toBeLessThan(1.8);
+    }
+  });
+
+  it('모든 룬이 어딘가에서는 이득이다', () => {
+    const lean = { ...computeStats(20, []), attackSpeed: 1 };
+    const utility: RuneType[] = ['frost', 'flow', 'siphon'];
+    for (const t of RUNE_TYPES.filter((x) => !utility.includes(x))) {
+      const best = Math.max(...ids.filter((id) => !misfit(t, id)).flatMap((id) => ([1, 4] as const).map((n) => buildGain(id, mainRuneFx([`${t}1`]), lean, n).gain / buildGain(id, NO_RUNES, lean, n).gain)));
+      expect(best, RUNES[t].name).toBeGreaterThan(1.01);
+    }
+  });
+
+  it('범위 룬은 근접 기술의 자동 공격 거리도 바꾼다', () => {
+    expect(mainRange('spin', mainRuneFx(['focus1']))).toBeLessThan(MAINS.spin.range);
+    expect(mainRange('fireball', mainRuneFx(['focus1']))).toBe(MAINS.fireball.range);
+  });
+});

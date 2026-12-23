@@ -14,6 +14,7 @@ import { MAINS } from '../data/mains';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
+import { giftReady } from '../systems/mainRunes';
 import { pointsLeft } from '../systems/skills';
 import { TECHS } from '../data/techs';
 import { currentTech } from '../entities/player/moveset';
@@ -478,7 +479,7 @@ export class HudScene extends Phaser.Scene {
 
     // 스킬 포인트가 남으면 메뉴 버튼에 별
     // 수첩에 새 목표가 생기면 !
-    const star = pointsLeft(s.level, s.skills) > 0 ? '★' : s.journalSeen !== currentGoal(s.flags, s.deepest).id ? '!' : '';
+    const star = pointsLeft(s.level, s.skills) > 0 || giftReady(s.techs, s.level) ? '★' : s.journalSeen !== currentGoal(s.flags, s.deepest).id ? '!' : '';
     this.view.badge('menu', star);
 
     // 귀환 버튼은 요새 밖에서만

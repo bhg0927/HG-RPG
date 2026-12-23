@@ -5,6 +5,7 @@ import { view, show, type Actions, type MenuTab } from '../panel';
 import { persist, run } from '../../state/game';
 import { emberLeft } from '../../systems/ember';
 import { currentGoal } from '../../systems/journal';
+import { giftReady } from '../../systems/mainRunes';
 import { pointsLeft } from '../../systems/skills';
 import { bagTab } from './bag';
 import { codexTab } from './codex';
@@ -17,7 +18,7 @@ const TAB_BODY: Record<MenuTab, (acts: Actions) => string> = { bag: bagTab, skil
 
 export function renderMenu() {
   const s = run.save;
-  const pts = pointsLeft(s.level, s.skills) + emberLeft(s.ember);
+  const pts = pointsLeft(s.level, s.skills) + emberLeft(s.ember) + (giftReady(s.techs, s.level) ? 1 : 0);
   const goal = currentGoal(s.flags, s.deepest);
   if (view.tab === 'journal' && s.journalSeen !== goal.id) {
     s.journalSeen = goal.id;

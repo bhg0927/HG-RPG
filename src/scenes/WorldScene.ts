@@ -740,6 +740,14 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return this.combat.playerStrike(spec);
   }
 
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
+    this.combat.stackPoison(e, perSec, max, ms);
+  }
+
+  shock(e: Enemy, pct: number, ms: number) {
+    this.combat.shocked.set(e, { pct, until: this.time.now + ms });
+  }
+
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number) {
     this.combat.techDot(e, kind, perSec, ms);
   }
@@ -919,7 +927,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) spawnPickup(this, 'gem', x, y, 1, undefined, undefined, g);
     }
-    // 기술 룬 (25레벨 지역부터: 보스 확정, 강화 몬스터 · 정예 가끔)
+    // 기술 룬 (보스 확정, 강화 몬스터 · 정예 가끔)
     if (bossTier || enemy.champion || enemy.elite) {
       const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random);
       if (rune) {
