@@ -45,6 +45,7 @@ import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, u
 import { type BossFlag } from '../systems/journal';
 import { deepLevel, isBossRoom, levelGap, zoneScale } from '../systems/levels';
 import { type DropTable, makeItem, rollDrop } from '../systems/loot';
+import { WorldClock } from '../systems/worldClock';
 import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
 import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
 import { pointsTotal } from '../systems/skills';
@@ -205,8 +206,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 굴 입구에서 이미 물어봤나 */
   deepAsked = false;
 
+  /** 떨어질 차례를 기다리는 장비 (떨어지기 전에 지도를 떠나도 챙긴다) */
+  owed: { item: Item; x: number; y: number }[] = [];
+
   constructor() {
     super('world');
+    // 창이 열려 멈춘 동안에는 게임 속 시각도 멈춘다 (update 의 time 과 this.time.now 가 모두 이 시각)
+    const clock = new WorldClock();
+    const { step, pause } = this.sys;
+    this.sys.step = (time: number, delta: number) => step.call(this.sys, clock.step(time, delta), delta);
+    this.sys.pause = (data?: object) => {
+      clock.hold();
+      return pause.call(this.sys, data);
+    };
   }
 
   init(data: Partial<WorldStart>) {
@@ -241,6 +253,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.combos = new Set();
     this.comboWeapon = '';
     this.pickups = [];
+    this.owed = [];
     this.chests = [];
     this.blocked = [];
     this.portal = null;
@@ -549,7 +562,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.restAt = Math.max(1, Math.floor(run.save.stats.playMs));
       if (!this.player.dead) this.player.hp = stats().maxHp;
       persist();
-      cam.fadeIn(700, 0, 0, 0);
+      // 그새 지도를 떠나는 중이면 밝히지 않는다 (떠나는 어두워짐이 끊기면 이동이 끝나지 않는다)
+      if (!this.leaving) cam.fadeIn(700, 0, 0, 0);
       sfx('success');
       if (meal) ui.toast(`${MEAL_BY_ID[meal].name}: ${MEAL_BY_ID[meal].desc} (다음에 쉴 때까지)`, 'good');
     });
@@ -748,6 +762,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   travel(to: MapId, arrive: string, depth?: number, pos?: { x: number; y: number }) {
     if (this.leaving) return;
     this.leaving = true;
+    this.player.invulnUntil = Infinity; // 화면이 어두워지는 동안 맞아 죽지 않게
     this.recall?.fx.destroy();
     this.recall = null;
     ui.clearToasts();
@@ -758,6 +773,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     let stashed = 0;
     let soldGold = 0;
     if (!this.player.dead) {
+      for (const o of this.owed) spawnPickup(this, 'item', o.x, o.y, 1, o.item);
       for (const pk of this.pickups) {
         if (pk.kind === 'potion' && run.save.potions >= POTION_MAX) continue;
         if (pk.kind !== 'item' || !pk.item || run.save.inventory.length < INVENTORY_MAX) {

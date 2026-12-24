@@ -183,7 +183,15 @@ export class GiantLair {
     const found = [...s.codex.items, ...s.inventory.map((i) => i.base)];
     const { hearts, item } = giantReward(region, found, first, Math.random, build().fortune);
     s.hearts += hearts;
-    if (item) world.time.delayedCall(1300, () => !world.leaving && spawnPickup(world, 'item', e.x, e.y, 1, item));
+    if (item) {
+      const drop = { item, x: e.x, y: e.y };
+      world.owed.push(drop);
+      world.time.delayedCall(1300, () => {
+        if (world.leaving) return; // 떠날 때 이미 챙겼다
+        world.owed = world.owed.filter((o) => o !== drop);
+        spawnPickup(world, 'item', drop.x, drop.y, 1, item);
+      });
+    }
     persist();
     world.bigMoment(def!.look.glow);
     ui.banner(`${eulReul(def!.name)} 쓰러뜨렸다!`, `거인의 심장석 +${hearts} (가진 것 ${s.hearts}개 · 대장간에서 ${HEART_COST}개로 거인 장비를 만듭니다). 내일 다시 일어납니다`, '#b8f08a');

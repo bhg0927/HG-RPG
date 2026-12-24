@@ -210,6 +210,11 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.skin?.howl(ms, this.flipX ? Math.PI : 0, from);
   }
 
+  /** 울부짖던 동작을 그친다 */
+  endPose() {
+    this.skin?.cancel();
+  }
+
   /** 월드가 멈춘 동안 동작만 이어 그린다 (time 은 멈춘 시각 + 흐른 만큼) */
   pose(time: number) {
     this.skin?.sync(time, false, null);

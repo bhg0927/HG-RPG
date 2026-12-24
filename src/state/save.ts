@@ -312,7 +312,6 @@ export function normalizeSave(raw: unknown): SaveData | null {
   }
   d.deepest = num(r.deepest, 0, 0, 999);
   d.deep = sanitizeDeepRun(r.deep, d.deepest);
-  d.title = sanitizeTitle(r.title, d);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
   d.mastery = {};
   for (const w of ['sword', 'axe', 'staff'] as const) {
@@ -343,6 +342,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     const n = num(giants[k], -1, -1, 1e9);
     if (n >= 0) d.giants[k] = n;
   }
+  d.title = sanitizeTitle(r.title, d); // 칭호 조건이 보는 기록(사냥 · 거인 등)을 모두 읽은 뒤에
   d.hearts = num(r.hearts, 0, 0, 999);
   d.savedAt = num(r.savedAt, 0, 0, 1e15);
   return d;

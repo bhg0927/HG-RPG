@@ -57,7 +57,7 @@ export class BossCinema {
     if (!boss) return false;
     const ms = now - this.from;
     if (ms >= this.plan.total || !boss.active) {
-      this.stop(now);
+      this.stop();
       return true;
     }
     const cam = this.world.cameras.main;
@@ -80,17 +80,21 @@ export class BossCinema {
   /** 화면을 눌렀을 때. 건너뛰었으면 true */
   skip(now: number): boolean {
     if (!this.boss || now - this.from < INTRO.skipAfter) return false;
-    this.stop(this.world.game.loop.time);
+    this.stop();
     return true;
   }
 
-  private stop(now: number) {
+  private stop() {
     const { boss, world } = this;
     this.boss = null;
     const cam = world.cameras.main;
     cam.setZoom(this.zoom);
     if (world.player?.active) cam.startFollow(world.player, true, 0.15, 0.15);
-    if (boss?.active) boss.holdAttack(now + INTRO.graceMs);
+    if (boss?.active) {
+      // 월드의 시각은 연출 동안 멈춰 있었으므로 그 시각을 기준으로
+      if (this.roared) boss.endPose();
+      boss.holdAttack(world.time.now + INTRO.graceMs);
+    }
     cutscene.on = false;
     world.game.events.emit(EV.cutscene);
   }
