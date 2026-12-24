@@ -5,7 +5,7 @@ import { castOf, variantsOf } from '../src/data/foes';
 import { MAPS } from '../src/data/maps';
 import { TOWN_PROPS } from '../src/data/town';
 import { NIGHT_FOES, VARIANTS } from '../src/data/variants';
-import { exportCode, importCode, newSave } from '../src/state/save';
+import { exportCode, importCode, newSave, normalizeSave } from '../src/state/save';
 import { DAY_MS, dayIndex, isOutdoor, nightHere, phaseAt, PHASES, restTo, shadeAt } from '../src/systems/daytime';
 import { REGIONAL_CHANCE, rollRegional } from '../src/systems/regional';
 import { REGIONAL } from '../src/systems/regional';
@@ -74,6 +74,11 @@ describe('밤낮', () => {
     expect(((n.gap + 1) / n.count) * 2 * Math.PI * n.ring - 2 * n.dot).toBeGreaterThan(40);
     expect(TITLES.find((t) => t.id === 'hunters')!.ok({ hunted: { field: 0, forest: 1, swamp: 2, volcano: 3 } } as never)).toBe(true);
     expect(TITLES.find((t) => t.id === 'hunters')!.ok({ hunted: { field: 0 } } as never)).toBe(false);
+  });
+  it('단 칭호가 저장을 다시 불러와도 남는다', () => {
+    const raw = { ...newSave(), hunted: { field: 0, forest: 1, swamp: 2, volcano: 3 }, title: 'hunters' };
+    expect(normalizeSave(raw)!.title).toBe('hunters');
+    expect(normalizeSave({ ...raw, hunted: { field: 0 } })!.title).toBe('');
   });
   it('쉴 모닥불이 요새와 네 지역에 있다', () => {
     expect(TOWN_PROPS.some((p) => p.tex === 'fire')).toBe(true);
