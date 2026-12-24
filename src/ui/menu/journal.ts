@@ -6,7 +6,8 @@ import { MAPS } from '../../data/maps';
 import { run } from '../../state/game';
 import { BOSSES } from '../../systems/awaken';
 import { currentGoal, sideNotes } from '../../systems/journal';
-import { peopleNotes } from '../../systems/people';
+import { PEOPLE } from '../../data/people';
+import { peopleNotes, saved } from '../../systems/people';
 import { clueNotes } from '../../systems/story';
 import { WAYPOINT_IDS } from '../../systems/travel';
 import { face } from '../parts';
@@ -27,7 +28,8 @@ const TRAIL = [
 export function journalTab(acts: Actions): string {
   const s = run.save;
   const goal = currentGoal(s.flags, s.deepest);
-  const notes = [...peopleNotes(s), ...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level })];
+  const folk = peopleNotes(s);
+  const notes = [...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level })];
   const target = TRAIL.find((t) => t.flag === goal.boss);
   const now = TRAIL.findIndex((t) => !s.flags[t.flag]);
   const trail = TRAIL.map((t, i) => {
@@ -48,6 +50,7 @@ export function journalTab(acts: Actions): string {
       ${cluesShown.has(goal.id) ? `<div class="clue"><b>단서</b>${esc(goal.clue)}</div>` : '<button data-act="clue">단서 펼치기</button>'}
     </div>
     <h4 class="sect">봉인석 파편 <small>${s.shards} / 5</small></h4><div class="trail">${trail}</div>
+    ${folk.length ? `<h4 class="sect">사람과 부탁 <small>${saved(s.people).length} / ${PEOPLE.length}</small></h4><ul class="notes">${folk.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
     ${notes.length ? `<h4 class="sect">곁가지 소문</h4><ul class="notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
     <h4 class="sect">가 본 곳 <small>${WAYPOINT_IDS.filter((id) => s.visited.includes(id)).length} / ${WAYPOINT_IDS.length}</small></h4><div class="tags">${places}</div>
     <p class="note">가시덤불, 잔해, 물, 용암으로 막힌 길은 보스를 쓰러뜨리면 열립니다. 지도 가장자리의 이정표가 가 본 곳의 이름을 알려 줍니다.</p>

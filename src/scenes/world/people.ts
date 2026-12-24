@@ -14,6 +14,7 @@ import { Folk } from '../../entities/Folk';
 import { settings } from '../../input/controls';
 import { run } from '../../state/game';
 import { errandsIn, STEP } from '../../systems/people';
+import { eulReul } from '../../systems/travel';
 import { trace } from '../../ui/regionMap';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
@@ -130,7 +131,7 @@ export class FieldPeople {
     for (let k = pts.length - 1; k >= t.i; k--) {
       const q = at(...(pts[k] as [number, number]));
       if (dist(x, y, q.x, q.y) > TRACK_NEAR) continue;
-      if (t.i === 0) ui.toast('👣 다리를 저는 발자국입니다. 작은 지도의 분홍 점을 따라가 보세요', 'good');
+      if (t.i === 0) ui.toast(`👣 ${t.p.told ?? '발자국입니다'}. 작은 지도의 분홍 점을 따라가 보세요`, 'good');
       sfx('coin');
       t.i = k + 1;
       const next = pts[t.i] ?? [t.p.x, t.p.y];
@@ -153,18 +154,20 @@ export class FieldPeople {
     const { world } = this;
     const e = p.errand;
     const { x, y } = at(e.x, e.y);
-    if (e.waves) {
-      const folk = new Folk(world, 'dog', x, y, e.name);
-      const waves = new Waves(world, e.waves, x, y, (i, n) => ui.toast(`${e.name}를 노리는 무리가 몰려옵니다 (${i + 1} / ${n})`, 'warn'));
-      this.errands.push({ p, folk, waves, open: false, mark: [], sprite: folk.sprite });
-      return;
+    const folk = e.thing === 'dog' ? new Folk(world, 'dog', x, y, e.name) : null;
+    const piece = e.thing && e.thing !== 'dog' && world.textures.exists(e.thing.tex) ? e.thing : null;
+    const img = piece ? world.add.image(x, y + 5, piece.tex, piece.frame).setOrigin(0.5, 1).setScale(0.5).setTint(piece.tint ?? 0xffffff).setDepth(y) : null;
+    const waves = e.waves ? new Waves(world, e.waves, x, y, (i, n) => ui.toast(`${eulReul(e.name)} 노리는 무리가 몰려옵니다 (${i + 1} / ${n})`, 'warn')) : null;
+    const mark: Phaser.GameObjects.GameObject[] = [];
+    if (!folk) {
+      const glow = world.add.image(x, y, 'glow').setTint(0xffa8e0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(0.7).setDepth(img ? y - 0.5 : 9000);
+      mark.push(glow, world.add.text(x, y - 18, e.name, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9001));
+      if (img) mark.push(img);
+      if (!settings.lowFx) world.tweens.add({ targets: glow, alpha: 0.95, scale: 0.95, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
     }
-    const glow = world.add.image(x, y, 'glow').setTint(0xffa8e0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(0.7).setDepth(9000);
-    const name = world.add.text(x, y - 14, e.name, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9001);
-    if (!settings.lowFx) world.tweens.add({ targets: glow, alpha: 0.95, scale: 0.95, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.easeInOut' });
-    const sprite = world.add.sprite(x, y, 'px').setVisible(false);
-    world.npcs.push({ id: 'errand', sprite });
-    this.errands.push({ p, folk: null, waves: null, open: true, mark: [glow, name], sprite });
+    const sprite = folk?.sprite ?? world.add.sprite(x, y, 'px').setVisible(false);
+    if (!waves) world.npcs.push({ id: 'errand', sprite });
+    this.errands.push({ p, folk, waves, open: !waves, mark, sprite });
   }
 
   private drop(sprite: Phaser.GameObjects.Sprite) {
@@ -240,12 +243,12 @@ export class FieldPeople {
     }
     for (const e of this.errands) {
       e.waves?.update();
-      if (!e.folk) continue;
       if (!e.open && e.waves?.done) {
         e.open = true;
-        world.npcs.push({ id: 'errand', sprite: e.folk.sprite });
-        ui.toast(`${e.p.errand.name}에게 다가가 보세요`, 'good');
+        world.npcs.push({ id: 'errand', sprite: e.sprite });
+        ui.toast(`모두 물리쳤습니다. ${e.p.errand.name} 곁으로 가 보세요`, 'good');
       }
+      if (!e.folk) continue;
       e.folk.face(px, py);
       e.folk.stand(time);
     }
@@ -260,7 +263,7 @@ export class FieldPeople {
     const { world } = this;
     const { x: px, y: py } = world.player;
     if (!calm) {
-      if (!f.stopped) world.floatAt(f.folk.x, f.folk.y - 32, '숨어 있겠소!', '#ffe9b0', 12);
+      if (!f.stopped) world.floatAt(f.folk.x, f.folk.y - 32, f.p.hide ?? '…!', '#ffe9b0', 12);
       f.stopped = true;
       f.folk.stand(time);
       return;

@@ -27,7 +27,7 @@ const browser = await chromium.launch();
 
 async function open(label, ctx) {
   const page = await (ctx ? ctx.newPage() : browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }));
-  page.on('pageerror', (e) => problems.push(`[${label}] ${e.message}`));
+  page.on('pageerror', (e) => (problems.push(`[${label}] ${e.message}`), process.env.SMOKE_STACK && console.log(e.stack)));
   page.on('console', (m) => m.type() === 'error' && !/favicon|404|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(m.text()) && problems.push(`[${label}] console: ${m.text()}`));
   await page.goto(URL_);
   await page.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
@@ -1677,7 +1677,7 @@ async function people() {
   await insides(page, 'people-notes'); await click('[data-tab=journal]'); await shot(page, 'people-notes');
   await page.evaluate(() => window.rpg.ui.close());
   // 찾기: 씨앗 · 지키기: 사냥개
-  const er = await page.evaluate(async () => (await import('/src/data/people.ts')).PEOPLE.map((p) => [p.id, p.errand.x, p.errand.y]));
+  const er = await page.evaluate(async () => (await import('/src/data/people.ts')).PEOPLE.filter((p) => p.map === 'field').map((p) => [p.id, p.errand.x, p.errand.y]));
   await go(page, 'field');
   for (const [id, ex, ey] of er) {
     await clear(); await stand(ex, ey + 1); await page.waitForTimeout(700);
@@ -1706,8 +1706,69 @@ async function people() {
   await shot(page, 'people-night');
   await page.close();
 }
+/** 나머지 여덟 사람: 지역마다 구하기 → 부탁 → 고르기 → 요새의 모습 */
+async function people2(part) {
+  const page = await open(`사람 ${part}`);
+  const bad = (t) => problems.push(`[사람 ${part}] ${t}`);
+  const defs = await page.evaluate(async () => JSON.parse(JSON.stringify((await import('/src/data/people.ts')).PEOPLE)));
+  const list = defs.filter((p) => (part === 1 ? ['forest', 'mine'] : ['swamp', 'volcano']).includes(p.map));
+  const at = (id) => page.evaluate((id) => window.rpg.run.save.people[id].at, id);
+  const near = () => page.evaluate(() => window.rpg.controls.interact);
+  const stand = (x, y) => page.evaluate(([x, y]) => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.player.body.reset((x + 0.5) * 16, (y + 0.5) * 16); }, [x, y]);
+  const clear = () => page.evaluate(() => { const w = window.game.scene.getScene('world'); for (const e of [...w.enemies.getChildren()]) if (e.alive) { e.destroy(); e.alive = false; } });
+  const beat = async (npc) => { for (let i = 0; i < 40; i++) { if ((await near()) === npc) return true; await clear(); await page.waitForTimeout(200); } bad(`${npc}: 말을 걸 수 없음 (${await near()})`); return false; };
+  const scene = (who) => page.waitForFunction(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'), null, { timeout: 8000 }).catch(() => bad(`${who}: 말이 안 나옴`));
+  const press = (q) => page.evaluate((q) => { const b = document.querySelector(`.ui-modal:not(.hidden) .ui-panel ${q}`); b?.click(); return !!b; }, q);
+  const read = async (pick, name) => {
+    for (let i = 0; i < 6; i++) { if (name && i === 0) await shot(page, name); if (!(await press('[data-act=next]'))) break; await page.waitForTimeout(60); }
+    if (pick) { await page.waitForTimeout(650); if (name) await insides(page, name); if (!(await press(`[data-act=${pick}]`))) bad(`고를 단추가 없음 ${pick}`); await page.waitForTimeout(80); }
+  };
+  const talk = async (who) => { await page.evaluate(() => { window.rpg.controls.interactQueued = true; }); await scene(who); };
+  const walkTo = async (map, x, y, npc, name) => {
+    if ((await page.evaluate(() => window.game.scene.getScene('world').map?.id)) !== map) await go(page, map);
+    await clear(); await stand(x, y + 1); await page.waitForTimeout(500); await shot(page, name);
+    return beat(npc);
+  };
+  await page.evaluate(() => { window.rpg.run.save.clock = 0; window.rpg.run.save.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
+  for (const p of list) {
+    if (!(await walkTo(p.map, p.x, p.y, p.id, `folk-${p.id}-1`))) continue;
+    await talk(p.id); await read(p.bring && 'c0', `folk-${p.id}-2`);
+    if (p.bring) { await page.waitForTimeout(200); await clear(); await stand(p.bring.x, p.bring.y + 2); await scene(p.id); await read(); }
+    if ((await at(p.id)) !== 1) bad(`${p.id}: 구하지 못함`);
+    await page.evaluate((id) => window.rpg.ui.talk(id), p.id); await read('c0');
+    if ((await at(p.id)) !== 2) bad(`${p.id}: 부탁을 못 맡음`);
+  }
+  for (const p of list) {
+    // 맡은 뒤 그 지도에 다시 들어가야 부탁한 것이 놓인다
+    if (!page.placed?.includes(p.errand.map)) { await go(page, p.errand.map); page.placed = [...(page.placed ?? []), p.errand.map]; }
+    if (!(await walkTo(p.errand.map, p.errand.x, p.errand.y, 'errand', `folk-${p.id}-3`))) continue;
+    await talk(p.id); await read();
+    if ((await at(p.id)) !== 3) bad(`${p.id}: 찾지 못함`);
+  }
+  await go(page, 'town');
+  for (const p of list) { await page.evaluate((id) => window.rpg.ui.talk(id), p.id); await read('c0', `folk-${p.id}-4`); await read(); if ((await at(p.id)) !== 4) bad(`${p.id}: 부탁이 안 끝남`); }
+  await page.waitForTimeout(4500);
+  for (const p of list) { await stand(p.day[0] - 0.5, p.day[1] - 0.3); await page.waitForTimeout(500); if ((await near()) !== p.id) bad(`${p.id}: 요새에서 말을 걸 수 없음 (${await near()})`); await shot(page, `folk-${p.id}-5`); }
+  // 다른 것으로 바꾸기
+  for (const p of list) { await page.evaluate((id) => window.rpg.ui.talk(id), p.id); await press('[data-act=c1]'); await read('c1'); await read(); if ((await page.evaluate((id) => window.rpg.run.save.people[id].pick, p.id)) !== p.errand.picks[1].id) bad(`${p.id}: 바꾸지 못함`); }
+  // 열 사람이 모두 사는 요새: 원래 있던 사람 · 건물에도 말을 걸 수 있다
+  await page.evaluate(async () => { const { PEOPLE } = await import('/src/data/people.ts'); for (const p of PEOPLE) window.rpg.run.save.people[p.id] = { at: 4, pick: p.errand.picks[0].id }; });
+  for (const [time, clock] of [['day', 0], ['night', 17 * 60000]]) {
+    await page.evaluate((c) => { window.rpg.run.save.clock = c; }, clock);
+    await go(page, 'town');
+    const lost = await page.evaluate(async () => {
+      const w = window.game.scene.getScene('world'); const out = [];
+      for (const n of [...w.npcs]) { if (n.id === 'dog') continue; w.player.body.reset(n.sprite.x, n.sprite.y + 9); await new Promise((r) => setTimeout(r, 120)); if (window.rpg.controls.interact !== n.id) { w.player.body.reset(n.sprite.x + 4, n.sprite.y + 2); await new Promise((r) => setTimeout(r, 120)); } if (window.rpg.controls.interact !== n.id) out.push(`${n.id}→${window.rpg.controls.interact}`); }
+      return out;
+    });
+    if (lost.length) bad(`${time}: 가려져 말을 걸 수 없음 ${lost}`);
+    await shot(page, `folk-town-${time}-${part}`);
+  }
+  await page.evaluate(() => { window.rpg.ui.openMenu('journal'); }); await press('[data-tab=journal]'); await shot(page, `folk-journal-${part}`);
+  await page.close();
+}
 const jobs = {
-  people,
+  people, people2: () => people2(1), people3: () => people2(2),
   story,
   rebuild,
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),

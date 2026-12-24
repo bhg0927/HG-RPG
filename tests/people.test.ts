@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '../src/data/chapters';
+import { castOf } from '../src/data/foes';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
 import { GARDEN_AT, PEOPLE, PERSON_BY_ID } from '../src/data/people';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
@@ -66,7 +67,25 @@ describe('자리', () => {
     const free = (x: number, y: number) => !SOLID.has(tileAt(MAPS.town, Math.floor(x), Math.floor(y)));
     const spots = PEOPLE.flatMap((p) => [p.day, p.night]);
     for (const [x, y] of spots) expect(free(x, y), `${x},${y}`).toBe(true);
+    // 한자리에 겹쳐 서지 않는다 (엉뚱한 사람에게 말을 걸지 않게)
+    for (const at of ['day', 'night'] as const) PEOPLE.forEach((p, i) => PEOPLE.slice(i + 1).forEach((q) => expect(Math.hypot(p[at][0] - q[at][0], p[at][1] - q[at][1]), `${at} ${p.id} ${q.id}`).toBeGreaterThan(1)));
+    // 요새에 놓는 것은 고를 것마다 그림이 있고 빈 칸에 선다
+    for (const p of PEOPLE) if (p.decor) {
+      expect(Object.keys(p.decor.picks).sort()).toEqual(p.errand.picks.map((o) => o.id).sort());
+      expect(free(p.decor.x, p.decor.y - 0.1), p.id).toBe(true);
+    }
     for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) expect(free(GARDEN_AT.x + dx, GARDEN_AT.y + dy)).toBe(true);
+  });
+});
+
+describe('몬스터', () => {
+  it('그 지역에 사는 몬스터만 나온다 (그림이 올라와 있어야 한다)', () => {
+    for (const p of PEOPLE) {
+      const cast = castOf(MAPS[p.map]);
+      for (const k of p.ring ?? []) expect(cast.has(k), `${p.id} ${k}`).toBe(true);
+      const there = castOf(MAPS[p.errand.map]);
+      for (const k of (p.errand.waves ?? []).flat()) expect(there.has(k), `${p.id} ${k}`).toBe(true);
+    }
   });
 });
 
@@ -97,8 +116,8 @@ describe('진행', () => {
       expect(Object.keys(r).every((k) => ['materials', 'gems'].includes(k))).toBe(true);
       expect(rewardText(r)).not.toContain('undefined');
     }
-    expect(s.gems).toEqual({ emerald1: 1, topaz1: 1 });
-    expect(s.materials.ore).toBe(6);
+    expect(Object.values(s.gems).reduce((a, b) => a! + b!, 0)).toBe(PEOPLE.length);
+    expect(Object.keys(s.gems).every((k) => /^(ruby|sapphire|emerald|topaz)[123]$/.test(k))).toBe(true);
   });
   it('수첩: 가 본 지역의 소문, 맡은 부탁, 돌아가 알릴 일', () => {
     const s = { visited: [] as string[], people: newPeople() };
@@ -118,13 +137,14 @@ describe('진행', () => {
     expect(peopleMarks(st, 'field', []).map((m) => [m.label, m.pin])).toEqual([['씨앗 주머니', true]]);
     expect(peopleMarks(st, 'forest', ['farm'])).toEqual([]);
   });
-  it('칭호는 초원 두 사람의 부탁을 모두 마쳤을 때', () => {
+  it('칭호: 초원 두 사람, 그리고 열 사람 모두', () => {
     const s = newSave();
-    for (const p of PEOPLE) {
-      expect(earnedTitles(s)).not.toContain('meadow');
+    PEOPLE.forEach((p, i) => {
+      expect(earnedTitles(s).includes('meadow')).toBe(i >= 2);
+      expect(earnedTitles(s)).not.toContain('neighbor');
       s.people[p.id] = { at: 4, pick: p.errand.picks[0].id };
-    }
-    expect(earnedTitles(s)).toContain('meadow');
+    });
+    expect(earnedTitles(s)).toContain('neighbor');
   });
 });
 
@@ -139,8 +159,14 @@ describe('저장', () => {
     s.people.hunter = { at: 4, pick: 'bam' };
     expect(importCode(exportCode(s))!.people).toEqual(s.people);
   });
+  it('초원 두 사람만 있던 저장: 구한 사람은 그대로, 새 사람은 기다린다', () => {
+    const old = JSON.parse(JSON.stringify({ ...newSave(), rules: 12, people: { farmer: { at: 4, pick: 'crop' }, hunter: { at: 2, pick: '' } } }));
+    const s = normalizeSave(old)!;
+    expect(s.people).toEqual({ ...newPeople(), farmer: { at: 4, pick: 'crop' }, hunter: { at: 2, pick: '' } });
+    expect(s.migrated).toContain('초원에서 구한 사람은 그대로');
+  });
   it('이상한 값은 고친다', () => {
     expect(sanitizePeople('x')).toEqual(newPeople());
-    expect(sanitizePeople({ farmer: { at: 9, pick: 'flower' }, hunter: { at: 4, pick: '?' } })).toEqual({ farmer: { at: 0, pick: '' }, hunter: { at: 3, pick: '' } });
+    expect(sanitizePeople({ farmer: { at: 9, pick: 'flower' }, hunter: { at: 4, pick: '?' } })).toEqual({ ...newPeople(), farmer: { at: 0, pick: '' }, hunter: { at: 3, pick: '' } });
   });
 });

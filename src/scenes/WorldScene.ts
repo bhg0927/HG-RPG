@@ -150,7 +150,7 @@ interface Trap {
 
 /** 싸우는 동안에는 말을 걸 수 없는 것 */
 const QUIET = new Set<NpcId>(['clue', 'errand', ...PERSON_IDS]);
-const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑', errand: '', dog: '', farmer: '', hunter: '' };
+const NPC_NAMES: Partial<Record<NpcId, string>> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -596,7 +596,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (id === 'campfire' || id === 'inn' || id === 'hall' || id === 'tower') {
       // 불 그림은 이미 있으니 말을 걸 자리와 이름만
       const sprite = this.add.sprite(x, y, 'px').setVisible(false);
-      this.add.text(x, y - (id === 'campfire' ? 22 : 24), NPC_NAMES[id], { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9000);
+      this.add.text(x, y - (id === 'campfire' ? 22 : 24), NPC_NAMES[id] ?? '', { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9000);
       this.npcs.push({ id, sprite });
       return;
     }
@@ -613,7 +613,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sprite.setVisible(!fresh);
     if (!fresh) this.add.image(x, y + 1, 'shadow').setDepth(1);
     this.add
-      .text(x, y - (fresh ? (id === 'waypoint' || id === 'board' ? 33 : 25) : 14), NPC_NAMES[id], {
+      .text(x, y - (fresh ? (id === 'waypoint' || id === 'board' ? 33 : 25) : 14), NPC_NAMES[id] ?? '', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '6px',
         color: '#ffe9b0',

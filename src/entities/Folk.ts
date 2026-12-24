@@ -22,9 +22,21 @@ interface Look {
   tall: number;
 }
 const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+/** npc.png 의 한 줄: 방향마다 두 장면뿐이라 걸을 때도 그것으로 */
+const still = (row: number): Look => ({ tex: 'lpc-npc', at: (d) => (row * 4 + d) * 2, idle: [0, 1], walk: [0, 1], fps: 5, foot: 62 / 64, scale: 0.5, tall: 27 });
+/** 96×96 그림, 방향마다 한 줄씩 넷 */
+const walker = (tex: string, from = 0): Look => ({ tex, at: (d) => (from + d) * 9, idle: [0], walk: range(1, 8), fps: 12, foot: 78 / 96, scale: 0.5, tall: 27 });
 const LOOKS: Record<FolkLook, Look> = {
-  farmer: { tex: 'lpc-npc', at: (d) => 32 + d * 2, idle: [0, 1], walk: [0, 1], fps: 5, foot: 62 / 64, scale: 0.5, tall: 27 },
-  hunter: { tex: 'lpc-hunter', at: (d) => d * 9, idle: [0], walk: range(1, 8), fps: 12, foot: 78 / 96, scale: 0.5, tall: 27 },
+  farmer: still(4),
+  hunter: walker('lpc-hunter'),
+  charcoal: still(5),
+  peddler: walker('lpc-folk'),
+  miner: still(6),
+  apprentice: walker('lpc-folk', 4),
+  fisher: still(7),
+  monk: still(8),
+  artisan: still(9),
+  archivist: walker('lpc-folk', 8),
   dog: { tex: 'lpc-dog', at: (d) => d * 5, idle: [0], walk: range(0, 5), fps: 10, foot: 64 / 80, scale: 0.4, tall: 16 },
 };
 const TEXT = { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 };

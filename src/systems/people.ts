@@ -72,15 +72,16 @@ const placeName = (map: string, id: string) => MAPS[map as keyof typeof MAPS].op
 /** 수첩의 소문: 맡은 부탁, 돌아가 알릴 일, 가 본 지역의 아직 못 구한 사람 */
 export function peopleNotes(s: { visited: string[]; people: PeopleState }): string[] {
   const out: string[] = [];
+  const rumors: string[] = [];
   for (const p of PEOPLE) {
     const { at } = s.people[p.id];
     const e = p.errand;
     if (at === STEP.asked) out.push(`${p.name}의 부탁: ${MAPS[e.map].name} 「${placeName(e.map, e.place)}」에서 ${e.name} 찾기.`);
     else if (at === STEP.found) out.push(`${p.name}의 부탁을 마쳤다. 요새로 돌아가 이야기하자.`);
     else if (at === STEP.home) out.push(`요새의 ${p.name}에게 부탁이 있는 듯하다.`);
-    else if (at === STEP.away && s.visited.includes(p.map)) out.push(p.rumor);
+    else if (at === STEP.away && s.visited.includes(p.map)) rumors.push(p.rumor);
   }
-  return out;
+  return [...out, ...rumors];
 }
 
 export interface PeopleMark {

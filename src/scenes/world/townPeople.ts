@@ -4,14 +4,16 @@
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
-import { GARDEN_AT, PERSON_BY_ID, type PersonDef } from '../../data/people';
+import { type Decor, GARDEN_AT, PERSON_BY_ID, type PersonDef, type PersonId } from '../../data/people';
 import { Folk } from '../../entities/Folk';
+import { settings } from '../../input/controls';
 import { run } from '../../state/game';
 import { isNight } from '../../systems/daytime';
 import { hasWord, saved, STEP } from '../../systems/people';
 import { seededRng } from '../../systems/loot';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
+import { addSolid } from './mapBuild';
 import { cameHome } from './people';
 
 const spot = (p: PersonDef) => {
@@ -65,9 +67,27 @@ function gardenTex(scene: Phaser.Scene, pick: string): string {
   return key;
 }
 
+/** 작은 못: 있는 물 그림의 네 모서리를 이어 붙인다 (3×2.6칸) */
+function pondTex(scene: Phaser.Scene): string {
+  const key = 'town-pond';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, 96, 96)!;
+  t.getContext().drawImage(scene.textures.get('lpc-src-watergrass').getSourceImage() as HTMLImageElement, 0, 64, 96, 96, 0, 0, 96, 96);
+  // 둘레의 민 풀색은 비워서 요새 바닥이 그대로 보이게 (풀잎만 남는다)
+  const d = t.getContext().getImageData(0, 0, 96, 96);
+  const [r, g, b] = d.data;
+  for (let i = 0; i < d.data.length; i += 4) if (d.data[i] === r && d.data[i + 1] === g && d.data[i + 2] === b) d.data[i + 3] = 0;
+  t.getContext().putImageData(d, 0, 0);
+  t.refresh();
+  return key;
+}
+
 export class TownPeople {
   private readonly people: { p: PersonDef; folk: Folk; mark: Phaser.GameObjects.Text }[] = [];
   private garden: Phaser.GameObjects.Image | null = null;
+  /** 부탁이 끝난 사람이 놓은 것 */
+  private readonly decor = new Map<PersonId, { pick: string; objs: Phaser.GameObjects.Image[]; moving: { img: Phaser.GameObjects.Image; name: string; n: number }[] }>();
+  private ponded = false;
   private dog: { folk: Folk; x: number; y: number; nextAt: number } | null = null;
 
   constructor(private readonly world: WorldScene) {
@@ -100,6 +120,7 @@ export class TownPeople {
     const { world } = this;
     const st = run.save.people;
     for (const p of saved(st)) if (!this.people.some((q) => q.p === p)) this.add(p);
+    for (const p of saved(st)) if (p.decor && st[p.id].pick) this.put(p.id, p.decor, st[p.id].pick);
     if (st.farmer.at > 0 && world.textures.exists('lpc-src-dirt')) {
       const tex = gardenTex(world, st.farmer.pick);
       this.garden ??= world.add.image(GARDEN_AT.x * TILE, GARDEN_AT.y * TILE, tex).setScale(0.5).setDepth(1.05);
@@ -113,6 +134,31 @@ export class TownPeople {
         world.npcs.push({ id: 'dog', sprite: this.dog.folk.sprite });
       } else this.dog.folk.rename(name);
     }
+  }
+
+  private put(id: PersonId, d: Decor, pick: string) {
+    const { world } = this;
+    const old = this.decor.get(id);
+    if (old?.pick === pick || !world.lpc) return;
+    for (const o of old?.objs ?? []) o.destroy();
+    const x = d.x * TILE;
+    const y = d.y * TILE;
+    if (d.pond && !this.ponded) {
+      this.ponded = true;
+      world.add.image(x, y - 24, pondTex(world)).setScale(0.5).setDepth(1.05);
+      addSolid(world, x - 16, y - 40, 32, 30);
+    }
+    const made = { pick, objs: [] as Phaser.GameObjects.Image[], moving: [] as { img: Phaser.GameObjects.Image; name: string; n: number }[] };
+    d.picks[pick].forEach((q, i) => {
+      const px = x + (q.dx ?? 0);
+      const py = y - (q.up ?? 0);
+      const img = world.add.image(px, py, q.tex, q.frames ? `${q.frame}0` : q.frame).setOrigin(0.5, 1).setScale(0.5).setTint(q.tint ?? 0xffffff);
+      img.setDepth(d.pond ? 1.1 + i * 0.01 : y + i * 0.01);
+      made.objs.push(img);
+      if (q.frames) made.moving.push({ img, name: q.frame, n: q.frames });
+      if (q.glow && !settings.lowFx) made.objs.push(world.add.image(px, py - 8, 'glow').setTint(q.glow).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3).setScale(0.8).setDepth(y + 1));
+    });
+    this.decor.set(id, made);
   }
 
   private pet() {
@@ -134,6 +180,7 @@ export class TownPeople {
       } else if (q.folk.walk(time, delta, to.x, to.y, 34)) q.folk.face(q.folk.x, q.folk.y + 1);
       q.mark.setPosition(q.folk.x, q.folk.y - 34 + Math.sin(time * 0.006) * 1.5).setVisible(hasWord(run.save.people[q.p.id]));
     }
+    for (const m of this.decor.values()) for (const f of m.moving) f.img.setFrame(`${f.name}${Math.floor(time / 110) % f.n}`);
     const d = this.dog;
     if (!d) return;
     const owner = this.people.find((q) => q.p.id === 'hunter')!.folk;

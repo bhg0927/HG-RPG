@@ -8,7 +8,7 @@ import type { Materials } from './crafting';
 import type { NormalKind } from './foes';
 import type { RegionId } from './items';
 
-export type PersonId = 'farmer' | 'hunter';
+export type PersonId = 'farmer' | 'hunter' | 'charcoal' | 'peddler' | 'miner' | 'apprentice' | 'fisher' | 'monk' | 'artisan' | 'archivist';
 type Pt = readonly [number, number];
 
 export interface Reward {
@@ -24,6 +24,29 @@ export interface Pick {
   reply: string;
 }
 
+/** 있는 그림 한 조각 (그림판 + 이름) */
+export interface Piece {
+  tex: 'lpc-town' | 'lpc-mine' | 'lpc-dungeon' | 'lpc-forest';
+  frame: string;
+  /** 놓는 자리에서 옆 · 위로 (게임 단위) */
+  dx?: number;
+  up?: number;
+  /** frame 뒤에 0, 1, 2… 를 붙여 움직인다 */
+  frames?: number;
+  tint?: number;
+  /** 빛 색 */
+  glow?: number;
+}
+
+/** 부탁이 끝나면 요새에 놓이는 것: 자리(칸, 아래 가운데)와 고른 것마다의 그림 */
+export interface Decor {
+  x: number;
+  y: number;
+  /** 연못: 물 그림을 깔고 밟지 못하게 한다 */
+  pond?: boolean;
+  picks: Record<string, Piece[]>;
+}
+
 export interface Errand {
   title: string;
   map: RegionId;
@@ -33,6 +56,8 @@ export interface Errand {
   y: number;
   /** 그 자리에 뜨는 이름 · 지도에 적히는 이름 */
   name: string;
+  /** 그 자리에 보이는 것 (없으면 반짝임만) */
+  thing?: 'dog' | Piece;
   /** 있으면 지키기: 차례로 오는 무리 */
   waves?: NormalKind[][];
   ask: Line[];
@@ -61,6 +86,9 @@ export interface PersonDef {
   trail?: Pt[];
   /** 데려다줄 곳 */
   bring?: { x: number; y: number; name: string };
+  /** 발자국을 처음 찾았을 때 · 데려오다 싸움이 나면 하는 말 */
+  told?: string;
+  hide?: string;
   /** 멀리서 들리는 말 */
   cry: string;
   rumor: string;
@@ -72,11 +100,22 @@ export interface PersonDef {
   /** 요새에서 서는 자리 (칸): 낮 · 밤 */
   day: Pt;
   night: Pt;
+  decor?: Decor;
   chat: { day: string[]; night: string[] };
 }
 
 const F = '농부 마로';
 const H = '사냥꾼 로웬';
+const C = '숯장이 도르간';
+const P = '행상 타냐';
+const M = '광부 하겐';
+const A = '견습 미카';
+const U = '낚시꾼 울라프';
+const N = '수도사 엘리안';
+const B = '장인 발렌';
+const I = '기록관 이졸데';
+/** 돌받침 */
+const BASE: Piece = { tex: 'lpc-dungeon', frame: 'pillar1' };
 
 export const PEOPLE: PersonDef[] = [
   {
@@ -118,6 +157,7 @@ export const PEOPLE: PersonDef[] = [
     id: 'hunter', name: H, map: 'field', place: 'grave', x: 14, y: 79,
     trail: [[55, 86], [49, 84], [42, 81], [33, 77], [25, 73], [17, 73]],
     bring: { x: 53, y: 88, name: '남쪽 갈림길' },
+    told: '다리를 저는 발자국입니다', hide: '숨어 있겠소!',
     cry: '거기 누구 있소?',
     rumor: '변경 초원 「남쪽 갈림길」 길잡이 돌 옆에서 다리를 저는 발자국이 서쪽으로 이어진다고 한다.',
     hello: [
@@ -130,7 +170,7 @@ export const PEOPLE: PersonDef[] = [
     ],
     reward: { materials: { fang: 8 } },
     errand: {
-      title: '로웬의 사냥개', map: 'field', place: 'well', x: 80, y: 114, name: '사냥개',
+      title: '로웬의 사냥개', map: 'field', place: 'well', x: 80, y: 114, name: '사냥개', thing: 'dog',
       waves: [['goblin', 'goblin'], ['goblin', 'goblin', 'slime']],
       ask: [
         { who: H, text: '덫에 걸렸을 때 사냥개를 먼저 보냈소. 영리한 녀석이라 물가에 숨었을 거요.' },
@@ -154,6 +194,337 @@ export const PEOPLE: PersonDef[] = [
     chat: {
       day: ['발목은 거의 나았소. 활시위도 새로 걸었고.', '고블린은 바람을 등지고 다가가면 모르오. 다가가고 싶다면 말이지만.', '숲의 늑대는 무리의 맨 뒤를 보시오. 우두머리는 늘 거기 있소.'],
       night: ['밤에는 눈빛이 먼저 보이오. 보랏빛이면 사냥꾼 놈이니 조심하시오.', '불이 있으니 녀석이 먼저 잠들었소.'],
+    },
+  },
+  {
+    id: 'charcoal', name: C, map: 'forest', place: 'kiln', x: 66, y: 115,
+    ring: ['wolf', 'wolf'],
+    cry: '이놈들, 저리 가!',
+    rumor: '검은 숲 「숯가마터」에서 연기가 다시 오르는데, 늑대 소리도 함께 들린다고 한다.',
+    hello: [
+      { who: C, text: '휴, 부지깽이 하나로 버티는 것도 한계였어. 고맙네.' },
+      { who: C, text: '숯은 다 탔고 늑대는 또 올 테지. 요새 화덕이나 봐 주며 살아야겠어.' },
+    ],
+    reward: { materials: { pelt: 6 } },
+    errand: {
+      title: '도르간의 도끼', map: 'forest', place: 'biglog', x: 42, y: 65, name: '낡은 도끼',
+      ask: [
+        { who: C, text: '숯을 구우려면 도끼가 있어야 하는데 숲에 두고 왔지 뭔가.' },
+        { who: C, text: '검은 숲 「쓰러진 거목」에 박아 뒀을 거야. 지나는 길에 가져다주겠나?' },
+      ],
+      remind: '도끼는 검은 숲 「쓰러진 거목」 둘레에 있을 거야. 천천히 봐 주게.',
+      found: [{ text: '이끼 낀 통나무 곁에 자루가 반들반들한 도끼가 박혀 있습니다.' }],
+      back: [
+        { who: C, text: '이 자루, 아버지가 깎은 거라네. 답례로 마당에 화로를 하나 놓지.' },
+        { who: C, text: '소금을 뿌리면 불이 푸르게 타거든. 어느 쪽이 좋겠나?' },
+      ],
+      picks: [
+        { id: 'red', label: '붉은 불', reply: '역시 불은 붉어야지. 밤마다 꺼지지 않게 봐 두겠네.' },
+        { id: 'blue', label: '푸른 불', reply: '눈이 높군. 멀리서도 우리 요새인 줄 알 거야.' },
+      ],
+      again: '화로 불빛을 바꿔 달라고 한다',
+      reward: { materials: { ore: 4, pelt: 8 }, gems: ['ruby2'] },
+    },
+    day: [7.6, 15.6], night: [15, 21.8],
+    decor: {
+      x: 8.9, y: 16.3,
+      picks: {
+        red: [BASE, { tex: 'lpc-town', frame: 'fire', frames: 5, up: 19, glow: 0xff9040 }],
+        blue: [BASE, { tex: 'lpc-town', frame: 'fire', frames: 5, up: 19, tint: 0x70b0ff, glow: 0x4090ff }],
+      },
+    },
+    chat: {
+      day: ['좋은 숯은 두드리면 쇳소리가 나지. 고른 영감도 이건 인정하더군.', '손이 검다고 놀라지 말게. 이게 원래 색이야.'],
+      night: ['불은 거짓말을 안 해. 젖은 나무를 넣으면 바로 투덜대거든.', '늑대 소리가 안 들리니 오히려 잠이 안 오는군.'],
+    },
+  },
+  {
+    id: 'peddler', name: P, map: 'forest', place: 'cart', x: 107, y: 82,
+    trail: [[72, 71], [78, 79], [87, 80], [96, 80]],
+    told: '짐을 끌고 간 자국입니다',
+    cry: '누구 없어요?',
+    rumor: '검은 숲 「숲속 갈림길」에서 동쪽으로 짐을 끌고 간 자국이 나 있다고 한다.',
+    hello: [
+      { who: P, text: '어머, 사람이다! 바퀴가 부러져서 꼼짝도 못 하고 있었어요.' },
+      { who: P, text: '길은 알아요, 혼자 갈 용기가 없었을 뿐이죠. 요새에서 만나요!' },
+    ],
+    reward: { materials: { pelt: 4, fang: 6 } },
+    errand: {
+      title: '타냐의 짐 꾸러미', map: 'forest', place: 'ring', x: 80, y: 65, name: '짐 꾸러미', thing: { tex: 'lpc-mine', frame: 'box1' },
+      waves: [['wolf', 'wolf'], ['wolf', 'wolf', 'slinger']],
+      ask: [
+        { who: P, text: '급히 숨느라 짐 하나를 버섯 옆에 묻어 뒀어요. 육포가 들었는데…' },
+        { who: P, text: '검은 숲 「버섯 고리」예요. 꺼내면 늑대가 냄새를 맡을 테니 조심하세요.' },
+      ],
+      remind: '짐은 검은 숲 「버섯 고리」에 있어요. 늑대가 올 테니 준비하고 가세요!',
+      found: [{ text: '꾸러미를 챙겼습니다. 육포는 몇 조각 줄어 있습니다.' }],
+      back: [
+        { who: P, text: '제 짐! 육포는… 뭐, 늑대도 먹고살아야죠.' },
+        { who: P, text: '이제 여기서 장사를 해 볼까 해요. 수레에 어떤 깃발을 달까요?' },
+      ],
+      picks: [
+        { id: 'red', label: '붉은 깃발', reply: '눈에 확 띄겠네요. 브람 아저씨가 샘내겠어요.' },
+        { id: 'blue', label: '푸른 깃발', reply: '시원해 보여요. 비싼 물건을 파는 집 같고요.' },
+      ],
+      again: '수레 깃발을 바꾸자고 한다',
+      reward: { materials: { ore: 4, pelt: 8 }, gems: ['sapphire2'] },
+    },
+    day: [19, 8.4], night: [19.8, 5.9],
+    decor: {
+      x: 20.9, y: 7.8,
+      picks: {
+        red: [{ tex: 'lpc-town', frame: 'cart' }, { tex: 'lpc-town', frame: 'banner', dx: 12, up: 6 }],
+        blue: [{ tex: 'lpc-town', frame: 'cart' }, { tex: 'lpc-town', frame: 'banner-blue', dx: 12, up: 6 }],
+      },
+    },
+    chat: {
+      day: ['물건은 아직 없어요. 하지만 깃발이 있으니 반은 된 거죠.', '브람 아저씨랑은 경쟁이 아니에요. 아저씨만 그렇게 생각해요.'],
+      night: ['여관 이불이 얼마나 푹신한지 아세요? 짐마차에선 상상도 못 해요.', '숲에선 밤이 무서웠는데, 여기선 밤이 제일 좋아요.'],
+    },
+  },
+  {
+    id: 'miner', name: M, map: 'mine', place: 'mess', x: 20, y: 41,
+    ring: ['kobold', 'skeleton'],
+    cry: '여기 사람 있다!',
+    rumor: '버려진 광산 「버려진 식당」에서 누군가 냄비를 두드린다고 한다.',
+    hello: [
+      { who: M, text: '냄비를 두드린 보람이 있군! 사흘째 콩 통조림만 먹었어.' },
+      { who: M, text: '갱도는 눈 감고도 나가지. 저 코볼트 놈들만 아니었으면 말이야.' },
+    ],
+    reward: { materials: { bone: 8 } },
+    errand: {
+      title: '하겐의 등잔', map: 'mine', place: 'lamp', x: 72, y: 23, name: '하겐의 등잔', thing: { tex: 'lpc-mine', frame: 'lampoff' },
+      ask: [
+        { who: M, text: '쫓기다가 등잔을 놓고 왔어. 동료들 이름을 새겨 둔 물건이야.' },
+        { who: M, text: '광산 「등불 쉼터」에 있을 거야. 거기서 다들 쉬곤 했거든.' },
+      ],
+      remind: '등잔은 광산 「등불 쉼터」에 있을 거야. 서두를 것 없네.',
+      found: [{ text: '꺼진 등잔 바닥에 이름 여섯이 새겨져 있습니다. 맨 끝이 하겐입니다.' }],
+      back: [
+        { who: M, text: '그대로군. 다들 먼저 빠져나갔으니 어딘가에서 잘 지낼 거야.' },
+        { who: M, text: '캐 두었던 돌이 있는데 요새에 놓고 싶어. 무얼 놓을까?' },
+      ],
+      picks: [
+        { id: 'crystal', label: '푸른 수정', reply: '갱도에서 별 대신 보던 놈이지. 여기서도 빛나는군.' },
+        { id: 'gold', label: '반짝이는 광석', reply: '진짜 금은 아니야. 그래도 기분은 내야지!' },
+      ],
+      again: '놓아둔 돌을 바꾸자고 한다',
+      reward: { materials: { ore: 8, bone: 8 }, gems: ['topaz2'] },
+    },
+    day: [3.8, 13.5], night: [14.6, 17.4],
+    decor: { x: 2, y: 13.9, picks: { crystal: [{ tex: 'lpc-mine', frame: 'crystal2', glow: 0x58b8ff }], gold: [{ tex: 'lpc-mine', frame: 'gold' }] } },
+    chat: {
+      day: ['하늘이 이렇게 높았나. 아직도 고개를 숙이고 걷게 되는군.', '땅을 두드려 보면 알아. 이 요새 밑은 단단해.'],
+      night: ['콩 요리만 아니면 뭐든 먹겠어.', '갱도보다 밝은 밤이라니, 사치야.'],
+    },
+  },
+  {
+    id: 'apprentice', name: A, map: 'mine', place: 'iron', x: 111, y: 69,
+    trail: [[82, 77], [88, 76], [94, 73], [102, 73]],
+    bring: { x: 82, y: 76, name: '아래층 갈림길' },
+    told: '헤맨 듯한 작은 발자국입니다', hide: '저 숨을게요!',
+    cry: '여기가 어디지…',
+    rumor: '버려진 광산 「아래층 갈림길」 길잡이 돌에서 작은 발자국이 동쪽으로 헤매고 있다고 한다.',
+    hello: [
+      { who: A, text: '으악, 사람이네요! 좋은 쇠를 찾다가 길을 잃었어요.' },
+      { who: A, text: '「아래층 갈림길」 비석까지만 가면 돼요. 거기부턴 길을 외웠거든요.' },
+    ],
+    thanks: [
+      { who: A, text: '비석이다! 이제 혼자 갈 수 있어요.' },
+      { who: A, text: '변경 요새에 고른 아저씨 대장간이 있다죠? 거기서 일을 배울래요.' },
+    ],
+    reward: { materials: { ore: 4 } },
+    errand: {
+      title: '미카의 망치', map: 'mine', place: 'crypt', x: 15, y: 67, name: '스승의 망치', thing: { tex: 'lpc-mine', frame: 'pickl' },
+      waves: [['skeleton'], ['skeleton']],
+      ask: [
+        { who: A, text: '스승님 망치를 잃어버렸어요. 해골한테 던지고 도망쳤거든요.' },
+        { who: A, text: '광산 「광부들의 납골당」이에요. 해골들이 화가 많이 났을 텐데…' },
+      ],
+      remind: '망치는 광산 「광부들의 납골당」에 있어요. 해골이 또 일어날 거예요!',
+      found: [{ text: '망치를 주웠습니다. 자루에 「던지지 말 것」이라고 적혀 있습니다.' }],
+      back: [
+        { who: A, text: '찾았다! 던진 건 스승님께 비밀이에요.' },
+        { who: A, text: '고른 아저씨가 제 자리를 내준대요. 무얼 먼저 놓을까요?' },
+      ],
+      picks: [
+        { id: 'anvil', label: '작은 모루', reply: '제 모루예요! 오늘부터 매일 두드릴 거예요.' },
+        { id: 'rack', label: '무기 걸이', reply: '제가 만든 걸 꼭 걸어 둘 거예요. 언젠가는요.' },
+      ],
+      again: '대장간 자리를 바꾸자고 한다',
+      reward: { materials: { ore: 8, bone: 8 }, gems: ['ruby2'] },
+    },
+    day: [19, 12.4], night: [14.4, 11.8],
+    decor: { x: 18.4, y: 13.8, picks: { anvil: [{ tex: 'lpc-town', frame: 'anvil' }], rack: [{ tex: 'lpc-town', frame: 'rack' }] } },
+    chat: {
+      day: ['오늘 못을 서른 개 만들었어요. 스물아홉 개는 휘었지만요.', '고른 아저씨는 칭찬할 때 콧수염이 움직여요. 딱 한 번 봤어요.'],
+      night: ['화덕 옆이 제일 따뜻해요. 졸다가 앞머리를 태운 적도 있어요.', '내일은 스물여덟 개만 휘게 할 거예요.'],
+    },
+  },
+  {
+    id: 'fisher', name: U, map: 'swamp', place: 'fisher', x: 83, y: 117,
+    ring: ['toad', 'toad'],
+    cry: '두꺼비는 안 잡아!',
+    rumor: '안개 늪 「낚시꾼의 움막」에 아직 사람이 산다고 한다. 두꺼비가 더 많다고도 한다.',
+    hello: [
+      { who: U, text: '낚으려던 건 메기였는데, 두꺼비가 나를 낚을 뻔했구먼.' },
+      { who: U, text: '물 있는 데면 어디든 좋아. 자네 요새에 물 한 바가지는 있겠지?' },
+    ],
+    reward: { materials: { venom: 6 } },
+    errand: {
+      title: '울라프의 낚싯대', map: 'swamp', place: 'raft', x: 60, y: 113, name: '낚싯대', thing: { tex: 'lpc-forest', frame: 'stick1' },
+      ask: [
+        { who: U, text: '낚싯대 없는 낚시꾼은 그냥 물가에 앉은 사람이지.' },
+        { who: U, text: '안개 늪 「부서진 뗏목」에 두고 왔어. 물에 안 떠내려갔으면 좋겠는데.' },
+      ],
+      remind: '낚싯대는 안개 늪 「부서진 뗏목」에 있을 거야. 물고기는 기다려 준다네.',
+      found: [{ text: '부러진 널빤지 사이에 낚싯대가 끼어 있습니다. 줄 끝에 장화가 걸려 있습니다.' }],
+      back: [
+        { who: U, text: '장화까지! 짝을 잃어버린 지 오 년 된 놈이야.' },
+        { who: U, text: '회관 앞에 작은 못을 팠어. 물가에 무얼 심을까?' },
+      ],
+      picks: [
+        { id: 'lily', label: '연잎을 띄우자', reply: '좋지. 개구리가 앉을 자리도 있어야 하니까.' },
+        { id: 'reed', label: '갈대를 심자', reply: '바람 소리가 나겠구먼. 졸기에 딱 좋아.' },
+      ],
+      again: '못가를 바꿔 심자고 한다',
+      reward: { materials: { ore: 5, venom: 8 }, gems: ['sapphire3'] },
+    },
+    day: [4.7, 7.4], night: [5.3, 11.7],
+    decor: {
+      x: 2.5, y: 8, pond: true,
+      picks: {
+        lily: [{ tex: 'lpc-forest', frame: 'lily0', dx: -7, up: 24 }, { tex: 'lpc-forest', frame: 'lily1', dx: 8, up: 17 }, { tex: 'lpc-forest', frame: 'lily1', dx: 3, up: 32 }],
+        reed: [{ tex: 'lpc-forest', frame: 'reed0', dx: -14, up: 28 }, { tex: 'lpc-forest', frame: 'reed1', dx: 14, up: 26 }, { tex: 'lpc-forest', frame: 'reed0', dx: 9, up: 31 }],
+      },
+    },
+    chat: {
+      day: ['쉿, 방금 물결이 움직였어. …아니, 바람이군.', '이 못에 물고기가 있냐고? 그걸 알면 재미없지.', '두꺼비 녀석들, 여기까지 따라오진 않겠지.'],
+      night: ['밤낚시는 귀로 하는 거야. 오늘은 귀도 쉬는 날이고.', '늪의 안개가 가끔 그립기도 해. 아주 가끔.'],
+    },
+  },
+  {
+    id: 'monk', name: N, map: 'swamp', place: 'chapel', x: 84, y: 73,
+    trail: [[70, 58], [69, 64], [68, 69], [76, 70]],
+    told: '맨발로 걸은 발자국입니다',
+    cry: '길 잃은 분입니까?',
+    rumor: '안개 늪 「가운데 섬」에서 맨발 자국이 「가라앉은 예배당」 쪽으로 이어진다고 한다.',
+    hello: [
+      { who: N, text: '이곳을 지키던 이들은 모두 떠났습니다. 저도 이제 떠날 때가 됐군요.' },
+      { who: N, text: '산 사람이 있는 곳에 불을 켜는 것이 제 일이지요. 요새로 가겠습니다.' },
+    ],
+    reward: { materials: { venom: 6 } },
+    errand: {
+      title: '엘리안의 작은 종', map: 'swamp', place: 'altar', x: 84, y: 37, name: '작은 종', thing: { tex: 'lpc-town', frame: 'waystone', tint: 0xd8b070 },
+      waves: [['toad'], ['toad', 'witch']],
+      ask: [
+        { who: N, text: '깊은 늪에 스승님의 종이 남아 있습니다. 울리면 늪의 것들이 깨지요.' },
+        { who: N, text: '안개 늪 「이끼 낀 제단」입니다. 종을 거두는 동안 지켜 주시겠습니까?' },
+      ],
+      remind: '종은 안개 늪 「이끼 낀 제단」에 있습니다. 부디 몸조심하십시오.',
+      found: [{ text: '종을 거두자 안개가 잠깐 옅어집니다. 멀리서 낮은 소리가 한 번 울립니다.' }],
+      back: [
+        { who: N, text: '이 소리를 다시 들을 줄은 몰랐습니다. 감사합니다.' },
+        { who: N, text: '요새에 작은 제단을 두려 합니다. 무엇으로 밝히면 좋을까요?' },
+      ],
+      picks: [
+        { id: 'lamp', label: '따뜻한 등잔', reply: '늦게 돌아오는 분들이 길을 찾기 좋겠습니다.' },
+        { id: 'stone', label: '푸른 빛돌', reply: '바람에도 꺼지지 않는 빛이군요. 좋은 뜻입니다.' },
+      ],
+      again: '제단의 빛을 바꾸자고 한다',
+      reward: { materials: { ore: 5, venom: 8 }, gems: ['emerald3'] },
+    },
+    day: [20.4, 6.2], night: [10.4, 3.9],
+    decor: {
+      x: 21.9, y: 5.9,
+      picks: {
+        lamp: [BASE, { tex: 'lpc-mine', frame: 'lamp0', up: 19, glow: 0xffc060 }],
+        stone: [BASE, { tex: 'lpc-mine', frame: 'crystal1', up: 19, glow: 0x58b8ff }],
+      },
+    },
+    chat: {
+      day: ['오늘도 무사히 돌아오셨군요. 그것으로 충분합니다.', '울라프 님은 낚시를 기도처럼 하십니다. 저보다 오래 앉아 계시지요.'],
+      night: ['등불을 켜 두었습니다. 누구든 보고 찾아오도록요.', '별이 잘 보이는 밤입니다. 늪에서는 볼 수 없었지요.'],
+    },
+  },
+  {
+    id: 'artisan', name: B, map: 'volcano', place: 'forge', x: 38, y: 80,
+    ring: ['spirit', 'spirit', 'drake'],
+    cry: '화덕에서 떨어져!',
+    rumor: '잿불 화산 「버려진 대장간」에서 망치 소리가 난다고 한다. 유령이라는 말도 있다.',
+    hello: [
+      { who: B, text: '유령 소문이 났다고? 이 불이 아까워서 남았을 뿐일세.' },
+      { who: B, text: '헌데 정령 놈들이 화덕을 제 집인 줄 알더군. 나도 이제 내려가겠네.' },
+    ],
+    reward: { materials: { scale: 6 } },
+    errand: {
+      title: '발렌의 조각칼', map: 'volcano', place: 'spring', x: 84, y: 99, name: '조각칼', thing: { tex: 'lpc-mine', frame: 'pick1' },
+      ask: [
+        { who: B, text: '무기는 평생 만들었네. 이제 다른 걸 새겨 보고 싶은데 연장이 없어.' },
+        { who: B, text: '잿불 화산 「끓는 웅덩이」에 조각칼을 담가 두었지. 날을 식히려다 잊었네.' },
+      ],
+      remind: '조각칼은 잿불 화산 「끓는 웅덩이」 가에 있네. 손을 데지 않게 하게.',
+      found: [{ text: '웅덩이 가에 조각칼이 놓여 있습니다. 날이 새것처럼 빛납니다.' }],
+      back: [
+        { who: B, text: '날이 살아 있군! 요새에 첫 작품을 세우겠네.' },
+        { who: B, text: '두 가지를 생각해 두었어. 자네라면 무얼 세우겠나?' },
+      ],
+      picks: [
+        { id: 'helm', label: '기사의 투구', reply: '이름 없는 기사들을 위해서로군. 정성껏 새기지.' },
+        { id: 'skull', label: '용의 뼈', reply: '이긴 자만 세울 수 있는 것이지. 하하, 마음에 드네.' },
+      ],
+      again: '조각을 바꿔 세우자고 한다',
+      reward: { materials: { ore: 6, scale: 6 }, gems: ['ruby3'] },
+    },
+    day: [20.4, 13.6], night: [20.2, 12.9],
+    decor: { x: 21.6, y: 13.8, picks: { helm: [BASE, { tex: 'lpc-mine', frame: 'helm', up: 18 }], skull: [BASE, { tex: 'lpc-dungeon', frame: 'skulls', up: 18 }] } },
+    chat: {
+      day: ['고른은 좋은 대장장이야. 말해 주지는 않겠지만.', '돌은 쇠보다 고집이 세지. 그래서 재미있네.'],
+      night: ['이 화덕은 얌전하군. 화산 불은 밤에도 으르렁댔지.', '밤에는 연장을 놓는 법일세. 이 나이에 겨우 배웠네.'],
+    },
+  },
+  {
+    id: 'archivist', name: I, map: 'volcano', place: 'outpost', x: 42, y: 108,
+    trail: [[56, 102], [47, 104]],
+    told: '종이 조각이 함께 떨어진 발자국입니다',
+    cry: '밟지 마세요, 기록이에요!',
+    rumor: '잿불 화산 「기슭 갈림길」에서 「기사단 전초기지 잔해」 쪽으로 종이 조각이 흩어져 있다고 한다.',
+    hello: [
+      { who: I, text: '기사단의 마지막 기록을 찾고 있었어요. 여기 있는 건 거의 다 탔네요.' },
+      { who: I, text: '남은 것만이라도 옮겨 적어야 해요. 요새에 책상을 빌릴 수 있을까요?' },
+    ],
+    reward: { materials: { scale: 4, ore: 2 } },
+    errand: {
+      title: '이졸데의 기록 상자', map: 'volcano', place: 'tower', x: 16, y: 109, name: '기록 상자', thing: { tex: 'lpc-mine', frame: 'box0' },
+      waves: [['spirit'], ['spirit', 'drake']],
+      ask: [
+        { who: I, text: '망루에 기록 상자가 하나 더 있어요. 불 정령들이 종이 냄새를 좋아해서…' },
+        { who: I, text: '잿불 화산 「그을린 망루」예요. 타기 전에 지켜 주시겠어요?' },
+      ],
+      remind: '기록 상자는 잿불 화산 「그을린 망루」에 있어요. 불만 안 붙게 해 주세요!',
+      found: [{ text: '상자는 무사합니다. 안에는 원정대 서른한 명의 식사 당번표가 들어 있습니다.' }],
+      back: [
+        { who: I, text: '당번표라니, 최고예요! 영웅담에는 이런 게 안 나오거든요.' },
+        { who: I, text: '이제 회관 옆에 자리를 잡을게요. 책상에 무얼 올려 둘까요?' },
+      ],
+      picks: [
+        { id: 'box', label: '기록 상자', reply: '누구나 꺼내 볼 수 있게요. 좋은 생각이에요.' },
+        { id: 'lamp', label: '밤샘용 등잔', reply: '제 버릇을 벌써 아시네요. 오늘도 늦게까지 쓸게요.' },
+      ],
+      again: '책상 위를 바꾸자고 한다',
+      reward: { materials: { ore: 6, scale: 6 }, gems: ['topaz3'] },
+    },
+    day: [9.8, 7.6], night: [8, 6.6],
+    decor: {
+      x: 9, y: 6.1,
+      picks: {
+        box: [{ tex: 'lpc-dungeon', frame: 'bench' }, { tex: 'lpc-mine', frame: 'box0', up: 11 }],
+        lamp: [{ tex: 'lpc-dungeon', frame: 'bench' }, { tex: 'lpc-mine', frame: 'lamp0', up: 11, glow: 0xffc060 }],
+      },
+    },
+    chat: {
+      day: ['지금 이야기도 적어 둘까요? 백 년 뒤엔 다 귀한 기록이에요.', '당번표에 「막내」가 열두 번이나 나와요. 늘 설거지였네요.'],
+      night: ['한 장만 더 쓰고 잘 거예요. 세 장 전에도 그랬지만요.', '촌장님이 당번표를 보시더니 한참 말씀이 없으셨어요.'],
     },
   },
 ];
