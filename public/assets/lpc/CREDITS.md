@@ -40,7 +40,7 @@
 
 ## 요새 주민(npc) 부위별
 
-`npc.png` 은 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 옷·머리 색을 바꾼 것입니다. CC-BY-SA 부위가 있어 **이 파일 전체를 CC-BY-SA 3.0 으로 공개**합니다.
+`npc.png` 은 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 옷·머리 색을 바꾼 것입니다. CC-BY-SA 부위가 있어 **이 파일 전체를 CC-BY-SA 3.0 으로 공개**합니다. 다섯째 줄(농부)은 첫째 줄(상인)의 모자와 옷 색을 바꾼 것입니다.
 
 | 부위 | 작가 | 라이선스 | 출처 |
 |---|---|---|---|
@@ -269,3 +269,9 @@
 ## 메뉴 초상화
 
 `portraits.png` 는 이 문서에 적힌 몬스터 · 용병 · 주민 그림(`slime`, `goblin`, `bat`, `wolf`, `slinger`, `skeleton`, `kobold`, `toad`, `witch`, `spirit`, `drake`, `chief`, `bigwolf`, `golem`, `hydra`, `dragon`, `merc-*`, `npc`)에서 한 장면씩 잘라 64×64 칸에 모은 것입니다. 작가와 라이선스는 각 원본과 같고, CC-BY-SA 그림이 섞여 있으므로 이 파일은 **CC-BY-SA 3.0** 으로 공개합니다.
+
+## 구해 온 사람(hunter · dog)
+
+- `hunter.png`: `merc-archer.png` 의 걷는 동작만 잘라 머리와 망토 색을 바꾼 것입니다. 작가와 라이선스는 위 「용병」의 merc-archer 와 같습니다 (**CC-BY-SA 3.0** 으로 공개).
+- `dog.png`: `wolf.png` 의 걷는 동작만 잘라 갈색으로 바꾼 것입니다. 작가와 라이선스는 위 「검은 숲」의 wolf 와 같습니다.
+- `portraits.png` 의 마지막 세 칸(농부 · 사냥꾼 · 사냥개)도 상인 · 궁수 · 늑대 칸의 색을 바꾼 것입니다.

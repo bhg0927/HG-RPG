@@ -28,6 +28,7 @@ import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeAux, type AuxId } from '../data/aux';
 import { newTown, openStage, sanitizeTown, type TownState } from '../systems/rebuild';
+import { newPeople, type PeopleState, sanitizePeople } from '../systems/people';
 import { newStory, passedChapters, sanitizeStory, type StoryState } from '../systems/story';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
@@ -36,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 12;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -131,6 +132,8 @@ export interface SaveData {
   town: TownState;
   /** 본 이야기 · 찾은 단서 · 촌장에게 한 대답 */
   story: StoryState;
+  /** 구해 온 사람과 부탁 */
+  people: PeopleState;
   savedAt: number;
 }
 
@@ -182,6 +185,7 @@ export function newSave(): SaveData {
     hearts: 0,
     town: newTown(),
     story: newStory(),
+    people: newPeople(),
     savedAt: 0,
   };
 }
@@ -296,8 +300,10 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 9) migrateRules9(d);
   d.town = sanitizeTown(r.town, d.flags, sanitizeItem);
   d.story = sanitizeStory(r.story, d.flags);
+  d.people = sanitizePeople(r.people);
   if (d.rules < 10) migrateRules10(d);
   if (d.rules < 11) migrateRules11(d);
+  if (d.rules < 12) migrateRules12(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -432,6 +438,13 @@ function migrateRules10(d: SaveData) {
     '■ 상점 · 대장간 · 용병 · 모닥불은 짓지 않아도 전과 똑같이 쓸 수 있습니다. 장비와 레벨도 그대로입니다.\n' +
     (open === 2 ? '■ 이미 잡은 우두머리에 맞춰 2단계까지 바로 지을 수 있습니다.' : open === 1 ? '■ 족장을 이미 잡아서 1단계를 바로 지을 수 있습니다. 2단계는 골렘을 잡으면 열립니다.' : '■ 고블린 족장을 잡으면 1단계를 지을 수 있습니다.') +
     ' 촌장 에드릭에게 말을 걸고 「요새 재건」을 고르세요.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 구해 오는 사람들: 하던 저장도 처음부터 (놓친 것 없음) */
+function migrateRules12(d: SaveData) {
+  d.rules = 12;
+  const text = '■ 변경 초원에 도움을 기다리는 사람이 둘 있습니다. 구하면 요새에 살면서 부탁을 합니다 (메뉴 → 수첩의 소문). 구하지 않아도 끝까지 갈 수 있습니다.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

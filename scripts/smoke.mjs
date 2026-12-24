@@ -1569,7 +1569,145 @@ async function story() {
   if (!(await text()).includes('옛 기사단의 단서')) bad('다시 본 뒤 회관으로 안 돌아옴');
   await page.close();
 }
+/** 구해 오는 사람들: 둘러싼 몬스터 → 구조, 발자국 → 데려다주기, 부탁(찾기 · 지키기 · 고르기), 요새의 모습 */
+async function people() {
+  const page = await open('사람');
+  const bad = (t) => problems.push(`[사람] ${t}`);
+  const text = () => page.evaluate(() => document.querySelector('.ui-modal:not(.hidden) .ui-panel')?.textContent ?? '');
+  const st = () => page.evaluate(() => JSON.parse(JSON.stringify(window.rpg.run.save.people)));
+  const click = async (sel) => {
+    if (!(await page.evaluate((q) => { const b = document.querySelector(`.ui-panel ${q}`); b?.click(); return !!b; }, sel))) bad(`단추가 없음: ${sel}`);
+    await page.waitForTimeout(80);
+  };
+  const wait = (f, a, ms = 9000) => page.waitForFunction(f, a, { timeout: ms }).then(() => true, () => false);
+  const scene = () => wait(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'));
+  /** 말풍선을 끝까지 넘기고, 고를 것이 있으면 고른다 */
+  const read = async (pick) => {
+    for (let i = 0; i < 6 && (await page.evaluate(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel [data-act=next]'))); i++) await click('[data-act=next]');
+    if (pick) { await page.waitForTimeout(650); await click(`[data-act=${pick}]`); }
+  };
+  /** 칸에 서기. 둘레의 다른 몬스터는 치운다 (구할 사람을 둘러싼 무리는 두고) */
+  const stand = (x, y) => page.evaluate(([x, y]) => { const w = window.game.scene.getScene('world'); w.player.body.reset((x + 0.5) * 16, (y + 0.5) * 16); w.player.hurt = () => false; }, [x, y]);
+  const clear = () => page.evaluate(() => { const w = window.game.scene.getScene('world'); for (const e of [...w.enemies.getChildren()]) if (e.alive) { e.alive = false; e.destroy(); } });
+  /** 무리를 계속 치우며 말을 걸 수 있을 때까지 */
+  const beat = async (npc) => {
+    for (let i = 0; i < 40; i++) {
+      if ((await page.evaluate(() => window.rpg.controls.interact)) === npc) return true;
+      await clear();
+      await page.waitForTimeout(250);
+    }
+    return false;
+  };
+  const talk = () => page.evaluate(() => { window.rpg.controls.interactQueued = true; });
+
+  await page.evaluate(() => { window.rpg.run.save.visited = ['field']; window.rpg.run.save.clock = 0; });
+  await go(page, 'town');
+  if ((await page.evaluate(() => window.game.scene.getScene('world').npcs.filter((n) => ['farmer', 'hunter', 'dog'].includes(n.id)).length)) !== 0) bad('구하지 않았는데 요새에 있음');
+  // 농부: 둘러싼 몬스터
+  await go(page, 'field');
+  await clear();
+  await stand(23, 101);
+  if (!(await wait(() => window.game.scene.getScene('world').livingEnemies().filter((e) => e.aggro).length >= 4))) bad('농부를 둘러싼 무리가 없음');
+  await page.waitForTimeout(300);
+  await shot(page, 'people-ring');
+  if ((await page.evaluate(() => window.rpg.controls.interact)) === 'farmer') bad('물리치기 전에 말을 걸 수 있음');
+  await stand(23, 99);
+  if (!(await beat('farmer'))) bad('물리쳐도 농부에게 말을 걸 수 없음');
+  await talk();
+  if (!(await scene())) bad('농부의 말이 안 나옴');
+  await insides(page, 'people-hello'); await shot(page, 'people-hello');
+  await read();
+  await page.waitForTimeout(600);
+  await shot(page, 'people-saved');
+  if ((await st()).farmer.at !== 1) bad('농부를 구하지 못함');
+  // 사냥꾼: 발자국을 따라가서 데려온다
+  const { trail, x, y, bring } = await page.evaluate(async () => (await import('/src/data/people.ts')).PERSON_BY_ID.hunter);
+  for (const [i, [tx, ty]] of trail.entries()) {
+    await stand(tx, ty); await page.waitForTimeout(350); await clear();
+    if (i < 2) await shot(page, `people-trail-${i}`);
+    const at = await page.evaluate(async () => (await import('/src/ui/regionMap.ts')).trace.at);
+    if (!at || (at.x === tx && at.y === ty)) bad(`발자국 ${i}: 다음 자리가 안 나옴`);
+  }
+  await stand(x + 1, y);
+  if (!(await beat('hunter'))) bad('사냥꾼에게 말을 걸 수 없음');
+  await talk(); await scene();
+  await read('c0');
+  await page.waitForTimeout(300);
+  // 싸움이 나면 멈춰 서고, 끝나면 다시 따라온다
+  const step = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const f = () => ({ x: w.folk.follow.folk.x, y: w.folk.follow.folk.y });
+    const e = window.__spawn.makeEnemy(w, 'slime', w.player.x + 60, w.player.y); e.notice(); e.tick = () => {};
+    await new Promise((r) => setTimeout(r, 300));
+    const a = f(); w.player.body.reset(w.player.x, w.player.y - 60);
+    await new Promise((r) => setTimeout(r, 700));
+    const b = f(); e.alive = false; e.destroy();
+    await new Promise((r) => setTimeout(r, 900));
+    const c = f();
+    return [Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(c.x - b.x, c.y - b.y)];
+  });
+  if (step[0] > 1) bad(`싸우는 중에 움직임 ${step[0]}`);
+  if (step[1] < 10) bad(`싸움이 끝나도 안 따라옴 ${step[1]}`);
+  await shot(page, 'people-follow');
+  await clear();
+  await stand(bring.x, bring.y + 2);
+  if (!(await scene())) bad('다 와도 말이 안 나옴');
+  await read();
+  await page.waitForTimeout(400);
+  await shot(page, 'people-arrived');
+  if ((await st()).hunter.at !== 1) bad('사냥꾼을 구하지 못함');
+  // 함께 요새로 돌아가도 구한 것
+  await page.evaluate(() => { window.rpg.run.save.people.hunter.at = 0; });
+  await go(page, 'field');
+  await stand(x + 1, y); await beat('hunter'); await talk(); await scene(); await read('c0');
+  const n = await page.evaluate(() => { const w = window.game.scene.getScene('world'); window.rpg.ui.onTravel('town', 'a'); return w.entryCount; });
+  await wait((n) => window.game.scene.getScene('world').entryCount > n, n);
+  if (!(await scene())) bad('함께 요새로 돌아왔는데 말이 없음');
+  await read();
+  await page.waitForTimeout(500);
+  if ((await st()).hunter.at !== 1) bad('함께 돌아왔는데 구한 것이 아님');
+  // 부탁을 맡는다
+  const chat = async (id, pick) => { await page.evaluate((id) => { window.rpg.ui.close(); window.rpg.ui.talk(id); }, id); if (pick) await read(pick); };
+  await stand(8, 18); await page.waitForTimeout(500); await shot(page, 'people-home');
+  await chat('farmer', 'c0'); await chat('hunter', 'c0');
+  if ((await st()).farmer.at !== 2 || (await st()).hunter.at !== 2) bad(`부탁을 못 맡음 ${JSON.stringify(await st())}`);
+  await page.evaluate(() => { window.rpg.ui.openMenu('journal'); });
+  await click('[data-tab=journal]');
+  if (!(await text()).includes('마로의 부탁')) bad('수첩에 부탁이 없음');
+  await insides(page, 'people-notes'); await click('[data-tab=journal]'); await shot(page, 'people-notes');
+  await page.evaluate(() => window.rpg.ui.close());
+  // 찾기: 씨앗 · 지키기: 사냥개
+  const er = await page.evaluate(async () => (await import('/src/data/people.ts')).PEOPLE.map((p) => [p.id, p.errand.x, p.errand.y]));
+  await go(page, 'field');
+  for (const [id, ex, ey] of er) {
+    await clear(); await stand(ex, ey + 1); await page.waitForTimeout(700);
+    await shot(page, `people-errand-${id}`);
+    if (id === 'hunter' && (await page.evaluate(() => window.rpg.controls.interact)) === 'errand') bad('지키기 전에 데려갈 수 있음');
+    if (!(await beat('errand'))) { bad(`${id}: 부탁한 것에 다가갈 수 없음`); continue; }
+    await talk(); await scene(); await read();
+    if ((await st())[id].at !== 3) bad(`${id}: 찾은 것으로 안 됨`);
+  }
+  await go(page, 'town');
+  await chat('farmer'); await read(); await page.waitForTimeout(650); await insides(page, 'people-pick'); await shot(page, 'people-pick'); await click('[data-act=c0]'); await read();
+  await chat('hunter', 'c0'); await read();
+  const end = await st();
+  if (end.farmer.at !== 4 || end.farmer.pick !== 'flower' || end.hunter.pick !== 'bam') bad(`부탁이 안 끝남 ${JSON.stringify(end)}`);
+  await stand(8, 18); await page.waitForTimeout(700); await shot(page, 'people-garden');
+  await stand(19, 16); await page.waitForTimeout(700); await shot(page, 'people-dog');
+  await page.evaluate(() => window.rpg.ui.talk('dog'));
+  // 채소로 바꾸고, 밤에는 불가로 걸어간다
+  await chat('farmer'); await click('[data-act=c1]'); await read('c1'); await read();
+  if ((await st()).farmer.pick !== 'crop') bad('밭을 바꾸지 못함');
+  await stand(8, 18); await page.waitForTimeout(500); await shot(page, 'people-crop');
+  await page.evaluate(() => { window.rpg.run.save.clock = 17 * 60000; });
+  await stand(16, 18);
+  const far = () => { const w = window.game.scene.getScene('world'); const f = w.npcs.find((q) => q.id === 'farmer').sprite; return Math.hypot(f.x - 16.5 * 16, f.y - 20.5 * 16) < 50; };
+  if (!(await wait(far, null, 15000))) bad('밤에 모닥불가로 안 감');
+  await shot(page, 'people-night');
+  await page.close();
+}
 const jobs = {
+  people,
   story,
   rebuild,
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),

@@ -9,7 +9,9 @@ import './menus.css';
 import type { MapId, NpcId } from '../data/maps';
 import type { BuildingId, MealId, Stage } from '../data/rebuild';
 import { renderHall, renderInn, renderTower } from './npc/buildings';
+import { broughtHome, lookErrand, talkPerson } from './npc/people';
 import { renderRebuild } from './npc/rebuild';
+import type { PersonId } from '../data/people';
 import { lookClue, playChapter } from './npc/story';
 import type { Chapter, ClueId } from '../data/chapters';
 import { hasSave, loadGame, run, startNewGame } from '../state/game';
@@ -42,7 +44,7 @@ interface Choice {
 }
 
 /** 말하는 사람 이름 → 얼굴 */
-export const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder' };
+export const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', '농부 마로': 'farmer', '사냥꾼 로웬': 'hunter' };
 
 /** 아직 더 지을 단계가 있으면 재건 화면으로 가는 선택지 */
 const rebuildChoice = (id: BuildingId, label: string): Choice[] => (nextCost(run.save.town, id) && openStage(run.save.flags) > run.save.town.built[id] ? [{ label, action: () => renderRebuild(id) }] : []);
@@ -66,6 +68,11 @@ export const ui = {
     rebuilt: (_id: BuildingId, _stage: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */
     clueFound: (_id: ClueId) => {},
+    /** 사람을 따라오게 했다 · 구했다 · 부탁한 것을 찾았다 (넓은 지역) */
+    folk: (_id: PersonId, _what: 'follow' | 'saved' | 'found') => {},
+    /** 요새의 사람 · 밭 · 사냥개를 다시 놓는다 · 쓰다듬기 */
+    folkHome: () => {},
+    petDog: () => {},
     buildingPic: (_id: BuildingId, _stage: Stage): string => '',
   },
 
@@ -136,6 +143,11 @@ export const ui = {
     );
   },
 
+  /** 데려오던 사람과 다 왔다 */
+  brought(id: PersonId) {
+    broughtHome(id);
+  },
+
   talk(npc: NpcId) {
     if (npc === 'board') {
       renderBoard();
@@ -145,6 +157,12 @@ export const ui = {
       renderInn();
     } else if (npc === 'clue') {
       lookClue();
+    } else if (npc === 'errand') {
+      lookErrand();
+    } else if (npc === 'dog') {
+      ui.hooks.petDog();
+    } else if (npc === 'farmer' || npc === 'hunter') {
+      talkPerson(npc);
     } else if (npc === 'tower') {
       renderTower();
     } else if (npc === 'hall') {

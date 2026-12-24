@@ -3,6 +3,8 @@
  */
 import { NIGHT_FOES } from '../data/variants';
 import { GIANT_DEFS } from '../data/giants';
+import { PEOPLE } from '../data/people';
+import type { PeopleState } from './people';
 import { BOSS_IDS, clearedStage, type AwakenState, type BossId } from './awaken';
 
 export interface TitleInput {
@@ -11,6 +13,7 @@ export interface TitleInput {
   flags: { dragonDefeated: boolean };
   codex?: { kills: Record<string, number> };
   hunted?: Partial<Record<string, number>>;
+  people?: PeopleState;
 }
 
 export interface TitleDef {
@@ -43,6 +46,7 @@ export const TITLES: TitleDef[] = [
   { id: 'deep31', name: '균열을 넘은 자', how: '시련의 굴 31층 도달', ok: (s) => s.deepest >= 31 },
   { id: 'deep41', name: '심연의 순례자', how: '시련의 굴 41층 도달', ok: (s) => s.deepest >= 41 },
   { id: 'deep51', name: '끝을 본 자', how: '시련의 굴 51층 도달', ok: (s) => s.deepest >= 51 },
+  { id: 'meadow', name: '초원의 벗', how: '초원에서 구한 두 사람의 부탁 들어주기', ok: (s) => PEOPLE.filter((p) => p.map === 'field').every((p) => s.people?.[p.id].at === 4) },
 ];
 
 export function earnedTitles(s: TitleInput): string[] {

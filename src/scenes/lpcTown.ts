@@ -20,6 +20,9 @@ const NPCS = 'lpc-npc';
 export function preloadTown(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/town.png', 'assets/lpc/town.json');
   scene.load.spritesheet(NPCS, 'assets/lpc/npc.png', { frameWidth: 64, frameHeight: 64 });
+  // 구해 온 사람들 (entities/Folk.ts)
+  scene.load.spritesheet('lpc-hunter', 'assets/lpc/hunter.png', { frameWidth: 96, frameHeight: 96 });
+  scene.load.spritesheet('lpc-dog', 'assets/lpc/dog.png', { frameWidth: 64, frameHeight: 80 });
 }
 
 export const TOWN_KEYS = [ATLAS, NPCS];

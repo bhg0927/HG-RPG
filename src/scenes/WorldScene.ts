@@ -54,6 +54,7 @@ import { EVO_MASTERY } from '../data/evos';
 import { mainUnlockedAt } from '../data/mains';
 import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
 import { earnedTitles } from '../systems/titles';
+import { PERSON_IDS } from '../data/people';
 import { type PortalSave } from '../systems/travel';
 import { ui } from '../ui/ui';
 import { buildMap } from './world/mapBuild';
@@ -64,6 +65,8 @@ import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
 import { OpenField } from './world/open';
+import { FieldPeople } from './world/people';
+import { TownPeople } from './world/townPeople';
 import type { OpenChest } from '../data/openKit';
 import { VARIANTS } from '../data/variants';
 import { GIANTS, giantOf, isGiant } from '../data/giants';
@@ -145,7 +148,9 @@ interface Trap {
   hitCycle: number;
 }
 
-const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
+/** 싸우는 동안에는 말을 걸 수 없는 것 */
+const QUIET = new Set<NpcId>(['clue', 'errand', ...PERSON_IDS]);
+const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑', errand: '', dog: '', farmer: '', hunter: '' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -172,6 +177,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 새 그림 지도의 배경 (예전 그림 지도면 null) */
   lpc: LpcWorld | null = null;
   private companions: Companion[] = [];
+  /** 구할 사람 · 요새에 사는 사람 */
+  private folk: FieldPeople | TownPeople | null = null;
   private combos = new Set<ComboId>();
   private comboWeapon = '';
   pickups: Pickup[] = [];
@@ -251,6 +258,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.lpc = null;
     this.open = null;
     this.companions = [];
+    this.folk = null;
     this.combos = new Set();
     this.comboWeapon = '';
     this.pickups = [];
@@ -313,6 +321,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.map.open) {
       this.open = new OpenField(this);
       run.zoneLv = this.open.area.level;
+      this.folk = new FieldPeople(this);
     } else spawnMarkers(this);
     markExits(this);
     this.spawnCompanion();
@@ -355,7 +364,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.events.once('shutdown', () => day.destroy());
     if (this.map.id === 'town') for (const f of TOWN_PROPS) if (f.tex === 'fire') this.addNpc('campfire', (f.x + 0.5) * TILE, f.y * TILE + TILE * 0.75);
     this.resting = false;
-    if (this.map.id === 'town') this.setupTown();
+    if (this.map.id === 'town') {
+      this.setupTown();
+      this.folk = new TownPeople(this);
+    }
     ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적이 노리고 있어 쉴 수 없습니다.' : (this.open?.restBlock() ?? null));
     ui.hooks.rest = (meal = '', price = 0) => this.rest(meal, price);
 
@@ -708,6 +720,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.leaving || this.player.dead) return;
     updateHorde(this, time);
     this.open?.update(time);
+    this.folk?.update(time, delta);
     this.open?.giants.camera();
     this.updateInteract();
     updateBlocked(this);
@@ -754,7 +767,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     let bestD = 24;
     const calm = !this.map.open || !this.livingEnemies().some((e) => e.aggro);
     for (const n of this.npcs) {
-      if (n.id === 'clue' && !calm) continue; // 싸우는 동안에는 공격 버튼을 빼앗지 않는다
+      if (QUIET.has(n.id) && !calm) continue; // 싸우는 동안에는 공격 버튼을 빼앗지 않는다
       const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
       if (d < bestD) {
         best = n.id;
@@ -775,6 +788,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   travel(to: MapId, arrive: string, depth?: number, pos?: { x: number; y: number }) {
     if (this.leaving) return;
     this.leaving = true;
+    if (this.folk instanceof FieldPeople) this.folk.depart(to);
     this.player.invulnUntil = Infinity; // 화면이 어두워지는 동안 맞아 죽지 않게
     this.recall?.fx.destroy();
     this.recall = null;

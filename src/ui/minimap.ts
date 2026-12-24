@@ -14,7 +14,7 @@ import { iconHtml } from './icons';
 import { chestReady } from '../systems/explore';
 import { currentGoal } from '../systems/journal';
 import { esc, panel, show } from './panel';
-import { arrow, DARK, dot, drawRegion, mapKey, marks, paintRegion } from './regionMap';
+import { arrow, DARK, dot, drawRegion, FOLK, mapKey, marks, paintRegion } from './regionMap';
 
 /** 작은 지도에 담는 너비 (칸) */
 const SPAN = 46;
@@ -119,7 +119,7 @@ export function openBigMap(world: WorldScene) {
     `<h3>${esc(m.name)}</h3>
      <p class="note">찾은 곳 <b>${o.log.places.length} / ${m.open.places.length}</b> · 길잡이 돌 <b>${o.log.stones.length} / ${m.open.stones.length}</b> · 오늘 남은 상자 <b>${left} / ${m.open.chests.length}</b></p>
      <div class="bigmap"><canvas></canvas></div>
-     ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#6ad0ff', '길잡이 돌'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자'], ...(GIANTS[region] ? [['#a6f04a', '거인'] as [string, string]] : [])])}
+     ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#6ad0ff', '길잡이 돌'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자'], [FOLK, '사람 · 부탁'], ...(GIANTS[region] ? [['#a6f04a', '거인'] as [string, string]] : [])])}
      ${gear}
      <p class="muted small">목표: ${esc(goal.title)}</p>`,
     {},

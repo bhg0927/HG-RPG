@@ -12,7 +12,7 @@ const FACES = [
   'slime', 'goblin', 'bat', 'elite', 'goldslime', 'treasure', 'wolf', 'slinger', 'skeleton',
   'kobold', 'toad', 'witch', 'spirit', 'drake', 'chief', 'bigwolf', 'golem', 'hydra',
   'dragon', 'archer', 'warden', 'healer', 'mage', 'merchant', 'smith', 'elder', 'captain',
-  'giant', 'moonwolf', 'crystalgiant', 'mirehydra', 'lavagiant',
+  'giant', 'moonwolf', 'crystalgiant', 'mirehydra', 'lavagiant', 'farmer', 'hunter', 'dog',
 ] as const;
 const FACE_COLS = 9;
 if (typeof Image !== 'undefined') new Image().src = 'assets/lpc/portraits.png';

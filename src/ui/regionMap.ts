@@ -9,8 +9,13 @@ import { run } from '../state/game';
 import { chestReady, type RegionLog, SEEN_CELL } from '../systems/explore';
 import { giantState } from '../systems/giants';
 import { currentGoal, goalExit } from '../systems/journal';
+import { peopleMarks } from '../systems/people';
 
 export const DARK = '#1b211c';
+/** 사람 · 부탁 */
+export const FOLK = '#ffa8e0';
+/** 지금 따라가는 발자국 · 데려다줄 곳 (그 지도에 있는 동안만. scenes/world/people.ts 가 채운다) */
+export const trace = { at: null as { map: string; x: number; y: number; label: string } | null };
 type Palette = Record<string, string>;
 /** 지역마다의 색. '.' 은 나머지 바닥 */
 const WOODS: Palette = { T: '#2c5a34', '~': '#3f7fc0', '=': '#8a5f38', ':': '#c39a62', R: '#8d8f8c', Y: '#6e5138', ',': '#93b85c', '.': '#7fac50' };
@@ -55,7 +60,7 @@ export interface Mark {
   /** 화면 밖이면 가장자리에 붙인다 */
   pin?: boolean;
   label?: string;
-  kind: 'place' | 'chest' | 'stone' | 'exit' | 'giant';
+  kind: 'place' | 'chest' | 'stone' | 'exit' | 'giant' | 'folk';
 }
 
 export function marks(m: MapDef, log: RegionLog): Mark[] {
@@ -65,6 +70,8 @@ export function marks(m: MapDef, log: RegionLog): Mark[] {
   for (const p of m.open!.places) if (p.kind !== 'cave' && log.places.includes(p.id)) out.push({ kind: 'place', x: p.x, y: p.y, color: p.kind === 'camp' ? '#ff7a5a' : '#f3ead0', r: 2, label: p.name });
   for (const c of m.open!.chests) if (log.places.includes(c.id) && chestReady(log, c.id)) out.push({ kind: 'chest', x: c.x, y: c.y + 2, color: '#ffc93a', r: 1.6 });
   for (const p of m.open!.stones) if (log.stones.includes(p.id)) out.push({ kind: 'stone', x: p.x, y: p.y, color: '#6ad0ff', r: 2.4, label: p.name });
+  for (const p of peopleMarks(s.people, m.id, log.places)) out.push({ kind: 'folk', x: p.x, y: p.y, color: FOLK, r: 2.8, pin: p.pin, label: p.label });
+  if (trace.at?.map === m.id) out.push({ kind: 'folk', x: trace.at.x, y: trace.at.y, color: FOLK, r: 2.8, pin: true, label: trace.at.label });
   // 거인: 깨어 있을 때만 진하게. 잡은 날에는 사라진다 (그 땅을 밟아 봤거나 깨어 있을 때만 보인다)
   const giant = GIANTS[m.id as RegionId];
   const state = giant && giantState(s.clock, s.giants[m.id as RegionId]);

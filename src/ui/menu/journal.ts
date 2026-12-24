@@ -6,6 +6,7 @@ import { MAPS } from '../../data/maps';
 import { run } from '../../state/game';
 import { BOSSES } from '../../systems/awaken';
 import { currentGoal, sideNotes } from '../../systems/journal';
+import { peopleNotes } from '../../systems/people';
 import { clueNotes } from '../../systems/story';
 import { WAYPOINT_IDS } from '../../systems/travel';
 import { face } from '../parts';
@@ -26,7 +27,7 @@ const TRAIL = [
 export function journalTab(acts: Actions): string {
   const s = run.save;
   const goal = currentGoal(s.flags, s.deepest);
-  const notes = [...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level })];
+  const notes = [...peopleNotes(s), ...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level })];
   const target = TRAIL.find((t) => t.flag === goal.boss);
   const now = TRAIL.findIndex((t) => !s.flags[t.flag]);
   const trail = TRAIL.map((t, i) => {
