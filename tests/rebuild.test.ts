@@ -258,7 +258,7 @@ describe('저장', () => {
     raw.rules = 1;
     const s = normalizeSave(raw)!;
     expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.migrated).toBe(s.migrated);
-    expect(s.migrated.endsWith('고르세요.')).toBe(true);
+    expect(s.migrated.endsWith('니다.')).toBe(true);
   });
   it('저장 코드로 옮겨도 그대로, 이상한 값은 고친다', () => {
     const s = rich({ chiefDefeated: true, golemDefeated: true });

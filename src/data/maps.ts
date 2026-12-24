@@ -378,7 +378,7 @@ export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', '5', '6', '7'];
 /** 밟을 수 있는 장식 (선로, 함정) */
 export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
-export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower';
+export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue';
 /** 바닥으로 그리는 표시 글자 */
 export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);

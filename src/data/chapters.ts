@@ -1,0 +1,154 @@
+/**
+ * 큰 줄기 이야기: 「봉인석은 왜 금이 갔나」 다섯 장과, 넓은 지역의 명소에 놓인 단서 여섯.
+ * 말풍선 하나에 두 문장까지, 한 번에 다섯 개까지 (tests/story.test.ts 가 지킨다).
+ */
+import type { BossFlag } from '../systems/journal';
+import type { RegionId } from './items';
+
+/** 말하는 사람이 없으면 지문 */
+export interface Line {
+  who?: string;
+  text: string;
+}
+export const ME = '나';
+const E = '촌장 에드릭';
+
+export type ClueId = 'shrine' | 'tower' | 'gems' | 'chapel' | 'helm' | 'altar';
+export interface Clue {
+  id: ClueId;
+  map: RegionId;
+  /** 명소 번호 (지도의 places) */
+  place: string;
+  /** 화면에 뜨는 이름 */
+  name: string;
+  /** 살펴보는 자리 (칸) */
+  x: number;
+  y: number;
+  lines: Line[];
+}
+
+export const CLUES: Clue[] = [
+  {
+    id: 'shrine', map: 'field', place: 'shrine', name: '위령비의 글', x: 88, y: 9,
+    lines: [
+      { text: '「마지막 원정대, 여기서 길을 떠나다.」 날짜는 40년 전입니다.' },
+      { text: '그 아래 이름이 서른한 줄 새겨져 있습니다. 맨 아래 한 줄만 누군가 끌로 깎아 냈습니다.' },
+    ],
+  },
+  {
+    id: 'tower', map: 'forest', place: 'tower', name: '벽에 새긴 글', x: 107, y: 22,
+    lines: [
+      { text: '「단장은 화산으로 간다. 우리는 따르지 않고 광산으로 간다.」' },
+      { text: '옆에 서툰 글씨가 하나 더 있습니다. 「막내는 울면서 단장을 따라갔다.」' },
+    ],
+  },
+  {
+    id: 'gems', map: 'mine', place: 'gems', name: '수정에 새긴 그림', x: 95, y: 9,
+    lines: [
+      { text: '수정 벽에 거인 다섯이 새겨져 있습니다. 모두 화산을 바라보고 서 있습니다.' },
+      { text: '「땅이 낳은 파수꾼들, 봉인을 둘러 지키다.」' },
+    ],
+  },
+  {
+    id: 'chapel', map: 'swamp', place: 'chapel', name: '젖은 일지', x: 84, y: 66,
+    lines: [
+      { text: '「화산에서 혼자 걸어 내려온 젊은 기사를 이레 동안 돌보았다.」' },
+      { text: '「이름을 물어도 울기만 했다. 몸이 낫자 변경 요새 쪽으로 떠났다.」' },
+    ],
+  },
+  {
+    id: 'helm', map: 'volcano', place: 'helm', name: '녹슨 투구', x: 118, y: 101,
+    lines: [
+      { text: '단장의 투구입니다. 곁의 바위에 칼로 급히 새긴 글이 있습니다.' },
+      { text: '「막내야, 뒤돌아보지 말고 내려가라.」' },
+    ],
+  },
+  {
+    id: 'altar', map: 'volcano', place: 'altar', name: '제단의 손자국', x: 84, y: 26,
+    lines: [
+      { text: '돌이 녹아 두 손자국이 남았습니다. 한 번은 힘을 끌어내려고 댄 자국입니다.' },
+      { text: '그 위에 더 깊은 자국이 겹쳐 있습니다. 벌어지는 금을 온몸으로 누른 자국입니다.' },
+    ],
+  },
+];
+
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5';
+export interface Chapter {
+  id: ChapterId;
+  name: string;
+  /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
+  after: BossFlag;
+  /** 회관 목록의 얼굴 */
+  face: string;
+  /** clue 가 있는 줄은 그 단서를 찾았을 때만 나온다 (여럿이면 먼저 맞는 것 하나) */
+  lines: (Line & { clue?: ClueId })[];
+}
+
+export const CHAPTERS: Chapter[] = [
+  {
+    id: 'c1', name: '1장 · 초소에 남은 갑옷', after: 'chiefDefeated', face: 'elder',
+    lines: [
+      { who: E, text: '무사히 돌아왔구먼! 그 검은 돌은 봉인석 파편이 틀림없네.' },
+      { who: ME, text: '초소에서 기사단 갑옷을 봤습니다. 백 년 전 것치고는 너무 멀쩡하던데요.' },
+      { clue: 'shrine', text: '위령비에서 깎여 나간 이름 이야기를 꺼내자, 촌장이 말없이 화산 쪽 하늘을 봅니다.' },
+      { who: E, text: '…40년 전 것일세. 마지막 원정대가 화산으로 가다 그 초소에 묵었지.' },
+      { who: E, text: '아무도 돌아오지 못했다네. 오늘은 그만 쉬게.' },
+    ],
+  },
+  {
+    id: 'c2', name: '2장 · 갈라진 깃발', after: 'wolfDefeated', face: 'captain',
+    lines: [
+      { who: '용병대장 하르크', text: '숲에서 낡은 기사단 깃발 둘을 주웠네. 하나는 화산, 하나는 광산 쪽에 꽂혀 있더군.' },
+      { who: ME, text: '원정대가 숲에서 둘로 갈라진 겁니까?' },
+      { who: E, text: '단장의 계획에 반대한 사람들이 있었네. 그들은 단장을 떠나 광산으로 갔지.' },
+      { clue: 'tower', who: ME, text: '파수탑 벽에 단장을 따라간 막내 기사 이야기가 있었습니다. 아는 사람입니까?' },
+      { who: E, text: '…오래된 일일세. 세 번째 파편도 광산에 있으니 조심하게.' },
+    ],
+  },
+  {
+    id: 'c3', name: '3장 · 땅의 파수꾼', after: 'golemDefeated', face: 'smith',
+    lines: [
+      { who: '대장장이 고른', text: '골렘의 심장석에 기사단 망치 자국이 있어. 부수려던 게 아니라 깨우려던 자국이야.' },
+      { who: E, text: '광산으로 간 이들은 거인의 힘을 빌리려 했네. 거인은 본래 봉인을 지키던 땅의 파수꾼이거든.' },
+      { clue: 'gems', who: ME, text: '수정 벽의 거인들도 화산을 지켜보고 있었습니다.' },
+      { who: ME, text: '그런데 왜 사람을 공격합니까?' },
+      { who: E, text: '지킬 봉인이 깨져 길을 잃은 게야. 자네가 쓰러뜨리면 다시 땅속에서 잠든다네.' },
+    ],
+  },
+  {
+    id: 'c4', name: '4장 · 부러진 문장', after: 'hydraDefeated', face: 'merchant',
+    lines: [
+      { who: '상인 브람', text: '늪에서 건진 짐에 이런 게 있더군. 부러진 기사단 문장일세.' },
+      { who: ME, text: '원정대에서 살아 돌아온 사람이 있었군요.' },
+      { clue: 'chapel', who: ME, text: '예배당 일지에도 있었습니다. 젊은 기사가 변경 요새 쪽으로 떠났다고요.' },
+      { text: '촌장이 문장을 받아 듭니다. 손이 떨립니다.' },
+      { who: E, text: '…드래곤을 재우고 돌아오게. 그때 모두 말하겠네.' },
+    ],
+  },
+  {
+    id: 'c5', name: '5장 · 막내 기사', after: 'dragonDefeated', face: 'elder',
+    lines: [
+      { who: E, text: '그 막내 기사가 날세. 혼자 살아 돌아와 40년을 숨겼네.' },
+      { who: E, text: '단장은 변경을 지킬 힘을 얻으려고 봉인석에 손을 댔네. 그때 금이 간 게야.' },
+      { clue: 'altar', who: ME, text: '제단에 손자국이 겹쳐 있었습니다. 단장은 마지막에 그 금을 막으려 했습니다.' },
+      { clue: 'helm', who: ME, text: '투구 곁에 글이 있었습니다. 뒤돌아보지 말고 내려가라고요.' },
+      { who: E, text: '그래, 나를 내려보내고 제 몸으로 금을 막았네. 그 덕에 봉인이 40년을 더 버텼지.' },
+      { who: E, text: '봉인을 깬 게 기사단이라고 차마 말하지 못해, 그 짐을 자네에게 지웠네. 나를 용서하겠나?' },
+    ],
+  },
+];
+
+/** 5장의 물음에 답한 뒤. 바뀌는 것은 촌장의 말과 회관의 장면뿐이다 */
+export type Answer = 'yes' | 'no';
+export const ANSWERS: Record<Answer, { label: string; line: Line; after: string }> = {
+  yes: {
+    label: '용서합니다',
+    line: { who: E, text: '고맙네. 위령비에 내 이름을 다시 새기고, 모두에게 사실대로 말하겠네.' },
+    after: '위령비 맨 아래에 내 이름을 다시 새겼다네. 40년 만에 고개를 들고 다니는구먼.',
+  },
+  no: {
+    label: '아직은 못 하겠습니다',
+    line: { who: E, text: '그래야지. 용서받자고 한 말이 아니라, 자네는 알아야 했네.' },
+    after: '자네 마음이 풀리지 않은 것은 아네. 그래도 요새 사람들에게 모두 사실대로 말했다네.',
+  },
+};

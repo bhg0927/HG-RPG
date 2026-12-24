@@ -28,6 +28,7 @@ import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeAux, type AuxId } from '../data/aux';
 import { newTown, openStage, sanitizeTown, type TownState } from '../systems/rebuild';
+import { newStory, passedChapters, sanitizeStory, type StoryState } from '../systems/story';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -35,7 +36,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 10;
+export const RULES_VERSION = 11;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -128,6 +129,8 @@ export interface SaveData {
   hearts: number;
   /** 요새 재건: 건물 단계 · 식사 · 최근에 판 장비 */
   town: TownState;
+  /** 본 이야기 · 찾은 단서 · 촌장에게 한 대답 */
+  story: StoryState;
   savedAt: number;
 }
 
@@ -178,6 +181,7 @@ export function newSave(): SaveData {
     giants: {},
     hearts: 0,
     town: newTown(),
+    story: newStory(),
     savedAt: 0,
   };
 }
@@ -280,7 +284,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 5400) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 6200) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
@@ -291,7 +295,9 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 8) migrateRules8(d);
   if (d.rules < 9) migrateRules9(d);
   d.town = sanitizeTown(r.town, d.flags, sanitizeItem);
+  d.story = sanitizeStory(r.story, d.flags);
   if (d.rules < 10) migrateRules10(d);
+  if (d.rules < 11) migrateRules11(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -426,6 +432,19 @@ function migrateRules10(d: SaveData) {
     '■ 상점 · 대장간 · 용병 · 모닥불은 짓지 않아도 전과 똑같이 쓸 수 있습니다. 장비와 레벨도 그대로입니다.\n' +
     (open === 2 ? '■ 이미 잡은 우두머리에 맞춰 2단계까지 바로 지을 수 있습니다.' : open === 1 ? '■ 족장을 이미 잡아서 1단계를 바로 지을 수 있습니다. 2단계는 골렘을 잡으면 열립니다.' : '■ 고블린 족장을 잡으면 1단계를 지을 수 있습니다.') +
     ' 촌장 에드릭에게 말을 걸고 「요새 재건」을 고르세요.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 이야기: 이미 지나온 장은 틀지 않고 회관의 「지난 이야기」에 모아 둔다 */
+function migrateRules11(d: SaveData) {
+  d.rules = 11;
+  d.story.seen = passedChapters(d.flags);
+  const n = d.story.seen.length;
+  const text =
+    '■ 「봉인석은 왜 금이 갔나」를 따라가는 이야기 다섯 장이 생겼습니다. 우두머리를 쓰러뜨리고 요새에 돌아오면 짧은 장면이 나옵니다.\n' +
+    '■ 넓은 지역의 명소 여섯 곳에 단서가 있습니다. 반짝이는 자리에 다가가 살펴보세요. 못 찾아도 이야기는 이어집니다.' +
+    (n ? `\n■ 이미 지나온 ${n}장은 기사단 회관의 「지난 이야기」에서 볼 수 있습니다.` : '') +
+    (n === 5 ? ' 촌장이 따로 할 말이 있다고 합니다.' : '');
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

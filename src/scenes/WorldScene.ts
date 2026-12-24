@@ -35,6 +35,7 @@ import { BUILDING_BY_ID, type BuildingId, MEAL_BY_ID, type MealId } from '../dat
 import { anyReady, openStage } from '../systems/rebuild';
 import { Dummy } from '../entities/Dummy';
 import { buildingPic } from './lpcTown';
+import { pendingChapter } from '../systems/story';
 import { firstText, STORY } from '../data/story';
 import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
 import { Sky } from './world/sky';
@@ -144,7 +145,7 @@ interface Trap {
   hitCycle: number;
 }
 
-const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
+const NPC_NAMES: Record<NpcId, string> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -163,7 +164,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   solids!: Phaser.Physics.Arcade.StaticGroup;
   gates = new Map<string, Gate>();
   roomAlive: number[] = [];
-  private npcs: { id: NpcId; sprite: Phaser.GameObjects.Sprite }[] = [];
+  npcs: { id: NpcId; sprite: Phaser.GameObjects.Sprite }[] = [];
   traps: Trap[] = [];
   pools: Pool[] = [];
   poisonTickAt = 0;
@@ -524,24 +525,34 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       });
       return;
     }
+    if (run.save.migrated) return;
+    const scene = pendingChapter(run.save);
+    if (!scene && openStage(run.save.flags) <= run.save.town.told) return;
+    this.time.delayedCall(900, () => {
+      if (this.leaving || ui.isOpen()) return; // 다음에 들어올 때 다시
+      resetControls();
+      if (scene) ui.chapter(scene, () => this.rebuildNews());
+      else this.rebuildNews();
+    });
+  }
+
+  /** 새 재건 단계가 열렸으면 촌장이 한 번 알린다 */
+  private rebuildNews() {
     const t = run.save.town;
     const open = openStage(run.save.flags);
-    if (open <= t.told || run.save.migrated) return;
-    this.time.delayedCall(900, () => {
-      if (this.leaving || ui.isOpen()) return; // 다음에 들어올 때 알린다
-      t.told = open;
-      persist();
-      ui.dialog({
-        speaker: '촌장 에드릭',
-        text:
-          open === 1
-            ? '족장이 사라지니 숨통이 트이는구먼. 이참에 무너진 요새를 다시 세워 보세.\n\n골드와 재료를 가져오면 건물을 하나씩 고칠 수 있네. 급한 일은 아니니 여유가 될 때 하게.'
-            : '골렘까지 쓰러뜨리다니! 광산 길이 열려 좋은 돌과 나무가 들어온다네.\n\n이제 건물을 2단계까지 올릴 수 있네.',
-        choices: [
-          { label: '재건 보기', primary: true, action: () => ui.rebuild() },
-          { label: '나중에', action: () => ui.toast('촌장에게 말을 걸면 언제든 볼 수 있습니다') },
-        ],
-      });
+    if (open <= t.told) return;
+    t.told = open;
+    persist();
+    ui.dialog({
+      speaker: '촌장 에드릭',
+      text:
+        open === 1
+          ? '족장이 사라지니 숨통이 트이는구먼. 이참에 무너진 요새를 다시 세워 보세.\n\n골드와 재료를 가져오면 건물을 하나씩 고칠 수 있네. 급한 일은 아니니 여유가 될 때 하게.'
+          : '골렘까지 쓰러뜨리다니! 광산 길이 열려 좋은 돌과 나무가 들어온다네.\n\n이제 건물을 2단계까지 올릴 수 있네.',
+      choices: [
+        { label: '재건 보기', primary: true, action: () => ui.rebuild() },
+        { label: '나중에', action: () => ui.toast('촌장에게 말을 걸면 언제든 볼 수 있습니다') },
+      ],
     });
   }
 
@@ -741,7 +752,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private updateInteract() {
     let best: NpcId | null = null;
     let bestD = 24;
+    const calm = !this.map.open || !this.livingEnemies().some((e) => e.aggro);
     for (const n of this.npcs) {
+      if (n.id === 'clue' && !calm) continue; // 싸우는 동안에는 공격 버튼을 빼앗지 않는다
       const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, n.sprite.x, n.sprite.y);
       if (d < bestD) {
         best = n.id;

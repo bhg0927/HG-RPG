@@ -6,6 +6,7 @@ import { HUNTERS } from '../../data/hunters';
 import type { RegionId } from '../../data/items';
 import { MAPS } from '../../data/maps';
 import { MEAL_BY_ID, MEALS, type MealId } from '../../data/rebuild';
+import { type Chapter, CHAPTERS, type ClueId, CLUES } from '../../data/chapters';
 import { type Scene, SCENES } from '../../data/story';
 import { NIGHT_FOES, VARIANTS } from '../../data/variants';
 import { persist, run } from '../../state/game';
@@ -18,6 +19,7 @@ import { face, goldHtml, subTabs } from '../parts';
 import { type Actions, esc, show, view } from '../panel';
 import { ui } from '../ui';
 import { renderRebuild, talkRuin } from './rebuild';
+import { playChapter, readClue } from './story';
 
 const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60000));
 const head = (name: string, line: string) => `<div class="rb-head"><div class="npc-who"><b>${name}</b><small>${line}</small></div><div class="purse">${goldHtml(run.save.gold)}</div></div>`;
@@ -119,6 +121,8 @@ export function renderTower() {
 // 기사단 회관
 // ---------------------------------------------------------------------------
 
+const CHAPTER_NOTE = '요새에서';
+
 /** 장면을 처음부터 끝까지 다시 보고 회관으로 돌아온다 */
 function replay(sc: Scene, i = 0) {
   const last = i >= sc.pages.length - 1;
@@ -140,6 +144,11 @@ export function renderHall() {
       const sc = SCENES.find((x) => x.id === el.dataset.id);
       if (sc) replay(sc);
     },
+    chapter: (el) => {
+      const c = CHAPTERS.find((x) => x.id === el.dataset.id);
+      if (c) playChapter(c, renderHall);
+    },
+    clue: (el) => readClue(el.dataset.id as ClueId, renderHall),
     title: (el) => {
       s.title = s.title === el.dataset.id ? '' : el.dataset.id!;
       persist();
@@ -149,11 +158,20 @@ export function renderHall() {
   const got = earnedTitles(s);
   let body: string;
   if (view.hallSub === 'story') {
-    body = SCENES.map((sc) =>
+    const scene = (sc: Scene) =>
       sc.seen(s.flags)
         ? `<div class="card">${face(sc.face ?? '')}<div class="c-main"><div class="c-title">${esc(sc.name)}</div><p>${esc(sc.pages[0].title)}</p></div><div class="c-side"><button data-act="replay" data-id="${sc.id}">다시 보기</button></div></div>`
-        : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기입니다</p></div></div>`,
-    ).join('');
+        : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기입니다</p></div></div>`;
+    const chapter = (c: Chapter) =>
+      s.story.seen.includes(c.id)
+        ? `<div class="card">${face(c.face)}<div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(CHAPTER_NOTE)}</p></div><div class="c-side"><button data-act="chapter" data-id="${c.id}">다시 보기</button></div></div>`
+        : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기입니다</p></div></div>`;
+    // 우두머리를 쓰러뜨린 장면 바로 뒤에 그다음 요새 장면
+    body = SCENES.map((sc, i) => scene(sc) + (i ? chapter(CHAPTERS[i - 1]) : '')).join('');
+    const found = CLUES.filter((c) => s.story.clues.includes(c.id));
+    body += `<h4 class="sect">옛 기사단의 단서 <small>${found.length} / ${CLUES.length}</small></h4>${found
+      .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(MAPS[c.map].name)} · ${esc(MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name)}</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
+      .join('')}${found.length < CLUES.length ? '<p class="note">넓은 지역의 명소에서 반짝이는 자리를 살펴보세요. 가 본 지역의 소문은 메뉴 → 수첩에 있습니다.</p>' : ''}`;
   } else if (view.hallSub === 'title') {
     body =
       TITLES.filter((t) => got.includes(t.id))

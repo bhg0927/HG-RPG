@@ -23,6 +23,7 @@ import { ui } from '../../ui/ui';
 import { dyeSheet } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
 import type { WorldScene } from '../WorldScene';
+import { placeClues } from './clues';
 import { GiantLair } from './giant';
 import { scheduleHorde } from './horde';
 import { addSolid } from './mapBuild';
@@ -81,6 +82,7 @@ export class OpenField {
     }
     // 야영지의 모닥불: 무리를 비우면 쉴 수 있다
     if (isOutdoor(m.id)) for (const f of o.props) if (f.tex === 'fire' && this.campAt(f.x, f.y)) world.addNpc('campfire', f.x * TILE + TILE / 2, f.y * TILE + TILE * 0.75);
+    placeClues(world);
     this.hunterAt = world.time.now + HUNTER_WAIT;
     const lpc = world.lpc?.open;
     if (lpc) {

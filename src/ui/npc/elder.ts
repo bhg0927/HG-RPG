@@ -11,6 +11,9 @@ import { ui } from '../ui';
 import { show, esc } from '../panel';
 import { face } from '../parts';
 import { renderRebuild } from './rebuild';
+import { ANSWERS, CHAPTERS } from '../../data/chapters';
+import { pendingChapter, unanswered } from '../../systems/story';
+import { playChapter, playLines } from './story';
 
 /** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
 function helpText(): string {
@@ -47,9 +50,13 @@ function helpText(): string {
 }
 
 export function talkElder() {
+  // 아직 못 본 이야기가 있으면 그것부터
+  const next = pendingChapter(run.save);
+  if (next) return playChapter(next, () => {});
+  const st = run.save.story;
   const f = run.save.flags;
   const text = f.dragonDefeated
-    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.\n\n화산에서 내려온 마법사 오르반이 용병대장 하르크 밑에 들어갔다네. 상인 브람도 안개 늪에서 구한 장비를 들여왔더군.'
+    ? '자네 덕에 드래곤은 다시 깊은 잠에 들었네. 다섯 파편이 모여 봉인은 백 년 전보다 단단해졌지.\n\n이제 자네는 견습이 아니라 이 변경의 기사일세.\n\n그래도 몬스터가 다 사라진 건 아니야. 「시련의 굴」은 여전히 깊고, 아직 못 본 장비도 많을 걸세. 도감을 채워 보는 것도 좋겠지.\n\n' + (st.forgave ? `${ANSWERS[st.forgave].after}\n\n` : '') + '화산에서 내려온 마법사 오르반이 용병대장 하르크 밑에 들어갔다네. 상인 브람도 안개 늪에서 구한 장비를 들여왔더군.'
     : f.hydraDefeated
     ? '네 번째 파편… 이제 남은 건 화산뿐이네. 드래곤이 잠든 바로 그곳 말일세.\n\n초원 북동쪽 끝, 용암이 식으며 「잿불 화산」으로 오르는 길이 열렸다네. 꼭대기 「용의 둥지」에 흑요 드래곤이 깨어나려 하고 있어.\n\n화산엔 불덩이를 쏘는 화염 정령과 불을 뿜는 드레이크가 있다네. 분화구가 붉게 달아오르면 피하게.\n\n드래곤은 불을 뿜고 나면 목의 열기 배출구가 드러난다고 하네. 그때를 노리게. 준비가 되면 가게, 기사여.\n\n늪에서 구해 낸 치유사 세린이 하르크에게 갔다더군. 다치면 치료해 줄 게야.'
     : f.golemDefeated
@@ -65,10 +72,19 @@ export function talkElder() {
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
       { label: '요새 재건', action: () => renderRebuild() },
+      ...(unanswered(st) ? [{ label: '숨겨 온 이야기를 듣는다', action: () => playChapter(CHAPTERS[4], () => {}) }] : []),
+      ...(st.forgave === 'no' ? [{ label: '이제 용서한다고 말한다', action: forgive }] : []),
       ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => renderAwaken() }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
     ],
   });
+}
+
+/** 나중에 마음이 바뀌면 */
+function forgive() {
+  run.save.story.forgave = 'yes';
+  persist();
+  playLines(CHAPTERS[4].name, [ANSWERS.yes.line], () => {});
 }
 
 /** 각성: 보스마다 다음에 만날 단계를 고른다 */
