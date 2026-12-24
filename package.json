@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "balance": "esbuild scripts/balance-report.ts --bundle --platform=node --log-level=error --outfile=node_modules/.cache/balance.cjs && node node_modules/.cache/balance.cjs"
+    "balance": "esbuild scripts/balance-report.ts --bundle --platform=node --log-level=error --outfile=node_modules/.cache/balance.cjs && node node_modules/.cache/balance.cjs",
+    "materials": "esbuild scripts/material-report.ts --bundle --platform=node --log-level=error --outfile=node_modules/.cache/materials.cjs && node node_modules/.cache/materials.cjs"
   },
   "dependencies": {
     "phaser": "3.90.0"

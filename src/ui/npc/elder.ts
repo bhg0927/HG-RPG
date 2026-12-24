@@ -10,6 +10,7 @@ import { MAX_LEVEL } from '../../systems/progression';
 import { ui } from '../ui';
 import { show, esc } from '../panel';
 import { face } from '../parts';
+import { renderRebuild } from './rebuild';
 
 /** 조작법 (엔딩 뒤 내용은 엔딩을 본 다음에만) */
 function helpText(): string {
@@ -30,6 +31,7 @@ function helpText(): string {
     '【강해지기】\n' +
     '■ 가방 → 스킬: 스킬 포인트(★ 표시), 주력 기술(공격 버튼에 등록, 무기 숙련 1 · 3 · 6에 하나씩) · 특수 기술 고르기(레벨 25 · 45에 하나씩 추가), 주력 기술의 진화(무기 숙련 12), 주력 룬(레벨 5 · 15 · 30) · 특수 룬(레벨 30 · 50)\n' +
     '■ 의뢰 게시판(요새 북쪽): 짧은 목표를 끝내고 보상 받기. 사냥터엔 가끔 몬스터 무리와 보물 고블린이 나타납니다\n' +
+    '■ 요새 재건(촌장): 골드와 재료로 건물 여섯을 다시 세우면 편한 기능이 늘어납니다. 짓지 않아도 끝까지 갈 수 있습니다\n' +
     '■ 상인: 우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다\n' +
     '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기\n' +
     `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과` +
@@ -62,6 +64,7 @@ export function talkElder() {
     text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
+      { label: '요새 재건', action: () => renderRebuild() },
       ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => renderAwaken() }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
     ],

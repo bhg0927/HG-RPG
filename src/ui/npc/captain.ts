@@ -7,6 +7,7 @@ import { MERCS, MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC
 import { INVENTORY_MAX, persist, run, stats, weaponType } from '../../state/game';
 import { getBase, itemName } from '../../systems/items';
 import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../../systems/mercs';
+import { trainBones } from '../../systems/rebuild';
 import { ui } from '../ui';
 import { itemBox, itemCard } from '../items';
 import { goldHtml, face, meter, npcHead } from '../parts';
@@ -33,8 +34,9 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const inParty = m.party.includes(id);
     const maxed = lv >= MERC_TRAIN_MAX;
     const cost = trainCost(lv);
+    const need = trainBones(cost.materials.bone ?? 0, s.town);
     const bones = s.materials.bone ?? 0;
-    const can = !maxed && s.gold >= cost.gold && bones >= (cost.materials.bone ?? 0);
+    const can = !maxed && s.gold >= cost.gold && bones >= need;
     const g = m.gear[id];
     const gb = gearBonus(g);
     const size = inParty ? m.party.length : Math.min(max, m.party.length + 1);
@@ -46,7 +48,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
       inParty ? 'on' : '',
       `${meter(lv / MERC_TRAIN_MAX, '#d9a441', `훈련 ${lv} / ${MERC_TRAIN_MAX}`)}<p>피해 <b>${dmg(lv)}</b>${maxed ? '' : ` → <b class="up">${dmg(lv + 1)}</b>`}, ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다${size >= 2 ? ' <small>(2명 동행: 절반)</small>' : ''}</p>`,
       `${skillLine}${gearLine}<div class="btns"><button data-act="toggle" data-id="${id}" class="${inParty ? 'on' : 'primary'}">${inParty ? '동행 중' : '데려가기'}</button>
-      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '훈련 완료' : `훈련<small>${goldHtml(cost.gold)}, 뼛조각 ${bones}/${cost.materials.bone}</small>`}</button></div>`,
+      <button data-act="train" data-id="${id}" ${can ? '' : 'disabled'}>${maxed ? '훈련 완료' : `훈련<small>${goldHtml(cost.gold)}, 뼛조각 ${bones}/${need}</small>`}</button></div>`,
     );
   }).join('');
   const on = new Set(activeCombos(m.party, w));
@@ -77,7 +79,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
       const lv = m.train[id] ?? 0;
       if (lv >= MERC_TRAIN_MAX) return;
       const cost = trainCost(lv);
-      const need = cost.materials.bone ?? 0;
+      const need = trainBones(cost.materials.bone ?? 0, s.town);
       if (s.gold < cost.gold || (s.materials.bone ?? 0) < need) return;
       s.gold -= cost.gold;
       s.materials.bone = (s.materials.bone ?? 0) - need;
@@ -100,7 +102,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
   const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병을 <b>두 명</b>까지 데려갈 수 있습니다 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 데려갈 수 있습니다 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
   show(
     `${npcHead('captain', '용병대장 하르크', `동행 ${m.party.length} / ${max}명`)}
-     <p class="note">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 맡긴 장신구 공격력의 3배가 용병 피해에 더해집니다.</p>
+     <p class="note">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 맡긴 장신구 공격력의 3배가 용병 피해에 더해집니다.${s.town.built.yard >= 2 ? ' <b>훈련장 2단계: 훈련에 드는 뼛조각 절반.</b>' : ''}</p>
      <div class="ui-scroll list">${rows}
        <h4 class="sect">조합 효과 <small>지금 동행과 무기 기준</small></h4><div class="combos">${combos}</div>
      </div>`,

@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { TILE } from '../config';
 import { tileAt, type MapDef, type NpcId } from '../data/maps';
 import { TOWN_PROPS, type TownProp } from '../data/town';
+import type { BuildingId, Stage } from '../data/rebuild';
 import { settings } from '../input/controls';
+import { seededRng } from '../systems/loot';
+import type { TownLook } from '../systems/rebuild';
 
 /**
  * 변경 요새의 새 그림: 성벽 · 집 · 소품 · 주민.
@@ -68,8 +71,207 @@ function boardTex(scene: Phaser.Scene): string {
 
 const NPC_ROW: Partial<Record<NpcId, number>> = { merchant: 0, smith: 1, elder: 2, captain: 3 };
 
-/** 성벽을 바닥 그림에 그린다. top = 지도 위로 더 그린 칸 수 */
-export function drawTownWalls(g: CanvasRenderingContext2D, scene: Phaser.Scene, map: MapDef, top: number) {
+// ---------------------------------------------------------------------------
+// 재건: 망가진 모습 · 꾸민 모습은 있는 조각을 고쳐서 만든다
+// ---------------------------------------------------------------------------
+
+type Pixel = [r: number, g: number, b: number, a: number];
+/** 조각 하나를 점마다 고친 새 그림 (한 번 만들면 다시 쓴다) */
+function remade(scene: Phaser.Scene, frame: string, name: string, fn: (x: number, y: number, p: Pixel) => void): string {
+  const key = `lpc-town-${frame}-${name}`;
+  if (scene.textures.exists(key)) return key;
+  const f = scene.textures.get(ATLAS).get(frame);
+  const t = scene.textures.createCanvas(key, f.cutWidth, f.cutHeight)!;
+  const g = t.context;
+  g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+  const d = g.getImageData(0, 0, f.cutWidth, f.cutHeight);
+  for (let i = 0; i < d.data.length; i += 4) {
+    if (!d.data[i + 3]) continue;
+    const p: Pixel = [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]];
+    fn((i / 4) % f.cutWidth, Math.floor(i / 4 / f.cutWidth), p);
+    for (let k = 0; k < 4; k++) d.data[i + k] = p[k];
+  }
+  g.putImageData(d, 0, 0);
+  t.refresh();
+  return key;
+}
+const grey = (p: Pixel) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
+/** 빛바랜 색으로 */
+function fade(p: Pixel, keep = 0.4, light = 0.8) {
+  const l = grey(p);
+  for (let k = 0; k < 3; k++) p[k] = (l + (p[k] - l) * keep) * light * [1.03, 1, 0.93][k];
+}
+/** 밝기는 두고 색만 바꾼다 */
+function dye(p: Pixel, color: number, gain = 2) {
+  const l = (grey(p) / 255) * gain;
+  for (let k = 0; k < 3; k++) p[k] = Math.min(255, ((color >> (16 - k * 8)) & 255) * l);
+}
+/** 들쭉날쭉하게 잘린 가장자리: 줄마다 from~to 사이의 높이 */
+function jag(w: number, seed: number, from: number, to: number, step = 4): number[] {
+  const rnd = seededRng(seed);
+  const cut: number[] = [];
+  let v = (from + to) / 2;
+  for (let x = 0; x < w; x += step) {
+    v = rnd() < 0.3 ? from + rnd() * (to - from) : Math.min(to, Math.max(from, v + (rnd() - 0.5) * 18));
+    for (let i = 0; i < step; i++) cut.push(Math.round(v));
+  }
+  return cut;
+}
+/** 집 그림에서 지붕이 끝나는 줄 */
+const EAVES = 92;
+const ruinHouse = (scene: Phaser.Scene, frame: string, seed: number) => {
+  const cut = jag(164, seed, 30, 86);
+  return remade(scene, frame, 'ruin', (x, y, p) => {
+    if (y < cut[x]) p[3] = 0;
+    else if (y < cut[x] + 3) fade(p, 0.2, 0.45); // 부러진 끝
+    else fade(p, 0.35, y < EAVES ? 0.62 : 0.74);
+  });
+};
+const paintRoof = (scene: Phaser.Scene, frame: string, color: number) =>
+  remade(scene, frame, `roof${color.toString(16)}`, (_x, y, p) => {
+    if (y < EAVES && p[0] - p[2] > 24) dye(p, color, 2.1); // 굴뚝(잿빛)은 그대로
+  });
+
+/** 큰 집 둘(회관 · 여관)의 무너진 모양과 2단계 지붕 색 */
+const HOUSE_SEED = [15, 22];
+const ROOFS = [0x4a6fa8, 0xa8503c];
+/** 브람의 노점: 찢어진 천막(0) · 새 천막(2) */
+function stallTex(scene: Phaser.Scene, stage: Stage): string {
+  if (stage === 2) return remade(scene, 'stall', 'fine', (_x, y, q) => y < 70 && q[0] - q[2] > 70 && dye(q, 0xb03a34, 2.3));
+  const cut = jag(68, 31, 26, 64, 5);
+  return remade(scene, 'stall', 'ruin', (x, y, q) => (y > cut[x] && y < 74 && x > 5 && x < 62 ? (q[3] = 0) : fade(q, 0.45, 0.74)));
+}
+
+/** 무너진 돌 더미 */
+function rubbleTex(scene: Phaser.Scene): string {
+  const key = 'lpc-town-rubble';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, 44, 26)!;
+  const g = t.context;
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(3, 20, 38, 5);
+  for (const [x, y, w, h] of [[4, 13, 12, 9], [27, 14, 13, 8], [15, 15, 13, 9], [9, 6, 12, 9], [21, 7, 11, 9], [16, 1, 9, 7]]) stone(g, x, y, w, h);
+  t.refresh();
+  return key;
+}
+function stone(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#231a2a';
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#6f6570';
+  g.fillRect(x + 1, y + 1, w - 2, h - 2);
+  g.fillStyle = '#8c8390';
+  g.fillRect(x + 1, y + 1, w - 3, 2);
+  g.fillStyle = '#544a56';
+  g.fillRect(x + 2, y + h - 3, w - 3, 2);
+}
+
+/** 파수탑: 성벽 조각을 쌓아 만든다 */
+function towerTex(scene: Phaser.Scene, stage: Stage): string {
+  const key = `lpc-town-tower${stage}`;
+  if (scene.textures.exists(key)) return key;
+  const W = 64;
+  const H = stage ? 150 : 64;
+  const t = scene.textures.createCanvas(key, W, H)!;
+  const g = t.context;
+  const f = scene.textures.get(ATLAS).get('wall');
+  const src = f.source.image as HTMLImageElement;
+  const rect = (c: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  const top = stage ? 16 : 0;
+  rect('rgba(0,0,0,0.28)', 2, H - 6, 62, 6);
+  rect('#231a2a', 3, top, 58, H - top - 2);
+  for (let y = H - 3; y > top; y -= 64) {
+    const h = Math.min(64, y - top);
+    for (const x of [4, 32]) g.drawImage(src, f.cutX, f.cutY + 28 + (64 - h), 28, h, x, y - h, 28, h);
+  }
+  // 둥근 느낌: 왼쪽은 밝게, 오른쪽은 어둡게
+  const grad = g.createLinearGradient(4, 0, 60, 0);
+  grad.addColorStop(0, 'rgba(20,14,26,0.35)');
+  grad.addColorStop(0.25, 'rgba(255,240,220,0.14)');
+  grad.addColorStop(0.6, 'rgba(20,14,26,0.05)');
+  grad.addColorStop(1, 'rgba(20,14,26,0.6)');
+  g.fillStyle = grad;
+  g.fillRect(4, top, 56, H - top - 3);
+  if (!stage) {
+    const cut = jag(W, 41, 4, 40);
+    for (let x = 0; x < W; x++) {
+      g.clearRect(x, 0, 1, cut[x]);
+      if (x > 2 && x < 61) rect('#231a2a', x, cut[x], 1, 2);
+    }
+    stone(g, 2, H - 14, 13, 10);
+    stone(g, 44, H - 12, 15, 10);
+    stone(g, 34, H - 9, 11, 8);
+  } else {
+    // 내민 꼭대기와 총안
+    rect('#231a2a', 0, 14, 64, 19);
+    rect('#857b88', 1, 15, 62, 6);
+    rect('#655a68', 1, 21, 62, 11);
+    for (const x of [0, 17, 34, 51]) {
+      rect('#231a2a', x, 2, 13, 14);
+      rect('#8c8390', x + 1, 3, 11, 5);
+      rect('#6b606e', x + 1, 8, 11, 7);
+    }
+    for (const y of [48, 82]) {
+      rect('#17131c', 29, y, 6, 17);
+      rect('#4a404a', 28, y - 1, 8, 1);
+    }
+    // 문
+    rect('#231a2a', 22, H - 34, 20, 31);
+    rect('#5a3a20', 24, H - 32, 16, 29);
+    for (const x of [28, 33]) rect('#3a2412', x, H - 32, 1, 29);
+    rect('#c8a050', 36, H - 18, 2, 3);
+    if (stage === 2) {
+      const b = scene.textures.get(ATLAS).get('banner-blue');
+      for (const x of [2, 40]) g.drawImage(b.source.image as HTMLImageElement, b.cutX, b.cutY, b.cutWidth, b.cutHeight, x, 40, 22, 40);
+    }
+  }
+  t.refresh();
+  return key;
+}
+
+/** 재건 화면에 보일 건물 그림 */
+export function buildingPic(scene: Phaser.Scene, id: BuildingId, stage: Stage): string {
+  if (!scene.textures.exists(ATLAS)) return '';
+  const roof = (frame: string, seed: number, color: number) => [ruinHouse(scene, frame, seed), stage === 2 ? paintRoof(scene, frame, color) : null][stage === 0 ? 0 : 1];
+  const [tex, frame]: [string | null, string] =
+    id === 'hall' ? [stage === 1 ? null : roof('house-a', HOUSE_SEED[0], ROOFS[0]), 'house-a']
+    : id === 'inn' ? [stage === 1 ? null : roof('house-b', HOUSE_SEED[1], ROOFS[1]), 'house-b']
+    : id === 'tower' ? [towerTex(scene, stage), '']
+    : id === 'shop' ? [stage === 1 ? null : stallTex(scene, stage), 'stall']
+    : [null, id === 'smith' ? 'forge0' : 'target'];
+  const f = tex ? scene.textures.get(tex).get() : scene.textures.get(ATLAS).get(frame);
+  const c = document.createElement('canvas');
+  c.width = f.cutWidth;
+  c.height = f.cutHeight;
+  const g = c.getContext('2d')!;
+  if (!stage && !tex) g.filter = 'grayscale(0.7) brightness(0.65)';
+  g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+  return c.toDataURL();
+}
+
+/** 메마른 땅: 풀과 흙의 빛깔을 뺀다. worn 2 = 폐허, 1 = 고치는 중 */
+export function witherGround(g: CanvasRenderingContext2D, w: number, h: number, worn: number) {
+  g.save();
+  g.globalCompositeOperation = 'color';
+  g.globalAlpha = worn === 2 ? 0.72 : 0.34;
+  g.fillStyle = '#6a6648';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = worn === 2 ? 0.16 : 0.06;
+  g.fillStyle = '#1c1812';
+  g.fillRect(0, 0, w, h);
+  g.restore();
+}
+
+/** 무너진 성벽 칸 (북쪽): 폐허 · 고치는 중. 파수탑과 성문 자리는 뺀다 */
+const BREACH: Record<number, number[]> = { 2: [2, 3, 5, 6, 15, 16, 19, 20], 1: [5, 16, 20] };
+
+/** 성벽을 바닥 그림에 그린다. top = 지도 위로 더 그린 칸 수, worn = 무너진 정도 (0~2) */
+export function drawTownWalls(g: CanvasRenderingContext2D, scene: Phaser.Scene, map: MapDef, top: number, worn = 0) {
+  const breach = BREACH[worn] ?? [];
+  const chip = seededRng(97);
   const tex = scene.textures.get(ATLAS);
   const put = (name: string, x: number, y: number) => {
     const f = tex.get(name);
@@ -103,14 +305,33 @@ export function drawTownWalls(g: CanvasRenderingContext2D, scene: Phaser.Scene, 
       g.fillStyle = '#4c434b';
       g.fillRect(x + 13, y + 7, 6, 1);
       g.fillRect(x + 12, y + 23, 7, 1);
-      put('side', x, y);
-      put('side', x + PX - 12, y);
+      // 무너진 난간은 군데군데 비운다
+      if (chip() >= worn * 0.16) put('side', x, y);
+      if (chip() >= worn * 0.16) put('side', x + PX - 12, y);
     }
   }
   // 성벽 그늘
   shade(PX, y0 + PX, 14, (H - 2) * PX, 0.36, 0, true);
   // 북쪽 성벽 (앞면이 보인다)
-  for (let x = 0; x < W; x++) if (!gate.includes(x)) put('wall', x * PX, y0 - 2 * PX);
+  const cut = jag(W * PX, 23, 14, 58, 8);
+  for (let x = 0; x < W; x++) {
+    if (gate.includes(x)) continue;
+    if (!breach.includes(x)) {
+      put('wall', x * PX, y0 - 2 * PX);
+      continue;
+    }
+    const f = tex.get('wall');
+    for (let i = 0; i < PX; i += 8) {
+      const off = cut[x * PX + i];
+      g.drawImage(f.source.image as HTMLImageElement, f.cutX + i, f.cutY + off, 8, 96 - off, x * PX + i, y0 - 2 * PX + off, 8, 96 - off);
+      g.fillStyle = '#231a2a';
+      g.fillRect(x * PX + i, y0 - 2 * PX + off, 8, 2);
+      g.fillStyle = '#857b88';
+      g.fillRect(x * PX + i, y0 - 2 * PX + off + 2, 8, 2);
+    }
+    // 앞에 굴러떨어진 돌
+    for (let i = 0; i < 3; i++) stone(g, Math.round(x * PX + chip() * 22), Math.round(y0 + 22 + chip() * 16), 8 + Math.round(chip() * 6), 7 + Math.round(chip() * 3));
+  }
   // 성문: 길 위로 벽이 이어지고 아래가 뚫려 있다
   if (gate.length) {
     const gx = gate[0] * PX;
@@ -146,12 +367,12 @@ export function drawTownWalls(g: CanvasRenderingContext2D, scene: Phaser.Scene, 
       for (let y = y0 - 58; y < y0 + 28; y += 13) g.fillRect(px + 1, y, 12, 1);
     }
   }
-  for (let x = 6; x < W * PX - 12; x += PX) merlon(x, y0 - 2 * PX - 8);
+  for (let x = 6; x < W * PX - 12; x += PX) if (!breach.includes((x - 6) / PX)) merlon(x, y0 - 2 * PX - 8);
   shade(PX, y0 + PX, (W - 2) * PX, 14, 0.4, 0);
   // 남쪽 성벽 (안에서 보면 윗면, 바깥으로 앞면)
   const by = y0 + (H - 1) * PX;
   for (let x = 0; x < W; x++) put('wall', x * PX, by);
-  for (let x = 6; x < W * PX - 12; x += PX) merlon(x, by + 6);
+  for (let x = 6; x < W * PX - 12; x += PX) if (chip() >= worn * 0.2) merlon(x, by + 6);
   shade(0, by + 96, W * PX, 22, 0.42, 0);
 }
 
@@ -161,7 +382,7 @@ export class TownDecor {
   private stone: Phaser.GameObjects.Image | null = null;
 
   /** fade: 플레이어를 가리면 비쳐야 하는 그림을 넘겨받는 곳 */
-  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void) {
+  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly look: TownLook, fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void) {
     this.houses(fade);
     this.fences();
     for (const p of TOWN_PROPS) this.prop(p, fade);
@@ -180,11 +401,19 @@ export class TownDecor {
         if (tileAt(m, x, y) !== 'H' || tileAt(m, x - 1, y) === 'H' || tileAt(m, x, y + 1) === 'H') continue;
         let w = 1;
         while (tileAt(m, x + w, y) === 'H') w++;
-        const look = looks[w][x < m.rows[0].length / 2 ? 0 : 1];
+        const side = x < m.rows[0].length / 2 ? 0 : 1;
+        const look = looks[w][side];
         const bottom = (y + 1) * TILE;
         // 그림 왼쪽 12px 은 처마
         const img = this.scene.add.image(x * TILE - 12 * K, bottom, ATLAS, look).setOrigin(0, 1).setScale(K).setDepth(bottom - 1);
         fade(img, (w * TILE) / 2 + 6, 76);
+        // 큰 집은 회관(왼쪽) · 여관(오른쪽), 작은 집은 2단계 건물이 늘면 하나씩 다시 선다
+        const big = w === 4;
+        const stage = big ? this.look.built[side ? 'inn' : 'hall'] : this.look.cottages > side ? 2 : 0;
+        const roof = big ? ROOFS[side] : [0x6c6674, 0x84505a][side];
+        if (stage === 0) img.setTexture(ruinHouse(this.scene, look, 11 + side * 7 + w));
+        else if (stage === 2) img.setTexture(paintRoof(this.scene, look, roof));
+        if (stage > 0 && big) this.shine(x * TILE + 9 * K * 4, bottom - 18, bottom, 0xffc870, 0.5 + stage * 0.15);
       }
     }
   }
@@ -195,9 +424,66 @@ export class TownDecor {
       for (let x = 0; x < m.rows[0].length; x++) {
         const c = tileAt(m, x, y);
         const bottom = (y + 1) * TILE;
-        if (c === 'F') this.add(tileAt(m, x + 1, y) === '.' ? 'fence-r' : tileAt(m, x - 1, y) === '.' ? 'fence-l' : 'fence', x * TILE + TILE / 2, bottom);
-        if (c === 'W' && tileAt(m, x - 1, y) !== 'W') this.add('well', (x + 1) * TILE, bottom + 2).setDepth(bottom);
+        if (c === 'F') this.add(tileAt(m, x + 1, y) === '.' ? 'fence-r' : tileAt(m, x - 1, y) === '.' ? 'fence-l' : 'fence', x * TILE + TILE / 2, bottom).setTint(this.dull);
+        if (c === 'W' && tileAt(m, x - 1, y) !== 'W') {
+          const well = this.add('well', (x + 1) * TILE, bottom + 2).setDepth(bottom);
+          if (!this.look.ground) {
+            // 지붕이 날아간 우물
+            const cut = jag(72, 5, 44, 60, 6);
+            well.setTexture(remade(this.scene, 'well', 'ruin', (px, py, p) => (py < cut[px] ? (p[3] = 0) : fade(p, 0.4, 0.8))));
+          }
+        }
       }
+    }
+  }
+
+  /** 땅이 메마른 동안 소품도 빛바래 보이게 */
+  private get dull() {
+    return [0xa8a496, 0xd6d2c4, 0xffffff][this.look.ground];
+  }
+
+  /** 창문 · 등잔 불빛 */
+  private shine(x: number, y: number, depth: number, color: number, scale: number) {
+    if (settings.lowFx) return;
+    this.scene.add.image(x, y, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.28).setScale(scale).setDepth(depth);
+  }
+
+  /** 건물에 딸린 소품의 모습을 단계에 맞춘다. 움직이고 빛나는 채로 둘 것이면 참 */
+  private restyle(img: Phaser.GameObjects.Image, p: TownProp): boolean {
+    const stage = this.look.built[p.of!];
+    if (p.tex === 'stall') {
+      if (stage !== 1) img.setTexture(stallTex(this.scene, stage));
+      if (stage === 2) this.shine(img.x, img.y - 24, img.depth + 1, 0xffc870, 0.6);
+    } else if (p.tex === 'barrels') {
+      if (stage === 0) img.setFrame('barrel').setTint(0x9a968c).setAngle(-8);
+    } else if (p.tex === 'anvil') {
+      if (stage === 0) img.setTexture(rubbleTex(this.scene));
+    } else if (p.tex === 'target') {
+      if (stage === 0) img.setTint(0x9a968c).setAngle(-68).setY(img.y - 3);
+    } else if (p.tex === 'rack') {
+      if (stage === 0) img.setTint(0x86827a).setAngle(7);
+      if (stage === 2) this.add('banner-blue', img.x + 16, img.y + 1).setScale(K * 0.85).setDepth(img.depth - 0.5);
+    } else if (p.tex === 'tower') {
+      img.setTexture(towerTex(this.scene, stage));
+      if (stage === 2) {
+        this.shine(img.x, img.y - 76, img.depth + 1, 0xffa040, 1.1);
+        const fire = this.scene.add.image(img.x, img.y - 66, ATLAS, 'torch0').setOrigin(0.5, 1).setScale(K).setDepth(img.depth + 0.5);
+        this.moving.push({ img: fire, p: { x: p.x, y: p.y, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040 }, glow: null, seed: 3 });
+      }
+    } else if (p.tex === 'forge') {
+      if (stage === 0) img.setTint(this.look.forge ? 0xb4aca4 : 0x8a868a);
+      if (stage === 2) this.smoke(img.x + 1, img.y - 62, img.depth + 1);
+      return stage > 0 || this.look.forge;
+    }
+    return stage > 0;
+  }
+
+  /** 굴뚝 연기 */
+  private smoke(x: number, y: number, depth: number) {
+    if (settings.lowFx) return;
+    for (let i = 0; i < 4; i++) {
+      const puff = this.scene.add.circle(x, y, 2.5, 0xd8d4d0, 1).setAlpha(0).setDepth(depth);
+      this.scene.tweens.add({ targets: puff, y: y - 24, x: x + 7, scale: 2.4, alpha: { from: 0.4, to: 0 }, duration: 3200, delay: i * 800, repeat: -1, ease: 'Sine.easeOut' });
     }
   }
 
@@ -205,9 +491,12 @@ export class TownDecor {
     const w = p.w ?? 1;
     const cx = (p.x + w / 2) * TILE;
     const bottom = (p.y + 1) * TILE;
-    const img = this.add(p.frames ? `${p.tex}0` : p.tex, cx, bottom);
+    const img = this.add(p.tex === 'tower' ? 'barrel' : p.frames ? `${p.tex}0` : p.tex, cx, bottom);
+    const alive = p.of ? this.restyle(img, p) : p.lit === undefined || this.look.lamps >= p.lit;
+    if (p.lit !== undefined && !alive) img.setTint(0x6e6c6a);
+    else if (!p.of && !p.glow) img.setTint(this.dull);
     if (img.displayHeight > 44) fade(img, img.displayWidth / 2, img.displayHeight);
-    if (!p.frames) return;
+    if (!p.frames || !alive) return;
     let glow: Phaser.GameObjects.Image | null = null;
     if (p.glow && !settings.lowFx) {
       glow = this.scene.add
@@ -227,8 +516,11 @@ export class TownDecor {
     if (first < 0) return;
     let last = first;
     while (this.map.exits[row[last + 1]]) last++;
-    for (const [x, tex] of [[first - 2.4, 'banner'], [last + 3.4, 'banner'], [first - 5, 'banner-blue'], [last + 6, 'banner-blue']] as const) this.add(tex, x * TILE, TILE * 0.62).setDepth(0.6);
-    for (const x of [first - 1.1, last + 2.1]) this.prop({ x: x - 0.5, y: -0.7, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040, glowY: 10 }, () => {});
+    // 붉은 깃발은 성벽을 고치면, 푸른 깃발은 여섯 채를 모두 2단계로 올리면
+    const { ground, flags } = this.look;
+    const banners = [...(ground ? ([[last + 3.4, 'banner'], [first - 4.4, 'banner']] as const) : []), ...(flags ? ([[last + 5.6, 'banner-blue'], [first - 6.8, 'banner-blue']] as const) : [])];
+    for (const [x, tex] of banners) this.add(tex, x * TILE, TILE * 0.62).setDepth(0.6);
+    for (const x of [first - 0.8, last + 1.8]) this.prop({ x: x - 0.5, y: -0.7, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040, glowY: 10 }, () => {});
   }
 
   /** 주민을 새 그림으로. 숨길 것이 있으면 참 */

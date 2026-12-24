@@ -3,19 +3,21 @@
  */
 import { view, esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
-import { RECIPES, REROLL } from '../../data/crafting';
+import { type MaterialId, MATERIALS, RECIPES, REROLL } from '../../data/crafting';
+import { SWAP_RATE, SWAP_RATE_ORE } from '../../data/rebuild';
+import { knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/rebuild';
 import { GEMS, GEM_MAX_GRADE, GEM_TYPES, mergeGold } from '../../data/gems';
-import { RARITIES, SLOTS, SLOT_LABEL, type Slot } from '../../data/items';
-import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, run } from '../../state/game';
-import { canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
+import { RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
+import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
+import { addMaterials, canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
-import { canTransfer, enhanceChance, enhanceCost, itemName, statLines, itemStats, transferCost, transferPlus } from '../../systems/items';
+import { bulkSellable, canTransfer, enhanceChance, enhanceCost, itemName, statLines, itemStats, transferCost, transferPlus } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { GIANTS, HEART_COST } from '../../data/giants';
 import { POWER_BY_ID } from '../../data/powers';
 import { beaten, GIANT_REGIONS, giantGear, tradeHearts } from '../../systems/giants';
 import { lootHtml, iconHtml } from '../icons';
-import { STAT_NAMES, costHtml, formatStatShort, matsHtml, itemCard } from '../items';
+import { STAT_NAMES, costHtml, gainTag, giveBackGems, powerGain, formatStatShort, matsHtml, itemCard } from '../items';
 import { ui } from '../ui';
 import { meter, npcHead, goldHtml } from '../parts';
 
@@ -27,8 +29,10 @@ export function renderSmith() {
   // 「거인」은 심장석을 얻어 본 다음부터
   const giant = s.hearts > 0 || Object.keys(s.giants).length > 0;
   if (view.smithTab === 'giant' && !giant) view.smithTab = 'enhance';
-  const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : [])] as const)
-    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석', giant: '거인' }[t]}</button>`)
+  const stage = s.town.built.smith;
+  if ((view.smithTab === 'break' && stage < 1) || (view.smithTab === 'swap' && stage < 2)) view.smithTab = 'enhance';
+  const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : []), ...(stage >= 1 ? (['break'] as const) : []), ...(stage >= 2 ? (['swap'] as const) : [])] as const)
+    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석', giant: '거인', break: '분해', swap: '교환' }[t]}</button>`)
     .join('');
   const acts: Actions = {
     tab: (el) => {
@@ -151,6 +155,75 @@ export function renderSmith() {
       persist();
       renderSmith();
     };
+  } else if (view.smithTab === 'break') {
+    const back = (it: Item) => Object.entries(salvage(it)).map(([m, n]) => `<span class="nw">${lootHtml(m, 'mini-i')}${MATERIALS[m as MaterialId].name} ${n}</span>`).join(' ');
+    const take = (it: Item) => {
+      if (!removeItem(it.uid)) return;
+      giveBackGems(it);
+      addMaterials(s, salvage(it));
+    };
+    const rows = s.inventory
+      .map((it) => {
+        const armed = view.confirm === `break:${it.uid}`;
+        return itemCard(it, `${gainTag(it)}<br>${back(it)}`, `<button class="${armed ? 'danger' : ''}" data-act="break" data-uid="${esc(it.uid)}">${armed ? '분해 확인' : '분해'}</button>`);
+      })
+      .join('');
+    const groups = ([0, 1, 2] as const).map((r) => ({ r, items: s.inventory.filter((it) => it.rarity === r && bulkSellable(it, powerGain(it))) })).filter((g) => g.items.length);
+    const bulk = groups.length
+      ? `<div class="btns bulk">${groups.map((g) => { const armed = view.confirm === `bulk:${g.r}`; return `<button class="${armed ? 'danger' : ''}" data-act="breakBulk" data-r="${g.r}"><span class="r${g.r}">${RARITIES[g.r].name} ${g.items.length}개</span><small>${armed ? '한 번 더 눌러 분해' : '모두 분해'}</small></button>`; }).join('')}</div>`
+      : '';
+    body = `<p class="note">가방의 장비를 재료로 되돌립니다. 되돌릴 수 없고 골드는 나오지 않습니다. 한꺼번에 할 때는 더 강한 장비(▲) · 세트 · 강화한 장비를 남깁니다.</p>${bulk}
+      <div class="ui-scroll list">${rows || '<div class="empty-note">가방에 장비가 없습니다.</div>'}</div>`;
+    acts.break = (el) => {
+      const it = s.inventory.find((x) => x.uid === el.dataset.uid);
+      if (!it) return;
+      if (view.confirm !== `break:${it.uid}`) view.confirm = `break:${it.uid}`;
+      else {
+        view.confirm = null;
+        take(it);
+        sfx('success');
+        persist();
+      }
+      renderSmith();
+    };
+    acts.breakBulk = (el) => {
+      const g = groups.find((x) => x.r === Number(el.dataset.r));
+      if (!g) return;
+      if (view.confirm !== `bulk:${g.r}`) view.confirm = `bulk:${g.r}`;
+      else {
+        view.confirm = null;
+        g.items.forEach(take);
+        sfx('success');
+        ui.toast(`${RARITIES[g.r].name} 장비 ${g.items.length}개를 분해했습니다`, 'good');
+        persist();
+      }
+      renderSmith();
+    };
+  } else if (view.smithTab === 'swap') {
+    const known = knownMaterials(s);
+    const from = view.swapFrom && known.includes(view.swapFrom) ? view.swapFrom : known.reduce((a, b) => ((s.materials[b] ?? 0) > (s.materials[a] ?? 0) ? b : a));
+    const have = s.materials[from] ?? 0;
+    const chips = known.map((m) => `<button class="chip ${m === from ? 'on' : ''}" data-act="from" data-id="${m}">${lootHtml(m, 'mini-i')}${s.materials[m] ?? 0}</button>`).join('');
+    const rows = known
+      .filter((m) => m !== from)
+      .map((m) => {
+        const rate = swapRate(m);
+        const btn = (n: number) => `<button data-act="swap" data-id="${m}" data-n="${n}" ${have < rate * n || (s.materials[m] ?? 0) + n > 999 ? 'disabled' : ''}>${n}개<small>${rate * n}개 내기</small></button>`;
+        return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[from].name} ${rate}개 → 1개</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
+      })
+      .join('');
+    body = `<p class="note">내놓을 재료를 고르세요. ${SWAP_RATE}개를 다른 재료 하나로 바꾸고, 철광석은 ${SWAP_RATE_ORE}개가 듭니다. 가 본 지역의 재료만 됩니다.</p>
+      <div class="swap-row">${chips}</div><div class="ui-scroll list">${rows}</div>`;
+    acts.from = (el) => {
+      view.swapFrom = el.dataset.id as MaterialId;
+      renderSmith();
+    };
+    acts.swap = (el) => {
+      view.swapFrom = from;
+      if (!swapMaterials(s, from, el.dataset.id as MaterialId, Number(el.dataset.n))) return;
+      persist();
+      renderSmith();
+    };
   } else if (view.smithTab === 'gem') {
     const rows = GEM_TYPES.map((t) => {
       const cells = [];
@@ -205,7 +278,7 @@ export function renderSmith() {
     };
   }
   show(
-    `${npcHead('smith', '대장장이 고른', '뭘 손봐 줄까?')}<div class="head">${tabs}</div>
+    `${npcHead('smith', '대장장이 고른', '뭘 손봐 줄까?')}<div class="head ${stage ? 'many' : ''}">${tabs}</div>
      <div class="mats">${matsHtml(s.materials)}</div>${body}`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: `smith:${view.smithTab}` },

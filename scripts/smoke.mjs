@@ -36,6 +36,7 @@ async function open(label, ctx) {
     const s = window.rpg.run.save;
     s.level = 60; s.gold = 9999; s.potions = 5;
     for (const k of Object.keys(s.flags)) s.flags[k] = true;
+    s.town.told = 2; // 촌장의 재건 안내는 rebuild 에서 따로 본다
     for (const w of ['sword', 'axe', 'staff']) s.mastery[w] = 20000;
     window.rpg.run.version++;
   });
@@ -775,7 +776,7 @@ async function menus() {
     await insides(page, `menu-${t}`);
   }
   await page.evaluate(() => window.rpg.ui.close());
-  for (const n of ['merchant', 'smith', 'elder', 'captain', 'waypoint', 'board']) {
+  for (const n of ['merchant', 'smith', 'elder', 'captain', 'waypoint', 'board', 'campfire', 'inn', 'hall', 'tower']) {
     await page.evaluate((n) => window.rpg.ui.talk(n), n);
     await page.waitForTimeout(150);
     await shot(page, `npc-${n}`);
@@ -1377,7 +1378,123 @@ async function giantGear() {
   await page.close();
 }
 const t0 = Date.now();
+/** 요새 재건: 폐허에서 시작해 화면의 단추로 여섯 채를 끝까지 짓고, 건물마다 기능을 써 본다 */
+async function rebuild() {
+  const page = await open('재건');
+  const bad = (t) => problems.push(`[재건] ${t}`);
+  const text = () => page.evaluate(() => document.querySelector('.ui-modal:not(.hidden) .ui-panel')?.textContent ?? '');
+  const click = async (sel) => {
+    const ok = await page.evaluate((q) => { const b = document.querySelector(`.ui-panel ${q}`); if (!b || b.disabled) return false; b.click(); return true; }, sel);
+    if (!ok) bad(`누를 수 없음: ${sel}`);
+    await page.waitForTimeout(120);
+  };
+  const talk = (n) => page.evaluate((n) => { window.rpg.ui.close(); window.rpg.ui.talk(n); }, n);
+  const settled = async (n) => {
+    await page.waitForFunction((n) => { const w = window.game.scene.getScene('world'); return w.entryCount > n && w.player?.active && window.game.scene.isActive('world') && !w.leaving; }, n, { timeout: 15000 });
+    await page.waitForTimeout(500);
+  };
+  /** 넘치는 데가 없나 본 뒤 (갈래를 모두 넘겨 본다) 보던 갈래로 돌아와 찍는다 */
+  const look = async (name, back) => { await insides(page, name); if (back) await click(back); await shot(page, name); };
+  const entries = () => page.evaluate(() => window.game.scene.getScene('world').entryCount);
+  await page.evaluate(() => {
+    const s = window.rpg.run.save;
+    s.gold = 50000; s.town.told = 2; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; s.deepest = 0;
+    s.materials = { jelly: 60, fang: 90, pelt: 60, bone: 120, venom: 150, ore: 20 };
+    s.portal = { map: 'field', x: 400, y: 400 };
+    s.codex.kills.giant = 2; s.giants.field = 0;
+    s.inventory = [0, 1, 2, 3].map((r) => ({ uid: `t${r}`, base: 'iron_sword', rarity: r, tier: 3, affixes: [], plus: 0, ...(r === 3 ? { power: 'twobeat' } : {}) }));
+  });
+  // 새 단계가 열린 뒤 요새에 들어오면 촌장이 한 번만 알린다
+  await page.evaluate(() => { window.rpg.run.save.town.told = 0; });
+  await go(page, 'town');
+  await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 8000 }).catch(() => {});
+  if (!(await text()).includes('2단계까지')) bad('촌장의 재건 안내가 없음');
+  else { await shot(page, 'rebuild-news'); await click('[data-act=c1]'); }
+  await go(page, 'town');
+  await page.waitForFunction((t) => window.game.scene.getScene('world').time.now > t, (await page.evaluate(() => window.game.scene.getScene('world').time.now)) + 1200, { timeout: 8000 }).catch(() => {});
+  if (await page.evaluate(() => window.rpg.ui.isOpen())) bad('재건 안내가 되풀이됨');
+  await shot(page, 'rebuild-0');
+  for (const n of ['inn', 'tower', 'hall']) { await talk(n); if (!(await text()).includes('무너진')) bad(`${n}: 폐허 안내가 없음`); }
+  // 짓기 전에도 원래 기능은 그대로
+  for (const [n, want] of [['merchant', '물약'], ['smith', '강화'], ['captain', '동행'], ['campfire', '쉬']]) {
+    await talk(n);
+    if (n !== 'campfire') await click('[data-act=c0]');
+    if (!(await text()).includes(want)) bad(`${n}: 재건 전 기능이 안 보임`);
+  }
+  await talk('elder');
+  await click('[data-act=c1]');
+  await look('rebuild-menu');
+  for (const stage of [1, 2]) {
+    for (const id of ['smith', 'shop', 'inn', 'yard', 'tower', 'hall']) {
+      const n = await entries();
+      await page.evaluate(() => window.rpg.ui.rebuild());
+      await click(`[data-act=build][data-id=${id}]`);
+      await settled(n);
+      const r = await page.evaluate((id) => ({ st: window.rpg.run.save.town.built[id], gate: !!window.rpg.run.save.portal && !!window.game.scene.getScene('world').returnGate }), id);
+      if (r.st !== stage) bad(`${id} ${stage}단계를 못 지음`);
+      if (!r.gate) bad(`${id} 를 짓자 귀환 문이 사라짐`);
+    }
+    await page.waitForTimeout(500);
+    await shot(page, `rebuild-${stage}`);
+  }
+  const left = await page.evaluate(() => { const s = window.rpg.run.save; return [s.gold, s.materials.fang, s.materials.pelt, s.materials.bone, s.materials.venom]; });
+  if (left.join() !== '44000,48,32,56,60') bad(`든 값이 다름: ${left}`);
+
+  // 대장간: 분해 · 교환
+  await talk('smith'); await click('[data-act=c0]'); await click('[data-tab=break]');
+  await look('rebuild-break', '[data-tab=break]');
+  await click('[data-act=break][data-uid=t2]'); await click('[data-act=break][data-uid=t2]');
+  await click('[data-tab=swap]'); await look('rebuild-swap', '[data-tab=swap]');
+  await click('[data-act=from][data-id=fang]'); await click('[data-act=swap][data-id=pelt][data-n="1"]');
+  const m = await page.evaluate(() => { const { materials: m, inventory } = window.rpg.run.save; return [inventory.length, m.fang, m.pelt, m.ore]; });
+  if (m.join() !== '3,47,33,21') bad(`분해 · 교환 결과가 다름: ${m}`);
+  // 잡화점: 팔고 되사기 · 재료
+  await talk('merchant'); await click('[data-act=c0]'); await click('[data-tab=sell]');
+  const g0 = await page.evaluate(() => window.rpg.run.save.gold);
+  await click('[data-act=sell][data-uid=t3]'); await click('[data-act=sell][data-uid=t3]');
+  await click('[data-tab=back]'); await look('rebuild-back', '[data-tab=back]');
+  await click('[data-act=back][data-uid=t3]');
+  const b = await page.evaluate(() => [window.rpg.run.save.gold, window.rpg.run.save.inventory.some((i) => i.uid === 't3' && i.power === 'twobeat')]);
+  if (b[0] !== g0 || !b[1]) bad(`되사기 결과가 다름: ${b}`);
+  await click('[data-tab=mat]'); await look('rebuild-mat', '[data-tab=mat]'); await click('[data-act=mat][data-id=bone][data-n="5"]');
+  if ((await page.evaluate(() => window.rpg.run.save.materials.bone)) !== 61) bad('재료를 못 삼');
+  // 여관: 먹고 쉬기 → 낮밤이 바뀌고 식사가 남는다. 모닥불에서 쉬면 식사가 끝난다
+  await talk('inn'); await look('rebuild-inn');
+  const c0 = await page.evaluate(() => window.rpg.run.save.clock);
+  await click('[data-act=restMeal][data-id=pie]'); await page.waitForTimeout(1800);
+  const r1 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.town.meal]);
+  if (!(r1[0] > c0 + 60000) || r1[1] !== 'pie') bad(`여관에서 쉬기가 안 됨: ${r1}`);
+  await talk('campfire');
+  if (!(await text()).includes('조금 전에 쉬었습니다')) bad('여관에서 쉰 뒤 모닥불이 기다리게 하지 않음');
+  await page.evaluate(() => { window.rpg.run.save.restAt = 0; });
+  await talk('campfire'); await click('[data-act=c0]'); await page.waitForTimeout(1800);
+  if (await page.evaluate(() => window.rpg.run.save.town.meal)) bad('쉬었는데 식사가 남아 있음');
+  // 파수탑 · 회관
+  await talk('tower'); await look('rebuild-tower');
+  if (!(await text()).includes('사냥꾼')) bad('파수탑에 사냥꾼이 없음');
+  await talk('hall'); await look('rebuild-hall', '[data-act=sub][data-id=story]');
+  await click('[data-act=replay][data-id=ending]');
+  for (let i = 0; i < 3; i++) await click('[data-act=c0]');
+  if (!(await text()).includes('기사단 회관')) bad('이야기를 다 본 뒤 회관으로 안 돌아옴');
+  for (const t of ['title', 'giant']) { await click(`[data-act=sub][data-id=${t}]`); await look(`rebuild-hall-${t}`, `[data-act=sub][data-id=${t}]`); }
+  // 훈련장: 허수아비를 때리면 피해가 쌓이고, 쓰러지거나 쫓아오지 않는다
+  await page.evaluate(() => { window.rpg.ui.close(); const w = window.game.scene.getScene('world'); const d = w.livingEnemies()[0]; window.__d = d; w.player.body.reset(d.x - 20, d.y); });
+  const d = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const kills = window.rpg.run.save.stats.kills;
+    const at = [window.__d.x, window.__d.y];
+    const end = w.time.now + 11500;
+    while (w.time.now < end) { window.rpg.controls.attackHeld = true; await new Promise((r) => setTimeout(r, 60)); }
+    window.rpg.controls.attackHeld = false;
+    return { last: window.__d.meter.last, alive: window.__d.alive, moved: Math.hypot(window.__d.x - at[0], window.__d.y - at[1]), kills: window.rpg.run.save.stats.kills - kills, block: window.rpg.ui.hooks.restBlock() };
+  });
+  await shot(page, 'rebuild-dummy');
+  if (!(d.last?.perSec > 0) || !d.alive || d.moved > 1 || d.kills || d.block) bad(`허수아비: ${JSON.stringify(d)}`);
+  else console.log(`  허수아비: 10초 ${d.last.total} · 초당 ${d.last.perSec}`);
+  await page.close();
+}
 const jobs = {
+  rebuild,
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),

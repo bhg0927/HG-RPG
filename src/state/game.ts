@@ -11,13 +11,15 @@ import { SIG_MAIN, type MainId } from '../data/mains';
 import { sigOf } from '../systems/techs';
 import { activeEvo, mainRuneFx, mainRunes, NO_RUNES, type MainRuneFx } from '../systems/mainRunes';
 import { activeMain } from '../systems/mana';
-import { weaponTypeOf } from '../systems/items';
+import { sellPrice, weaponTypeOf } from '../systems/items';
 import { addExp, computeStats, MAX_LEVEL, type DerivedStats } from '../systems/progression';
 import { buildFx, setCounts, statBonus, type BuildFx } from '../systems/build';
 import { addEmberExp, emberBreaks } from '../systems/ember';
 import { type BlessFx, blessFx, NO_BLESS } from '../systems/deepRun';
 import { levelGap } from '../systems/levels';
 import { skillEffects, type SkillEffects } from '../systems/skills';
+import { rememberSold } from '../systems/rebuild';
+import { returnGems } from '../systems/gems';
 import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
 export { INVENTORY_MAX };
@@ -257,6 +259,15 @@ export function removeItem(uid: string): Item | null {
   const i = run.save.inventory.findIndex((it) => it.uid === uid);
   if (i < 0) return null;
   return run.save.inventory.splice(i, 1)[0];
+}
+
+/** 장비를 판다 (이미 가방에서 꺼낸 것). 보석은 주머니로, 잡화점에서 되살 수 있게 적어 둔다. 받은 골드와 돌려받은 보석 수 */
+export function sellItem(item: Item): { gold: number; gems: number } {
+  const gold = sellPrice(item);
+  run.save.gold += gold;
+  const gems = returnGems(run.save.gems, item);
+  rememberSold(run.save.town, item);
+  return { gold, gems };
 }
 
 /** 가방의 아이템을 장착. 원래 끼던 것은 가방으로 */

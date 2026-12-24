@@ -7,9 +7,14 @@ import './theme.css';
 import './ui.css';
 import './menus.css';
 import type { MapId, NpcId } from '../data/maps';
+import type { BuildingId, MealId, Stage } from '../data/rebuild';
+import { renderHall, renderInn, renderTower } from './npc/buildings';
+import { renderRebuild } from './npc/rebuild';
 import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
 import { codexBonus } from '../systems/codex';
+import { nextCost, openStage } from '../systems/rebuild';
+import { STORY } from '../data/story';
 import { renderMenu } from './menu/index';
 import { renderBoard } from './npc/board';
 import { renderCaptain } from './npc/captain';
@@ -37,6 +42,9 @@ interface Choice {
 /** 말하는 사람 이름 → 얼굴 */
 const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder' };
 
+/** 아직 더 지을 단계가 있으면 재건 화면으로 가는 선택지 */
+const rebuildChoice = (id: BuildingId, label: string): Choice[] => (nextCost(run.save.town, id) && openStage(run.save.flags) > run.save.town.built[id] ? [{ label, action: () => renderRebuild(id) }] : []);
+
 export const ui = {
   /** 창이 열리고 닫힐 때 (main.ts 에서 게임을 멈추고 다시 움직이는 데 쓴다) */
   onModalChange: (_open: boolean) => {},
@@ -50,7 +58,11 @@ export const ui = {
     restartWorld: (_start: StartInfo) => {},
     /** 모닥불에서 쉴 수 없는 까닭 (쉴 수 있으면 null) · 쉬기 (WorldScene 이 채운다) */
     restBlock: (): string | null => null,
-    rest: () => {},
+    /** 쉬기. 먹은 식사와 여관에 낼 값 */
+    rest: (_meal: MealId | '' = '', _price = 0) => {},
+    /** 건물을 지은 뒤 요새 모습을 다시 그린다 · 건물 그림 (WorldScene 이 채운다) */
+    rebuilt: (_id: BuildingId, _stage: number) => {},
+    buildingPic: (_id: BuildingId, _stage: Stage): string => '',
   },
 
   isOpen() {
@@ -125,6 +137,12 @@ export const ui = {
       renderBoard();
     } else if (npc === 'campfire') {
       talkCampfire();
+    } else if (npc === 'inn') {
+      renderInn();
+    } else if (npc === 'tower') {
+      renderTower();
+    } else if (npc === 'hall') {
+      renderHall();
     } else if (npc === 'waypoint') {
       renderWaypoints();
     } else if (npc === 'elder') {
@@ -135,6 +153,7 @@ export const ui = {
         text: '늑대 우두머리를 잡았다는 그 견습 기사로군. 내 사람들이 일거리를 찾고 있네.\n\n돈만 내면 사냥터까지 따라가 주지. 뼛조각을 가져오면 훈련도 시켜 주고. 맞아도 죽지는 않는 질긴 놈들이니 걱정 말게.',
         choices: [
           { label: '용병 보기', action: () => renderCaptain(), primary: true },
+          ...rebuildChoice('yard', '훈련장 고치기'),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -150,6 +169,7 @@ export const ui = {
               renderShop();
             },
           },
+          ...rebuildChoice('shop', '노점 고치기'),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -171,6 +191,7 @@ export const ui = {
               renderSmith();
             },
           },
+          ...rebuildChoice('smith', '대장간 고치기'),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -180,11 +201,7 @@ export const ui = {
   /** 엔딩: 이야기 몇 장 → 기록 화면 → onDone */
   ending(onDone: () => void) {
     const s = run.save;
-    const pages = [
-      { title: '흑요 드래곤을 쓰러뜨렸다!', text: '거대한 몸이 용암 속으로 무너지며, 마지막 다섯 번째 [봉인석 파편]이 당신의 발 앞에 떨어집니다. (5 / 5)' },
-      { title: '봉인', text: '다섯 개의 파편이 서로를 끌어당기며 하나의 돌이 됩니다.\n\n돌에서 흘러나온 빛이 화산 꼭대기를 덮고, 깨어나려던 드래곤의 숨결이 천천히 잦아듭니다.\n\n백 년 전 기사단이 했던 일을, 당신 혼자서 해냈습니다.' },
-      { title: '변경 요새', text: '요새로 돌아오자 촌장, 상인, 대장장이, 용병들이 문 앞에 모여 있습니다.\n\n「견습 기사」라고 부르던 사람은 이제 아무도 없습니다.\n\n변경에 새 기사가 생겼습니다.' },
-    ];
+    const { pages } = STORY.ending;
     const credits = () => {
       const cb = codexBonus(s.codex);
       const rows = [
@@ -212,6 +229,11 @@ export const ui = {
       ui.dialog({ title: pages[i].title, text: pages[i].text, choices: [{ label: i < pages.length - 1 ? '다음' : '기록 보기', action: () => step(i + 1), primary: true }] });
     };
     step(0);
+  },
+
+  /** 요새 재건 화면 */
+  rebuild(focus?: BuildingId) {
+    renderRebuild(focus);
   },
 
   /** 시련의 굴 입구: 이어하기 · 시작 층 고르기 */

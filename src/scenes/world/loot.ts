@@ -14,6 +14,7 @@ import { INVENTORY_MAX, POTION_MAX, addItem, build, persist, run, weaponType } f
 import { addMaterials } from '../../systems/crafting';
 import { gemColor, gemName } from '../../systems/gems';
 import { itemName } from '../../systems/items';
+import { mealDrop } from '../../systems/rebuild';
 import { type Drop, PITY_MAX, makeItem, rollDrop } from '../../systems/loot';
 import { REGIONAL, type RegionalSource, regionalFound, regionTag, rollRegional } from '../../systems/regional';
 import { LOOT_ORDER, itemFrame } from '../../ui/icons';
@@ -180,8 +181,9 @@ export function legendaryMoment(world: WorldScene, x: number, y: number, color: 
   vibrate(120);
 }
 
-/** 골드·물약·아이템·재료를 바닥에 흩뿌린다 */
-export function spawnDrop(world: WorldScene, drop: Drop, x: number, y: number, maxCoins = 3) {
+/** 골드·물약·아이템·재료를 바닥에 흩뿌린다 (여관 식사의 덤도 여기서 붙는다) */
+export function spawnDrop(world: WorldScene, found: Drop, x: number, y: number, maxCoins = 3) {
+  const drop = mealDrop(found, run.save.town.meal, Math.random);
   let gold = drop.gold;
   if (gold > 0) {
     const coins = Math.min(maxCoins, Math.max(1, Math.ceil(gold / 5)));

@@ -2,6 +2,7 @@
  * 창 하나를 띄우는 바탕: HTML 을 그리고 data-act 단추를 동작에 잇는다. 화면들이 함께 쓰는 상태도 여기 둔다.
  */
 import { sfx } from '../audio/sfx';
+import type { MaterialId } from '../data/crafting';
 import type { Slot } from '../data/items';
 import { ui } from './ui';
 
@@ -32,8 +33,11 @@ export const view = {
   confirm: null as string | null,
   /** 보석을 고르는 중인 홈 */
   sock: null as { uid: string; i: number } | null,
-  shopTab: 'buy' as 'buy' | 'sell',
-  smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem' | 'giant',
+  shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'mat',
+  smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem' | 'giant' | 'break' | 'swap',
+  /** 재료 바꾸기: 내놓을 재료 */
+  swapFrom: null as MaterialId | null,
+  hallSub: 'story' as 'story' | 'title' | 'giant',
   /** 탭 안의 작은 갈래 */
   skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
   codexSub: 'mon' as 'mon' | 'item',

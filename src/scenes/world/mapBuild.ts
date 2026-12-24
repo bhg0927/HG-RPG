@@ -8,6 +8,8 @@ import { settings } from '../../input/controls';
 import { DARKNESS } from '../fx';
 import { LpcWorld, lpcReady } from '../lpc';
 import { seededRng } from '../../systems/loot';
+import { run } from '../../state/game';
+import { townLook } from '../../systems/rebuild';
 import type { Gate, WorldScene } from '../WorldScene';
 
 /** 바닥을 한 장의 그림(RenderTexture)으로 굽고, 막힌 칸에 충돌 상자를 만든다. 도착 위치를 돌려준다 */
@@ -92,7 +94,7 @@ export function buildMap(world: WorldScene): { x: number; y: number } {
   if (m.tint) rt.setTint(m.tint);
   if (m.art === 'lpc' && lpcReady(world)) {
     rt.setVisible(false);
-    world.lpc = new LpcWorld(world, m);
+    world.lpc = new LpcWorld(world, m, m.id === 'town' ? townLook(run.save.town, run.save.flags.chiefDefeated) : null);
   }
 
   // 가시 함정 (칸마다 박자를 조금씩 어긋나게)

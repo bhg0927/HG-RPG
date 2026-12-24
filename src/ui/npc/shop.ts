@@ -6,19 +6,24 @@ import { POTION } from '../../config';
 import { BASE_BY_ID, RARITIES, type Item } from '../../data/items';
 import { MAPS } from '../../data/maps';
 import { SHOP_GROUPS, shopGroups } from '../../data/shop';
-import { INVENTORY_MAX, POTION_MAX, addItem, removeItem, run } from '../../state/game';
-import { returnGems } from '../../systems/gems';
-import { bulkSellable, sellPrice } from '../../systems/items';
+import { INVENTORY_MAX, POTION_MAX, addItem, persist, removeItem, run, sellItem } from '../../state/game';
+import { type MaterialId, MATERIALS } from '../../data/crafting';
+import { SOLD_KEEP } from '../../data/rebuild';
+import { craftTier } from '../../systems/crafting';
+import { buyBack, buyMaterial, knownMaterials, materialPrice } from '../../systems/rebuild';
+import { bulkSellable, itemName, sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
-import { giveBackGems, itemMini, gainTag, itemCard, powerGain } from '../items';
+import { itemMini, gainTag, itemCard, powerGain } from '../items';
 import { ui } from '../ui';
 import { lootHtml } from '../icons';
 import { npcHead, goldHtml } from '../parts';
 
 export function renderShop() {
   const s = run.save;
+  const stage = s.town.built.shop;
+  if ((view.shopTab === 'back' && stage < 1) || (view.shopTab === 'mat' && stage < 2)) view.shopTab = 'buy';
   const tabs = `<button class="tab ${view.shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
-    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>`;
+    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>${stage >= 1 ? `<button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button>` : ''}${stage >= 2 ? `<button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>` : ''}`;
   const acts: Actions = {
     tab: (el) => {
       view.shopTab = el.dataset.tab as typeof view.shopTab;
@@ -58,6 +63,38 @@ export function renderShop() {
       ui.toast(`${b.name}을(를) 샀습니다. 메뉴 → 장비에서 장착하세요`, 'good');
       renderShop();
     };
+  } else if (view.shopTab === 'back') {
+    const full = s.inventory.length >= INVENTORY_MAX;
+    const rows = s.town.sold
+      .map((it) => itemCard(it, `${esc(itemMini(it))}<br>${gainTag(it)}`, `<button class="price" data-act="back" data-uid="${esc(it.uid)}" ${full || s.gold < sellPrice(it) ? 'disabled' : ''}>${full ? '가득' : goldHtml(sellPrice(it))}</button>`))
+      .join('');
+    body = `<p class="note">최근에 판 장비 ${SOLD_KEEP}개를 판 값 그대로 되삽니다. 박혀 있던 보석은 팔 때 주머니로 돌아왔습니다.</p>
+      <div class="ui-scroll list">${rows || '<div class="empty-note">최근에 판 장비가 없습니다.</div>'}</div>`;
+    acts.back = (el) => {
+      if (s.inventory.length >= INVENTORY_MAX) return;
+      const it = buyBack(s, el.dataset.uid!);
+      if (!it) return;
+      addItem(it);
+      persist();
+      ui.toast(`${itemName(it)}을(를) 되샀습니다`, 'good');
+      renderShop();
+    };
+  } else if (view.shopTab === 'mat') {
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated);
+    const price = materialPrice(tier);
+    const rows = knownMaterials(s)
+      .filter((m) => m !== 'ore')
+      .map((m) => {
+        const btn = (n: number) => `<button class="price" data-act="mat" data-id="${m}" data-n="${n}" ${s.gold < price * n || (s.materials[m] ?? 0) + n > 999 ? 'disabled' : ''}>${n}개<small>${goldHtml(price * n)}</small></button>`;
+        return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[m].from}</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
+      })
+      .join('');
+    body = `<p class="note">가 본 지역의 재료만 들여옵니다. 우두머리를 잡을수록 값이 오릅니다. 철광석은 팔지 않습니다.</p><div class="ui-scroll list">${rows}</div>`;
+    acts.mat = (el) => {
+      if (!buyMaterial(s, el.dataset.id as MaterialId, Number(el.dataset.n), tier)) return;
+      persist();
+      renderShop();
+    };
   } else {
     const rows = s.inventory
       .map((it) => {
@@ -87,9 +124,7 @@ export function renderShop() {
         return;
       }
       for (const it of g.items) {
-        if (!removeItem(it.uid)) continue;
-        s.gold += sellPrice(it);
-        returnGems(s.gems, it);
+        if (removeItem(it.uid)) sellItem(it);
       }
       view.confirm = null;
       ui.toast(`${RARITIES[g.rarity].name} 장비 ${g.items.length}개를 ${g.sum.toLocaleString('ko-KR')} G에 팔았습니다`, 'good');
@@ -104,15 +139,15 @@ export function renderShop() {
       }
       const it = removeItem(el.dataset.uid!);
       if (it) {
-        s.gold += sellPrice(it);
-        giveBackGems(it);
+        const { gems } = sellItem(it);
+        if (gems) ui.toast(`박혀 있던 보석 ${gems}개를 주머니로 돌려받았습니다`, 'good');
       }
       view.confirm = null;
       renderShop();
     };
   }
   show(
-    `${npcHead('merchant', '상인 브람', view.shopTab === 'buy' ? '좋은 물건 들어왔네!' : '값은 후하게 쳐 주지.')}<div class="head">${tabs}</div>${body}`,
+    `${npcHead('merchant', '상인 브람', { buy: '좋은 물건 들어왔네!', sell: '값은 후하게 쳐 주지.', back: '아직 안 팔고 놔뒀다네.', mat: '필요한 건 다 구해다 주지.' }[view.shopTab])}<div class="head">${tabs}</div>${body}`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: `shop:${view.shopTab}` },
   );

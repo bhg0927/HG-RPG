@@ -33,7 +33,7 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
 
   // 구운 바닥은 최근 몇 곳만
   if (!map.open) recent = [map.id, ...recent.filter((id) => id !== map.id)].slice(0, KEEP_GROUNDS);
-  for (const k of textures.getTextureKeys()) if (k.startsWith(GROUND) && !recent.includes(k.slice(GROUND.length))) textures.remove(k);
+  for (const k of textures.getTextureKeys()) if (k.startsWith(GROUND) && !recent.includes(k.slice(GROUND.length).split('-')[0])) textures.remove(k);
   // 변종 색 그림은 이 지역 것만 (요새에 들렀다 돌아올 때를 위해 요새에서는 그대로 둔다)
   const dyed = new Set([...variantsOf(map)].map((id) => `${DYED}lpc-${VARIANTS[id].base}-${dyeOf(id)}`));
   if (!map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED) && !dyed.has(k)) textures.remove(k);

@@ -6,6 +6,7 @@ import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
 import { MAPS } from '../../data/maps';
 import { shopNews } from '../../data/shop';
+import { firstText, STORY } from '../../data/story';
 import { SIG_OF_SET, SIG_STAGE, TECHS } from '../../data/techs';
 import { persist, run } from '../../state/game';
 import { type BossId, onBossKill } from '../../systems/awaken';
@@ -57,12 +58,8 @@ export function onChiefDefeated(world: WorldScene, x: number, y: number) {
   world.time.delayedCall(1400, () => {
     if (first) {
       ui.dialog({
-        title: '고블린 족장을 쓰러뜨렸다!',
-        text:
-          '족장의 목에 걸려 있던 검은 돌이 빛을 내며 부서집니다.\n\n' +
-          '[봉인석 파편]을 얻었습니다.\n\n' +
-          '파편에서 희미한 열기가 느껴집니다. 아주 먼 곳, 화산 쪽에서 무언가가 뒤척이는 것 같습니다…\n\n' +
-          '푸른 빛의 문을 지나면 요새로 돌아갑니다.',
+        title: STORY.chief.pages[0].title,
+        text: firstText(STORY.chief),
         choices: [{ label: '확인', action: () => unlockNews(world, 'chiefDefeated') }],
       });
     } else {
@@ -85,13 +82,8 @@ export function onWolfDefeated(world: WorldScene, x: number, y: number) {
   world.time.delayedCall(1500, () => {
     if (first) {
       ui.dialog({
-        title: '거대 늑대를 쓰러뜨렸다!',
-        text:
-          '잿빛 갈기 아래에서 두 번째 [봉인석 파편]이 굴러 나옵니다. (2 / 5)\n\n' +
-          '굴 안쪽 나무꾼의 오두막 터에서 커다란 양손 도끼를 찾았습니다.\n\n' +
-          '■ 양손 도끼: 느리지만 넓고 강하게 베고, 적을 멀리 밀어냅니다.\n' +
-          '■ 기술 「대지 강타」: 내려찍어 주변 적을 기절시킵니다.\n' +
-          '메뉴 → 장비에서 도끼를 장착하면 싸우는 방식이 바뀝니다. 숙련도는 무기마다 따로 쌓입니다.',
+        title: STORY.bigwolf.pages[0].title,
+        text: firstText(STORY.bigwolf),
         choices: [{ label: '확인', action: () => unlockNews(world, 'wolfDefeated') }],
       });
     } else {
@@ -113,12 +105,8 @@ export function onGolemDefeated(world: WorldScene, x: number, y: number) {
   world.time.delayedCall(1500, () => {
     if (first) {
       ui.dialog({
-        title: '광산의 골렘을 쓰러뜨렸다!',
-        text:
-          '무너진 돌 더미 속에서 심장석이 식어 갑니다. 그 안에 세 번째 [봉인석 파편]이 박혀 있었습니다. (3 / 5)\n\n' +
-          '광산 입구에 갇혀 있던 방패병 브론이 풀려났습니다. 요새의 용병대장에게 가면 고용할 수 있습니다.\n\n' +
-          '■ 대장장이가 더 높은 단계의 장비를 만들 수 있게 되었습니다.\n' +
-          '■ 상점에 새 물건이 들어옵니다.',
+        title: STORY.golem.pages[0].title,
+        text: firstText(STORY.golem),
         choices: [{ label: '확인', action: () => unlockNews(world, 'golemDefeated') }],
       });
     } else {
@@ -176,11 +164,8 @@ export function onHydraDefeated(world: WorldScene, x: number, y: number) {
   world.time.delayedCall(1500, () => {
     if (first) {
       ui.dialog({
-        title: '늪의 히드라를 쓰러뜨렸다!',
-        text:
-          '마지막 머리가 진흙 속으로 무너지자 안개가 조금 걷힙니다. 히드라의 목구멍에서 네 번째 [봉인석 파편]이 나왔습니다. (4 / 5)\n\n' +
-          '파편 넷이 서로 끌어당기며 뜨겁게 달아오릅니다. 남은 하나는… 화산, 드래곤이 잠든 곳에 있습니다.\n\n' +
-          '■ 대장장이가 더 높은 단계의 장비를 만들 수 있게 되었습니다.',
+        title: STORY.hydra.pages[0].title,
+        text: firstText(STORY.hydra),
         choices: [{ label: '확인', action: () => unlockNews(world, 'hydraDefeated') }],
       });
     } else {

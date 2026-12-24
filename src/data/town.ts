@@ -1,3 +1,5 @@
+import type { BuildingId } from './rebuild';
+
 /** 요새 소품: 왼쪽 아래 칸(x, y)과 차지하는 칸 수. frames 가 여럿이면 깜빡이며 움직인다 */
 export interface TownProp {
   x: number;
@@ -10,27 +12,33 @@ export interface TownProp {
   glow?: number;
   /** 빛 높이 (게임 단위) */
   glowY?: number;
+  /** 재건하는 건물에 딸린 소품: 짓기 전에는 망가진 모습 */
+  of?: BuildingId;
+  /** 등불: 1단계 건물이 이만큼 서면 켜진다 */
+  lit?: number;
 }
 
-const lamp = (x: number, y: number): TownProp => ({ x, y, tex: 'lamp', frames: 3, fps: 5, glow: 0xffd070, glowY: 26 });
+const lamp = (x: number, y: number, lit: number): TownProp => ({ x, y, lit, tex: 'lamp', frames: 3, fps: 5, glow: 0xffd070, glowY: 26 });
 
 export const TOWN_PROPS: TownProp[] = [
   // 상인의 노점
-  { x: 6, y: 9, w: 2, tex: 'stall' },
-  { x: 8, y: 9, tex: 'barrels' },
+  { x: 6, y: 9, w: 2, tex: 'stall', of: 'shop' },
+  { x: 8, y: 9, tex: 'barrels', of: 'shop' },
   // 대장간
-  { x: 15, y: 10, w: 2, tex: 'forge', frames: 3, fps: 7, glow: 0xff8030, glowY: 12 },
-  { x: 16, y: 11, tex: 'anvil' },
+  { x: 15, y: 10, w: 2, tex: 'forge', frames: 3, fps: 7, glow: 0xff8030, glowY: 12, of: 'smith' },
+  { x: 16, y: 11, tex: 'anvil', of: 'smith' },
   // 용병대장의 훈련터 (모닥불 옆)
-  { x: 20, y: 19, tex: 'target' },
-  { x: 18, y: 20, tex: 'rack' },
+  { x: 20, y: 19, tex: 'target', of: 'yard' },
+  { x: 18, y: 20, tex: 'rack', of: 'yard' },
+  // 파수탑 (성벽 조각으로 그린다)
+  { x: 8, y: 1, w: 2, tex: 'tower', of: 'tower' },
   // 큰길 등불
-  lamp(10, 4),
-  lamp(13, 4),
-  lamp(10, 9),
-  lamp(13, 9),
-  lamp(10, 18),
-  lamp(13, 18),
+  lamp(10, 4, 3),
+  lamp(13, 4, 4),
+  lamp(10, 9, 1),
+  lamp(13, 9, 2),
+  lamp(10, 18, 5),
+  lamp(13, 18, 6),
   // 남쪽 마당
   { x: 3, y: 19, w: 2, tex: 'hay' },
   { x: 5, y: 20, w: 2, tex: 'haycart' },
@@ -39,6 +47,15 @@ export const TOWN_PROPS: TownProp[] = [
   { x: 17, y: 19, tex: 'logs' },
   { x: 5, y: 17, tex: 'haypile' },
 ];
+
+/** 건물 앞의 말을 걸 자리 (게임 단위). 화덕 · 노점 · 모닥불은 사람이 대신한다 */
+export const DOORS = {
+  hall: { x: 103, y: 88 },
+  inn: { x: 295, y: 88 },
+  tower: { x: 144, y: 42 },
+} as const;
+/** 허수아비가 서는 칸 (과녁 자리) */
+export const DUMMY_AT = { x: 20, y: 19 };
 
 /** 무너진 초소 지하의 소품 (벽 가까이에만: 싸울 자리를 막지 않게) */
 export const DUNGEON_PROPS: TownProp[] = [

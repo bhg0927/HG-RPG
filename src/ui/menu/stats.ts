@@ -6,6 +6,7 @@ import { view, esc, fmtTime, type Actions } from '../panel';
 import { ASPD_CAP } from '../../config';
 import { WEAPON_LABEL, type WeaponType } from '../../data/items';
 import { MERCS } from '../../data/mercs';
+import { MEAL_BY_ID } from '../../data/rebuild';
 import { SETS } from '../../data/sets';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../../data/skills';
 import { equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
@@ -63,6 +64,7 @@ function me(): string {
     ${blessingList()}
     <h4 class="sect">기록</h4><table class="stats">
       ${party ? row('동행 용병', party) : ''}
+      ${s.town.meal ? row('식사', `${MEAL_BY_ID[s.town.meal].name} <small class="muted">${MEAL_BY_ID[s.town.meal].desc}, 다음에 쉴 때까지</small>`) : ''}
       ${row('골드', goldHtml(s.gold))}${row('물약', `${s.potions} / ${POTION_MAX}`)}${row('봉인석 파편', `${s.shards} / 5`)}
       ${s.flags.dragonDefeated ? row('각성 처치 단계', BOSSES.map((b) => `${b.short} ${clearedStage(s.awaken, b.id)}`).join(' · ')) : ''}
       ${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}${row('처치한 몬스터', num(s.stats.kills))}${row('최고 연속 처치', num(s.stats.bestCombo))}

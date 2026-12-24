@@ -27,6 +27,7 @@ import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quest
 import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeAux, type AuxId } from '../data/aux';
+import { newTown, openStage, sanitizeTown, type TownState } from '../systems/rebuild';
 
 export const SAVE_KEY = 'hg-rpg-save-v1';
 export const SAVE_VERSION = 1;
@@ -34,7 +35,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 9;
+export const RULES_VERSION = 10;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -125,6 +126,8 @@ export interface SaveData {
   giants: Partial<Record<RegionId, number>>;
   /** 거인의 심장석 */
   hearts: number;
+  /** 요새 재건: 건물 단계 · 식사 · 최근에 판 장비 */
+  town: TownState;
   savedAt: number;
 }
 
@@ -174,6 +177,7 @@ export function newSave(): SaveData {
     hunted: {},
     giants: {},
     hearts: 0,
+    town: newTown(),
     savedAt: 0,
   };
 }
@@ -286,6 +290,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 7) migrateRules7(d);
   if (d.rules < 8) migrateRules8(d);
   if (d.rules < 9) migrateRules9(d);
+  d.town = sanitizeTown(r.town, d.flags, sanitizeItem);
+  if (d.rules < 10) migrateRules10(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -407,6 +413,19 @@ function migrateRules5(d: SaveData) {
     '■ 주력 기술은 마나를 씁니다. 바닥나면 같은 버튼에서 평타가 나가며 마나를 되찾고, 차면 다시 주력 기술이 나갑니다.\n' +
     '■ 장비에 마나 옵션 넷(최대 · 초당 회복 · 적중 시 · 처치 시)이 생기고, 모든 반지에 마나 회복이 붙었습니다. 옵션은 대장간 재련으로 바꿀 수 있습니다.\n' +
     '■ 전에 쓰던 무기 기술은 「특수 기술」로 이름만 바뀌었습니다. 특성 「기술 강화」가 일부 기술에만 듣던 오류를 고쳤습니다.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 요새 재건: 장비 · 레벨은 그대로, 이미 잡은 보스만큼 재건 단계가 열려 있다 (건물은 직접 짓는다) */
+function migrateRules10(d: SaveData) {
+  d.rules = 10;
+  const open = openStage(d.flags);
+  d.town.told = open; // 아래 글이 촌장의 안내를 대신한다
+  const text =
+    '■ 요새가 허름한 모습으로 바뀌었습니다. 골드와 재료로 건물 여섯을 다시 세우면 요새의 모습이 살아나고 편한 기능이 하나씩 늘어납니다.\n' +
+    '■ 상점 · 대장간 · 용병 · 모닥불은 짓지 않아도 전과 똑같이 쓸 수 있습니다. 장비와 레벨도 그대로입니다.\n' +
+    (open === 2 ? '■ 이미 잡은 우두머리에 맞춰 2단계까지 바로 지을 수 있습니다.' : open === 1 ? '■ 족장을 이미 잡아서 1단계를 바로 지을 수 있습니다. 2단계는 골렘을 잡으면 열립니다.' : '■ 고블린 족장을 잡으면 1단계를 지을 수 있습니다.') +
+    ' 촌장 에드릭에게 말을 걸고 「요새 재건」을 고르세요.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 
