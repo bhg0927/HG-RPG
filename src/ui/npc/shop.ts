@@ -8,9 +8,13 @@ import { MAPS } from '../../data/maps';
 import { SHOP_GROUPS, shopGroups } from '../../data/shop';
 import { INVENTORY_MAX, POTION_MAX, addItem, persist, removeItem, run, sellItem } from '../../state/game';
 import { type MaterialId, MATERIALS } from '../../data/crafting';
-import { SOLD_KEEP } from '../../data/rebuild';
+import { FINE_ORE, SOLD_KEEP } from '../../data/rebuild';
+import { RUNES } from '../../data/techs';
+import { dayIndex, DAY_MS } from '../../systems/daytime';
+import { gemName } from '../../systems/gems';
+import { parseRune, runeDesc, runeName } from '../../systems/techs';
 import { craftTier } from '../../systems/crafting';
-import { buyBack, buyMaterial, knownMaterials, materialPrice } from '../../systems/rebuild';
+import { buyBack, buyFine, buyMaterial, type FineGood, fineOf, knownMaterials, materialPrice } from '../../systems/rebuild';
 import { bulkSellable, itemName, sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { itemMini, gainTag, itemCard, powerGain } from '../items';
@@ -18,12 +22,21 @@ import { ui } from '../ui';
 import { lootHtml } from '../icons';
 import { npcHead, goldHtml } from '../parts';
 
+const fineName = (g: FineGood) => (g.kind === 'gear' ? itemName(g.item!) : g.kind === 'gem' ? gemName(g.key!) : g.kind === 'rune' ? runeName(g.key!) : `철광석 ${FINE_ORE}개`);
+
+function fineCard(g: FineGood, btn: string): string {
+  if (g.item) return itemCard(g.item, `${esc(itemMini(g.item))}<br>${gainTag(g.item)}`, btn);
+  const art = g.kind === 'rune' ? `<span class="rune" style="--g:${RUNES[parseRune(g.key!)!.type].color}">${parseRune(g.key!)!.grade}</span>` : `<span class="gem-box r2">${lootHtml(g.kind === 'gem' ? g.key! : 'ore')}</span>`;
+  const desc = g.kind === 'rune' ? runeDesc(g.key!) : g.kind === 'gem' ? '희귀 · 전설 장비의 홈에 박습니다' : '브람이 평소에는 팔지 않는 것';
+  return `<div class="card">${art}<div class="c-main"><div class="c-title">${esc(fineName(g))}</div><p>${esc(desc)}</p></div><div class="c-side">${btn}</div></div>`;
+}
+
 export function renderShop() {
   const s = run.save;
   const stage = s.town.built.shop;
-  if ((view.shopTab === 'back' && stage < 1) || (view.shopTab === 'mat' && stage < 2)) view.shopTab = 'buy';
+  if ((view.shopTab === 'back' && stage < 1) || (view.shopTab === 'mat' && stage < 2) || (view.shopTab === 'fine' && stage < 3)) view.shopTab = 'buy';
   const tabs = `<button class="tab ${view.shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
-    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>${stage >= 1 ? `<button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button>` : ''}${stage >= 2 ? `<button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>` : ''}`;
+    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>${stage >= 1 ? `<button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button>` : ''}${stage >= 2 ? `<button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>` : ''}${stage >= 3 ? `<button class="tab ${view.shopTab === 'fine' ? 'on' : ''}" data-act="tab" data-tab="fine">귀한 것</button>` : ''}`;
   const acts: Actions = {
     tab: (el) => {
       view.shopTab = el.dataset.tab as typeof view.shopTab;
@@ -95,6 +108,23 @@ export function renderShop() {
       persist();
       renderShop();
     };
+  } else if (view.shopTab === 'fine') {
+    const day = dayIndex(s.clock);
+    const g = fineOf(day);
+    const sold = s.town.fine >= day;
+    const full = g.kind === 'gear' && s.inventory.length >= INVENTORY_MAX;
+    const btn = `<button class="price" data-act="fine" ${sold || full || s.gold < g.price ? 'disabled' : ''}>${sold ? '샀음' : full ? '가득' : goldHtml(g.price)}</button>`;
+    const left = Math.max(1, Math.ceil(((day + 1) * DAY_MS - s.clock) / 60000));
+    body = `<p class="note">게임 속 하루에 하나씩 들여옵니다. 사지 않아도 아침이 오면 다른 물건으로 바뀝니다 (${left}분쯤 뒤).</p><div class="ui-scroll list">${fineCard(g, btn)}</div>`;
+    acts.fine = () => {
+      if (g.kind === 'gear' && s.inventory.length >= INVENTORY_MAX) return;
+      const got = buyFine(s, day);
+      if (!got) return;
+      if (got.item) addItem(got.item);
+      persist();
+      ui.toast(`${fineName(got)}을(를) 샀습니다`, 'item', '#ffd27a');
+      renderShop();
+    };
   } else {
     const rows = s.inventory
       .map((it) => {
@@ -147,7 +177,7 @@ export function renderShop() {
     };
   }
   show(
-    `${npcHead('merchant', '상인 브람', { buy: '좋은 물건 들어왔네!', sell: '값은 후하게 쳐 주지.', back: '아직 안 팔고 놔뒀다네.', mat: '필요한 건 다 구해다 주지.' }[view.shopTab])}<div class="head">${tabs}</div>${body}`,
+    `${npcHead('merchant', '상인 브람', { buy: '좋은 물건 들어왔네!', sell: '값은 후하게 쳐 주지.', back: '아직 안 팔고 놔뒀다네.', mat: '필요한 건 다 구해다 주지.', fine: '오늘 딱 하나 구해 왔다네.' }[view.shopTab])}<div class="head">${tabs}</div>${body}`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: `shop:${view.shopTab}` },
   );

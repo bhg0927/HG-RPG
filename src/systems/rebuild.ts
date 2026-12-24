@@ -4,40 +4,49 @@
 import { MATERIAL_IDS, type MaterialId, type Materials, type Recipe } from '../data/crafting';
 import type { Item } from '../data/items';
 import {
-  BUILDING_IDS, BUILDINGS, type BuildingId, INN_REST, MATERIAL_HOME, MATERIAL_PRICE, MEAL_BY_ID, MEAL_SHARE, type MealId, REBUILD_COST,
-  SALVAGE, SALVAGE_MAT, SOLD_KEEP, type Stage, STAGE_GOLD, STAGE_UNLOCK, SWAP_RATE, SWAP_RATE_ORE,
+  BUILDING_IDS, BUILDINGS, type BuildingId, type Built, FAIL_REFUND, FINE, FINE_GEM_GRADE, FINE_ORE, FINE_TIER, type FineKind, INN_REST, MATERIAL_HOME, MATERIAL_PRICE, MEAL_BY_ID, MEAL_SHARE, type MealId, REBUILD_COST,
+  SALVAGE, SALVAGE_MAT, SOLD_KEEP, type Stage, STAGE_GOLD, STAGE_UNLOCK, STAGES, SWAP_RATE, SWAP_RATE_ORE, TOP_STAGE,
 } from '../data/rebuild';
 import { addMaterials, canAfford, pay, type Wallet } from './crafting';
 import { sellPrice } from './items';
+import { GEM_TYPES } from '../data/gems';
+import { gemKey } from './gems';
 import { rewardScale } from './levels';
-import type { Drop, Rng } from './loot';
+import { type Drop, makeItem, type Rng, seededRng } from './loot';
+import { rollRune } from './techs';
 
 export interface TownState {
   built: Record<BuildingId, Stage>;
   /** 지금 듣는 식사 ('' = 없음). 다음에 쉴 때까지 */
   meal: MealId | '';
+  /** 그 식사가 한 번 쉬어도 남는가 (여관 3단계) */
+  mealMore: boolean;
+  /** 귀한 물건을 마지막으로 산 날 (-1 = 아직) */
+  fine: number;
   /** 최근에 판 장비 (새것이 앞) */
   sold: Item[];
   /** 촌장이 재건을 알려 준 단계 */
   told: Stage;
 }
 
-type Flags = { chiefDefeated: boolean; golemDefeated: boolean };
+type Flags = { chiefDefeated: boolean; golemDefeated: boolean; dragonDefeated: boolean };
 
-export const newTown = (): TownState => ({ built: { smith: 0, shop: 0, inn: 0, yard: 0, tower: 0, hall: 0 }, meal: '', sold: [], told: 0 });
+export const newTown = (): TownState => ({ built: { smith: 0, shop: 0, inn: 0, yard: 0, tower: 0, hall: 0 }, meal: '', mealMore: false, fine: -1, sold: [], told: 0 });
 
 /** 지금 지을 수 있는 가장 높은 단계 */
-export const openStage = (f: Flags): Stage => (f.chiefDefeated ? (f.golemDefeated ? 2 : 1) : 0);
+export const openStage = (f: Flags): Stage => STAGES.reduce<Stage>((top, n) => (top === n - 1 && f[STAGE_UNLOCK[n].flag] ? n : top), 0);
 
 export function sanitizeTown(raw: unknown, f: Flags, item: (r: unknown) => Item | null): TownState {
   const t = newTown();
   if (!raw || typeof raw !== 'object') return t;
   const r = raw as Record<string, unknown>;
   const top = openStage(f);
-  const stage = (v: unknown): Stage => (v === 2 || v === 1 ? (Math.min(v, top) as Stage) : 0);
+  const stage = (v: unknown): Stage => (STAGES.includes(v as Built) ? (Math.min(v as Built, top) as Stage) : 0);
   const b = (r.built ?? {}) as Record<string, unknown>;
   for (const id of BUILDING_IDS) t.built[id] = stage(b[id]);
   if (typeof r.meal === 'string' && Object.hasOwn(MEAL_BY_ID, r.meal)) t.meal = r.meal as MealId;
+  t.mealMore = !!t.meal && r.mealMore === true;
+  if (typeof r.fine === 'number' && Number.isInteger(r.fine) && r.fine >= 0) t.fine = r.fine;
   if (Array.isArray(r.sold)) t.sold = r.sold.slice(0, SOLD_KEEP).map(item).filter((i): i is Item => i !== null);
   t.told = stage(r.told);
   return t;
@@ -46,10 +55,10 @@ export function sanitizeTown(raw: unknown, f: Flags, item: (r: unknown) => Item 
 // ---- 짓기 ----
 
 /** 다음 단계의 값 (다 지었으면 null) */
-export function nextCost(t: TownState, id: BuildingId): (Recipe & { stage: 1 | 2 }) | null {
+export function nextCost(t: TownState, id: BuildingId): (Recipe & { stage: Built }) | null {
   const now = t.built[id];
-  if (now >= 2) return null;
-  const stage = (now + 1) as 1 | 2;
+  if (now >= TOP_STAGE) return null;
+  const stage = (now + 1) as Built;
   return { id, name: '', desc: '', kind: 'reroll', stage, gold: STAGE_GOLD[stage], cost: REBUILD_COST[id][stage - 1] };
 }
 
@@ -83,6 +92,8 @@ export interface TownLook {
   cottages: 0 | 1 | 2;
   /** 성벽의 푸른 깃발 */
   flags: boolean;
+  /** 여섯 채를 모두 3단계로: 성문에 금빛 깃발 */
+  crown: boolean;
   /** 화덕에 불이 붙었나 (족장을 잡으면) */
   forge: boolean;
 }
@@ -91,8 +102,11 @@ export function townLook(t: TownState, forge: boolean): TownLook {
   const n = (st: number) => BUILDING_IDS.filter((id) => t.built[id] >= st).length;
   const one = n(1);
   const two = n(2);
-  return { built: { ...t.built }, ground: one >= 6 ? 2 : one >= 3 ? 1 : 0, lamps: one, cottages: two >= 4 ? 2 : two >= 2 ? 1 : 0, flags: two >= 6, forge };
+  return { built: { ...t.built }, ground: one >= 6 ? 2 : one >= 3 ? 1 : 0, lamps: one, cottages: two >= 4 ? 2 : two >= 2 ? 1 : 0, flags: two >= 6, crown: wholeTown(t), forge };
 }
+
+/** 여섯 채를 모두 끝까지 지었다 */
+export const wholeTown = (t: TownState) => BUILDING_IDS.every((id) => t.built[id] >= TOP_STAGE);
 
 // ---- 대장간 ----
 
@@ -102,6 +116,9 @@ export function salvage(item: Item): Materials {
   const m = SALVAGE_MAT[Math.min(item.tier, SALVAGE_MAT.length - 1)];
   return { [m]: mat, ...(ore ? { ore } : {}) };
 }
+
+/** 강화에 실패하면 돌려받는 골드의 비율 */
+export const failRefund = (t: TownState) => (t.built.smith >= 3 ? FAIL_REFUND : 0);
 
 /** 가 본 지역에서 나는 재료 (철광석은 어디서나) */
 export function knownMaterials(s: { visited: string[]; deepest: number }): MaterialId[] {
@@ -148,7 +165,56 @@ export function buyMaterial(s: Wallet, m: MaterialId, n: number, craftTier: numb
   return true;
 }
 
+export interface FineGood {
+  kind: FineKind;
+  price: number;
+  item?: Item;
+  /** 보석 · 룬 이름 */
+  key?: string;
+}
+
+/** 그날의 귀한 물건. 같은 날이면 언제 봐도 같다 */
+export function fineOf(day: number): FineGood {
+  const rng = seededRng(day * 7919 + 101);
+  const kinds = Object.keys(FINE) as FineKind[];
+  let r = rng() * kinds.reduce((n, k) => n + FINE[k].weight, 0);
+  const kind = kinds.find((k) => (r -= FINE[k].weight) < 0) ?? 'ore';
+  const good: FineGood = { kind, price: FINE[kind].price };
+  if (kind === 'gear') good.item = makeItem(FINE_TIER, rng, { rarity: 2 });
+  if (kind === 'gem') good.key = gemKey(GEM_TYPES[Math.floor(rng() * GEM_TYPES.length)], FINE_GEM_GRADE);
+  if (kind === 'rune') good.key = rollRune(60, 'boss', rng)!;
+  return good;
+}
+
+/** 귀한 물건을 산다. 못 사면 null 이고 아무것도 바뀌지 않는다. 장비는 돌려주기만 하고 가방에 넣는 것은 부르는 쪽이 */
+export function buyFine(s: Wallet & { town: TownState; gems: Record<string, number>; techs: { bag: Record<string, number> } }, day: number): FineGood | null {
+  const g = fineOf(day);
+  if (s.town.built.shop < 3 || s.town.fine >= day || s.gold < g.price) return null;
+  s.gold -= g.price;
+  s.town.fine = day;
+  if (g.kind === 'ore') addMaterials(s, { ore: FINE_ORE });
+  if (g.kind === 'gem') s.gems[g.key!] = (s.gems[g.key!] ?? 0) + 1;
+  if (g.kind === 'rune') s.techs.bag[g.key!] = (s.techs.bag[g.key!] ?? 0) + 1;
+  return g;
+}
+
 // ---- 여관 ----
+
+/** 식사를 먹는다. 여관 3단계면 한 번 쉬어도 남는다 */
+export function eatMeal(t: TownState, meal: MealId) {
+  t.meal = meal;
+  t.mealMore = t.built.inn >= 3;
+}
+
+/** 쉬었을 때: 새로 먹은 것이 있으면 그것, 없으면 남은 횟수를 하나 쓴다 */
+export function restMeal(t: TownState, meal: MealId | '') {
+  if (meal) return eatMeal(t, meal);
+  if (!t.mealMore) t.meal = '';
+  t.mealMore = false;
+}
+
+/** 식사가 언제까지 가나 */
+export const mealUntil = (t: TownState) => (t.mealMore ? '두 번 쉴 때까지' : '다음에 쉴 때까지');
 
 export const restPrice = (level: number) => Math.round((INN_REST * rewardScale(level).gold) / 5) * 5;
 export const mealPrice = (level: number) => Math.round((restPrice(level) * MEAL_SHARE) / 5) * 5;

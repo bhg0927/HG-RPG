@@ -1,8 +1,9 @@
 /**
  * 이야기 진행 (순수 함수): 요새에서 볼 장면, 찾은 단서, 촌장에게 한 대답
  */
-import { type Answer, type Chapter, type ChapterId, CHAPTERS, type Clue, type ClueId, CLUES, type Line } from '../data/chapters';
+import { type Answer, type Chapter, type ChapterId, CHAPTERS, type Clue, type ClueId, CLUES, type Echo, ECHOES, type Line } from '../data/chapters';
 import { MAPS } from '../data/maps';
+import { type TownState, wholeTown } from './rebuild';
 
 export interface StoryState {
   seen: ChapterId[];
@@ -14,7 +15,14 @@ type Flags = Record<string, boolean>;
 export const newStory = (): StoryState => ({ seen: [], clues: [], forgave: '' });
 
 /** 지금 요새에서 보여 줄 장면: 아직 안 본 것 가운데 가장 앞 */
-export const pendingChapter = (s: { flags: Flags; story: StoryState }): Chapter | null => CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id)) ?? null;
+export const pendingChapter = (s: { flags: Flags; story: StoryState; town: TownState }): Chapter | null =>
+  CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id) && (!c.when || (c.when === 'echo' ? s.story.clues.includes('echo1') : wholeTown(s.town)))) ?? null;
+
+/** 균열에서 다음에 들릴 목소리 (모두 들었으면 null) */
+export const nextEcho = (s: { flags: Flags; story: StoryState }): Echo | null => (s.flags.dragonDefeated && ECHOES.find((e) => !s.story.clues.includes(e.id))) || null;
+
+/** 명소에서 찾은 단서 수 (균열의 목소리는 빼고) */
+export const cluesFound = (st: StoryState) => CLUES.filter((c) => st.clues.includes(c.id)).length;
 
 /** 촌장의 물음에 아직 답하지 않았다 */
 export const unanswered = (st: StoryState) => st.seen.includes('c5') && !st.forgave;
@@ -43,11 +51,11 @@ export const clueNotes = (s: { visited: string[]; story: StoryState }): string[]
   CLUES.filter((c) => s.visited.includes(c.map) && !s.story.clues.includes(c.id)).map((c) => `${MAPS[c.map].name} 「${MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name}」에 옛 기사단의 흔적이 남아 있다고 한다.`);
 
 /** 하던 저장: 이미 지나온 장은 본 것으로 (한꺼번에 틀지 않고 회관에 모아 둔다) */
-export const passedChapters = (f: Flags): ChapterId[] => CHAPTERS.filter((c) => f[c.after]).map((c) => c.id);
+export const passedChapters = (f: Flags): ChapterId[] => CHAPTERS.filter((c) => f[c.after] && !c.when).map((c) => c.id);
 
 export function sanitizeStory(raw: unknown, flags: Flags): StoryState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof StoryState, unknown>>;
   const has = (v: unknown, id: string) => Array.isArray(v) && v.includes(id);
   const seen = CHAPTERS.filter((c) => flags[c.after] && has(r.seen, c.id)).map((c) => c.id);
-  return { seen, clues: CLUES.filter((c) => has(r.clues, c.id)).map((c) => c.id), forgave: seen.includes('c5') && (r.forgave === 'yes' || r.forgave === 'no') ? r.forgave : '' };
+  return { seen, clues: [...CLUES, ...(flags.dragonDefeated ? ECHOES : [])].filter((c) => has(r.clues, c.id)).map((c) => c.id), forgave: seen.includes('c5') && (r.forgave === 'yes' || r.forgave === 'no') ? r.forgave : '' };
 }

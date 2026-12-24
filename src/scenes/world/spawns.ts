@@ -37,6 +37,7 @@ export function spawnMarkers(world: WorldScene) {
     for (let tx = 0; tx < m.rows[ty].length; tx++) {
       const ch = m.rows[ty][tx];
       if (m.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도(검은 숲의 y) 출구가 먼저
+      if (world.practice && !BOSS_CHARS[ch]) continue; // 연습: 우두머리만
       const x = tx * TILE + TILE / 2;
       const y = ty * TILE + TILE * 0.7;
       if (FOE_CHARS[ch]) {
@@ -87,8 +88,9 @@ export function makeElite(world: WorldScene, x: number, y: number, kind: NormalK
 /** 보스 만들기: 원래 모습 · 각성(엔딩 뒤 고른 단계) · 균열(층에 따라) */
 export function spawnBoss(world: WorldScene, id: BossId, x: number, y: number) {
   const rift = !!world.map.rift;
-  const lv = rift ? riftStage(world.map.depth!) : run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0;
-  const rank = rift || run.save.flags.dragonDefeated ? 0 : rankOf(run.save.bossRank, id); // 엔딩 뒤엔 각성이 대신한다
+  const { practice } = world;
+  const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0;
+  const rank = practice || rift || run.save.flags.dragonDefeated ? 0 : rankOf(run.save.bossRank, id); // 엔딩 뒤엔 각성이 대신한다
   const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats }[id];
   const st = lv > 0 ? awakenedBoss(id, lv, rift ? '균열의' : '') : rankedBoss(bossStats(base, world.map.id), rank); // 보스 수치 = 1배 기준 × 지역 배율
   const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon }[id];
@@ -98,13 +100,14 @@ export function spawnBoss(world: WorldScene, id: BossId, x: number, y: number) {
   boss.rank = rank;
   boss.rift = rift;
   boss.basePace = awakenScale(lv).pace;
-  if (id === 'chief' && world.gates.has('3')) boss.aggroRange = 0; // 철창이 열리면 깨어난다
+  if (id === 'chief' && world.gates.has('3')) boss.aggroRange = practice ? 100 : 0; // 철창이 열리면 깨어난다
+  if (practice) world.time.delayedCall(700, () => ui.toast(`연습: ${st.name}. 보상도 잃는 것도 없습니다. 그만두려면 귀환 버튼`, 'info'));
   if (lv > 0) {
     boss.setBaseTint(0xd8b0ff);
     run.zoneLv = AWAKEN_LEVEL;
     run.elevated = true;
     const sc = awakenScale(lv);
-    world.time.delayedCall(700, () =>
+    if (!practice) world.time.delayedCall(700, () =>
       ui.toast(rift ? `봉인의 균열! ${st.name}이(가) 길을 막습니다. 쓰러뜨리면 창살이 열립니다 (각성 ${lv}단계급)` : `${st.name} (각성 1단계 = 드래곤 급 · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계는 촌장에게서 바꿀 수 있습니다`, 'warn'),
     );
   }
@@ -195,7 +198,7 @@ export function championChance(world: WorldScene) {
 /** 황금 슬라임: 지도에 들어올 때 낮은 확률로 어딘가에 나타난다 */
 export function maybeGoldSlime(world: WorldScene) {
   const chance = GOLD_SLIME.chance[world.map.id] ?? 0;
-  if (world.map.safe || Math.random() >= chance) return;
+  if (world.map.safe || world.practice || Math.random() >= chance) return;
   const m = world.map;
   const spots: { x: number; y: number }[] = [];
   for (let ty = 1; ty < m.rows.length - 1; ty++) {

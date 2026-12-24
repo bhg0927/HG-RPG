@@ -13,9 +13,17 @@ export interface Line {
 export const ME = '나';
 const E = '촌장 에드릭';
 
-export type ClueId = 'shrine' | 'tower' | 'gems' | 'chapel' | 'helm' | 'altar';
+export type ClueId = PlaceClueId | EchoId;
+export type PlaceClueId = 'shrine' | 'tower' | 'gems' | 'chapel' | 'helm' | 'altar';
+/** 봉인의 균열에서 듣는 목소리 (엔딩 뒤) */
+export type EchoId = 'echo1' | 'echo2';
+export interface Echo {
+  id: EchoId;
+  name: string;
+  lines: Line[];
+}
 export interface Clue {
-  id: ClueId;
+  id: PlaceClueId;
   map: RegionId;
   /** 명소 번호 (지도의 places) */
   place: string;
@@ -72,12 +80,34 @@ export const CLUES: Clue[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5';
+/** 균열의 보스를 쓰러뜨릴 때마다 앞에서부터 하나씩. 몇 층이든 상관없다 */
+export const ECHOES: Echo[] = [
+  {
+    id: 'echo1', name: '균열 너머의 목소리',
+    lines: [
+      { text: '닫혀 가는 균열 너머에서 사람 목소리가 들립니다. 낮고 지친 목소리입니다.' },
+      { text: '「아직 싸우는 이가 있는가. 그렇다면 나도 조금 더 버틸 수 있겠군.」' },
+    ],
+  },
+  {
+    id: 'echo2', name: '단장의 목소리',
+    lines: [
+      { text: '같은 목소리가 다시 들립니다. 「우두머리가 쓰러져 있는 동안에는 금이 좁아진다네.」' },
+      { text: '「막내를 만나거든 전해 주게. 내려가라고 한 것을 한 번도 후회하지 않았다고.」' },
+    ],
+  },
+];
+
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'c7';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
   after: BossFlag;
+  /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 여섯 채를 모두 3단계로 지은 뒤 */
+  when?: 'echo' | 'whole';
+  /** 아직 못 본 장에 회관이 보여 줄 말 */
+  hint?: string;
   /** 회관 목록의 얼굴 */
   face: string;
   /** clue 가 있는 줄은 그 단서를 찾았을 때만 나온다 (여럿이면 먼저 맞는 것 하나) */
@@ -134,6 +164,26 @@ export const CHAPTERS: Chapter[] = [
       { clue: 'helm', who: ME, text: '투구 곁에 글이 있었습니다. 뒤돌아보지 말고 내려가라고요.' },
       { who: E, text: '그래, 나를 내려보내고 제 몸으로 금을 막았네. 그 덕에 봉인이 40년을 더 버텼지.' },
       { who: E, text: '봉인을 깬 게 기사단이라고 차마 말하지 못해, 그 짐을 자네에게 지웠네. 나를 용서하겠나?' },
+    ],
+  },
+  {
+    id: 'c6', name: '뒷이야기 · 금 안의 사람', after: 'dragonDefeated', when: 'echo', face: 'elder', hint: '시련의 굴 30층부터 5층마다 있는 「봉인의 균열」을 닫아 보세요',
+    lines: [
+      { who: ME, text: '균열이 닫힐 때 사람 목소리를 들었습니다. 아직 싸우는 이가 있느냐고 묻더군요.' },
+      { who: E, text: '…단장의 목소리일세. 40년을 그 금 안에서 버티고 계셨구먼.' },
+      { clue: 'echo2', who: ME, text: '막내에게 전해 달라고 했습니다. 내려보낸 것을 한 번도 후회하지 않았다고요.' },
+      { who: E, text: '우두머리들은 모두 파편을 품었던 것들일세. 용이 잠결에 뒤척이면, 그 꿈을 따라 다시 일어나는 게야.' },
+      { who: E, text: '꿈은 진 싸움을 기억해 더 세져서 돌아오지. 그래도 자네가 쓰러뜨릴 때마다 단장의 짐이 가벼워진다네.' },
+    ],
+  },
+  {
+    id: 'c7', name: '뒷이야기 · 다시 선 요새', after: 'dragonDefeated', when: 'whole', face: 'smith', hint: '요새의 건물 여섯 채를 모두 3단계로 지어 보세요',
+    lines: [
+      { text: '성문에 금빛 깃발이 오릅니다. 요새 사람들이 하나둘 마당으로 모여듭니다.' },
+      { who: '대장장이 고른', text: '못 하나까지 새로 박았네. 이 화덕은 내 손자 대까지 갈 거야.' },
+      { who: '상인 브람', text: '지나가던 상단이 여기서 묵겠다더군. 이제 아무도 무너진 요새라고 부르지 않는다네.' },
+      { who: '용병대장 하르크', text: '깃발 아래 서겠다는 젊은이가 줄을 섰네. 견습 기사 하나뿐이던 요새에 말이야.' },
+      { who: E, text: '40년 전에 떠난 이들도 이 깃발을 보았으면 좋았을 걸세. 고맙네, 기사여.' },
     ],
   },
 ];

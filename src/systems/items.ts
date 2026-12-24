@@ -98,10 +98,10 @@ export function enhanceChance(plus: number): number {
   return table[plus];
 }
 
-/** 이 장비를 +from 에서 +to 까지 올리는 데 드는 평균 골드 (실패까지 셈) */
-export function enhanceWorth(item: Item, from: number, to: number): number {
+/** 이 장비를 +from 에서 +to 까지 올리는 데 드는 평균 골드 (실패까지 셈). refund: 실패할 때 돌려받는 비율 */
+export function enhanceWorth(item: Item, from: number, to: number, refund = 0): number {
   let sum = 0;
-  for (let n = from; n < to; n++) sum += enhanceCost({ ...item, plus: n }) / enhanceChance(n);
+  for (let n = from; n < to; n++) sum += enhanceCost({ ...item, plus: n }) * (1 + (1 / enhanceChance(n) - 1) * (1 - refund));
   return sum;
 }
 
@@ -114,9 +114,9 @@ export function canTransfer(from: Item, to: Item): boolean {
  * 강화 옮기기 비용: 직접 올릴 때와 값어치의 차이. 비슷한 장비끼리는 10%만.
  * (싼 장비를 강화해서 비싼 장비로 옮기는 지름길을 막는다)
  */
-export function transferCost(from: Item, to: Item): number {
-  const need = enhanceWorth(to, to.plus, from.plus);
-  return Math.round(Math.max(need * 0.1, need - enhanceWorth(from, 0, from.plus)));
+export function transferCost(from: Item, to: Item, refund = 0): number {
+  const need = enhanceWorth(to, to.plus, from.plus, refund);
+  return Math.round(Math.max(need * 0.1, need - enhanceWorth(from, 0, from.plus, refund)));
 }
 
 /** 강화 단계를 옮긴다. 원래 장비는 +0 이 된다 */

@@ -2,9 +2,9 @@
  * 이야기 장면: 화면 아래 말풍선을 한 장씩 넘긴다. 언제든 건너뛸 수 있다.
  */
 import { sfx } from '../../audio/sfx';
-import { type Answer, ANSWERS, type Chapter, type ClueId, CLUES, type Line, ME } from '../../data/chapters';
+import { type Answer, ANSWERS, type Chapter, type ClueId, CLUES, ECHOES, type Line, ME } from '../../data/chapters';
 import { persist, run } from '../../state/game';
-import { chapterLines, clueAt, findClue } from '../../systems/story';
+import { chapterLines, clueAt, cluesFound, findClue, nextEcho } from '../../systems/story';
 import { face } from '../parts';
 import { esc, show } from '../panel';
 import { SPEAKER_FACE, ui } from '../ui';
@@ -69,20 +69,21 @@ export function playChapter(c: Chapter, onDone: () => void) {
 
 /** 찾은 단서를 다시 읽는다 */
 export function readClue(id: ClueId, onDone: () => void) {
-  const c = CLUES.find((x) => x.id === id)!;
+  const c = [...CLUES, ...ECHOES].find((x) => x.id === id)!;
   playLines(c.name, c.lines, onDone);
 }
 
-/** 명소에서 살펴보기 */
+/** 명소에서 살펴보기 · 균열에 귀 기울이기 */
 export function lookClue() {
-  const c = ui.hereAt && clueAt(ui.here, ui.hereAt.x, ui.hereAt.y);
+  const echo = ui.here === 'deep';
+  const c = echo ? nextEcho(run.save) : ui.hereAt && clueAt(ui.here, ui.hereAt.x, ui.hereAt.y);
   if (!c) return;
   readClue(c.id, () => {
     const st = run.save.story;
     if (!findClue(st, c.id)) return;
     persist();
     sfx('success');
-    ui.toast(`🔎 옛 기사단의 단서 ${st.clues.length} / ${CLUES.length}`, 'good', '#ffe9b8');
+    ui.toast(echo ? '🔎 촌장 에드릭에게 이 목소리 이야기를 해 보세요' : `🔎 옛 기사단의 단서 ${cluesFound(st)} / ${CLUES.length}`, 'good', '#ffe9b8');
     ui.hooks.clueFound(c.id);
   });
 }

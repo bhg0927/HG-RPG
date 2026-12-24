@@ -139,9 +139,43 @@ const paintRoof = (scene: Phaser.Scene, frame: string, color: number) =>
 /** 큰 집 둘(회관 · 여관)의 무너진 모양과 2단계 지붕 색 */
 const HOUSE_SEED = [15, 22];
 const ROOFS = [0x4a6fa8, 0xa8503c];
+/** 3단계 건물의 금빛 깃발 */
+const goldBanner = (scene: Phaser.Scene) => remade(scene, 'banner', 'gold', (_x, _y, p) => p[0] - p[2] > 40 && dye(p, 0xffc83c, 5));
+/** 장대에 단 금빛 깃발 (건물 곁에 세운다) */
+function flagTex(scene: Phaser.Scene): string {
+  const key = 'lpc-town-goldflag';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, 34, 70)!;
+  const g = t.context;
+  const rect = (c: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  rect('rgba(0,0,0,0.25)', 0, 67, 11, 3);
+  rect('#231a2a', 3, 3, 5, 66);
+  rect('#8a5a30', 4, 4, 3, 64);
+  rect('#b98048', 4, 4, 1, 64);
+  rect('#231a2a', 2, 0, 7, 5);
+  rect('#ffe07a', 3, 1, 5, 3);
+  // 천: 줄마다 물결치고 끝은 제비 꼬리
+  for (let x = 0; x < 25; x++) {
+    const dy = Math.round(Math.sin(x / 4) * 1.6);
+    const notch = x > 17 ? x - 17 : 0;
+    const col = Math.cos(x / 4) > 0.3 ? '#ffd64e' : Math.cos(x / 4) > -0.5 ? '#f2b830' : '#cf8f1e';
+    for (const [y, h] of notch ? [[7, 10 - notch], [17 + notch, 10 - notch]] : [[7, 20]]) {
+      rect('#4a2c10', 8 + x, y + dy - 1, 1, h + 2);
+      rect(x === 24 ? '#4a2c10' : col, 8 + x, y + dy, 1, h);
+    }
+    if (!notch && x > 1) for (const y of [9, 24]) rect('#fff0b0', 8 + x, y + dy, 1, 1);
+  }
+  rect('#a8322c', 14, 13, 7, 7); // 가운데 붉은 문장
+  rect('#d85a48', 15, 14, 5, 2);
+  t.refresh();
+  return key;
+}
 /** 브람의 노점: 찢어진 천막(0) · 새 천막(2) */
 function stallTex(scene: Phaser.Scene, stage: Stage): string {
-  if (stage === 2) return remade(scene, 'stall', 'fine', (_x, y, q) => y < 70 && q[0] - q[2] > 70 && dye(q, 0xb03a34, 2.3));
+  if (stage >= 2) return remade(scene, 'stall', 'fine', (_x, y, q) => y < 70 && q[0] - q[2] > 70 && dye(q, 0xb03a34, 2.3));
   const cut = jag(68, 31, 26, 64, 5);
   return remade(scene, 'stall', 'ruin', (x, y, q) => (y > cut[x] && y < 74 && x > 5 && x < 62 ? (q[3] = 0) : fade(q, 0.45, 0.74)));
 }
@@ -226,8 +260,8 @@ function towerTex(scene: Phaser.Scene, stage: Stage): string {
     rect('#5a3a20', 24, H - 32, 16, 29);
     for (const x of [28, 33]) rect('#3a2412', x, H - 32, 1, 29);
     rect('#c8a050', 36, H - 18, 2, 3);
-    if (stage === 2) {
-      const b = scene.textures.get(ATLAS).get('banner-blue');
+    if (stage >= 2) {
+      const b = stage >= 3 ? scene.textures.get(goldBanner(scene)).get() : scene.textures.get(ATLAS).get('banner-blue');
       for (const x of [2, 40]) g.drawImage(b.source.image as HTMLImageElement, b.cutX, b.cutY, b.cutWidth, b.cutHeight, x, 40, 22, 40);
     }
   }
@@ -238,7 +272,7 @@ function towerTex(scene: Phaser.Scene, stage: Stage): string {
 /** 재건 화면에 보일 건물 그림 */
 export function buildingPic(scene: Phaser.Scene, id: BuildingId, stage: Stage): string {
   if (!scene.textures.exists(ATLAS)) return '';
-  const roof = (frame: string, seed: number, color: number) => [ruinHouse(scene, frame, seed), stage === 2 ? paintRoof(scene, frame, color) : null][stage === 0 ? 0 : 1];
+  const roof = (frame: string, seed: number, color: number) => [ruinHouse(scene, frame, seed), stage >= 2 ? paintRoof(scene, frame, color) : null][stage === 0 ? 0 : 1];
   const [tex, frame]: [string | null, string] =
     id === 'hall' ? [stage === 1 ? null : roof('house-a', HOUSE_SEED[0], ROOFS[0]), 'house-a']
     : id === 'inn' ? [stage === 1 ? null : roof('house-b', HOUSE_SEED[1], ROOFS[1]), 'house-b']
@@ -252,6 +286,13 @@ export function buildingPic(scene: Phaser.Scene, id: BuildingId, stage: Stage): 
   const g = c.getContext('2d')!;
   if (!stage && !tex) g.filter = 'grayscale(0.7) brightness(0.65)';
   g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+  if (stage >= 3 && id !== 'tower') {
+    const b = scene.textures.get(flagTex(scene)).getSourceImage() as HTMLCanvasElement;
+    const h = c.height * 0.62;
+    const w = (b.width * h) / b.height;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(b, c.width - w, c.height - h, w, h);
+  }
   return c.toDataURL();
 }
 
@@ -416,8 +457,9 @@ export class TownDecor {
         const stage = big ? this.look.built[side ? 'inn' : 'hall'] : this.look.cottages > side ? 2 : 0;
         const roof = big ? ROOFS[side] : [0x6c6674, 0x84505a][side];
         if (stage === 0) img.setTexture(ruinHouse(this.scene, look, 11 + side * 7 + w));
-        else if (stage === 2) img.setTexture(paintRoof(this.scene, look, roof));
+        else if (stage >= 2) img.setTexture(paintRoof(this.scene, look, roof));
         if (stage > 0 && big) this.shine(x * TILE + 9 * K * 4, bottom - 18, bottom, 0xffc870, 0.5 + stage * 0.15);
+        if (stage >= 3 && big) this.goldFlags(x * TILE + (w * TILE) / 2, bottom, 21);
       }
     }
   }
@@ -457,7 +499,8 @@ export class TownDecor {
     const stage = this.look.built[p.of!];
     if (p.tex === 'stall') {
       if (stage !== 1) img.setTexture(stallTex(this.scene, stage));
-      if (stage === 2) this.shine(img.x, img.y - 24, img.depth + 1, 0xffc870, 0.6);
+      if (stage >= 3) this.goldFlags(img.x - 4, img.y - 1, 17);
+      if (stage >= 2) this.shine(img.x, img.y - 24, img.depth + 1, 0xffc870, 0.6);
     } else if (p.tex === 'barrels') {
       if (stage === 0) img.setFrame('barrel').setTint(0x9a968c).setAngle(-8);
     } else if (p.tex === 'anvil') {
@@ -466,20 +509,29 @@ export class TownDecor {
       if (stage === 0) img.setTint(0x9a968c).setAngle(-68).setY(img.y - 3);
     } else if (p.tex === 'rack') {
       if (stage === 0) img.setTint(0x86827a).setAngle(7);
-      if (stage === 2) this.add('banner-blue', img.x + 16, img.y + 1).setScale(K * 0.85).setDepth(img.depth - 0.5);
+      if (stage >= 2) {
+        this.add('banner-blue', img.x + 16, img.y + 1).setScale(K * 0.85).setDepth(img.depth - 0.5);
+        if (stage >= 3) this.goldFlags(img.x + 1, img.y - 1, 11);
+      }
     } else if (p.tex === 'tower') {
       img.setTexture(towerTex(this.scene, stage));
-      if (stage === 2) {
+      if (stage >= 2) {
         this.shine(img.x, img.y - 76, img.depth + 1, 0xffa040, 1.1);
         const fire = this.scene.add.image(img.x, img.y - 66, ATLAS, 'torch0').setOrigin(0.5, 1).setScale(K).setDepth(img.depth + 0.5);
         this.moving.push({ img: fire, p: { x: p.x, y: p.y, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040 }, glow: null, seed: 3 });
       }
     } else if (p.tex === 'forge') {
       if (stage === 0) img.setTint(this.look.forge ? 0xb4aca4 : 0x8a868a);
-      if (stage === 2) this.smoke(img.x + 1, img.y - 62, img.depth + 1);
+      if (stage >= 3) this.goldFlags(img.x, img.y - 1, 19);
+      if (stage >= 2) this.smoke(img.x + 1, img.y - 62, img.depth + 1);
       return stage > 0 || this.look.forge;
     }
     return stage > 0;
+  }
+
+  /** 3단계 건물 양옆의 금빛 깃발 */
+  private goldFlags(cx: number, bottom: number, half: number) {
+    for (const d of [-half, half]) this.scene.add.image(cx + d, bottom, flagTex(this.scene)).setOrigin(0.16, 1).setScale(K).setDepth(bottom + 0.2);
   }
 
   /** 굴뚝 연기 */
@@ -521,9 +573,12 @@ export class TownDecor {
     let last = first;
     while (this.map.exits[row[last + 1]]) last++;
     // 붉은 깃발은 성벽을 고치면, 푸른 깃발은 여섯 채를 모두 2단계로 올리면
-    const { ground, flags } = this.look;
+    const { ground, flags, crown } = this.look;
     const banners = [...(ground ? ([[last + 3.4, 'banner'], [first - 4.4, 'banner']] as const) : []), ...(flags ? ([[last + 5.6, 'banner-blue'], [first - 6.8, 'banner-blue']] as const) : [])];
-    for (const [x, tex] of banners) this.add(tex, x * TILE, TILE * 0.62).setDepth(0.6);
+    for (const [x, tex] of banners) {
+      const img = this.add(tex, x * TILE, TILE * 0.62).setDepth(0.6);
+      if (crown && tex === 'banner') img.setTexture(goldBanner(this.scene)); // 다 지으면 붉은 깃발이 금빛으로
+    }
     for (const x of [first - 0.8, last + 1.8]) this.prop({ x: x - 0.5, y: -0.7, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040, glowY: 10 }, () => {});
   }
 

@@ -37,7 +37,7 @@ async function open(label, ctx) {
     s.level = 60; s.gold = 9999; s.potions = 5;
     for (const k of Object.keys(s.flags)) s.flags[k] = true;
     s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5']; s.story.forgave = 'yes'; // 요새의 이야기 장면은 story 에서 따로 본다
-    s.town.told = 2; // 촌장의 재건 안내는 rebuild 에서 따로 본다
+    s.town.told = 3; // 촌장의 재건 안내는 rebuild 에서 따로 본다
     for (const w of ['sword', 'axe', 'staff']) s.mastery[w] = 20000;
     window.rpg.run.version++;
   });
@@ -1399,7 +1399,7 @@ async function rebuild() {
   const entries = () => page.evaluate(() => window.game.scene.getScene('world').entryCount);
   await page.evaluate(() => {
     const s = window.rpg.run.save;
-    s.gold = 50000; s.town.told = 2; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; s.deepest = 0;
+    s.gold = 50000; s.town.told = 3; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; s.deepest = 0;
     s.materials = { jelly: 60, fang: 90, pelt: 60, bone: 120, venom: 150, ore: 20 };
     s.portal = { map: 'field', x: 400, y: 400 };
     s.codex.kills.giant = 2; s.giants.field = 0;
@@ -1409,7 +1409,7 @@ async function rebuild() {
   await page.evaluate(() => { window.rpg.run.save.town.told = 0; });
   await go(page, 'town');
   await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 8000 }).catch(() => {});
-  if (!(await text()).includes('2단계까지')) bad('촌장의 재건 안내가 없음');
+  if (!(await text()).includes('3단계까지')) bad('촌장의 재건 안내가 없음');
   else { await shot(page, 'rebuild-news'); await click('[data-act=c1]'); }
   await go(page, 'town');
   await page.waitForFunction((t) => window.game.scene.getScene('world').time.now > t, (await page.evaluate(() => window.game.scene.getScene('world').time.now)) + 1200, { timeout: 8000 }).catch(() => {});
@@ -1767,7 +1767,186 @@ async function people2(part) {
   await page.evaluate(() => { window.rpg.ui.openMenu('journal'); }); await press('[data-tab=journal]'); await shot(page, `folk-journal-${part}`);
   await page.close();
 }
+/** 재건 3단계: 짓기 · 여섯 기능 · 금빛 깃발 · 기념 장면 */
+async function final() {
+  const page = await open('3단계');
+  const bad = (t) => problems.push(`[3단계] ${t}`);
+  const text = () => page.evaluate(() => document.querySelector('.ui-modal:not(.hidden) .ui-panel')?.textContent ?? '');
+  const click = async (sel) => {
+    if (!(await page.evaluate((q) => { const b = document.querySelector(`.ui-panel ${q}`); if (!b || b.disabled) return false; b.click(); return true; }, sel))) bad(`누를 수 없음: ${sel}`);
+    await page.waitForTimeout(120);
+  };
+  const talk = (n) => page.evaluate((n) => { window.rpg.ui.close(); window.rpg.ui.talk(n); }, n);
+  const save = (f, a) => page.evaluate(f, a);
+  const entries = () => save(() => window.game.scene.getScene('world').entryCount);
+  await save(() => {
+    const s = window.rpg.run.save;
+    s.gold = 60000; s.town.built = { smith: 2, shop: 2, inn: 2, yard: 2, tower: 2, hall: 2 }; s.materials = { scale: 90 }; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; s.clock = 5 * 60000;
+    s.inventory = [];
+  });
+  await go(page, 'town');
+  await shot(page, 'final-before');
+  for (const id of ['smith', 'shop', 'inn', 'yard', 'tower', 'hall']) {
+    const n = await entries();
+    await save(() => window.rpg.ui.rebuild());
+    if (id === 'smith') { await insides(page, 'final-menu'); await shot(page, 'final-menu'); }
+    await click(`[data-act=build][data-id=${id}]`);
+    await page.waitForFunction((n) => { const w = window.game.scene.getScene('world'); return w.entryCount > n && w.player?.active && window.game.scene.isActive('world') && !w.leaving; }, n, { timeout: 15000 });
+    await page.waitForTimeout(400);
+  }
+  const left = await save(() => { const s = window.rpg.run.save; return [s.gold, s.materials.scale]; });
+  if (left.join() !== '24000,10') bad(`든 값이 다름: ${left}`);
+  // 마지막 한 채를 지으면 기념 장면
+  await page.waitForFunction(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'), null, { timeout: 12000 }).catch(() => bad('기념 장면이 안 나옴'));
+  if (!(await text()).includes('다시 선 요새')) bad(`다른 장면: ${(await text()).slice(0, 30)}`);
+  await insides(page, 'final-scene'); await shot(page, 'final-scene');
+  for (let i = 0; i < 5; i++) await click('[data-act=next]');
+  if (!(await save(() => window.rpg.run.save.story.seen.includes('c7')))) bad('기념 장면이 기록되지 않음');
+  await go(page, 'town'); await page.waitForTimeout(1500);
+  if (await save(() => window.rpg.ui.isOpen())) bad('기념 장면이 되풀이됨');
+  await shot(page, 'final-gate');
+  for (const [name, x, y] of [['smith', 14, 13], ['yard', 18, 19]]) { await save(([x, y]) => window.game.scene.getScene('world').player.body.reset(x * 16, y * 16), [x, y]); await page.waitForTimeout(700); await shot(page, `final-${name}`); }
+  // 대장간: 실패하면 절반
+  await save(() => { window.rpg.run.save.equip.weapon.plus = 8; window.rpg.run.version++; });
+  await talk('smith'); await click('[data-act=c0]'); await shot(page, 'final-enhance');
+  const g0 = await save(() => window.rpg.run.save.gold);
+  const cost = await save(async () => { const { enhanceCost } = await import('/src/systems/items.ts'); return enhanceCost(window.rpg.run.save.equip.weapon); });
+  await save(() => { window.__r = Math.random; Math.random = () => 0.99; }); await click('[data-act=enh][data-slot=weapon]'); await save(() => { Math.random = window.__r; });
+  const g1 = await save(() => window.rpg.run.save.gold);
+  if (g0 - g1 !== cost - Math.floor(cost / 2)) bad(`환급이 다름: ${g0} → ${g1} (값 ${cost})`);
+  // 잡화점: 네 종류를 하나씩
+  const days = await save(async () => { const { fineOf } = await import('/src/systems/rebuild.ts'); const out = {}; for (let d = 0; d < 60; d++) out[fineOf(d).kind] ??= d; return Object.entries(out).sort((a, b) => a[1] - b[1]); });
+  if (days.length !== 4) bad('귀한 물건 종류가 모자람');
+  for (const [kind, day] of days) {
+    await save((d) => { window.rpg.run.save.clock = d * 24 * 60000 + 60000; }, day);
+    await talk('merchant'); await click('[data-act=c0]'); await click('[data-tab=fine]'); await insides(page, `final-fine-${kind}`); await click('[data-tab=fine]'); await shot(page, `final-fine-${kind}`);
+    await click('[data-act=fine]');
+    if (!(await text()).includes('샀음')) bad(`${kind}: 하루에 하나가 아님`);
+  }
+  const got = await save(() => { const s = window.rpg.run.save; return [s.inventory.length, s.materials.ore, Object.keys(s.gems).filter((k) => k.endsWith('4')).length]; });
+  if (got[0] !== 1 || got[1] !== 10 || got[2] < 1) bad(`산 것이 안 들어옴: ${got}`);
+  // 여관: 한 번 쉬어도 남고 두 번째에 끝난다
+  await talk('inn'); await click('[data-act=restMeal][data-id=pie]'); await page.waitForTimeout(1800);
+  await talk('inn'); await insides(page, 'final-inn'); await shot(page, 'final-inn');
+  for (const want of ['pie', '']) { await talk('inn'); await click('[data-act=rest]'); await page.waitForTimeout(1800); const m = await save(() => window.rpg.run.save.town.meal); if (m !== want) bad(`식사가 ${want || '끝나야'} 하는데 ${m}`); }
+  // 파수탑 · 회관
+  await talk('tower'); await insides(page, 'final-tower'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; });
+  if (!(await text()).includes('하늘')) bad('다음 날씨가 없음');
+  await shot(page, 'final-tower');
+  await talk('hall'); await insides(page, 'final-hall'); await click('[data-act=sub][data-id=story]'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; }); await shot(page, 'final-hall');
+  await click('[data-act=chapter][data-id=c7]'); await click('[data-act=skip]');
+  if (!(await text()).includes('기사단 회관')) bad('다시 본 뒤 회관으로 안 돌아옴');
+  await page.close();
+}
+
+/** 우두머리와 연습: 이겨도 져도 저장이 그대로인가 */
+async function practice(ids) {
+  const page = await open(`연습 ${ids}`);
+  const bad = (t) => problems.push(`[연습] ${t}`);
+  const text = () => page.evaluate(() => document.querySelector('.ui-modal:not(.hidden) .ui-panel')?.textContent ?? '');
+  const click = (sel) => page.evaluate((q) => { const b = document.querySelector(`.ui-panel ${q}`); b?.click(); return !!b; }, sel);
+  const settled = async (n) => { await page.waitForFunction((n) => { const w = window.game.scene.getScene('world'); return w.entryCount > n && w.player?.active && window.game.scene.isActive('world') && !w.leaving; }, n, { timeout: 15000 }); await page.waitForTimeout(400); };
+  const entries = () => page.evaluate(() => window.game.scene.getScene('world').entryCount);
+  await page.evaluate(() => {
+    const s = window.rpg.run.save;
+    s.town.built.yard = 3; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano', 'den', 'quarry', 'lair', 'peak', 'dungeon']; s.potions = 5; s.ultCd = 7000; s.portal = { map: 'field', x: 400, y: 400, rev: 1 };
+    for (const k of Object.keys(s.awaken)) s.awaken[k] = { unlocked: 4, pick: 2 };
+  });
+  await go(page, 'town');
+  // 흐르는 시간과 등장 연출 기록은 빼고 견준다
+  const snap = () => page.evaluate(() => { const { clock, savedAt, stats, met, settings, ultCd, ...s } = JSON.parse(JSON.stringify(window.rpg.run.save)); return JSON.stringify({ ...s, stats: { ...stats, playMs: 0 } }); });
+  const before = await snap();
+  const stored = () => page.evaluate(async () => { window.rpg.persist?.(); const { SAVE_KEY } = await import('/src/state/save.ts'); return JSON.parse(localStorage.getItem(SAVE_KEY)); });
+  for (const id of ids) {
+    let n = await entries();
+    await page.evaluate(() => { window.rpg.ui.close(); window.rpg.ui.talk('captain'); });
+    await page.evaluate(() => [...document.querySelectorAll('.ui-panel button')].find((b) => b.textContent.includes('연습'))?.click());
+    if (id === ids[0]) { await insides(page, 'practice-menu'); await shot(page, 'practice-menu'); }
+    await click(`[data-act=step][data-id=${id}][data-d="1"]`);
+    await click(`[data-act=go][data-id=${id}]`);
+    await settled(n);
+    const st = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return { boss: w.boss?.kind, lv: w.boss?.awaken, n: w.livingEnemies().length, d: Math.hypot(w.boss.x - w.player.x, w.boss.y - w.player.y), ult: window.rpg.run.save.ultCd }; });
+    if (st.boss !== id || st.lv !== 3 || st.n !== 1 || st.ult) bad(`${id}: 시작이 다름 ${JSON.stringify(st)}`);
+    await page.waitForTimeout(1500);
+    await shot(page, `practice-${id}`);
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.body.reset(w.boss.x, w.boss.y + 60); });
+    await page.waitForFunction(() => window.game.scene.getScene('world').boss.aggro, null, { timeout: 12000 }).catch(() => bad(`${id}: 덤비지 않음`));
+    // 물약을 쓰고, 졸개를 부르고, 도중에 저장해도 원래 물약이 남는다
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); window.rpg.run.save.potions = 2; w.summonMinions(w.player.x, w.player.y); });
+    await page.waitForTimeout(900);
+    if ((await stored()).potions !== 5) bad(`${id}: 연습 중 저장에 쓴 물약이 남음`);
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); for (const e of w.livingEnemies()) if (e !== w.boss) e.takeHit(1e9, false, 0, false); });
+    // 이기기 → 다시 → 쓰러지기 → 요새로
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = Infinity; const hit = () => { if (!w.boss.alive) return; w.boss.takeHit(1e9, false, 0, true); setTimeout(hit, 150); }; hit(); });
+    await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 15000 }).catch(() => {});
+    if (!(await text()).includes('이겼습니다')) { bad(`${id}: 이긴 창이 안 뜸 ${(await text()).slice(0, 40)}`); }
+    if (id === ids[0]) await shot(page, 'practice-win');
+    n = await entries();
+    await click('[data-act=c0]'); await settled(n);
+    const again = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return [w.boss?.kind, window.rpg.run.save.potions, w.player.dead]; });
+    if (again.join() !== `${id},5,false`) bad(`${id}: 다시 연습이 다름 ${again}`);
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = 0; const hit = () => { if (w.player.dead || w.leaving) return; w.player.invulnUntil = 0; w.player.hurt(1e6, w.player.x + 5, w.player.y); setTimeout(hit, 100); }; hit(); });
+    await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 15000 }).catch(() => {});
+    if (!(await text()).includes('쓰러졌습니다')) bad(`${id}: 진 창이 안 뜸`);
+    n = await entries();
+    await click('[data-act=c1]'); await settled(n);
+    const map = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return [w.map.id, !!w.returnGate, w.player.dead, w.practice]; });
+    if (map.join() !== 'town,true,false,') bad(`${id}: 돌아온 요새가 다름 ${map}`);
+    const after = await snap();
+    if (after !== before) { const [a, b] = [JSON.parse(before), JSON.parse(after)]; bad(`${id}: 저장이 바뀜 ${Object.keys(a).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k} ${JSON.stringify(a[k])?.slice(0, 60)} → ${JSON.stringify(b[k])?.slice(0, 60)}`)}`); }
+    // 귀환 버튼 · 나가는 길로도 그만둘 수 있다
+    if (id !== ids[0]) continue;
+    n = await entries();
+    await page.evaluate((id) => window.rpg.ui.hooks.practice(id, 0), id); await settled(n); n = await entries();
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); const go = () => { if (w.leaving) return; w.player.invulnUntil = Infinity; if (!w.recall) window.rpg.controls.recallQueued = true; setTimeout(go, 300); }; go(); });
+    await settled(n);
+    if ((await page.evaluate(() => window.game.scene.getScene('world').map.id)) !== 'town' || (await snap()) !== before) bad(`${id}: 귀환으로 그만두기가 다름`);
+  }
+  await page.close();
+}
+
+/** 뒷이야기: 균열을 닫으면 목소리가 들리고, 요새에서 촌장과 이야기한다 */
+async function echo() {
+  const page = await open('균열');
+  const bad = (t) => problems.push(`[균열] ${t}`);
+  const text = () => page.evaluate(() => document.querySelector('.ui-modal:not(.hidden) .ui-panel')?.textContent ?? '');
+  const click = async (sel) => { if (!(await page.evaluate((q) => { const b = document.querySelector(`.ui-panel ${q}`); b?.click(); return !!b; }, sel))) bad(`단추가 없음: ${sel}`); await page.waitForTimeout(100); };
+  await page.evaluate(() => { const s = window.rpg.run.save; s.deepest = 40; s.town.built.hall = 0; });
+  for (const [i, depth] of [30, 35, 40].entries()) {
+    await page.evaluate((d) => { const s = window.rpg.run.save; s.deep = null; window.rpg.ui.hooks.restartWorld({ map: 'deep', arrive: 'a', depth: d }); window.rpg.ui.close(); }, depth);
+    await page.waitForFunction((d) => { const w = window.game.scene.getScene('world'); return w.map?.depth === d && w.player?.active && window.game.scene.isActive('world'); }, depth, { timeout: 15000 }).catch(() => {});
+    // 축복 고르기가 뜨면 모두 고른다
+    await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 5000 }).catch(() => {});
+    for (let k = 0; k < 20 && (await page.evaluate(() => window.rpg.ui.isOpen())); k++) { await page.evaluate(() => document.querySelector('.ui-panel [data-act]:not([disabled])')?.click()); await page.waitForTimeout(150); }
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = Infinity; const hit = () => { if (!w.boss?.alive) return; w.boss.takeHit(1e9, false, 0, true); setTimeout(hit, 150); }; hit(); });
+    await page.waitForFunction(() => !window.game.scene.getScene('world').boss.alive, null, { timeout: 15000 }).catch(() => bad(`${depth}층 보스가 안 쓰러짐`));
+    await page.waitForTimeout(900);
+    const at = await page.evaluate(() => { const w = window.game.scene.getScene('world'); const c = w.npcs.find((n) => n.id === 'clue'); if (c) w.player.body.reset(c.sprite.x, c.sprite.y + 6); return !!c; });
+    if (at !== i < 2) { bad(`${depth}층: 목소리 자리 ${at}`); continue; }
+    if (!at) continue;
+    await page.waitForTimeout(400);
+    if (depth === 30) await shot(page, 'echo-place');
+    await page.evaluate(() => { window.rpg.controls.interactQueued = true; });
+    await page.waitForFunction(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'), null, { timeout: 5000 }).catch(() => bad(`${depth}층: 글이 안 나옴`));
+    await shot(page, `echo-read-${depth}`);
+    await click('[data-act=next]'); await click('[data-act=next]');
+    await page.waitForTimeout(300);
+    const st = await page.evaluate(() => [window.rpg.run.save.story.clues.join(), window.game.scene.getScene('world').npcs.some((n) => n.id === 'clue')]);
+    if (st[0] !== ['echo1', 'echo1,echo2'][i] || st[1]) bad(`${depth}층: 기록이 다름 ${st}`);
+    if (i) continue;
+    // 재건을 하나도 안 했어도 요새에서 장면이 나온다
+    await go(page, 'town');
+    await page.waitForFunction(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'), null, { timeout: 8000 }).catch(() => bad('뒷이야기 장면이 안 나옴'));
+    if (!(await text()).includes('금 안의 사람')) bad('다른 장면');
+    for (let k = 0; k < 4; k++) { await insides(page, `echo-scene-${k}`); await shot(page, `echo-scene-${k}`); await click('[data-act=next]'); }
+    if (!(await page.evaluate(() => window.rpg.run.save.story.seen.includes('c6')))) bad('장면이 기록되지 않음');
+    await page.evaluate(() => window.rpg.ui.talk('elder'));
+    if (!(await text()).includes('버티고 계시네')) bad('촌장의 말이 그대로');
+  }
+  await page.close();
+}
 const jobs = {
+  final, practice1: () => practice(['chief', 'bigwolf', 'golem']), practice2: () => practice(['hydra', 'dragon']), echo,
   people, people2: () => people2(1), people3: () => people2(2),
   story,
   rebuild,

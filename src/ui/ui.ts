@@ -16,10 +16,12 @@ import { lookClue, playChapter } from './npc/story';
 import type { Chapter, ClueId } from '../data/chapters';
 import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
+import type { BossId } from '../systems/awaken';
 import { codexBonus } from '../systems/codex';
 import { nextCost, openStage } from '../systems/rebuild';
 import { STORY } from '../data/story';
 import { renderMenu } from './menu/index';
+import { renderPractice } from './npc/practice';
 import { renderBoard } from './npc/board';
 import { renderCaptain } from './npc/captain';
 import { talkElder } from './npc/elder';
@@ -67,6 +69,8 @@ export const ui = {
     rest: (_meal: MealId | '' = '', _price = 0) => {},
     /** 건물을 지은 뒤 요새 모습을 다시 그린다 · 건물 그림 (WorldScene 이 채운다) */
     rebuilt: (_id: BuildingId, _stage: number) => {},
+    /** 훈련장에서 우두머리와 연습 시작 (WorldScene 이 채운다) */
+    practice: (_id: BossId, _lv: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */
     clueFound: (_id: ClueId) => {},
     /** 사람을 따라오게 했다 · 구했다 · 부탁한 것을 찾았다 (넓은 지역) */
@@ -178,6 +182,7 @@ export const ui = {
         text: '늑대 우두머리를 잡았다는 그 견습 기사로군. 내 사람들이 일거리를 찾고 있네.\n\n돈만 내면 사냥터까지 따라가 주지. 뼛조각을 가져오면 훈련도 시켜 주고. 맞아도 죽지는 않는 질긴 놈들이니 걱정 말게.',
         choices: [
           { label: '용병 보기', action: () => renderCaptain(), primary: true },
+          ...(run.save.town.built.yard >= 3 ? [{ label: '우두머리와 연습', action: () => renderPractice() }] : []),
           ...rebuildChoice('yard', '훈련장 고치기'),
           { label: '그만두기', action: () => {} },
         ],

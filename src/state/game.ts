@@ -48,6 +48,8 @@ export const run = {
   bossRoom: false,
   /** 시련의 굴 안인가 (축복은 굴 안에서만 켜진다) */
   inDeep: false,
+  /** 연습 중이면 시작할 때의 물약 · 필살기 대기시간 (끝나면 되돌린다) */
+  practice: null as { potions: number; ultCd: number } | null,
 };
 
 let cachedVersion = -1;
@@ -189,6 +191,7 @@ export function loadGame(): boolean {
 
 export function useSave(s: SaveData) {
   run.save = s;
+  run.practice = null;
   settings.autoAttack = s.settings.autoAttack;
   settings.vibrate = s.settings.vibrate;
   settings.lowFx = s.settings.lowFx;
@@ -222,11 +225,24 @@ export function persist(): boolean {
   run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx, nightLight: settings.nightLight };
   run.save.savedAt = Date.now();
   try {
-    storage()?.setItem(SAVE_KEY, JSON.stringify(run.save));
+    storage()?.setItem(SAVE_KEY, JSON.stringify(run.practice ? { ...run.save, ...run.practice } : run.save)); // 연습하다 꺼도 쓴 물약은 되돌아온다
     return true;
   } catch {
     return false;
   }
+}
+
+/** 연습을 시작하거나(처음 한 번 적어 둔다) 다시 할 때: 물약 · 필살기를 처음대로 */
+export function beginPractice() {
+  run.practice ??= { potions: run.save.potions, ultCd: run.save.ultCd };
+  run.save.potions = run.practice.potions;
+  run.save.ultCd = 0;
+  run.hp = stats().maxHp;
+  run.mana = stats().maxMana;
+}
+export function endPractice() {
+  if (run.practice) Object.assign(run.save, run.practice);
+  run.practice = null;
 }
 
 export function eraseSave() {

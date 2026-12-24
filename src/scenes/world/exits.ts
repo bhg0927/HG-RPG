@@ -206,7 +206,7 @@ export function updateRecall(world: WorldScene, time: number) {
       p.setTint(0xbfe2ff);
       world.recall = { until: time + RECALL_MS, hp: run.hp, fx };
       sfx('recall');
-      ui.toast('귀환 주문을 외웁니다… (움직이거나 맞으면 끊김)');
+      ui.toast(world.practice ? '연습을 그만둡니다… (움직이거나 맞으면 끊김)' : '귀환 주문을 외웁니다… (움직이거나 맞으면 끊김)');
     }
   }
   const r = world.recall;
@@ -224,6 +224,7 @@ export function updateRecall(world: WorldScene, time: number) {
   if (time < r.until) return;
   r.fx.destroy();
   world.recall = null;
+  if (world.practice) return world.travel('town', 'a');
   run.save.portal = { map: world.map.id, depth: world.map.depth, x: Math.round(p.x), y: Math.round(p.y) };
   if (!world.map.depth) delete run.save.portal.depth;
   if (world.map.open) run.save.portal.rev = world.map.open.rev;

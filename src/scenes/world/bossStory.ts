@@ -16,6 +16,7 @@ import { earnedTitles, titleName } from '../../systems/titles';
 import { MAINS, SIG_MAIN } from '../../data/mains';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
+import { placeEcho } from './clues';
 import { spawnPickup } from './loot';
 
 /** 각성 단계가 열리면 알린다 */
@@ -39,11 +40,12 @@ export function newTitles(world: WorldScene, before: string[], delay: number) {
 }
 
 /** 균열의 보스를 쓰러뜨림: 창살이 열리고 계단과 상자가 나온다 */
-export function onRiftCleared(world: WorldScene) {
+export function onRiftCleared(world: WorldScene, x: number, y: number) {
   openGate(world, '1');
   world.cameras.main.flash(500, 200, 170, 255);
   persist();
   world.time.delayedCall(1200, () => ui.banner('균열이 닫혔습니다', '위쪽 창살이 열렸습니다. 상자를 열고 더 깊이 내려가세요', '#d8b0ff'));
+  placeEcho(world, x, y);
 }
 
 export function onChiefDefeated(world: WorldScene, x: number, y: number) {

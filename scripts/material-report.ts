@@ -19,6 +19,7 @@ const LEGS: Leg[] = [
   { map: 'forest', to: ZONE_LEVEL.mine, boss: 'bigwolf', bossLv: ZONE_LEVEL.den },
   { map: 'mine', to: ZONE_LEVEL.swamp, boss: 'golem', bossLv: ZONE_LEVEL.quarry },
   { map: 'swamp', to: ZONE_LEVEL.volcano, boss: 'hydra', bossLv: ZONE_LEVEL.lair },
+  { map: 'volcano', to: ZONE_LEVEL.peak + 5, boss: 'dragon', bossLv: ZONE_LEVEL.peak }, // 다음 지역이 없으므로 앞 지역들처럼 보스보다 다섯 레벨 위까지
 ];
 const RUNS = 300;
 type Bag = Record<string, number>;
@@ -70,14 +71,15 @@ const sum = (a: Bag, b: Bag): Bag => Object.fromEntries([...new Set([...Object.k
 const spans = [
   { name: '1단계 구간 (초원 + 숲)', runs: legs[0].runs.map((r, i) => sum(r, legs[1].runs[i])) },
   { name: '2단계 구간 (광산 + 늪)', runs: legs[2].runs.map((r, i) => sum(r, legs[3].runs[i])) },
+  { name: '3단계 구간 (화산)', runs: legs[4].runs },
 ];
-const cols: MaterialId[] = ['jelly', 'fang', 'pelt', 'bone', 'venom', 'ore'];
+const cols: MaterialId[] = ['jelly', 'fang', 'pelt', 'bone', 'venom', 'scale', 'ore'];
 const out = [`평균 (운 나쁜 열에 하나), ${RUNS}번`, '', `| 구간 | 잡은 수 | ${cols.map((m) => MATERIALS[m].name).join(' | ')} |`, `|---|---|${cols.map(() => '---').join('|')}|`];
 for (const l of [...legs.map((x) => ({ name: `${MAPS[x.leg.map].name} Lv${x.from}→${x.leg.to}`, runs: x.runs })), ...spans]) out.push(`| ${l.name} | ${show(l.runs, 'kills')} | ${cols.map((m) => show(l.runs, m)).join(' | ')} |`);
 out.push('', '| 재건 여섯 채에 드는 재료 | 드는 개수 | 그 구간에 모이는 평균 | 비율 | 운이 나쁠 때 비율 |', '|---|---|---|---|---|');
 for (const st of STAGES) {
   const need: Bag = {};
-  for (const c of Object.values(REBUILD_COST)) for (const [m, n] of Object.entries(c[st - 1])) need[m] = (need[m] ?? 0) + (n ?? 0);
+  for (const c of Object.values(REBUILD_COST)) for (const [m, n] of Object.entries(c[st - 1] ?? {})) need[m] = (need[m] ?? 0) + (n ?? 0);
   for (const [m, n] of Object.entries(need)) {
     const v = spans[st - 1].runs.map((r) => r[m] ?? 0);
     out.push(`| ${st}단계 ${MATERIALS[m as MaterialId].name} | ${n} | ${Math.round(avg(v))} | ${Math.round((n / avg(v)) * 100)}% | ${Math.round((n / low(v)) * 100)}% |`);

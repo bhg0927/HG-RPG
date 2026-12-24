@@ -4,6 +4,7 @@
 import { sfx } from '../audio/sfx';
 import type { MaterialId } from '../data/crafting';
 import type { Slot } from '../data/items';
+import type { BossId } from '../systems/awaken';
 import { ui } from './ui';
 
 /** 글자를 HTML 에 안전하게 넣는다 */
@@ -33,10 +34,12 @@ export const view = {
   confirm: null as string | null,
   /** 보석을 고르는 중인 홈 */
   sock: null as { uid: string; i: number } | null,
-  shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'mat',
+  shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'mat' | 'fine',
   smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem' | 'giant' | 'break' | 'swap',
   /** 재료 바꾸기: 내놓을 재료 */
   swapFrom: null as MaterialId | null,
+  /** 훈련장: 우두머리마다 고른 단계 */
+  practice: {} as Partial<Record<BossId, number>>,
   hallSub: 'story' as 'story' | 'title' | 'giant',
   /** 탭 안의 작은 갈래 */
   skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',

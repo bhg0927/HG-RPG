@@ -5,7 +5,7 @@ import { view, esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
 import { type MaterialId, MATERIALS, RECIPES, REROLL } from '../../data/crafting';
 import { SWAP_RATE, SWAP_RATE_ORE } from '../../data/rebuild';
-import { knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/rebuild';
+import { failRefund, knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/rebuild';
 import { GEMS, GEM_MAX_GRADE, GEM_TYPES, mergeGold } from '../../data/gems';
 import { RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
 import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
@@ -30,6 +30,7 @@ export function renderSmith() {
   const giant = s.hearts > 0 || Object.keys(s.giants).length > 0;
   if (view.smithTab === 'giant' && !giant) view.smithTab = 'enhance';
   const stage = s.town.built.smith;
+  const refund = failRefund(s.town);
   if ((view.smithTab === 'break' && stage < 1) || (view.smithTab === 'swap' && stage < 2)) view.smithTab = 'enhance';
   const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : []), ...(stage >= 1 ? (['break'] as const) : []), ...(stage >= 2 ? (['swap'] as const) : [])] as const)
     .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석', giant: '거인', break: '분해', swap: '교환' }[t]}</button>`)
@@ -54,7 +55,7 @@ export function renderSmith() {
       const diff = maxed ? '' : ([['atk', '공격력'], ['def', '방어력'], ['hp', '체력'], ['mana', '마나'], ['manaRegen', '마나 회복']] as const).filter(([k]) => now[k] !== up[k]).map(([k, label]) => `${label} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
       return itemCard(it, maxed ? '최대 강화' : `${diff}<br>${meter(chance, chance >= 0.7 ? '#6fae5c' : chance >= 0.4 ? '#d9a441' : '#d0583f', `성공 ${Math.round(chance * 100)}%`)}`, `<button class="price" data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `+${it.plus + 1} 강화<small>${goldHtml(cost)}</small>`}</button>`);
     }).join('');
-    body = `<p class="note">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않지만 비용은 사라집니다.</p>
+    body = `<p class="note">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않${refund ? '고, <b>골드 절반을 돌려받습니다</b> (대장간 3단계)' : '지만 비용은 사라집니다'}.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.enh = (el) => {
       const it = s.equip[el.dataset.slot as Slot];
@@ -70,7 +71,9 @@ export function renderSmith() {
         ui.toast(`강화 성공! ${itemName(it)}`, 'good');
       } else {
         sfx('fail');
-        ui.toast('강화 실패… 쇠가 버티지 못했다', 'danger');
+        const back = Math.floor(cost * refund);
+        s.gold += back;
+        ui.toast(`강화 실패… 쇠가 버티지 못했다${back ? ` (${back.toLocaleString('ko-KR')} G 돌려받음)` : ''}`, 'danger');
       }
       persist();
       renderSmith();
@@ -80,8 +83,8 @@ export function renderSmith() {
     const pairs = SLOTS.flatMap((slot) => {
       const to = s.equip[slot];
       if (!to) return [];
-      const from = s.inventory.filter((it) => canTransfer(it, to)).sort((a, b) => b.plus - a.plus || transferCost(a, to) - transferCost(b, to))[0];
-      return from ? [{ slot, from, to, cost: transferCost(from, to) }] : [];
+      const from = s.inventory.filter((it) => canTransfer(it, to)).sort((a, b) => b.plus - a.plus || transferCost(a, to, refund) - transferCost(b, to, refund))[0];
+      return from ? [{ slot, from, to, cost: transferCost(from, to, refund) }] : [];
     });
     const rows = pairs
       .map(({ slot, from, to, cost }) => {

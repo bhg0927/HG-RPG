@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ANSWERS, CHAPTERS, CLUES, ME, type Line } from '../src/data/chapters';
+import { ANSWERS, CHAPTERS, CLUES, ECHOES, ME, type Line } from '../src/data/chapters';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
-import { chapterLines, clueAt, clueNotes, findClue, newStory, passedChapters, pendingChapter, sanitizeStory, unanswered } from '../src/systems/story';
+import { BUILDING_IDS } from '../src/data/rebuild';
+import { chapterLines, clueAt, clueNotes, cluesFound, findClue, newStory, nextEcho, passedChapters, pendingChapter, sanitizeStory, unanswered } from '../src/systems/story';
 
-const ALL = CLUES.map((c) => c.id);
+const ALL = [...CLUES, ...ECHOES].map((c) => c.id);
+const MAIN = CHAPTERS.filter((c) => !c.when);
 const PEOPLE = [ME, '촌장 에드릭', '상인 브람', '대장장이 고른', '용병대장 하르크'];
 const sentences = (t: string) => (t.replace(/[「」…]/g, '').match(/[.!?]+/g) ?? []).length;
 
@@ -22,18 +24,18 @@ describe('글', () => {
       check(chapterLines(c, []), c.id);
       check(chapterLines(c, ALL), c.id);
     }
-    for (const c of CLUES) check(c.lines, c.id);
+    for (const c of [...CLUES, ...ECHOES]) check(c.lines, c.id);
     for (const a of Object.values(ANSWERS)) check([a.line], 'answer');
   });
   it('단서를 찾으면 장마다 한 줄이 더 나오고, 없어도 큰 줄기는 같다', () => {
-    for (const c of CHAPTERS) {
+    for (const c of CHAPTERS.filter((x) => x.id !== 'c7')) {
       const base = chapterLines(c, []);
       const more = chapterLines(c, ALL);
       expect(more.length).toBe(base.length + 1);
       expect(more.filter((l) => base.some((b) => b.text === l.text))).toEqual(base);
     }
     expect(chapterLines(CHAPTERS[4], ['helm']).some((l) => l.text.includes('투구'))).toBe(true);
-    expect(new Set(CHAPTERS.flatMap((c) => c.lines.flatMap((l) => l.clue ?? [])))).toEqual(new Set(ALL));
+    expect(new Set(CHAPTERS.flatMap((c) => c.lines.flatMap((l) => l.clue ?? [])))).toEqual(new Set(ALL.filter((id) => id !== 'echo1')));
   });
 });
 
@@ -76,6 +78,26 @@ describe('진행', () => {
     expect(pendingChapter(s)!.id).toBe('c2');
     s.story.seen.push('c2');
     expect(pendingChapter(s)).toBeNull();
+  });
+  it('뒷이야기: 목소리를 들은 뒤, 여섯 채를 다 지은 뒤. 엔딩 전에는 없다', () => {
+    const s = newSave();
+    expect(nextEcho(s)).toBeNull();
+    for (const c of MAIN) s.flags[c.after] = true;
+    s.story.seen = MAIN.map((c) => c.id);
+    expect(pendingChapter(s)).toBeNull();
+    expect(nextEcho(s)!.id).toBe('echo1');
+    findClue(s.story, 'echo1');
+    expect(nextEcho(s)!.id).toBe('echo2');
+    expect(pendingChapter(s)!.id).toBe('c6');
+    s.story.seen.push('c6');
+    findClue(s.story, 'echo2');
+    expect(nextEcho(s)).toBeNull();
+    expect(cluesFound(s.story)).toBe(0);
+    for (const id of BUILDING_IDS) s.town.built[id] = 3;
+    expect(pendingChapter(s)!.id).toBe('c7');
+    s.story.seen.push('c7');
+    expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.story).toEqual(s.story);
+    expect(sanitizeStory({ clues: ['echo1'] }, {}).clues).toEqual([]);
   });
   it('소문은 가 본 지역의 못 찾은 단서만', () => {
     const s = { visited: ['field', 'volcano'], story: newStory() };

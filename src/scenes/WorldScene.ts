@@ -22,8 +22,8 @@ import { DARKNESS, Darkness, type LightSpot } from './fx';
 import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
-import { INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, gapHere, lastEmberGain, persist, run, sellItem, skillFx, stashItem, stats, weaponType } from '../state/game';
-import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
+import { beginPractice, endPractice, INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, gapHere, lastEmberGain, persist, run, sellItem, skillFx, stashItem, stats, weaponType } from '../state/game';
+import { BOSS_INFO, AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
 import { bossRankLabel, bossRankReward, rankDown, rankUp } from '../systems/bossRank';
 import { computeDamage, nearest } from '../systems/combat';
 import { enterFloor, picksDue } from '../systems/deepRun';
@@ -32,7 +32,8 @@ import { emberLeft } from '../systems/ember';
 import { type GemSource, rollGem } from '../systems/gems';
 import { DOORS, DUMMY_AT, TOWN_PROPS } from '../data/town';
 import { BUILDING_BY_ID, type BuildingId, MEAL_BY_ID, type MealId } from '../data/rebuild';
-import { anyReady, openStage } from '../systems/rebuild';
+import { arenaOf, type Practice, practiceMap } from '../systems/practice';
+import { anyReady, mealUntil, openStage, restMeal, wholeTown } from '../systems/rebuild';
 import { Dummy } from '../entities/Dummy';
 import { buildingPic } from './lpcTown';
 import { pendingChapter } from '../systems/story';
@@ -83,6 +84,8 @@ export interface WorldStart {
   pos?: { x: number; y: number };
   /** 요새에서 건물을 지은 뒤 같은 자리에 다시 그리는 것 (귀환 문을 지우지 않는다) */
   rebuilt?: { id: BuildingId; stage: number };
+  /** 훈련장의 우두머리 연습 */
+  practice?: Practice;
 }
 
 export interface Pickup {
@@ -165,6 +168,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   /** 지도에 들어올 때마다 1씩 (HUD가 지역 이름을 띄우는 신호) */
   entryCount = 0;
   startInfo!: WorldStart;
+  /** 우두머리와 연습 중 (보상 · 기록 · 벌칙 없음) */
+  practice: Practice | null = null;
   enemies!: Phaser.Physics.Arcade.Group;
   solids!: Phaser.Physics.Arcade.StaticGroup;
   gates = new Map<string, Gate>();
@@ -230,9 +235,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   init(data: Partial<WorldStart>) {
-    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos, rebuilt: data?.rebuilt };
+    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos, rebuilt: data?.rebuilt, practice: data?.practice };
     const id = this.startInfo.map;
-    this.map = id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
+    this.practice = data?.practice ?? null;
+    this.map = this.practice ? practiceMap(this.practice.id) : id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
   }
 
   /** 이 지도에 필요한 그림만 올린다. 다 올라온 뒤 create 가 불린다 */
@@ -297,6 +303,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.solids = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group();
 
+    if (this.practice) beginPractice();
+    else endPractice();
     let arrival = buildMap(this);
     const pos = this.startInfo.pos;
     if (pos && !this.map.depth) {
@@ -387,7 +395,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.visited.push(this.map.id);
       if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역이 새겨졌습니다: ${this.map.name}`, 'good'));
     }
-    if (pos && run.save.portal && !this.startInfo.rebuilt) run.save.portal = null;
+    if (pos && run.save.portal && !this.startInfo.rebuilt && !this.practice) run.save.portal = null;
     if (this.map.id === 'town') {
       // 굴에서 껐거나 푸른 문으로 나왔어도 하던 층으로 돌아갈 수 있게
       const dr = run.save.deep;
@@ -413,7 +421,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.flags.volcanoVisited = true;
       this.time.delayedCall(800, () => ui.toast('용암은 건널 수 없습니다. 분화구가 붉게 달아오르면 곧 불기둥이 솟습니다', 'warn'));
     }
-    if (this.map.id === 'peak') this.time.delayedCall(900, () => ui.toast('드래곤이 불을 뿜고 나면 목의 열기 배출구가 드러납니다. 그때가 기회입니다', 'warn'));
+    if (this.practice) this.practiceFrom = this.time.now;
+    else if (this.map.id === 'peak') this.time.delayedCall(900, () => ui.toast('드래곤이 불을 뿜고 나면 목의 열기 배출구가 드러납니다. 그때가 기회입니다', 'warn'));
     if (this.map.id === 'lair') this.time.delayedCall(900, () => ui.toast('히드라가 진흙에서 솟아오른 직후, 머리가 땅에 박혀 무방비가 됩니다', 'warn'));
     if (this.map.id === 'quarry') this.time.delayedCall(900, () => ui.toast('골렘이 땅을 내리친 직후, 가슴의 심장석을 노리세요', 'warn'));
     maybeGoldSlime(this);
@@ -511,6 +520,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private setupTown() {
     for (const id of ['inn', 'hall', 'tower'] as const) this.addNpc(id, DOORS[id].x, DOORS[id].y);
     ui.hooks.buildingPic = (id, stage) => buildingPic(this, id, stage);
+    ui.hooks.practice = (id, lv) => this.startPractice({ id, lv });
     ui.hooks.rebuilt = (id, stage) => {
       if (this.leaving) return;
       this.leaving = true;
@@ -526,6 +536,42 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
   }
 
+  /** 연습을 시작한다 · 같은 상대와 다시 한다 */
+  private startPractice(practice: Practice) {
+    if (this.leaving) return;
+    this.leaving = true;
+    ui.clearToasts();
+    sfx('travel');
+    resetControls();
+    persist();
+    const { map, at } = arenaOf(practice.id);
+    const cam = this.cameras.main;
+    cam.fadeOut(260, 0, 0, 0);
+    cam.once('camerafadeoutcomplete', () => this.scene.restart({ map, arrive: 'a', pos: at && { x: at.x * TILE, y: at.y * TILE }, practice }));
+  }
+
+  private practiceFrom = 0;
+  /** 연습이 끝났다 (이기거나 쓰러지거나). 다시 하거나 요새로 */
+  private practiceOver(won: boolean) {
+    const p = this.practice!;
+    const sec = Math.round((this.time.now - this.practiceFrom) / 1000);
+    const left = this.boss?.alive ? Math.max(1, Math.round((this.boss.hp / this.boss.maxHp) * 100)) : 0;
+    if (won) this.player.invulnUntil = Infinity; // 남은 졸개에게 쓰러지지 않게
+    this.time.delayedCall(won ? 1400 : 900, () => {
+      if (this.leaving) return;
+      resetControls();
+      const name = `${BOSS_INFO[p.id].short}${p.lv ? ` 각성 ${p.lv}단계` : ''}`;
+      ui.dialog({
+        title: won ? '연습 끝: 이겼습니다' : '연습 끝: 쓰러졌습니다',
+        text: `${name}\n걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초${won ? '' : `, 남은 체력 ${left}%`}\n\n쓴 물약과 필살기는 되돌아옵니다.`,
+        choices: [
+          { label: '다시 연습', primary: true, action: () => this.startPractice(p) },
+          { label: '요새로', action: () => this.travel('town', 'a') },
+        ],
+      });
+    });
+  }
+
   /** 요새에 들어왔을 때: 방금 지은 건물 · 새로 열린 재건 단계 */
   private townNews() {
     const built = this.startInfo.rebuilt;
@@ -534,6 +580,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(350, () => {
         this.bigMoment(0xffd27a);
         ui.banner(`${b.name} ${built.stage}단계 완성!`, b.gains[built.stage - 1], '#ffd27a');
+      });
+      // 마지막 한 채를 지으면 그 자리에서 기념 장면
+      const party = wholeTown(run.save.town) ? pendingChapter(run.save) : null;
+      if (party) this.time.delayedCall(3600, () => {
+        if (this.leaving || ui.isOpen()) return; // 못 보면 다음에 들어올 때
+        resetControls();
+        ui.chapter(party, () => {});
       });
       return;
     }
@@ -560,7 +613,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       text:
         open === 1
           ? '족장이 사라지니 숨통이 트이는구먼. 이참에 무너진 요새를 다시 세워 보세.\n\n골드와 재료를 가져오면 건물을 하나씩 고칠 수 있네. 급한 일은 아니니 여유가 될 때 하게.'
-          : '골렘까지 쓰러뜨리다니! 광산 길이 열려 좋은 돌과 나무가 들어온다네.\n\n이제 건물을 2단계까지 올릴 수 있네.',
+          : open === 2
+            ? '골렘까지 쓰러뜨리다니! 광산 길이 열려 좋은 돌과 나무가 들어온다네.\n\n이제 건물을 2단계까지 올릴 수 있네.'
+            : '드래곤이 잠들었으니 이제 요새를 제대로 완성할 때일세.\n\n용비늘로 건물을 3단계까지 올릴 수 있네. 훈련장에서는 자네가 잡은 우두머리들과 연습도 할 수 있을 게야.',
       choices: [
         { label: '재건 보기', primary: true, action: () => ui.rebuild() },
         { label: '나중에', action: () => ui.toast('촌장에게 말을 걸면 언제든 볼 수 있습니다') },
@@ -581,14 +636,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.gold = Math.max(0, run.save.gold - price); // 값은 정말 쉴 때 낸다 (그 사이 요새를 나가면 내지 않는다)
       persist();
       run.save.clock = clock;
-      run.save.town.meal = meal;
+      restMeal(run.save.town, meal);
       run.save.restAt = Math.max(1, Math.floor(run.save.stats.playMs));
       if (!this.player.dead) this.player.hp = stats().maxHp;
       persist();
       // 그새 지도를 떠나는 중이면 밝히지 않는다 (떠나는 어두워짐이 끊기면 이동이 끝나지 않는다)
       if (!this.leaving) cam.fadeIn(700, 0, 0, 0);
       sfx('success');
-      if (meal) ui.toast(`${MEAL_BY_ID[meal].name}: ${MEAL_BY_ID[meal].desc} (다음에 쉴 때까지)`, 'good');
+      if (meal) ui.toast(`${MEAL_BY_ID[meal].name}: ${MEAL_BY_ID[meal].desc} (${mealUntil(run.save.town)})`, 'good');
+      else if (run.save.town.meal) ui.toast(`${MEAL_BY_ID[run.save.town.meal].name} 효과가 이어집니다 (${mealUntil(run.save.town)})`, 'good');
     });
   }
 
@@ -933,6 +989,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   onPlayerDead() {
     sfx('death');
+    if (this.practice) return this.practiceOver(false);
     const s = run.save;
     s.stats.deaths++;
     const lost = Math.floor(s.gold * DEATH_GOLD_LOSS);
@@ -968,6 +1025,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   onEnemyKilled(enemy: Enemy) {
+    if (this.practice) {
+      // 보상도 기록도 없다. 싸움에 쓰이는 처치 효과(회복 · 폭발)만 그대로
+      sfx(enemy === this.boss ? 'bossDown' : 'kill');
+      this.killEffects(enemy);
+      if (enemy === this.boss && !this.player.dead) this.practiceOver(true);
+      return;
+    }
     run.save.stats.kills++;
     sfx(enemy === this.boss ? 'bossDown' : 'kill');
     const codexKind = enemy.elite ? 'elite' : enemy.kind;
@@ -1085,15 +1149,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
 
     this.open?.onKilled(enemy);
-    this.player.onKill(now, enemy === this.boss || isGiant(enemy.kind));
-    if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(x, y, b.powers.has('corpseblast') && b.blast);
-
-    const heal = skillFx().healOnKillPct;
-    if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {
-      const before = this.player.hp;
-      this.player.hp += Math.max(1, stats().maxHp * heal);
-      if (this.player.hp > before) this.onPlayerHealed(this.player.hp - before);
-    }
+    this.killEffects(enemy);
 
     const bonus = comboExpBonus(this.combo);
     const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
@@ -1136,7 +1192,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (next > rank) this.time.delayedCall(3200, () => ui.toast(`다음 도전부터 ${enemy.stats.name.replace(/ ★\d+$/, '')} ${bossRankLabel(next)}: 더 세지고 보상도 커집니다`, 'info', '#ffd27a'));
     }
 
-    if (enemy.rift) onRiftCleared(this);
+    if (enemy.rift) onRiftCleared(this, x, y);
     else {
       const titles = earnedTitles(run.save);
       if (enemy.kind === 'chief') onChiefDefeated(this, x, y);
@@ -1148,6 +1204,19 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (bossTier || giant) newTitles(this, titles, 4500);
     }
     if (enemy.kind === 'witch' && !run.save.flags.staffFound) onFirstStaff(this, x, y);
+  }
+
+  /** 처치했을 때 도는 능력: 회복 · 재사용 단축 · 시체 폭발 */
+  private killEffects(enemy: Enemy) {
+    const b = build();
+    this.player.onKill(this.time.now, enemy === this.boss || isGiant(enemy.kind));
+    if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(enemy.x, enemy.y, b.powers.has('corpseblast') && b.blast);
+    const heal = skillFx().healOnKillPct;
+    if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {
+      const before = this.player.hp;
+      this.player.hp += Math.max(1, stats().maxHp * heal);
+      if (this.player.hp > before) this.onPlayerHealed(this.player.hp - before);
+    }
   }
 
   /** 잔불 각인 포인트 획득 */

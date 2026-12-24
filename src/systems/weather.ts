@@ -52,6 +52,13 @@ export function weatherAt(clock: number, map: MapId): { kind: Weather; power: nu
   return { kind, power: Math.min(into, out) };
 }
 
+/** 지금 날씨와 다음 날씨, 바뀔 때까지 남은 시간 (파수탑 3단계) */
+export function forecast(clock: number, map: MapId): { now: Weather; next: Weather; left: number } {
+  const n = Math.floor(clock / SPELL_MS);
+  return { now: spell(map, n), next: spell(map, n + 1), left: (n + 1) * SPELL_MS - clock };
+}
+export const WEATHER_NAME: Record<Weather, string> = { clear: '맑음', rain: '비', storm: '천둥비', fog: '짙은 안개', downpour: '장대비', ash: '화산재', cinder: '불티 폭풍' };
+
 /** 화면에 곱하는 색 (흐린 하늘) */
 export const WEATHER_TINT: Record<Weather, number> = {
   clear: 0xffffff,
