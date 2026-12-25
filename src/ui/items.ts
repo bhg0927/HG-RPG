@@ -5,16 +5,16 @@ import { view, esc, type Actions } from './panel';
 import { sfx } from '../audio/sfx';
 import { MATERIALS, MATERIAL_IDS, type Materials, type Recipe } from '../data/crafting';
 import { unsocketGold } from '../data/gems';
-import { type Item, RARITIES, SLOTS, SLOT_LABEL, WEAPON_LABEL } from '../data/items';
+import { type Affix, type Item, MINUS_STATS, type OptKey, OPT_KEYS, RARITIES, STAT_LABEL, SLOTS, SLOT_LABEL, WEAPON_LABEL } from '../data/items';
 import { POWER_BY_ID } from '../data/powers';
 import { SETS, SET_OF_BASE } from '../data/sets';
 import { changed, equippedItems, persist, run, stats } from '../state/game';
 import { setCounts, setInfo, statBonus } from '../systems/build';
 import { codexBonus } from '../systems/codex';
 import { gemColor, gemName, gemStat, parseGem, returnGems, socketCount } from '../systems/gems';
-import { masteryLevel, powerOf } from '../systems/growth';
+import { masteryLevel, powerOf, sidesOf } from '../systems/growth';
 import { regionTag } from '../systems/regional';
-import { getBase, itemName, itemStats, statLines, weaponTypeOf } from '../systems/items';
+import { affixInfo, formatStat, getBase, itemName, itemStats, statLines, weaponTypeOf } from '../systems/items';
 import { type DerivedStats, computeStats } from '../systems/progression';
 import { itemIcon, lootHtml } from './icons';
 import { ui } from './ui';
@@ -32,7 +32,25 @@ export function itemMini(item: Item) {
   if (s.manaRegen) parts.push(`마나 회복 ${s.manaRegen}`);
   if (s.manaHit) parts.push(`적중 마나 ${s.manaHit}`);
   if (s.manaKill) parts.push(`처치 마나 ${s.manaKill}`);
+  for (const k of OPT_KEYS) if (s[k]) parts.push(formatStat(k, s[k]!));
   return parts.join(' · ');
+}
+
+/** 옵션 한 줄: 값 · 그 단계의 범위. 위쪽 1/5 이면 금빛 */
+export function affixHtml(a: Affix, tier: number): string {
+  const i = affixInfo(a, tier);
+  return `<span class="affix ${a.own ? 'own' : ''} ${i.top >= 0.8 ? 'hi' : ''}">${a.own ? '<em>전용</em>' : '◆'} ${esc(i.text)} <small>(${i.range})</small></span>`;
+}
+
+/** 공격 · 생존 · 편의가 얼마나 바뀌나 */
+function sidesHtml(cur: DerivedStats, next: DerivedStats): string {
+  const a = sidesOf(cur);
+  const b = sidesOf(next);
+  const one = (label: string, k: keyof typeof a) => {
+    const d = Math.round((b[k] / a[k] - 1) * 1000) / 10;
+    return `<div class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><small>${label}</small><b>${d === 0 ? '그대로' : `${d > 0 ? '▲' : '▼'}${Math.abs(d)}%`}</b></div>`;
+  };
+  return `<div class="sides">${one('공격', 'offense')}${one('생존', 'defense')}${one('편의', 'ease')}</div>`;
 }
 
 export function itemTitle(item: Item) {
@@ -72,7 +90,7 @@ export function deltaHtml(item: Item): string {
     const d = b - a;
     return `<tr class="${cls}"><td>${label}</td><td>${a.toLocaleString('ko-KR')}${pct}</td><td><b>${b.toLocaleString('ko-KR')}${pct}</b></td><td class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? '-' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toLocaleString('ko-KR')}`}</td></tr>`;
   };
-  const rows: [keyof DerivedStats, string, number][] = [
+  const rows: [Exclude<keyof DerivedStats, 'opt'>, string, number][] = [
     ['atk', '공격력', 1],
     ['def', '방어력', 1],
     ['maxHp', '최대 체력', 1],
@@ -86,7 +104,8 @@ export function deltaHtml(item: Item): string {
     ['manaKill', '처치 시 마나', 1],
   ];
   const changedRows = rows.map(([k, label, mul]) => ({ label, a: Math.round(cur[k] * mul), b: Math.round(next[k] * mul), pct: mul === 100 ? '%' : '' })).filter((r) => r.a !== r.b);
-  return `<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${changedRows.map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
+  const optRows = OPT_KEYS.filter((k) => k !== 'critDmg' && cur.opt[k] !== next.opt[k]).map((k: OptKey) => ({ label: `${STAT_LABEL[k]}${MINUS_STATS.has(k) ? ' 감소' : ''}`, a: cur.opt[k], b: next.opt[k], pct: k === 'killHp' ? '' : '%' }));
+  return `${sidesHtml(cur, next)}<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${[...changedRows, ...optRows].map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
 }
 
 /** 좁은 목록용 한 줄 비교: 전투력이 얼마나 오르내리나 */
@@ -153,7 +172,7 @@ export function itemPopup(item: Item, equipped: boolean, buttons: string): strin
   }
   return `<div class="pop-bg" data-act="unsel"><div class="pop r${item.rarity}" data-act="noop">
     <div class="pop-head">${itemBox(item)}<div class="detail-title">${itemTitle(item)}</div></div>
-    <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${lines.affix.map((l) => `<div class="affix">◆ ${esc(l)}</div>`).join('')}</div>
+    <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${item.affixes.map((a) => `<div>${affixHtml(a, item.tier)}</div>`).join('')}</div>
     ${power}${sockets}${setHtml}
     ${equipped ? '<div class="muted small">장착 중</div>' : `${deltaHtml(item)}${vs}`}
     <div class="btns">${buttons}</div>

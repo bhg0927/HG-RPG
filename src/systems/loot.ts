@@ -2,7 +2,7 @@
  * 전리품 뽑기. 난수 함수(rng)를 받아서 테스트에서 결과를 고정할 수 있다.
  */
 import type { MaterialId, Materials } from '../data/crafting';
-import { AFFIXES, affixWeight, ITEM_BASES, RARITIES, rollAffix, SLOTS, type Affix, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
+import { affixWeight, ITEM_BASES, OWN_RARITY, RARITIES, rollAffix, SLOT_AFFIXES, slotPool, SLOTS, type Affix, type Item, type ItemBase, type Rarity, type Slot, type StatKey, type WeaponType } from '../data/items';
 import { POWERS, type PowerId } from '../data/powers';
 
 export type Rng = () => number;
@@ -58,9 +58,9 @@ export function newUid(rng: Rng = Math.random): string {
   return Date.now().toString(36) + uidCounter.toString(36) + Math.floor(rng() * 1e6).toString(36);
 }
 
-/** 옵션 n개: 종류는 겹치지 않게 */
-export function rollAffixes(n: number, tier: number, rng: Rng): Affix[] {
-  let pool = Object.keys(AFFIXES) as StatKey[];
+/** 그 부위의 옵션 n개: 종류는 겹치지 않게 (taken = 이미 있는 종류) */
+export function rollAffixes(slot: Slot, n: number, tier: number, rng: Rng, taken: readonly StatKey[] = []): Affix[] {
+  let pool = slotPool(slot).filter((s) => !taken.includes(s));
   const out: Affix[] = [];
   while (out.length < n && pool.length > 0) {
     const stat = pickWeighted(pool, affixWeight, rng);
@@ -68,6 +68,27 @@ export function rollAffixes(n: number, tier: number, rng: Rng): Affix[] {
     out.push(rollAffix(stat, tier, rng()));
   }
   return out;
+}
+
+/** 부위 전용 옵션 한 줄 */
+export function rollOwn(slot: Slot, tier: number, rng: Rng, taken: readonly StatKey[]): Affix {
+  const pool = SLOT_AFFIXES[slot].own.filter((s) => !taken.includes(s));
+  return { ...rollAffix(pickWeighted(pool, affixWeight, rng), tier, rng()), own: true };
+}
+
+/**
+ * 장비 하나의 옵션 전부: 등급만큼 + 희귀부터 전용 한 줄(맨 끝).
+ * keep = 잠근 줄 (그대로 두고 나머지만 새로 뽑는다)
+ */
+export function rollItemAffixes(slot: Slot, rarity: Rarity, tier: number, rng: Rng, keep?: { affix: Affix; index: number }): Affix[] {
+  const locked = keep?.affix;
+  const n = RARITIES[rarity].affixes;
+  // 전용 줄을 먼저 정해야 보통 옵션이 전용 종류를 모두 써 버리지 않는다
+  const own = rarity < OWN_RARITY ? null : locked?.own ? locked : rollOwn(slot, tier, rng, locked ? [locked.stat] : []);
+  const taken = [own?.stat, locked?.stat].filter((s): s is StatKey => !!s);
+  const out = rollAffixes(slot, n - (locked && !locked.own ? 1 : 0), tier, rng, taken);
+  if (locked && !locked.own) out.splice(Math.min(keep!.index, out.length), 0, locked);
+  return own ? [...out, own] : out;
 }
 
 export interface MakeItemOptions {
@@ -110,7 +131,7 @@ export function makeItem(tier: number, rng: Rng, opts: MakeItemOptions = {}): It
   }
   const rarity = opts.rarity ?? rollRarity(rng, opts.minRarity ?? 0, opts.luck ?? 1);
   const affixTier = Math.max(0, tier);
-  const affixes = rollAffixes(RARITIES[rarity].affixes, affixTier, rng);
+  const affixes = rollItemAffixes(base.slot, rarity, affixTier, rng);
   const item: Item = { uid: newUid(rng), base: base.id, rarity, tier: affixTier, affixes, plus: 0 };
   const power = base.power ?? (rarity >= 3 ? rollPower(base.slot, rng) : undefined);
   if (power) item.power = power;

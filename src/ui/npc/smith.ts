@@ -3,26 +3,29 @@
  */
 import { view, esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
-import { type MaterialId, MATERIALS, RECIPES, REROLL } from '../../data/crafting';
+import { type MaterialId, MATERIALS, RECIPES, REROLL, REROLL_LOCK } from '../../data/crafting';
 import { SWAP_RATE, SWAP_RATE_ORE } from '../../data/rebuild';
 import { failRefund, knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/rebuild';
 import { GEMS, GEM_MAX_GRADE, GEM_TYPES, mergeGold } from '../../data/gems';
-import { RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
+import { OWN_RARITY, RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
 import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
 import { addMaterials, canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
-import { bulkSellable, canTransfer, enhanceChance, enhanceCost, itemName, statLines, itemStats, transferCost, transferPlus } from '../../systems/items';
+import { bulkSellable, canTransfer, enhanceChance, enhanceCost, itemName, itemStats, transferCost, transferPlus } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { GIANTS, HEART_COST } from '../../data/giants';
 import { POWER_BY_ID } from '../../data/powers';
 import { beaten, GIANT_REGIONS, giantGear, tradeHearts } from '../../systems/giants';
 import { lootHtml, iconHtml } from '../icons';
-import { STAT_NAMES, costHtml, gainTag, giveBackGems, powerGain, formatStatShort, matsHtml, itemCard } from '../items';
+import { affixHtml, STAT_NAMES, costHtml, gainTag, giveBackGems, powerGain, formatStatShort, matsHtml, itemCard } from '../items';
 import { ui } from '../ui';
 import { meter, npcHead, goldHtml } from '../parts';
 
 /** 제작 목록에 보일 그림 */
 const CRAFT_ART: Record<string, string> = { weapon: 'iron_sword', armor: 'chain_mail', axe: 'woodsman_axe', staff: 'apprentice_staff', accessory: 'copper_ring', helmet: 'guard_helm', gloves: 'hide_gloves', boots: 'leather_boots', ring: 'copper_band' };
+
+/** 이 장비에서 잠근 줄 번호 */
+const lockOf = (it: Item): number | null => (view.rerollLock?.uid === it.uid && it.affixes.length > 1 && view.rerollLock.i in it.affixes ? view.rerollLock.i : null);
 
 export function renderSmith() {
   const s = run.save;
@@ -265,18 +268,35 @@ export function renderSmith() {
       const it = s.equip[slot];
       if (!it) return `<div class="card lock"><span class="gem-box empty">+</span><div class="c-main"><p>${SLOT_LABEL[slot]}: 끼고 있는 장비가 없습니다</p></div></div>`;
       const ok = it.rarity >= 1;
-      const aff = statLines(it).affix.join(' · ') || '옵션 없음';
-      return itemCard(it, esc(aff), `<button data-act="reroll" data-slot="${slot}" ${!ok || !canAfford(s, REROLL) ? 'disabled' : ''}>${ok ? '재련' : '고급 이상만'}</button>`);
+      const lock = lockOf(it);
+      const cost = lock === null ? REROLL : REROLL_LOCK;
+      // 줄이 하나뿐이면 잠글 까닭이 없다
+      const lines = it.affixes.map((a, i) => (it.affixes.length > 1 ? `<button class="lockline ${lock === i ? 'on' : ''}" data-act="lock" data-slot="${slot}" data-i="${i}" aria-pressed="${lock === i}">${affixHtml(a, it.tier)}<i>${lock === i ? '잠금' : '잠그기'}</i></button>` : `<div>${affixHtml(a, it.tier)}</div>`)).join('');
+      const card = itemCard(it, ok ? '' : '옵션 없음', `<button class="price" data-act="reroll" data-slot="${slot}" ${!ok || !canAfford(s, cost) ? 'disabled' : ''}>${ok ? `재련<small>${lock === null ? '전부 새로' : '잠근 줄 빼고'}</small>` : '고급 이상만'}</button>`);
+      return `<div class="reroll">${card}${lines ? `<div class="locklines">${lines}</div>` : ''}</div>`;
     }).join('');
-    body = `<p class="note">고급 이상 장비의 랜덤 옵션을 다시 뽑습니다. 비용: ${costHtml(REROLL)}</p>
+    const old = SLOTS.some((slot) => (s.equip[slot]?.rarity ?? 0) >= OWN_RARITY && !s.equip[slot]!.affixes.some((a) => a.own));
+    body = `<p class="note">고급 이상 장비의 옵션을 다시 뽑습니다. 옵션 줄을 누르면 그 줄은 잠기고 나머지만 바뀝니다. 괄호는 나올 수 있는 범위입니다.${old ? ' 전용 옵션이 없는 희귀 · 전설은 재련하면 한 줄이 더 생깁니다.' : ''}</p>
+      <div class="cost reroll-cost"><span>전부 ${costHtml(REROLL)}</span><span>한 줄 잠금 ${costHtml(REROLL_LOCK)}</span></div>
       <div class="ui-scroll list">${rows}</div>`;
+    acts.lock = (el) => {
+      const it = s.equip[el.dataset.slot as Slot];
+      if (!it) return;
+      const i = Number(el.dataset.i);
+      view.rerollLock = lockOf(it) === i ? null : { uid: it.uid, i };
+      renderSmith();
+    };
     acts.reroll = (el) => {
       const it = s.equip[el.dataset.slot as Slot];
-      if (!it || it.rarity < 1 || !pay(s, REROLL)) return;
-      it.affixes = rerollAffixes(it, Math.random);
+      if (!it || it.rarity < 1) return;
+      const lock = lockOf(it);
+      if (!pay(s, lock === null ? REROLL : REROLL_LOCK)) return;
+      const kept = lock === null ? null : it.affixes[lock];
+      it.affixes = rerollAffixes(it, Math.random, lock);
+      if (kept) view.rerollLock = { uid: it.uid, i: it.affixes.indexOf(kept) };
       changed();
       persist();
-      ui.toast('새 옵션이 새겨졌습니다', 'good');
+      ui.toast(kept ? '나머지 옵션이 새로 새겨졌습니다' : '새 옵션이 새겨졌습니다', 'good');
       renderSmith();
     };
   }

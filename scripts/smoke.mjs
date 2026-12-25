@@ -851,6 +851,91 @@ async function menus() {
   await page.close();
 }
 /** 새 부위 전설 효과: 끼웠을 때만 켜지는지, 실제 게임 안에서 하나씩 */
+/** 장비 옵션 15종이 실제로 듣는가 + 재련 화면(범위 · 전용 · 잠금) · 비교 세 줄 */
+async function options() {
+  const page = await open('장비 옵션');
+  await go(page, 'field');
+  const r = await page.evaluate(async () => {
+    const w = window.game.scene.getScene('world');
+    const { run, controls } = window.rpg;
+    const G = await import('/src/state/game.ts');
+    const p = w.player;
+    const wait = (ms) => new Promise((res) => w.time.delayedCall(ms, res));
+    const put = (stat, value) => {
+      run.save.equip = { weapon: { uid: 't', base: 'seal_blade', rarity: 2, tier: 8, affixes: [], plus: 0 }, ring: { uid: 'r', base: 'drakefire_ring', rarity: 2, tier: 8, plus: 0, affixes: stat ? [{ stat, value }] : [] } };
+      run.version++;
+    };
+    if (w.open) w.open.paused = true;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    const foe = window.__spawn.makeEnemy(w, 'goblin', p.x + 20, p.y);
+    foe.tick = () => {}; foe.maxHp = foe.hp = 1e9;
+    w.onEnemyDamaged = () => {};
+    const near = (a, b) => Math.abs(a / b - 1) < 0.02;
+    const hit = (o = {}, rnd = 0.999) => { const m = Math.random; Math.random = () => rnd; const d = w.combat.hitEnemy(foe, 100, { heavy: false, fromX: p.x, fromY: p.y, ...o }); Math.random = m; return d; };
+    // 옵션을 뺐을 때와 끼웠을 때의 비율
+    const ratio = async (stat, v, f) => { put(); const a = await f(); put(stat, v); const b = await f(); return b / a; };
+    const out = {};
+    out.mainDmg = near(await ratio('mainDmg', 10, () => hit()), 1.1) && near(await ratio('mainDmg', 10, () => hit({ proc: false })), 1);
+    out.critDmg = near(await ratio('critDmg', 21, () => hit({ forceCrit: true })), 1 + 0.21 / 1.5);
+    w.boss = foe; out.bossDmg = near(await ratio('bossDmg', 10, () => hit()), 1.1); w.boss = null; out.bossDmg &&= near(await ratio('bossDmg', 10, () => hit()), 1);
+    const roll = async () => { p.dodgeReadyAt = 0; controls.dodgeQueued = true; await wait(500); return hit(); };
+    out.rollDmg = near(await ratio('rollDmg', 10, roll), 1.1); await wait(2300); out.rollDmg &&= near(await ratio('rollDmg', 10, () => hit()), 1);
+    const dot = async () => { w.combat.dots.length = 0; const h = foe.hp; w.combat.techDot(foe, 'fire', 100, 650); await wait(900); return h - foe.hp; };
+    out.stateDmg = near(await ratio('stateDmg', 20, dot), 1.2);
+    out.dodgeCd = near(await ratio('dodgeCd', 10, async () => { await wait(300); p.dodgeReadyAt = 0; const { PLAYER } = await import('/src/config.ts'); p.startDodge(w.time.now); const d = p.dodgeReadyAt - w.time.now - PLAYER.dodge.duration; await wait(400); return d; }), 0.9);
+    const sturdy = async (f) => { p.hp = G.stats().maxHp; p.invulnUntil = 0; p.pstate = 'normal'; await wait(30); p.invulnUntil = 0; const m = Math.random; let n = 0; Math.random = () => (n++ ? m() : 0.5); /* 첫 난수(피해 흔들림)만 고정 */ const h = p.hp; f(); Math.random = m; return h - p.hp; };
+    const pain = () => G.stats().def + 60;
+    out.trapRes = near(await ratio('trapRes', 25, () => sturdy(() => p.hurtTrap(pain() * 4, p.x, p.y))), 0.75) && near(await ratio('trapRes', 25, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y))), 1);
+    out.guard = Math.abs((await ratio('guard', 8, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y)))) - 0.92) < 0.02;
+    const buff = async (what) => { p.endBuff(); p.useBuff(w.time.now); return (what === 'ms' ? p.buffUntil : p.buffReadyAt) - w.time.now; };
+    out.buffMs = near(await ratio('buffMs', 15, () => buff('ms')), 1.15);
+    out.buffCd = near(await ratio('buffCd', 10, () => buff('cd')), 0.9);
+    out.potion = near(await ratio('potion', 25, async () => { run.save.potions = 5; p.potionReadyAt = 0; p.hp = 10; p.drinkPotion(w.time.now); return p.hp - 10; }), 1.25);
+    out.killHp = await (async () => { put('killHp', 12); p.hp = 50; p.onKill(w.time.now); return Math.round(p.hp) === 62; })();
+    out.gold = near(await ratio('gold', 20, async () => G.build().goldMult), 1.2);
+    out.ultDmg = near(await ratio('ultDmg', 15, async () => G.ultNow('blades').dmg), 1.15);
+    out.ultCd = near(await ratio('ultCd', 8, async () => G.ultNow('blades').cooldownMs), 0.92);
+    return out;
+  });
+  console.log('  장비 옵션', JSON.stringify(r));
+  for (const [k, ok] of Object.entries(r)) if (!ok) problems.push(`[장비 옵션] ${k}: 듣지 않음`);
+  // 재련: 한 줄 잠그기
+  await page.evaluate(async () => {
+    const { run, ui } = window.rpg;
+    const L = await import('/src/systems/loot.ts');
+    const rng = L.seededRng(4);
+    const s = run.save;
+    s.equip = {}; s.inventory = [];
+    for (const slot of ['weapon', 'armor', 'accessory', 'helmet', 'gloves', 'boots', 'ring']) { s.equip[slot] = L.makeItem(8, rng, { slot, rarity: 3 }); s.inventory.push(L.makeItem(8, rng, { slot, rarity: 2 })); }
+    s.gold = 999; s.materials = { ore: 50 };
+    run.version++;
+    ui.talk('smith');
+  });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('.ui-panel [data-act=c0]')?.click());
+  await page.waitForTimeout(200);
+  await page.click('[data-act=tab][data-tab=reroll]', { timeout: 4000 });
+  await page.click('[data-act=lock][data-slot=weapon][data-i="1"]', { timeout: 4000 });
+  const read = () => page.evaluate(() => ({ a: window.rpg.run.save.equip.weapon.affixes.map((x) => `${x.stat}${x.value}`), gold: window.rpg.run.save.gold, ore: window.rpg.run.save.materials.ore, on: document.querySelectorAll('.lockline.on').length }));
+  const before = await read();
+  await shot(page, 'option-reroll');
+  await page.click('[data-act=reroll][data-slot=weapon]', { timeout: 4000 });
+  const after = await read();
+  if (after.a[1] !== before.a[1] || after.a.join() === before.a.join() || before.gold - after.gold !== 60 || before.ore - after.ore !== 4 || after.on !== 1) problems.push(`[장비 옵션] 잠그고 재련: ${JSON.stringify({ before, after })}`);
+  await insides(page, 'option-reroll');
+  await page.evaluate(() => { window.rpg.ui.close(); window.rpg.ui.openMenu('bag'); });
+  for (const i of [4, 5]) {
+    await page.evaluate((i) => document.querySelector(`.tile[data-uid="${window.rpg.run.save.inventory[i].uid}"]`).click(), i);
+    await shot(page, `option-compare-${i}`);
+    await insides(page, `option-compare-${i}`);
+    if ((await page.locator('.sides div').count()) !== 3) problems.push('[장비 옵션] 비교 세 줄이 없음');
+    await page.evaluate(() => document.querySelector('.pop [data-act=unsel]').click());
+  }
+  await page.evaluate(() => { window.rpg.ui.close(); window.rpg.ui.openMenu('stats'); });
+  await shot(page, 'option-stats');
+  await page.close();
+}
+
 async function powers() {
   const page = await open('전설 효과');
   await go(page, 'field');
@@ -2016,7 +2101,7 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), buffs,
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult1: () => ult([['blades', 'seal_blade'], ['moonflash', 'seal_blade'], ['quake', 'seal_axe'], ['mountain', 'seal_axe']]), ult2: () => ult([['meteor', 'seal_staff'], ['thunder', 'seal_staff'], ['sigchief', 'chief_greatblade'], ['sigwolf', 'alpha_cleaver']]), ult3: () => ult([['siggolem', 'golem_fist'], ['sighydra', 'hydra_staff'], ['sigwyrm', 'wyrm_staff']]), runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
-  states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,
+  states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, options, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),
 };

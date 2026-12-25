@@ -4,20 +4,20 @@
 import { blessingList } from '../npc/deepGate';
 import { view, esc, fmtTime, type Actions } from '../panel';
 import { ASPD_CAP } from '../../config';
-import { WEAPON_LABEL, type WeaponType } from '../../data/items';
+import { OPT_CAP, OPT_KEYS, WEAPON_LABEL, type WeaponType } from '../../data/items';
 import { MERCS } from '../../data/mercs';
 import { mealUntil } from '../../systems/rebuild';
 import { MEAL_BY_ID } from '../../data/rebuild';
 import { SETS } from '../../data/sets';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../../data/skills';
-import { equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
+import { build, equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
 import { BOSSES, clearedStage } from '../../systems/awaken';
 import { buildFx, setCounts } from '../../systems/build';
 import { EMBER_BREAK_EVERY, emberBreaks, emberSpent } from '../../systems/ember';
 import { MANA } from '../../systems/mana';
 import { gemName, parseGem } from '../../systems/gems';
 import { MASTERY_MAX, MASTERY_UNLOCKS, masteryBonus, masteryKillsFor, masteryLevel, nextUnlock, powerOf } from '../../systems/growth';
-import { weaponTypeOf } from '../../systems/items';
+import { formatStat, weaponTypeOf } from '../../systems/items';
 import { PITY_MAX } from '../../systems/loot';
 import { mercDamage } from '../../systems/mercs';
 import { CRIT_CAP, expToNext, MAX_LEVEL } from '../../systems/progression';
@@ -48,12 +48,14 @@ const fxNow = () => buildFx(equippedItems(), run.save.ember, skillEffects(run.sa
 function me(): string {
   const s = run.save;
   const st = stats();
-  const fx = fxNow();
+  const fx = build();
   const need = expToNext(s.level);
   const cell = (k: string, v: string, note = '') => `<div><small>${k}</small><b>${v}</b>${note ? `<i>${note}</i>` : ''}</div>`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const row = (k: string, v: string | number) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
   const party = s.mercs.party.map((id) => `${esc(MERCS[id].name)} <small class="muted">피해 ${num(mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] }))}</small>`).join('<br>');
+  const on = OPT_KEYS.filter((k) => st.opt[k] > 0);
+  const opts = on.length ? `<h4 class="sect">장비 옵션 합계 <small>금빛은 상한</small></h4><div class="optsum">${on.map((k) => `<span class="${st.opt[k] >= OPT_CAP[k] ? 'max' : ''}">${formatStat(k, st.opt[k])}</span>`).join('')}</div>` : '';
   return `<div class="me-top"><div class="me-lv"><small>레벨</small><b>${s.level}</b></div>
       <div class="me-mid">${s.title ? `<div class="me-title">${esc(titleName(s.title))}</div>` : ''}<div class="me-pw"><small>전투력</small><b>${num(powerOf(st))}</b></div>
       ${s.level >= MAX_LEVEL ? '<small class="muted">최고 레벨</small>' : meter(s.exp / need, 'var(--exp)', `${num(s.exp)} / ${num(need)}`)}</div></div>
@@ -62,7 +64,7 @@ function me(): string {
       ${cell('치명타', pct(st.crit), `피해 ${pct(st.critDmg)}`)}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
       ${cell('최대 마나', num(st.maxMana), `지금 ${num(Math.floor(run.mana))}`)}${cell('초당 마나 회복', num(st.manaRegen), `기본 ${MANA.regen}`)}${cell('적중 · 처치 마나', `${st.manaHit} · ${st.manaKill}`, '장비 옵션')}
     </div>
-    ${blessingList()}
+    ${opts}${blessingList()}
     <h4 class="sect">기록</h4><table class="stats">
       ${party ? row('동행 용병', party) : ''}
       ${s.town.meal ? row('식사', `${MEAL_BY_ID[s.town.meal].name} <small class="muted">${MEAL_BY_ID[s.town.meal].desc}, ${mealUntil(s.town)}</small>`) : ''}

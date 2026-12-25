@@ -108,7 +108,7 @@ describe('전설 확정 (천장)', () => {
     const count = (luck: number) => {
       const rng = seededRng(11);
       let n = 0;
-      for (let i = 0; i < 4000; i++) if (rollDrop(table, 3, rng, { luck }).items[0].rarity === 3) n++;
+      for (let i = 0; i < 12000; i++) if (rollDrop(table, 3, rng, { luck }).items[0].rarity === 3) n++;
       return n;
     };
     expect(count(3)).toBeGreaterThan(count(1) * 2);

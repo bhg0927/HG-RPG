@@ -6,6 +6,9 @@ import {
   BASE_BY_ID,
   EXTRA_SLOTS,
   MAX_PLUS,
+  affixRange,
+  type Affix,
+  MINUS_STATS,
   PERCENT_STATS,
   RARITIES,
   STAT_LABEL,
@@ -60,8 +63,14 @@ export function rarityColor(item: Item): string {
 }
 
 export function formatStat(stat: StatKey, value: number): string {
-  const sign = value >= 0 ? '+' : '';
+  const sign = MINUS_STATS.has(stat) ? '−' : value >= 0 ? '+' : '';
   return `${STAT_LABEL[stat]} ${sign}${value}${PERCENT_STATS.has(stat) ? '%' : ''}`;
+}
+
+/** 옵션 한 줄: 글 · 그 단계의 범위 · 범위 안의 자리(0~1) */
+export function affixInfo(a: Affix, tier: number): { text: string; range: string; top: number } {
+  const [lo, hi] = affixRange(a.stat, tier);
+  return { text: formatStat(a.stat, a.value), range: `${lo}~${hi}`, top: hi > lo ? Math.min(1, Math.max(0, (a.value - lo) / (hi - lo))) : 1 };
 }
 
 /** 표시용 능력치 줄 (기본 능력치 먼저, 옵션은 따로) */

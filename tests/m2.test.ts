@@ -86,14 +86,15 @@ describe('제작', () => {
     const rng = seededRng(8);
     const deep = makeItem(6, rng, { rarity: 3 });
     expect(deep.tier).toBe(6);
-    expect(deep.affixes).toHaveLength(3);
+    expect(deep.affixes).toHaveLength(4);
   });
 
-  it('재련은 옵션 수를 유지한다', () => {
+  it('재련은 옵션 수를 유지하고, 전용 옵션이 없던 희귀에는 한 줄을 더한다', () => {
     const it: Item = { uid: 'x', base: 'iron_sword', rarity: 2, tier: 3, affixes: [{ stat: 'atk', value: 4 }, { stat: 'hp', value: 9 }], plus: 0 };
     const r = rerollAffixes(it, seededRng(1));
-    expect(r).toHaveLength(2);
-    expect(new Set(r.map((a) => a.stat)).size).toBe(2);
+    expect(r).toHaveLength(3);
+    expect(rerollAffixes({ ...it, affixes: r }, seededRng(2))).toHaveLength(3);
+    expect(new Set(r.map((a) => a.stat)).size).toBe(3);
     expect(REROLL.cost.ore).toBeGreaterThan(0);
   });
 

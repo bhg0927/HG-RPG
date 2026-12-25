@@ -88,7 +88,8 @@ describe('마나', () => {
       for (const a of it.affixes) { n[a.stat] = (n[a.stat] ?? 0) + 1; total++; }
     }
     const mana = (['mana', 'manaRegen', 'manaHit', 'manaKill'] as const).reduce((s, k) => s + n[k], 0) / total;
-    expect(mana).toBeGreaterThan(0.18);
+    // 부위마다 목록이 달라 반지 · 투구에 몰리고, 무기 · 장갑 · 갑옷 · 장신구에도 하나씩 있다
+    expect(mana).toBeGreaterThan(0.12);
     expect(mana).toBeLessThan(0.35);
     expect(Object.keys(n)).toHaveLength(Object.keys(AFFIXES).length);
   });

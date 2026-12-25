@@ -7,18 +7,32 @@
  */
 import type { WeaponType } from '../data/items';
 import { MANA } from './mana';
-import type { DerivedStats } from './progression';
+import type { DerivedStats, OptStats } from './progression';
 
 /** 마나가 공격에 보태는 몫 (주력 기술을 더 오래 쓰는 만큼, 최대 +25%) */
 export function manaWorth(s: Pick<DerivedStats, 'maxMana' | 'manaRegen' | 'manaHit' | 'manaKill'>): number {
   return Math.min(0.25, Math.max(0, s.manaRegen - MANA.regen) * 0.011 + s.manaHit * 0.018 + s.manaKill * 0.004 + Math.max(0, s.maxMana - MANA.base) * 0.0008);
 }
 
-/** 전투력 = 공격 쪽 × 12 + 버티기 쪽 × 1.2 */
+/** 피해 옵션이 전체 피해를 몇 배로 만드나 (켜져 있는 시간 · 차지하는 몫만큼 친 추정) */
+export function optWorth(o: OptStats): number {
+  return 1 + (o.mainDmg * 0.7 + o.stateDmg * 0.2 + o.ultDmg * 0.2 + o.bossDmg * 0.3 + o.rollDmg * 0.3 + (o.ultCd + o.buffMs + o.buffCd) * 0.15) / 100;
+}
+
+/** 장비 비교의 세 줄: 공격 · 생존 · 편의 */
+export function sidesOf(s: DerivedStats): { offense: number; defense: number; ease: number } {
+  const o = s.opt;
+  return {
+    offense: (1 + manaWorth(s)) * s.atk * (1 + s.crit * (s.critDmg - 1)) * s.attackSpeed * optWorth(o),
+    defense: ((s.maxHp + o.killHp * 6) * (1 + s.def / 100) * (1 + (o.potion * 0.15 + o.trapRes * 0.1) / 100)) / (1 - o.guard / 100),
+    ease: s.moveSpeed + (o.dodgeCd + o.gold * 0.5) / 100,
+  };
+}
+
+/** 전투력 = 공격 쪽 × 12 + 버티기 쪽 × 1.2 + 편의 */
 export function powerOf(s: DerivedStats): number {
-  const offense = (1 + manaWorth(s)) * s.atk * (1 + s.crit * (s.critDmg - 1)) * s.attackSpeed;
-  const defense = s.maxHp * (1 + s.def / 100);
-  return Math.round(offense * 12 + defense * 1.2 + (s.moveSpeed - 1) * 150);
+  const { offense, defense, ease } = sidesOf(s);
+  return Math.round(offense * 12 + defense * 1.2 + (ease - 1) * 150);
 }
 
 // ---- 숙련도 ----

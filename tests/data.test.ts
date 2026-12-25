@@ -94,7 +94,7 @@ describe('아이템', () => {
       expect(base.tier).toBeGreaterThanOrEqual(1);
       expect(base.tier).toBeLessThanOrEqual(2);
       expect(base.bossOnly).toBeFalsy();
-      expect(item.affixes.length).toBe([0, 1, 2, 3][item.rarity]);
+      expect(item.affixes.length).toBe([0, 1, 3, 4][item.rarity]);
       expect(new Set(item.affixes.map((a) => a.stat)).size).toBe(item.affixes.length);
     }
   });

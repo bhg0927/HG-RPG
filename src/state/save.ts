@@ -5,7 +5,7 @@ import { GIANT_DEFS } from '../data/giants';
 import type { RegionId } from '../data/items';
 import { ULT_FX, ULT_LEVEL2, ULTS } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
-import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, type Affix, OWN_RARITY, SLOT_AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
@@ -204,15 +204,16 @@ export function sanitizeItem(raw: unknown): Item | null {
   const affixes = Array.isArray(r.affixes)
     ? r.affixes
         .filter((a): a is { stat: StatKey; value: number } => !!a && typeof a === 'object' && (a as { stat: string }).stat in AFFIXES)
-        .slice(0, 3)
-        .map((a) => ({ stat: a.stat, value: num(a.value, 0, 0, 999) }))
+        .map((a) => ({ stat: a.stat, value: num(a.value, 0, 0, 999), own: (a as Affix).own === true }))
     : [];
+  const rarity = num(r.rarity, 0, 0, 3) as Item['rarity'];
+  const mine = affixes.find((a) => a.own && rarity >= OWN_RARITY && (SLOT_AFFIXES[BASE_BY_ID[r.base as string].slot].own as readonly StatKey[]).includes(a.stat));
   const item: Item = {
     uid,
     base: r.base,
-    rarity: num(r.rarity, 0, 0, 3) as Item['rarity'],
+    rarity,
     tier: num(r.tier, 0, 0, 10),
-    affixes,
+    affixes: [...affixes.filter((a) => a !== mine).slice(0, 3).map((a): Affix => ({ stat: a.stat, value: a.value })), ...(mine ? [{ stat: mine.stat, value: mine.value, own: true } as const] : [])],
     plus: num(r.plus, 0, 0, MAX_PLUS),
   };
   const slot = BASE_BY_ID[r.base].slot;
@@ -462,7 +463,8 @@ function migrateRules14(d: SaveData) {
     `■ 필살기는 「궁극기」로 이름이 바뀌고 대기시간이 ${ULT_FX.cooldownMs / 1000}초로 줄었습니다. 보스에게는 한 번에 최대 체력의 ${Math.round(ULTS.blades.cap * 100)}%까지 들어갑니다.\n` +
     `■ 레벨 ${ULT_LEVEL2}에 무기마다 둘째 궁극기가 열립니다. 한 적에게 몰아치는 궁극기라 보스에게 좋습니다. 보스 무기의 고유 기술은 그 무기의 궁극기가 되었고, 특수 기술에 끼운 룬은 궁극기에 듣습니다.\n` +
     '■ 머리 위 칸이 다 찬 적은 묵직한 한 방에 터집니다. 버프가 켜져 있으면 훨씬 세게, 궁극기는 맞은 적을 모두 터뜨립니다.\n' +
-    '■ 특성 「연계」 갈래가 「버프 · 궁극」으로 바뀌었습니다. 찍어 둔 특성은 그대로 새 효과가 되고, 특성 초기화를 한 번 무료로 드립니다.';
+    '■ 특성 「연계」 갈래가 「버프 · 궁극」으로 바뀌었습니다. 찍어 둔 특성은 그대로 새 효과가 되고, 특성 초기화를 한 번 무료로 드립니다.\n' +
+    '■ 장비 옵션이 25종으로 늘고 부위마다 다르게 나옵니다 (장갑은 때리는 힘, 신발은 구르기, 투구는 버프, 반지는 궁극기). 희귀 · 전설에는 부위 전용 옵션이 한 줄 더 붙습니다. 가진 장비의 옵션은 그대로이고, 대장간에서 재련하면 새 옵션이 나옵니다. 한 줄을 잠그고 나머지만 다시 뽑을 수도 있습니다.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

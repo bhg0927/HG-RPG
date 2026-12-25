@@ -35,6 +35,8 @@ export const view = {
   /** 보석을 고르는 중인 홈 */
   sock: null as { uid: string; i: number } | null,
   shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'mat' | 'fine',
+  /** 재련에서 잠근 줄 (장비 하나) */
+  rerollLock: null as { uid: string; i: number } | null,
   smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem' | 'giant' | 'break' | 'swap',
   /** 재료 바꾸기: 내놓을 재료 */
   swapFrom: null as MaterialId | null,

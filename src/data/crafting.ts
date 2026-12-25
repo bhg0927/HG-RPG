@@ -45,5 +45,7 @@ export const RECIPES: Recipe[] = [
   { id: 'ring', name: '반지 세공', desc: '무작위 반지 (고급 이상)', cost: { wing: 2, ore: 2 }, gold: 60, kind: 'item', slot: 'ring' },
 ];
 
+/** 한 줄을 잠그고 다시 뽑을 때 */
+export const REROLL_LOCK: Recipe = { id: 'reroll', name: '재련 (한 줄 잠금)', desc: '한 줄은 두고 다시 뽑기', cost: { ore: 4 }, gold: 60, kind: 'reroll' };
 /** 재련: 고급 이상 장비의 랜덤 옵션을 다시 뽑는다 */
 export const REROLL: Recipe = { id: 'reroll', name: '재련', desc: '랜덤 옵션 다시 뽑기', cost: { ore: 2 }, gold: 30, kind: 'reroll' };

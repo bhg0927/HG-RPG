@@ -558,7 +558,7 @@ export class Giant extends Enemy {
         this.scene.tweens.add({ targets: q.img, alpha: 0, duration: 250, onComplete: () => q.img.destroy() });
       } else if (time >= this.burnAt && !player.dead && Math.hypot(player.x - q.x, (player.y - q.y) * 1.33) < q.r) {
         this.burnAt = time + this.g.pool.tickMs;
-        player.hurt(this.stats.atk * this.g.pool.mult, q.x, q.y);
+        player.hurtTrap(this.stats.atk * this.g.pool.mult, q.x, q.y);
       }
     }
   }

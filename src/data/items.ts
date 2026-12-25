@@ -5,7 +5,10 @@
 import type { PowerId } from './powers';
 
 export type Slot = 'weapon' | 'armor' | 'accessory' | 'helmet' | 'gloves' | 'boots' | 'ring';
-export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed' | 'mana' | 'manaRegen' | 'manaHit' | 'manaKill';
+/** 부위 성격을 만드는 옵션 (v1.1). 수치는 모두 %, killHp 만 그대로 더하는 값 */
+export const OPT_KEYS = ['critDmg', 'mainDmg', 'stateDmg', 'dodgeCd', 'rollDmg', 'trapRes', 'buffMs', 'buffCd', 'potion', 'ultDmg', 'ultCd', 'gold', 'killHp', 'bossDmg', 'guard'] as const;
+export type OptKey = (typeof OPT_KEYS)[number];
+export type StatKey = 'atk' | 'def' | 'hp' | 'crit' | 'moveSpeed' | 'attackSpeed' | 'mana' | 'manaRegen' | 'manaHit' | 'manaKill' | OptKey;
 export type Rarity = 0 | 1 | 2 | 3;
 /** 무기 종류 = 싸우는 방식 (검: 빠른 3연타 / 도끼: 느리고 넓고 강한 2연타) */
 export type WeaponType = 'sword' | 'axe' | 'staff';
@@ -216,10 +219,27 @@ export const STAT_LABEL: Record<StatKey, string> = {
   manaRegen: '초당 마나 회복',
   manaHit: '적중 시 마나',
   manaKill: '처치 시 마나',
+  critDmg: '치명타 피해',
+  mainDmg: '주공격 피해',
+  stateDmg: '상태 피해',
+  dodgeCd: '구르기 대기',
+  rollDmg: '구른 뒤 2초간 피해',
+  trapRes: '함정 · 장판 피해',
+  buffMs: '버프 지속',
+  buffCd: '버프 대기',
+  potion: '물약 회복',
+  ultDmg: '궁극기 피해',
+  ultCd: '궁극기 대기',
+  gold: '골드',
+  killHp: '처치 시 체력',
+  bossDmg: '보스 피해',
+  guard: '받는 피해',
 };
 
 /** % 로 표시하는 능력치 */
-export const PERCENT_STATS: ReadonlySet<StatKey> = new Set<StatKey>(['crit', 'moveSpeed', 'attackSpeed']);
+export const PERCENT_STATS: ReadonlySet<StatKey> = new Set<StatKey>(['crit', 'moveSpeed', 'attackSpeed', ...OPT_KEYS.filter((k) => k !== 'killHp')]);
+/** 줄어들수록 좋은 능력치 (값은 양수로 두고 − 로 보여 준다) */
+export const MINUS_STATS: ReadonlySet<StatKey> = new Set<StatKey>(['dodgeCd', 'trapRes', 'buffCd', 'ultCd', 'guard']);
 
 /** 랜덤 옵션 범위. 실제 값 = (min~max) + perTier × 아이템 단계를 반올림. 칸이 일곱이라 하나하나는 작다 */
 export const AFFIXES: Record<StatKey, { min: number; max: number; perTier: number; /** 뽑힐 가중치 (기본 1) */ weight?: number }> = {
@@ -229,12 +249,45 @@ export const AFFIXES: Record<StatKey, { min: number; max: number; perTier: numbe
   crit: { min: 0.5, max: 2, perTier: 0.5 },
   moveSpeed: { min: 1, max: 3, perTier: 0.5 },
   attackSpeed: { min: 1, max: 3, perTier: 0.5 },
-  // 마나 옵션 넷은 하나하나 덜 나온다 (넷을 합쳐 다른 옵션 두 종류 몫)
-  mana: { min: 2, max: 7, perTier: 1.2, weight: 0.5 },
-  manaRegen: { min: 0.5, max: 1.6, perTier: 0.12, weight: 0.5 },
-  manaHit: { min: 0.5, max: 1.5, perTier: 0.12, weight: 0.5 },
-  manaKill: { min: 1, max: 3, perTier: 0.4, weight: 0.5 },
+  mana: { min: 2, max: 7, perTier: 1.2 },
+  manaRegen: { min: 0.5, max: 1.6, perTier: 0.12 },
+  manaHit: { min: 0.5, max: 1.5, perTier: 0.12 },
+  manaKill: { min: 1, max: 3, perTier: 0.4 },
+  critDmg: { min: 2.4, max: 6.4, perTier: 0.7 },
+  mainDmg: { min: 1.8, max: 4, perTier: 0.5 },
+  stateDmg: { min: 3, max: 7.8, perTier: 0.9 },
+  dodgeCd: { min: 2.3, max: 6.4, perTier: 0.7 },
+  rollDmg: { min: 3, max: 7.6, perTier: 0.8 },
+  trapRes: { min: 4.5, max: 13, perTier: 1.5 },
+  buffMs: { min: 3, max: 7.8, perTier: 0.9 },
+  buffCd: { min: 2.4, max: 5.2, perTier: 0.6 },
+  potion: { min: 4.5, max: 13, perTier: 1.5 },
+  ultDmg: { min: 3, max: 7.8, perTier: 0.9 },
+  ultCd: { min: 1.5, max: 4, perTier: 0.5 },
+  gold: { min: 4, max: 10.4, perTier: 1.2 },
+  killHp: { min: 1, max: 5.6, perTier: 0.8 },
+  bossDmg: { min: 2.4, max: 5.2, perTier: 0.6 },
+  guard: { min: 0.7, max: 2.6, perTier: 0.3 },
 };
+
+/** 일곱 칸을 다 더했을 때의 상한 */
+export const OPT_CAP: Record<OptKey, number> = { critDmg: 30, mainDmg: 20, stateDmg: 30, dodgeCd: 20, rollDmg: 20, trapRes: 50, buffMs: 20, buffCd: 15, potion: 40, ultDmg: 20, ultCd: 10, gold: 40, killHp: 30, bossDmg: 20, guard: 8 };
+/** 「구른 뒤 피해」가 이어지는 시간 */
+export const ROLL_DMG_MS = 2000;
+
+/** 부위마다 나오는 옵션. own = 그 부위의 성격 (희귀부터 「전용 옵션」 한 줄은 여기서만 나온다) */
+export const SLOT_AFFIXES: Record<Slot, { own: readonly OptKey[]; common: readonly StatKey[] }> = {
+  weapon: { own: ['mainDmg', 'bossDmg', 'critDmg'], common: ['atk', 'crit', 'attackSpeed', 'manaHit'] },
+  armor: { own: ['guard', 'killHp', 'trapRes'], common: ['hp', 'def', 'manaRegen'] },
+  accessory: { own: ['gold', 'killHp', 'bossDmg'], common: ['atk', 'hp', 'crit', 'manaKill'] },
+  helmet: { own: ['buffMs', 'buffCd', 'potion'], common: ['hp', 'def', 'mana', 'manaRegen'] },
+  gloves: { own: ['critDmg', 'mainDmg', 'stateDmg'], common: ['atk', 'crit', 'attackSpeed', 'manaHit'] },
+  boots: { own: ['dodgeCd', 'rollDmg', 'trapRes'], common: ['moveSpeed', 'def', 'hp', 'attackSpeed'] },
+  ring: { own: ['ultDmg', 'ultCd', 'stateDmg'], common: ['atk', 'crit', 'mana', 'manaRegen', 'manaHit', 'manaKill'] },
+};
+/** 전용 옵션 줄이 붙는 가장 낮은 등급 */
+export const OWN_RARITY = 2;
+export const slotPool = (slot: Slot): StatKey[] => [...SLOT_AFFIXES[slot].own, ...SLOT_AFFIXES[slot].common];
 
 export const affixWeight = (stat: StatKey) => AFFIXES[stat].weight ?? 1;
 
@@ -242,6 +295,11 @@ export const affixWeight = (stat: StatKey) => AFFIXES[stat].weight ?? 1;
 export function rollAffix(stat: StatKey, tier: number, roll: number): Affix {
   const d = AFFIXES[stat];
   return { stat, value: Math.max(1, Math.round(d.min + (d.max - d.min) * roll + d.perTier * tier)) };
+}
+
+/** 그 단계에서 나올 수 있는 가장 낮은 · 높은 값 */
+export function affixRange(stat: StatKey, tier: number): [number, number] {
+  return [rollAffix(stat, tier, 0).value, rollAffix(stat, tier, 1).value];
 }
 
 /** 그 단계에서 옵션 하나의 평균값 */
@@ -258,6 +316,8 @@ export const EXTRA_SLOTS: readonly Slot[] = ['helmet', 'gloves', 'boots', 'ring'
 export interface Affix {
   stat: StatKey;
   value: number;
+  /** 부위 전용 옵션 줄 */
+  own?: true;
 }
 
 export interface Item {

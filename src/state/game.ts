@@ -74,6 +74,8 @@ export function stats(): DerivedStats {
     cachedFx = skillEffects(run.save.skills);
     cachedBuild = buildFx(eq, run.save.ember, cachedFx.dmgTaken);
     cachedBless = run.inDeep && run.save.deep ? blessFx(run.save.deep.picks) : NO_BLESS;
+    const opt = cachedStats.opt;
+    cachedBuild = { ...cachedBuild, goldMult: cachedBuild.goldMult + opt.gold / 100, takenMult: cachedBuild.takenMult * (1 - opt.guard / 100) };
     const bl = cachedBless;
     if (bl.has.size) {
       cachedStats = { ...cachedStats, maxHp: Math.round(cachedStats.maxHp * bl.hp), moveSpeed: cachedStats.moveSpeed * bl.move };
@@ -113,7 +115,7 @@ export function currentUlt(): UltId {
 export function ultNow(id: UltId = currentUlt()): UltNumbers {
   const w = weaponType();
   const combo = activeCombos(run.save.mercs.party, w).includes('resonance') ? 0.1 : 0;
-  return ultNumbers(id, { fx: skillFx(), rune: runeFx(run.save.techs, run.save.level), mastery: masteryTechFx(w, currentMasteryLevel()), techPct: build().techPct, extraCd: combo + (bless().has.has('overload') ? BLESS_FX.overload.cd : 0) });
+  return ultNumbers(id, { fx: skillFx(), rune: runeFx(run.save.techs, run.save.level), mastery: masteryTechFx(w, currentMasteryLevel()), techPct: build().techPct + stats().opt.ultDmg / 100, extraCd: combo + stats().opt.ultCd / 100 + (bless().has.has('overload') ? BLESS_FX.overload.cd : 0) });
 }
 
 /** 지금 주력 기술에 끼운 룬의 효과 */

@@ -23,11 +23,11 @@ export function updatePoison(world: WorldScene, time: number) {
   if (p.dead) return;
   const pool = world.pools.find((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, p.x, p.y) <= pl.r);
   if (pool) {
-    p.hurt(pool.atk, p.x, p.y);
+    p.hurtTrap(pool.atk, p.x, p.y);
     return;
   }
   if (tileAt(world.map, Math.floor(p.x / TILE), Math.floor(p.y / TILE)) === '%') {
-    p.hurt(Math.round(POISON.tileAtk * tierScale(world).atk), p.x, p.y);
+    p.hurtTrap(Math.round(POISON.tileAtk * tierScale(world).atk), p.x, p.y);
   }
 }
 
@@ -56,7 +56,7 @@ export function updateTraps(world: WorldScene, time: number) {
       const reach = t.vent ? 10 : 8;
       if (t.hitCycle !== cycle && !p.dead && Math.abs(p.x - t.x) < reach && Math.abs(p.y - t.y) < reach) {
         t.hitCycle = cycle;
-        p.hurt(Math.round(cfg.atk * tierScale(world).atk), t.x, t.y - 6);
+        p.hurtTrap(Math.round(cfg.atk * tierScale(world).atk), t.x, t.y - 6);
       }
     } else if (local >= warn0) {
       if (t.img.texture.key !== down) t.img.setTexture(down).setOrigin(0, 0).setDepth(1.2);

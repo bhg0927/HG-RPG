@@ -282,7 +282,7 @@ export class HunterTrick implements EnemyTrick {
       this.g.fillStyle(0xeafffa, 0.85).fillTriangle(b.x - 3, b.y + 3, b.x + 3, b.y + 3, b.x, b.y - 8 * f);
       if (time >= this.burnAt && Math.hypot(p.x - b.x, p.y - b.y) < b.r) {
         this.burnAt = time + 700;
-        this.hurt(p, TRICK.nightfire.burnMult, b);
+        if (!p.dead) p.hurtTrap(Math.round(this.e.stats.atk * TRICK.nightfire.burnMult), b.x, b.y);
       }
     }
   }

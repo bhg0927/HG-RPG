@@ -417,3 +417,25 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .sc-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .ui-panel .sc-foot button { min-height: 46px; min-width: 96px; }
 .ui-panel .sc-foot .primary { min-width: 150px; }
+
+/* 장비 옵션: 범위 · 전용 줄 · 잠그기 */
+.affix { color: var(--info); }
+.affix small { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
+.affix.own em { font-style: normal; font-size: 11px; padding: 0 4px; border-radius: 4px; color: #1c140a; background: #d9b25a; }
+.affix.hi { color: #ffd27a; font-weight: 700; }
+.reroll-cost { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 6px; }
+.locklines { display: grid; gap: 4px; margin: 4px 0 12px; }
+.ui-panel button.lockline { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 40px; margin: 0; padding: 4px 12px; font-size: 14px; text-align: left; border-radius: 7px; background: rgba(0, 0, 0, 0.26); border: 1px solid rgba(255, 220, 150, 0.14); box-shadow: none; }
+.ui-panel button.lockline small { display: inline; font-weight: 400; }
+.lockline i { flex: none; font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+.ui-panel button.lockline.on { border-color: #e0b04a; background: rgba(224, 176, 74, 0.16); }
+.lockline.on i { color: #ffd27a; font-weight: 700; }
+.sides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.sides div { padding: 5px 4px; text-align: center; border-radius: 7px; background: rgba(0, 0, 0, 0.28); }
+.sides small { display: block; font-size: 11.5px; color: var(--ink-3); }
+.sides b { font-size: 14px; color: var(--ink-3); }
+.sides .up b { color: var(--good); }
+.sides .down b { color: var(--bad); }
+.optsum { display: flex; flex-wrap: wrap; gap: 6px; }
+.optsum span { padding: 4px 9px; font-size: 13px; border-radius: 7px; background: rgba(0, 0, 0, 0.26); color: var(--info); }
+.optsum .max { color: #ffd27a; }

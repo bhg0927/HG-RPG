@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { FEEL, PLAYER, POTION, STAFF } from '../config';
 import { activeBuff, BUFF_FX, BUFFS, type BuffId } from '../data/buffs';
 import { BLESS_FX } from '../data/blessings';
-import { BASE_BY_ID } from '../data/items';
+import { BASE_BY_ID, ROLL_DMG_MS } from '../data/items';
 import { MAIN_FX, MAINS } from '../data/mains';
 import { POWER_FX } from '../data/powers';
 import { SEAL_FX } from '../data/sets';
@@ -186,6 +186,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (bl.has('harvest') && !this.dead) this.hp += Math.max(1, stats().maxHp * BLESS_FX.harvest.hp);
     if (b.hunt) this.huntUntil = time + 3000;
     if (b.powers.has('regrowth') && !this.dead) this.hp += Math.max(1, stats().maxHp * (big ? POWER_FX.regrowth.bossHp : POWER_FX.regrowth.hp));
+    if (stats().opt.killHp > 0 && !this.dead) this.hp += stats().opt.killHp;
     if (stats().manaKill > 0) this.mana += stats().manaKill;
     const cd = skillFx().killCdMs;
     if (cd > 0) this.cutUlt(cd);
@@ -199,6 +200,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const u = POWER_FX.unbroken;
     if (powers.has('unbroken')) m *= 1 + u.per * Math.min(u.max, Math.floor((now - Math.max(this.lastHurtAt, this.bornAt)) / u.everyMs));
     return m;
+  }
+
+  /** 장화 옵션: 구른 뒤 잠깐 더해지는 피해 (%) */
+  rollDmg(): number {
+    return this.scene.time.now < this.rollUntil ? stats().opt.rollDmg : 0;
+  }
+
+  /** 함정 · 장판에 닿음 (장비 옵션이 줄여 준다) */
+  hurtTrap(atk: number, x: number, y: number): boolean {
+    return this.hurt(atk * (1 - stats().opt.trapRes / 100), x, y);
   }
 
   /** 달의 부름: 버프 뒤의 치명타 */
@@ -526,10 +537,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const id = activeBuff(run.save.buff, run.save.level);
     const d = BUFFS[id];
     const mf = masteryTechFx(weaponType(), currentMasteryLevel());
-    this.buffCooldown = (d.cooldown - skillFx().buffCdMs) * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1) * (1 - mf.cdPct);
+    this.buffCooldown = (d.cooldown - skillFx().buffCdMs) * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1) * (1 - mf.cdPct) * (1 - stats().opt.buffCd / 100);
     this.buffReadyAt = time + this.buffCooldown;
     this.buffId = id;
-    this.buffUntil = time + d.ms + skillFx().buffMs;
+    this.buffUntil = time + (d.ms + skillFx().buffMs) * (1 + stats().opt.buffMs / 100);
     this.countersLeft = id === 'counter' ? BUFF_FX.counter.max : 0;
     this.guardRing.setStrokeStyle(2, d.color, 0.95).setFillStyle(d.color, 0.12);
     castBuff(this, id);
@@ -604,7 +615,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.dodgeUntil = time + PLAYER.dodge.duration;
-    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1) * (this.buffOn('gale') ? BUFF_FX.gale.dodgeCd : 1);
+    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (1 - stats().opt.dodgeCd / 100) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1) * (this.buffOn('gale') ? BUFF_FX.gale.dodgeCd : 1);
     this.attackLockUntil = 0;
     this.whirlUntil = 0;
     this.comboIndex = 0;
@@ -624,6 +635,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private stillSince = 0;
   /** 달빛 걸음 · 달의 부름 · 타오르는 심장 */
   private moonUntil = 0;
+  private rollUntil = 0;
   private howlUntil = 0;
   private cinderAt = 0;
   private readonly bornAt = this.scene.time.now;
@@ -636,6 +648,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private endDodge(time: number) {
     this.pstate = 'normal';
     this.setAlpha(1);
+    this.rollUntil = time + ROLL_DMG_MS;
     if (build().powers.has('ambush')) {
       this.ambushUntil = time + POWER_FX.ambush.windowMs;
       this.spark(0xfff0a0);
@@ -674,7 +687,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     sfx('potion');
     this.potionReadyAt = time + POTION.cooldownMs;
     const before = this.hp;
-    this.hp += stats().maxHp * POTION.healRatio;
+    this.hp += stats().maxHp * POTION.healRatio * (1 + stats().opt.potion / 100);
     this.arena.onPlayerHealed(this.hp - before);
     if (build().powers.has('potionburst')) {
       const pb = POWER_FX.potionburst;

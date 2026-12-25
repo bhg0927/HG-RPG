@@ -136,6 +136,8 @@ export class WorldCombat {
     if (b.powers.has('flawless') && run.hp >= st.maxHp * POWER_FX.flawless.above) m *= POWER_FX.flawless.mult;
     if (b.powers.has('venomtouch') && this.statesOf(e).length) m *= POWER_FX.venomtouch.mult;
     m *= this.w.player.giantBuff();
+    // 장비의 피해 옵션은 서로 더한 뒤 한 번만 곱한다 (궁극기 · 상태 피해는 각자의 위력에 이미 더해져 있다)
+    m *= 1 + ((o.proc !== false && !o.ult ? st.opt.mainDmg : 0) + (e === this.w.boss || isGiant(e.kind) ? st.opt.bossDmg : 0) + this.w.player.rollDmg()) / 100;
     const bl = bless().has;
     if (bl.size) {
       // 조건이 붙은 축복은 서로 더한 뒤 한 번만 곱한다 (여러 개 모아도 폭주하지 않게)
@@ -270,7 +272,7 @@ export class WorldCombat {
         const top = states.reduce((a, s) => (BURST.self[s] > BURST.self[a] ? s : a));
         this.w.floatText(x, y - 42, states.length > 1 ? `연쇄 ${STATES[top].burst}` : STATES[top].burst, `#${STATES[top].color.toString(16).padStart(6, '0')}`, depth >= MAX_DEPTH ? 17 : 12);
       }
-      const link = 1 + build().techPct + this.mastery().linkPct;
+      const link = 1 + build().techPct + this.mastery().linkPct + stats().opt.stateDmg / 100;
       const hurt = (t: Enemy, m: number) => {
         if (t.active && t.alive && !t.untargetable) this.hitEnemy(t, m * link, { heavy: false, knock: 0.3, proc: false, burst: true, fromX: x, fromY: y });
       };
@@ -384,7 +386,7 @@ export class WorldCombat {
 
   updateDots(time: number) {
     if (this.dots.length === 0) return;
-    const mult = build().dmgMult;
+    const mult = build().dmgMult * (1 + stats().opt.stateDmg / 100);
     for (let i = this.dots.length - 1; i >= 0; i--) {
       const d = this.dots[i];
       if (!d.e.alive || time > d.until) {

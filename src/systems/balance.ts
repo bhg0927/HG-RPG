@@ -8,7 +8,7 @@
  */
 import { ASPD_CAP, AXE, PLAYER, STAFF, type ComboStep } from '../config';
 import { GEMS } from '../data/gems';
-import { affixAverage, AFFIXES, affixWeight, type WeaponType, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
+import { affixAverage, affixWeight, OWN_RARITY, SLOT_AFFIXES, slotPool, type WeaponType, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot } from '../data/items';
 import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { BUFF_FX, BUFFS } from '../data/buffs';
@@ -26,6 +26,7 @@ import { computeStats, type DerivedStats } from './progression';
 import { pointsTotal, skillEffects, type SkillEffects } from './skills';
 import { BURST, burstMult, type StateId } from './states';
 import { levelGap } from './levels';
+import { optWorth } from './growth';
 
 export interface RefPlayer {
   level: number;
@@ -43,10 +44,15 @@ export interface RefPlayer {
 }
 
 /** 옵션 평균: 종류마다 뽑힐 가중치만큼 나눠 담는다 */
-function averageAffixes(tier: number, count: number): Item['affixes'] {
-  const stats = Object.keys(AFFIXES) as StatKey[];
+function averageAffixes(slot: Slot, tier: number, rarity: RefPlayer['rarity']): Item['affixes'] {
+  const count = RARITIES[rarity].affixes;
+  const own = SLOT_AFFIXES[slot].own;
+  const stats = slotPool(slot);
   const total = stats.reduce((s, k) => s + affixWeight(k), 0);
-  return stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count * affixWeight(stat)) / total }));
+  return [
+    ...stats.map((stat) => ({ stat, value: (affixAverage(stat, tier) * count * affixWeight(stat)) / total })),
+    ...(rarity >= OWN_RARITY ? own.map((stat) => ({ stat, value: affixAverage(stat, tier) / own.length })) : []),
+  ];
 }
 
 /** 그 단계의 기준 장비 (도끼 · 지팡이 제외, 검 기준). 옵션과 보석은 평균값 */
@@ -55,7 +61,7 @@ export function refItem(slot: Slot, p: RefPlayer): Item | null {
   const pool = ITEM_BASES.filter((b) => b.slot === slot && !b.weapon && !b.sealed && !b.region && (p.bossGear || !b.bossOnly) && b.tier <= p.gearTier);
   if (!pool.length) return null;
   const base = pool.reduce((a, b) => (b.tier > a.tier || (b.tier === a.tier && b.bossOnly) ? b : a));
-  const item: Item = { uid: `ref-${slot}`, base: base.id, rarity: p.rarity, tier: p.gearTier, affixes: averageAffixes(p.gearTier, RARITIES[p.rarity].affixes), plus: p.plus };
+  const item: Item = { uid: `ref-${slot}`, base: base.id, rarity: p.rarity, tier: p.gearTier, affixes: averageAffixes(slot, p.gearTier, p.rarity), plus: p.plus };
   if (p.gem) {
     const half = socketCount(item) / 2;
     item.affixes.push({ stat: 'atk', value: half * GEMS.ruby.values[p.gem - 1] }, { stat: 'hp', value: half * GEMS.emerald.values[p.gem - 1] });
@@ -218,21 +224,23 @@ export function fight(
   bossRoom = false,
 ): FightResult {
   const g = levelGap(playerLv, zoneLv, bossRoom);
-  const hit = avgHit(st, enemy.def, g.dealt);
-  const taken = Math.max(1, computeDamage(enemy.atk, 1, st.def, false, 0.5) * g.taken);
+  const o = st.opt;
+  const kept = 1 - o.guard / 100;
+  const hit = avgHit(st, enemy.def, g.dealt * (1 + o.mainDmg / 100));
+  const taken = Math.max(1, computeDamage(enemy.atk, 1, st.def, false, 0.5) * g.taken * kept);
   const out: FightResult = { hitsToKill: enemy.hp / hit, hitsToDie: st.maxHp / taken };
   if (boss) {
     const per = computeDamage(st.atk, g.dealt * critAvg(st), boss.def, false, 0.5);
-    const dps = per * SWORD_MULT_PER_SEC * st.attackSpeed * BOSS_UPTIME;
-    out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? (playerLv >= ULT_LEVEL2 ? Math.min(per * ULTS.moonflash.mult, boss.hp * ULTS.moonflash.cap) : Math.min(per * ULTS.blades.mult, boss.hp * ULTS.blades.cap)) : 0);
-    out.bossHitPct = (computeDamage(boss.atk, 1, st.def, false, 0.5) * g.taken) / st.maxHp;
+    const dps = per * (1 + (o.mainDmg + o.bossDmg) / 100) * SWORD_MULT_PER_SEC * st.attackSpeed * BOSS_UPTIME;
+    out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? (playerLv >= ULT_LEVEL2 ? Math.min(per * ULTS.moonflash.mult * (1 + (o.ultDmg + o.bossDmg) / 100), boss.hp * ULTS.moonflash.cap) : Math.min(per * ULTS.blades.mult, boss.hp * ULTS.blades.cap)) : 0);
+    out.bossHitPct = (computeDamage(boss.atk, 1, st.def, false, 0.5) * g.taken * kept) / st.maxHp;
   }
   return out;
 }
 
 /** 초당 피해 · 버티는 힘 (규칙을 바꾸기 전과 견줄 때) */
 export function gauge(st: DerivedStats): { dps: number; ehp: number } {
-  return { dps: st.atk * critAvg(st) * st.attackSpeed, ehp: st.maxHp * (1 + st.def / 100) };
+  return { dps: st.atk * critAvg(st) * st.attackSpeed * optWorth(st.opt), ehp: (st.maxHp * (1 + st.def / 100)) / (1 - st.opt.guard / 100) };
 }
 
 export { BASE_BY_ID };
