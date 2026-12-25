@@ -40,7 +40,15 @@ export type SfxName =
   | 'goldslime'
   | 'explode'
   | 'vent'
-  | 'thunder';
+  | 'thunder'
+  // 주공격 기술
+  | 'gust'
+  | 'thrust'
+  | 'cast'
+  | 'zap'
+  | 'bite'
+  | 'catch'
+  | 'flame';
 
 /** 0 = 끔, 1 = 작게, 2 = 보통, 3 = 크게 */
 export const SFX_LEVELS = [0, 0.3, 0.55, 0.85];
@@ -68,7 +76,7 @@ let noiseBuf: AudioBuffer | null = null;
 let voices = 0;
 const MAX_VOICES = 18;
 const lastAt = new Map<SfxName, number>();
-const MIN_GAP: Partial<Record<SfxName, number>> = { hit: 45, crit: 60, swing: 60, coin: 60, kill: 50, hurt: 120, bolt: 70, vent: 250, explode: 90 };
+const MIN_GAP: Partial<Record<SfxName, number>> = { hit: 45, crit: 60, swing: 60, coin: 60, kill: 50, hurt: 120, bolt: 70, vent: 250, explode: 90, zap: 60, flame: 120, catch: 80 };
 
 function create(): Ctx | null {
   if (ctx) return ctx;
@@ -307,6 +315,31 @@ const SOUNDS: Record<SfxName, () => void> = {
     tone({ f: 58, to: 32, dur: 1.8, type: 'sine', vol: 0.16, at: 0.1 });
   },
   vent: () => noise({ dur: 0.5, f: 300, to: 1200, q: 0.8, vol: 0.12 }),
+  gust: () => {
+    noise({ dur: 0.1, f: 1400, to: 3400, q: 1.4, vol: 0.14 });
+    noise({ dur: 0.3, f: 2600, to: 700, q: 1.8, vol: 0.13, at: 0.05 });
+  },
+  thrust: () => {
+    noise({ dur: 0.09, f: 1200, to: 4200, q: 1.8, vol: 0.2 });
+    tone({ f: 1500, to: 2400, dur: 0.08, type: 'triangle', vol: 0.05 });
+  },
+  cast: () => {
+    noise({ dur: 0.24, f: 300, to: 1500, q: 0.8, vol: 0.2 });
+    tone({ f: 180, to: 420, dur: 0.18, type: 'triangle', vol: 0.1 });
+  },
+  zap: () => {
+    noise({ dur: 0.1, f: 4200, to: 1800, q: 0.7, vol: 0.16 });
+    tone({ f: 1700, to: 240, dur: 0.12, type: 'sawtooth', vol: 0.06 });
+  },
+  bite: () => {
+    noise({ dur: 0.05, f: 2600, q: 1.2, vol: 0.22, at: 0.03 });
+    tone({ f: 240, to: 90, dur: 0.1, type: 'sawtooth', vol: 0.1 });
+  },
+  catch: () => {
+    tone({ f: 420, to: 260, dur: 0.06, type: 'square', vol: 0.05 });
+    noise({ dur: 0.05, f: 1800, q: 1, vol: 0.1 });
+  },
+  flame: () => noise({ dur: 0.34, f: 420, to: 1100, q: 0.5, vol: 0.18 }),
 };
 
 export function sfx(name: SfxName) {

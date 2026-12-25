@@ -489,6 +489,20 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   private atkFrom = 0;
   private atkMs = 0;
   private spinning = false;
+  /** 공격 동작에서 실제로 때리는 순간 (null 이면 동작을 고르게 나눈다) */
+  private hitAt: number | null = null;
+  /** 휘두르는 방향 (시계 방향인가) · 도는 바퀴 수 */
+  private cw = true;
+  private turns = 2;
+  /** 뛰어오르기 · 밀리기: 그림만 움직이고 판정 자리는 그대로 */
+  private hopFrom = -1e9;
+  private hopMs = 1;
+  private hopH = 0;
+  private nudgeFrom = -1e9;
+  private nudgeMs = 1;
+  private nudgeBy = { x: 0, y: 0 };
+  /** 지금 그림이 판정 자리에서 벗어난 만큼 (손에 든 무기도 함께 옮긴다) */
+  readonly shift = { x: 0, y: 0 };
   private howling = false;
   /** 걷기 대신 달리기 (달리는 그림이 있을 때) */
   running = false;
@@ -524,8 +538,15 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     return this.def.shadow;
   }
 
-  /** 공격 동작을 ms 동안 한 번 */
-  attack(ms: number, angle: number) {
+  /**
+   * 공격 동작을 ms 동안 한 번.
+   * hitAt 을 주면 그 순간에 칼이 지나가도록 맞추고, 남은 시간은 휘두른 자세로 버틴다. cw 는 휘두르는 방향
+   */
+  attack(ms: number, angle: number, o: { hitAt?: number; cw?: boolean } = {}) {
+    this.hitAt = o.hitAt ?? null;
+    const dir = dirOf(angle);
+    // 그림은 왼쪽 · 위를 볼 때 시계 방향, 오른쪽 · 아래를 볼 때 반대 방향으로 벤다
+    this.cw = o.cw === undefined || o.cw === (dir === 0 || dir === 1);
     this.dir = dirOf(angle);
     this.atkFrom = this.scene.time.now;
     this.atkMs = ms;
@@ -551,8 +572,24 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     this.dir = dirOf(angle);
   }
 
-  /** 한 바퀴 돌며 베기 */
-  spin(ms: number) {
+  /** 제자리에서 뛰어올랐다가 내려선다 (h = 높이) */
+  hop(h: number, ms: number) {
+    this.hopFrom = this.scene.time.now;
+    this.hopMs = ms;
+    this.hopH = h;
+  }
+
+  /** 순간 밀렸다가 돌아온다 (쏠 때의 반동, 지르기 전의 웅크림) */
+  nudge(x: number, y: number, ms: number) {
+    this.nudgeFrom = this.scene.time.now;
+    this.nudgeMs = ms;
+    this.nudgeBy = { x, y };
+  }
+
+  /** 돌며 베기 */
+  spin(ms: number, o: { cw?: boolean; turns?: number } = {}) {
+    this.cw = o.cw ?? true;
+    this.turns = o.turns ?? 2;
     this.atkFrom = this.scene.time.now;
     this.atkMs = ms;
     this.howling = false;
@@ -601,8 +638,15 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
       const p = t / this.atkMs;
       if (this.spinning) {
         const order: Dir[] = [2, 1, 0, 3];
-        this.dir = order[Math.floor(p * 8) % 4];
-        this.show(d.attack, 2 + (Math.floor(p * 16) % 2));
+        const q = Math.floor(p * 4 * this.turns) % 4;
+        this.dir = order[this.cw ? q : 3 - q];
+        this.show(d.attack, 2 + (Math.floor(p * 8 * this.turns) % 2));
+      } else if (this.hitAt !== null) {
+        // 웅크림(앞의 두 장) → 때리는 순간 베기(다음 두 장) → 마지막 장으로 버티기
+        const cut = 2;
+        const k = t - this.hitAt;
+        const i = k < 0 ? Math.min(cut - 1, Math.floor((t / this.hitAt) * cut)) : Math.min(d.attack.n - 1, cut + Math.floor(k / 45));
+        this.show(d.attack, k >= 0 && !this.cw ? d.attack.n - 1 + cut - i : i);
       } else {
         const c = this.howling && d.howl ? d.howl : d.attack;
         // 울부짖을 때는 고개를 빨리 들고 오래 버틴다
@@ -630,10 +674,18 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     this.setOrigin(0.5, d.mid / fh);
     const row = d.side ? Math.floor(Number(this.frame.name) / d.cols) : 0;
     const side = d.side && row < 8 && row % 2 ? (row % 4 === 1 ? -d.side : d.side) * K * h.scaleX : 0;
-    this.setPosition(h.x + side, h.y + 2 - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY);
+    const now = this.scene.time.now;
+    const hp = (now - this.hopFrom) / this.hopMs;
+    const np = (now - this.nudgeFrom) / this.nudgeMs;
+    const nk = np < 0 || np >= 1 ? 0 : np < 0.25 ? np * 4 : (1 - np) / 0.75;
+    this.shift.x = this.nudgeBy.x * nk;
+    this.shift.y = this.nudgeBy.y * nk - (hp > 0 && hp < 1 ? this.hopH * 4 * hp * (1 - hp) : 0);
+    // 내려선 순간 살짝 눌린다
+    const land = this.hopH > 6 && now - this.hopFrom >= this.hopMs && now - this.hopFrom < this.hopMs + 80 ? 0.12 : 0;
+    this.setPosition(h.x + side + this.shift.x, h.y + 2 + this.shift.y - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY * (1 - land));
     if (this.sunk > 0) this.setCrop(0, 0, this.frame.realWidth, d.foot * (1 - this.sunk));
     else if (this.isCropped) this.setCrop();
-    this.setScale(K * h.scaleX, K * h.scaleY).setAngle(angle);
+    this.setScale(K * h.scaleX * (1 + land), K * h.scaleY * (1 - land)).setAngle(angle);
   }
 
   /** 쓰러짐. 끝나면 fade 가 참일 때 사라진다 */

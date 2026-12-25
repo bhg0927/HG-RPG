@@ -475,7 +475,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.aura.setPosition(this.x, this.y + 1);
-    this.sword.setPosition(this.x, this.y - 5).setDepth(this.y + 0.5);
+    const off = this.skin?.shift;
+    this.sword.setPosition(this.x + (off?.x ?? 0), this.y - 5 + (off?.y ?? 0)).setDepth(this.y + (Math.sin(this.facing) < -0.6 ? -0.5 : 0.5));
     if (this.skin) {
       // 검은 그림에 들어 있으므로 따로 띄우던 검은 숨긴다 (도끼·지팡이는 그대로)
       const sword = weaponType() === 'sword';

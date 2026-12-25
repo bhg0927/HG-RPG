@@ -15,6 +15,8 @@ import { magnet, quake } from './attack';
 export interface Cast {
   time: number;
   beat: MainBeat;
+  /** 몇 번째 박자인가 (0부터) */
+  at: number;
   heavy: boolean;
   /** 특성까지 셈한 배율 (여러 번 맞히는 기술은 나눠 쓴다) */
   mult: number;

@@ -171,6 +171,78 @@ const FIELDS: Record<string, { w: number; h: number; n: number; ms: number; f: F
       return Math.hypot(x, (y + 0.93) * 3.5) < 0.26 ? 0.9 : 0;
     },
   },
+  /** 날아가는 칼바람: 오른쪽이 앞, 뒤로 바람결이 흩날린다 */
+  crescent: {
+    w: 88, h: 104, n: 4, ms: 200,
+    f: (x, y, t) => {
+      const cx = x + 0.62;
+      const r = Math.hypot(cx, y);
+      const a = Math.atan2(y, cx);
+      const k = Math.cos(Math.min(1, Math.abs(a) / 1.3) * (Math.PI / 2));
+      const w = 0.62 * Math.pow(k, 0.8);
+      const d = (0.98 - r) / Math.max(0.001, w);
+      if (Math.abs(a) > 1.3 || d < 0) return 0;
+      if (d < 0.55) return 1.1 - d * 1.1;
+      // 안쪽은 결을 따라 갈라지며 뒤로 흐른다
+      const n = noise(r * 9 + t * 12, a * 7 + 9);
+      return d < 1.7 && n > 0.28 + (d - 0.55) * 0.5 ? 0.62 - d * 0.3 : 0;
+    },
+  },
+  /** 뿜는 불길: 왼쪽 끝에서 오른쪽으로 부채꼴 */
+  jet: {
+    w: 128, h: 104, n: 8, ms: 300,
+    f: (x, y, t) => {
+      const u = (x + 1) / 2;
+      const head = out(t * 2.4 + 0.2);
+      const tail = Math.max(0, t - 0.4) * 1.5;
+      if (u > head * (0.72 + 0.28 * noise(y * 5 + 2, t * 5)) * (1 - y * y * 0.25) || u < tail * 0.8) return 0;
+      const w = 0.1 + 0.84 * Math.pow(u, 0.85);
+      const d = Math.abs(y) / w;
+      if (d > 1) return 0;
+      const n = noise(u * 7 - t * 9, y * 5 + 7) * 0.6 + noise(u * 15 - t * 16, y * 11 + 3) * 0.4;
+      const v = 1.25 - d * 0.65 - u * 0.5 - t * 0.5 + (n - 0.5) * 1.1;
+      return v < 0.16 ? 0 : v;
+    },
+  },
+  /** 물어뜯기: 위아래 이빨이 다물린다 (오른쪽이 앞) */
+  bite: {
+    w: 88, h: 88, n: 7, ms: 230,
+    f: (x, y, t) => {
+      const open = 0.62 * (1 - out(t * 3)) + 0.02;
+      const fade = Math.max(0, t - 0.55) * 1.9;
+      const ax = x * 0.95;
+      if (Math.abs(ax) > 0.86) return 0;
+      const gum = open + 0.44 * Math.sqrt(Math.max(0, 1 - ax * ax)) * 0.85;
+      const s = Math.abs(y);
+      const u = (ax + 0.86) * (y < 0 ? 3.2 : 3.2) + (y < 0 ? 0 : 0.5);
+      const f = Math.abs((u % 1) - 0.5) * 2;
+      const big = Math.floor(u) % 2 ? 1 : 0.72;
+      const tip = gum - 0.56 * big * (1 - f) - 0.04;
+      if (s > gum + 0.07 || s < tip) return 0;
+      if (fade > 0 && hash(Math.floor(x * 20), Math.floor(y * 20)) < fade) return 0;
+      return s > gum ? 0.35 : 0.98 - (f > 0.5 ? 0.35 : 0) - t * 0.2;
+    },
+  },
+  /** 앞으로 뻗는 땅의 균열 (왼쪽에서 오른쪽) */
+  fissure: {
+    w: 176, h: 64, n: 1, ms: 900,
+    f: (x, y) => {
+      const u = (x + 1) / 2;
+      const bend = (noise(u * 7, 3) - 0.5) * 0.7 * Math.min(1, u * 4);
+      const w = (0.2 * (1 - u) + 0.05) * (0.7 + 0.6 * noise(u * 18, 8));
+      const d = Math.abs(y - bend);
+      if (d < w) return d < w * 0.5 ? 0.95 : 0.4;
+      for (let i = 0; i < 6; i++) {
+        const at = 0.12 + i * 0.14;
+        const k = (u - at) / 0.16;
+        if (k < 0 || k > 1) continue;
+        const y0 = (noise(at * 7, 3) - 0.5) * 0.7;
+        const b = y0 + (i % 2 ? 1 : -1) * k * 0.62;
+        if (Math.abs(y - b) < 0.07 * (1 - k) + 0.02) return 0.6;
+      }
+      return 0;
+    },
+  },
   /** 갈라진 땅 */
   crack: {
     w: 176, h: 116, n: 1, ms: 900,
@@ -194,7 +266,7 @@ const FIELDS: Record<string, { w: number; h: number; n: number; ms: number; f: F
     },
   },
 };
-export type FxShape = 'slash' | 'cleave' | 'spin' | 'thrust' | 'impact' | 'shock' | 'blast' | 'orb' | 'ice' | 'blade' | 'crack';
+export type FxShape = 'slash' | 'cleave' | 'spin' | 'thrust' | 'impact' | 'shock' | 'blast' | 'orb' | 'ice' | 'blade' | 'crack' | 'crescent' | 'jet' | 'bite' | 'fissure';
 
 /** 게임에서 쓰는 모양 × 색 */
 const USED: Record<FxShape, FxPal[]> = {
@@ -205,10 +277,14 @@ const USED: Record<FxShape, FxPal[]> = {
   impact: ['steel', 'gold', 'earth', 'fire', 'poison', 'arcane', 'violet', 'ice', 'blood'],
   shock: ['earth', 'fire', 'gold', 'ice', 'violet', 'arcane'],
   blast: ['fire', 'poison', 'arcane', 'violet', 'earth'],
-  orb: ['fire', 'arcane', 'violet'],
+  orb: ['fire', 'arcane', 'violet', 'poison'],
   ice: ['ice'],
   blade: ['gold'],
   crack: ['earth', 'fire'],
+  crescent: ['steel', 'gold'],
+  jet: ['fire', 'steel'],
+  bite: ['steel', 'gold', 'blood'],
+  fissure: ['earth', 'fire'],
 };
 
 /** 만들어 둔 조합인가. 없으면 그 모양의 첫 색 (그림 없음 상자가 보이지 않게) */
@@ -247,7 +323,7 @@ export function makeFxArt(scene: Phaser.Scene) {
       g.putImageData(img, 0, 0);
       for (let k = 0; k < d.n; k++) tex.add(k, 0, k * d.w, 0, d.w, d.h);
       tex.refresh();
-      if (d.n > 1) scene.anims.create({ key, frames: Array.from({ length: d.n }, (_, k) => ({ key, frame: k })), duration: d.ms, repeat: shape === 'orb' ? -1 : 0 });
+      if (d.n > 1) scene.anims.create({ key, frames: Array.from({ length: d.n }, (_, k) => ({ key, frame: k })), duration: d.ms, repeat: shape === 'orb' || shape === 'crescent' ? -1 : 0 });
     }
   }
 }

@@ -93,6 +93,8 @@ export class Fx {
         alpha: { start: 0.75, end: 0 },
       })
       .setDepth(9080);
+    scene.events.on('update', this.chase);
+    scene.events.once('shutdown', () => scene.events.off('update', this.chase));
   }
 
   get low() {
@@ -109,6 +111,11 @@ export class Fx {
 
   /** 지금 들어가는 공격의 타격 색 */
   hitPal: FxPal = 'steel';
+  /** 움직이는 몸을 따라다니는 효과 (걸으며 휘두르는 기술) */
+  private readonly followers = new Map<Phaser.GameObjects.Sprite, { src: { x: number; y: number }; dx: number; dy: number }>();
+  private readonly chase = () => {
+    for (const [sp, f] of this.followers) sp.setPosition(f.src.x + f.dx, f.src.y + f.dy);
+  };
   /** 다 쓴 그림은 모아 두고 다시 쓴다 */
   private readonly pool: Phaser.GameObjects.Sprite[] = [];
 
@@ -116,12 +123,13 @@ export class Fx {
    * 효과 그림 한 번 재생. size = 화면에서의 가로 크기(게임 단위), 없으면 그림 원래 크기의 절반.
    * 땅에 깔리는 효과는 depth 2 아래로: 적의 빨간 공격 예고(depth 2)를 가리지 않는다.
    */
-  play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean; tint?: number } = {}) {
+  play(shape: FxShape, pal: FxPal, x: number, y: number, o: { size?: number; rot?: number; flip?: boolean; depth?: number; ms?: number; alpha?: number; glow?: boolean; tint?: number; follow?: { x: number; y: number } } = {}) {
     const key = fxKey(shape, fxPal(shape, pal));
     const sp = this.pool.pop() ?? this.scene.add.sprite(0, 0, key);
     sp.setTexture(key, 0).setActive(true).setVisible(true).setPosition(x, y);
     const k = o.size ? o.size / sp.frame.realWidth : 0.5;
     sp.setScale(k, o.flip ? -k : k)
+      .setFlipX(false) // 앞서 쓴 곳에서 뒤집어 둔 것이 남지 않게
       .setRotation(o.rot ?? 0)
       .setAlpha(o.alpha ?? 1)
       .setDepth(o.depth ?? 9050)
@@ -129,7 +137,10 @@ export class Fx {
     if (o.tint === undefined) sp.clearTint();
     else sp.setTint(o.tint);
     sp.play({ key, duration: o.ms ?? fxMs(shape) });
+    const { follow } = o;
+    if (follow) this.followers.set(sp, { src: follow, dx: x - follow.x, dy: y - follow.y });
     sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      this.followers.delete(sp);
       sp.setActive(false).setVisible(false);
       this.pool.push(sp);
     });
@@ -151,6 +162,37 @@ export class Fx {
     this.scene.tweens.add({ targets: c, alpha: 0, duration: ms * 0.6, delay: ms * 0.4, onComplete: () => c.destroy() });
   }
 
+  /** 앞으로 뻗어 나가는 균열 (len = 길이) */
+  fissure(x: number, y: number, rot: number, len: number, pal: 'earth' | 'fire' = 'earth', ms = 800) {
+    const f = this.scene.add.image(x, y, fxKey('fissure', pal), 0).setOrigin(0, 0.5).setDepth(1.65).setRotation(rot).setFlipY(Math.random() < 0.5);
+    const k = len / f.frame.realWidth;
+    f.setScale(k * 0.2, k * 1.1);
+    if (pal === 'earth') f.setTint(0x5a4030);
+    this.scene.tweens.add({ targets: f, scaleX: k, duration: 110, ease: 'Cubic.easeOut' });
+    this.scene.tweens.add({ targets: f, alpha: 0, duration: ms * 0.6, delay: ms * 0.4, onComplete: () => f.destroy() });
+  }
+
+  /** 손끝에 힘이 모인다: 빛이 부풀며 불티가 빨려 든다. at 은 매번 다시 묻는 자리 */
+  charge(at: () => { x: number; y: number }, color: number, ms: number, size = 1) {
+    const g = this.scene.add.image(at().x, at().y, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(0.12 * size).setAlpha(0.5).setDepth(9110);
+    this.scene.tweens.add({ targets: g, scale: 0.55 * size, alpha: 1, duration: ms, ease: 'Quad.easeIn', onUpdate: () => g.active && g.setPosition(at().x, at().y), onComplete: () => g.destroy() });
+    for (let i = 0; i < (this.low ? 0 : 6); i++) {
+      const a = (Math.PI * 2 * i) / 6 + Math.random();
+      const d = 12 + Math.random() * 8;
+      const { x, y } = at();
+      const p = this.scene.add.image(x + Math.cos(a) * d, y + Math.sin(a) * d, 'px').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setDepth(9111);
+      this.scene.tweens.add({ targets: p, x, y, scale: 0.4, duration: ms * 0.9, ease: 'Quad.easeIn', onComplete: () => p.destroy() });
+    }
+  }
+
+  /** 날아가는 것의 꼬리: 지금 모습이 옅어지며 남는다 */
+  trace(src: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, alpha = 0.4, ms = 160, shrink = 0.8) {
+    if (this.low) return;
+    const g = this.scene.add.image(src.x, src.y, src.texture.key, src.frame.name).setOrigin(src.originX, src.originY).setRotation(src.rotation).setScale(src.scaleX, src.scaleY).setAlpha(alpha).setDepth(src.depth - 1);
+    if (src.isTinted) g.setTint(src.tintTopLeft);
+    this.scene.tweens.add({ targets: g, alpha: 0, scaleX: src.scaleX * shrink, scaleY: src.scaleY * shrink, duration: ms, onComplete: () => g.destroy() });
+  }
+
   /** 충격파 + 갈라진 땅 + 흙 (크기 r = 판정 반지름) */
   groundHit(x: number, y: number, r: number, pal: FxPal, o: { crack?: 'earth' | 'fire'; debris?: number } = {}) {
     if (o.crack) this.crack(x, y, r * 2.1, o.crack);
@@ -170,29 +212,34 @@ export class Fx {
     this.burst(x, y, light, 12, 130);
   }
 
-  /** 번개 줄기: 푸른 빛 → 흰 심지, 곁가지 */
-  lightning(x0: number, y0: number, x1: number, y1: number, width = 1) {
+  /** 번개 줄기: 푸른 빛 → 흰 심지, 곁가지. 사라지기 전에 두 번 튀며 모양이 바뀐다 */
+  lightning(x0: number, y0: number, x1: number, y1: number, width = 1, tint?: number) {
     const g = this.scene.add.graphics().setDepth(9600).setBlendMode(Phaser.BlendModes.ADD);
     const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 9));
     const px = -(y1 - y0);
     const py = x1 - x0;
     const len = Math.hypot(px, py) || 1;
-    const pts = Array.from({ length: n + 1 }, (_, i) => {
-      const j = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 11;
-      return { x: x0 + ((x1 - x0) * i) / n + (px / len) * j, y: y0 + ((y1 - y0) * i) / n + (py / len) * j };
-    });
-    const line = (w: number, color: number, alpha: number) => {
-      g.lineStyle(w * width, color, alpha).beginPath();
-      pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-      g.strokePath();
+    const draw = (k: number) => {
+      g.clear();
+      const pts = Array.from({ length: n + 1 }, (_, i) => {
+        const j = i === 0 || i === n ? 0 : (Math.random() - 0.5) * 11;
+        return { x: x0 + ((x1 - x0) * i) / n + (px / len) * j, y: y0 + ((y1 - y0) * i) / n + (py / len) * j };
+      });
+      const line = (w: number, color: number, alpha: number) => {
+        g.lineStyle(w * width * k, color, alpha).beginPath();
+        pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.strokePath();
+      };
+      line(6, tint ?? 0x3a5ad0, 0.4);
+      line(3, tint ?? 0x7ab4ff, 0.8);
+      if (!this.low) {
+        g.lineStyle(width * k, tint ?? 0x9fd0ff, 0.8);
+        for (let i = 1; i < n; i += 2) g.lineBetween(pts[i].x, pts[i].y, pts[i].x + (Math.random() - 0.5) * 22, pts[i].y + (Math.random() - 0.5) * 22);
+      }
+      line(1.2, 0xffffff, 1);
     };
-    line(6, 0x3a5ad0, 0.4);
-    line(3, 0x7ab4ff, 0.8);
-    if (!this.low) {
-      g.lineStyle(1 * width, 0x9fd0ff, 0.8);
-      for (let i = 1; i < n; i += 2) g.lineBetween(pts[i].x, pts[i].y, pts[i].x + (Math.random() - 0.5) * 22, pts[i].y + (Math.random() - 0.5) * 22);
-    }
-    line(1.2, 0xffffff, 1);
+    draw(1);
+    if (!this.low) for (const [at, k] of [[55, 0.75], [110, 0.5]]) this.scene.time.delayedCall(at, () => g.active && draw(k));
     this.scene.tweens.add({ targets: g, alpha: 0, duration: 240, ease: 'Cubic.easeIn', onComplete: () => g.destroy() });
   }
 

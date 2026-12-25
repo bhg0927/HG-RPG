@@ -98,9 +98,10 @@ export function swingVisual(pl: Player, o: { heavy: boolean; hit: boolean; reach
   const scene = pl.scene;
   const ms = o.ms ?? (heavy ? 300 : 240);
   const quick = Math.min(1, ms / (heavy ? 300 : 240));
-  pl.skin?.attack(Math.min(ms, axe ? 380 : 320), pl.facing);
   const arc = o.thrust ? 0.1 : (heavy ? 1.6 : 1.1) * (axe ? 1.15 : 1);
   pl.swingFlip = !pl.swingFlip;
+  // 타격과 칼이 지나가는 순간을 맞춘다
+  pl.skin?.attack(Math.min(ms, axe ? 340 : 280), pl.facing, { hitAt: 0, cw: pl.swingFlip });
   const from = pl.facing + (pl.swingFlip ? -arc : arc);
   const to = pl.facing + (pl.swingFlip ? arc : -arc);
   scene.tweens.killTweensOf(pl.sword);

@@ -22,8 +22,8 @@ export function storm(pl: Player, c: Cast) {
   for (let i = 0; i < f.count; i++) {
     if (tooMany()) return;
     const ang = pl.facing + (Math.PI * 2 * i) / f.count;
-    const img = pl.scene.add.sprite(pl.x + Math.cos(ang) * 12, pl.y - 4 + Math.sin(ang) * 12, fxKey('slash', c.rx.tint ? 'steel' : 'gold'), 1).setRotation(ang).setDepth(9000);
-    img.setScale((f.radius * 3 * c.rx.range) / img.frame.realWidth);
+    const img = pl.scene.add.sprite(pl.x + Math.cos(ang) * 12, pl.y - 4 + Math.sin(ang) * 12, fxKey('crescent', c.rx.tint ? 'steel' : 'gold')).setRotation(ang).setDepth(9000).play(fxKey('crescent', c.rx.tint ? 'steel' : 'gold'));
+    img.setScale((f.radius * 3 * c.rx.range) / img.frame.realHeight);
     if (c.rx.tint) img.setTint(TINT[c.rx.tint]);
     fly(pl, img, ang, f.speed, f.range * c.rx.range, () => (pl.arena.playerBlast(img.x, img.y + 4, f.radius * c.rx.range, { ...side(pl, c, f.mult), skip }), false), () => {});
   }
@@ -65,8 +65,8 @@ export function shade(pl: Player, c: Cast) {
 export function comeBack(pl: Player, c: Cast, x: number, y: number, r: number, skip: Set<Enemy>) {
   if (tooMany()) return;
   const back = Math.atan2(pl.y - 4 - y, pl.x - x);
-  const img = pl.scene.add.sprite(x, y, fxKey('slash', 'steel'), 1).setRotation(back).setDepth(9000).setAlpha(0.8);
-  img.setScale((r * 2.6) / img.frame.realWidth);
+  const img = pl.scene.add.sprite(x, y, fxKey('crescent', 'steel')).setRotation(back).setDepth(9000).setAlpha(0.8).play(fxKey('crescent', 'steel'));
+  img.setScale((r * 2.6) / img.frame.realHeight);
   if (c.rx.tint) img.setTint(TINT[c.rx.tint]);
   fly(pl, img, back, MAIN_FX.wave.speed * 1.15, Math.hypot(pl.x - x, pl.y - y) + 8, () => (pl.arena.playerBlast(img.x, img.y + 4, r, { ...side(pl, c, EVO_FX.wave_return.mult), skip }), false), () => {});
 }

@@ -54,7 +54,7 @@ GitHub Pages 주소(`https://<아이디>.github.io/<리포지토리>/`)로 접�
 | 레벨 | 만렙 60. 지역보다 레벨이 낮으면 주는 피해가 줄고 받는 피해가 늘어남. 너무 쉬운 지역은 경험치가 줄어듦 |
 | 상태 연계 | 화상 · 한기 · 감전 · 출혈 · 중독. 묻은 적을 주력 · 평타로 때리면 3단계까지 깊어짐. 가득 찬 적은 묵직한 한 방에 터지고(평소 40%, 버프 중 100%, 적마다 4초에 한 번), 궁극기는 맞은 적을 모두 터뜨림 |
 | 스킬 트리 | 「주력」 「버프 · 궁극」 「생존」 3갈래, 추천대로 찍기. 40까지 레벨마다 1점, 그 뒤 2레벨마다 1점 (만렙 49점, 다 찍으려면 80점 넘게). 레벨 20부터 핵심 특성. 초기화 10 × 레벨 G |
-| 주력 기술 | 공격 버튼에 등록. 무기마다 평타 + 3종 (무기 숙련 1 · 3 · 6). 마나를 씀 |
+| 주력 기술 | 공격 버튼에 등록. 무기마다 평타 + 3종 (무기 숙련 1 · 3 · 6). 마나를 씀. 세 박자(약 · 약 · 강)가 저마다 다른 동작이고 막타가 가장 크다 |
 | 마나 | 저절로 조금, 평타로 조금 더 참. 장비 옵션 4종(최대 · 초당 회복 · 적중 시 · 처치 시), 반지 기본 능력, 전설 효과 3종으로 끊김 없이 쓸 수 있게 됨 |
 | 주력 룬 | 13종 × 3등급, 칸은 Lv5 · 15 · 30. 갈래 · 튕김 · 관통 · 집중 · 여진 · 속사 · 절약과 속성(불길 · 서리 · 감전 · 맹독) 등. 기술마다 배치를 기억하고 룬 하나를 여러 기술에 함께 씀 |
 | 진화 | 주력 기술마다 두 갈래 (무기 숙련 12부터, 언제든 공짜로 바꿈). 보스 무기 5종류에는 각성 3단계에서 열리는 전용 주력 기술 |
@@ -98,7 +98,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 보스 각성 · 균열 | `src/systems/awaken.ts` |
 | 장비 종류·등급·옵션 | `src/data/items.ts` |
 | 상점에 들어오는 장비 | `src/data/shop.ts` |
-| 주력 기술 · 마나 | `src/data/mains.ts` · `src/systems/mana.ts`, 동작은 `src/entities/player/main.ts`, 설계는 [PLAN-v0.8](docs/PLAN-v0.8.md) |
+| 주력 기술 · 마나 | `src/data/mains.ts` · `src/systems/mana.ts`, 동작은 `src/entities/player/main.ts`(몸짓은 `mainLook.ts`), 설계는 [PLAN-v0.8](docs/PLAN-v0.8.md) · [PLAN-v1.2](docs/PLAN-v1.2-attack-feel.md) |
 | 거대 필드 보스 (거인) | `src/data/giants.ts` · `src/systems/giants.ts`, 동작은 `src/entities/Giant.ts`, 설계는 [PLAN-giants](docs/PLAN-giants.md) |
 | 밤의 사냥꾼의 특기 | `src/data/hunters.ts`, 동작은 `src/scenes/world/hunter.ts` |
 | 진화 · 보스 무기 주력 | `src/data/evos.ts`, 동작은 `src/entities/player/mainEvo.ts` · `mainSig.ts` |
