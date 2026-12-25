@@ -14,7 +14,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* ---- 알림 ---- */
 .ui-toasts {
   position: absolute;
-  /* 오른쪽 필살기 버튼을 가리지 않게 조금 왼쪽 */
+  /* 오른쪽 궁극기 버튼을 가리지 않게 조금 왼쪽 */
   left: 40%;
   /* 조작 버튼 바로 위: 화면 위쪽(체력·보스 바)과 가운데(내 캐릭터)를 가리지 않게 */
   bottom: calc(env(safe-area-inset-bottom, 0px) + 236px);

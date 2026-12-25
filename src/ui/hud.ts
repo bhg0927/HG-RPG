@@ -7,7 +7,7 @@ import './hud.css';
 import type { Phase } from '../systems/daytime';
 import { ui } from './ui';
 
-export type BtnId = 'attack' | 'dodge' | 'skill' | 'aux' | 'ult' | 'potion' | 'menu' | 'recall';
+export type BtnId = 'attack' | 'dodge' | 'buff' | 'ult' | 'potion' | 'menu' | 'recall';
 
 interface BtnView {
   el: HTMLElement;
@@ -17,7 +17,7 @@ interface BtnView {
   shown: Map<string, string | number | boolean>;
 }
 
-const BTNS: BtnId[] = ['attack', 'dodge', 'skill', 'aux', 'ult', 'potion', 'menu', 'recall'];
+const BTNS: BtnId[] = ['attack', 'dodge', 'buff', 'ult', 'potion', 'menu', 'recall'];
 
 export class HudView {
   private readonly el: HTMLElement;
@@ -46,7 +46,7 @@ export class HudView {
       <div class="hud-clock"></div>
       <div class="hud-skip">화면을 누르면 건너뜁니다</div>
       <div class="hud-zone"><b></b><small></small></div>
-      <div class="hud-ult"><small>필살기</small><b></b></div>
+      <div class="hud-ult"><small>궁극기</small><b></b></div>
       <div class="hud-combo"><b></b><small></small></div>
       ${BTNS.map((b) => `<div class="hb ${b}"><span class="hb-ico"></span><span class="hb-cd"></span><span class="hb-num"></span><span class="hb-badge"></span></div>`).join('')}`;
     root.prepend(this.el);
@@ -125,6 +125,11 @@ export class HudView {
   /** 지금 쓰면 좋다는 빛 */
   prime(id: BtnId, on: boolean) {
     this.flag(id, 'prime', on);
+  }
+
+  /** 버프가 켜져 있는 동안 */
+  active(id: BtnId, on: boolean) {
+    this.flag(id, 'active', on);
   }
 
   dim(id: BtnId, on: boolean) {

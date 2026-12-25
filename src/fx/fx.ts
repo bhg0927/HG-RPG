@@ -197,7 +197,7 @@ export class Fx {
   }
 
   // ---------------------------------------------------------------------------
-  // 필살기
+  // 궁극기
   // ---------------------------------------------------------------------------
 
   /** 힘 모으기: 땅이 어두워지고 빛이 몰려든다 */
@@ -216,7 +216,7 @@ export class Fx {
     }
   }
 
-  /** 필살기 한 물결. spots = 맞는 적 자리 (모자라면 화면 안 아무 데나) */
+  /** 궁극기 한 물결. spots = 맞는 적 자리 (모자라면 화면 안 아무 데나) */
   ultWave(w: WeaponType, x: number, y: number, spots: { x: number; y: number }[], i: number, last: boolean) {
     const v = this.scene.cameras.main.worldView;
     const count = this.low ? 3 : last ? 9 : 6;

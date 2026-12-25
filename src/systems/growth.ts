@@ -67,7 +67,7 @@ export const MASTERY_UNLOCKS: Record<WeaponType, MasteryUnlock[]> = {
     { lv: 5, name: '4연격', desc: '3번째 베기 뒤 강한 찌르기가 이어집니다' },
     { lv: 15, name: '검기', desc: '특수 기술 「회전 베기」가 사방으로 검기를 날립니다' },
     { lv: 30, name: '일섬', desc: '치명타 피해 1.5배 → 2.1배' },
-    { lv: 40, name: '연환', desc: '특수 기술을 쓰면 다음 공격 3번의 피해 +40%' },
+    { lv: 40, name: '연환', desc: '버프를 쓰면 다음 공격 3번의 피해 +40%' },
     { lv: 50, name: '검성', desc: '검 기술 대기시간 −20%' },
   ],
   axe: [

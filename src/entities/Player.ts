@@ -1,20 +1,19 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { FEEL, PLAYER, POTION, STAFF } from '../config';
-import { AUX, AUX_FX, auxUnlocked } from '../data/aux';
+import { activeBuff, BUFF_FX, BUFFS, type BuffId } from '../data/buffs';
 import { BLESS_FX } from '../data/blessings';
 import { BASE_BY_ID } from '../data/items';
 import { MAIN_FX, MAINS } from '../data/mains';
 import { POWER_FX } from '../data/powers';
 import { SEAL_FX } from '../data/sets';
-import { TECHS } from '../data/techs';
+import { ULT_FX } from '../data/ult';
 import type { Enemy } from './Enemy';
 import { attack } from './player/attack';
 import { attackMain } from './player/main';
-import { auxBomb, auxCry, auxDash, auxGuard } from './player/aux';
-import { currentTech, moveset } from './player/moveset';
+import { castBuff, tryCounter } from './player/buffs';
+import { moveset } from './player/moveset';
 import { useUlt } from './player/ult';
-import { castSkill, tryParry } from './player/techs';
 import type { ArenaApi } from './player/types';
 import { fxOf } from '../fx/fx';
 import { controls, settings, vibrate } from '../input/controls';
@@ -26,7 +25,7 @@ import { mainRange, NO_RUNES } from '../systems/mainRunes';
 import { MANA, mainReady } from '../systems/mana';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
-type PlayerState = 'normal' | 'dodge' | 'dash' | 'knock' | 'dead';
+type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   facing = 0;
@@ -52,15 +51,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private dodgeUntil = 0;
   private dodgeReadyAt = 0;
   private dodgeDir = { x: 1, y: 0 };
-  private skillReadyAt = 0;
-  /** 반격 자세: 이 시각까지 맞으면 반격 */
-  parryUntil = 0;
-  /** 검 숙련 40: 기술 뒤 강해진 평타 */
+  /** 검 숙련 40: 버프 뒤 강해진 공격 */
   empowerLeft = 0;
   empowerUntil = 0;
   /** 흡수의 룬: 한 번 쓸 때 회복 남은 횟수 */
   siphonLeft = 0;
-  private skillCooldown: number = PLAYER.skill.cooldown;
   invulnUntil = 0;
   private knockUntil = 0;
   private knockVec = { x: 0, y: 0 };
@@ -102,14 +97,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private bodyTint = 0xffffff;
   private weaponTint: number | null = null;
   private emberAt = 0;
-  // 보조 기술
-  private auxReadyAt = 0;
-  private auxCooldown = 1;
-  guardUntil = 0;
-  cryUntil = 0;
-  dashUntil = 0;
-  dashDir = { x: 1, y: 0 };
-  dashHits = new Set<Enemy>();
+  // 버프 (한 번에 하나)
+  private buffReadyAt = 0;
+  private buffCooldown = 1;
+  private buffId: BuffId | null = null;
+  private buffUntil = 0;
+  countersLeft = 0;
+  /** 이번 궁극기 대기에서 더 줄일 수 있는 시간 */
+  private ultCutLeft = (run.save.ultCd * ULT_FX.maxCutMs) / ULT_FX.cooldownMs;
   private guardRing!: Phaser.GameObjects.Arc;
 
   constructor(scene: Phaser.Scene, x: number, y: number, readonly arena: ArenaApi) {
@@ -132,7 +127,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 전투 함성 중 주는 피해 배율 */
   dmgBuff(): number {
-    return this.scene.time.now < this.cryUntil ? 1 + AUX_FX.cry.dmg : 1;
+    return this.buffOn('cry') ? 1 + BUFF_FX.cry.dmg : 1;
+  }
+
+  /** 이 버프가 켜져 있는가 (id 가 없으면 아무거나) */
+  buffOn(id?: BuffId): boolean {
+    return this.scene.time.now < this.buffUntil && (!id || this.buffId === id);
+  }
+
+  endBuff() {
+    this.buffUntil = 0;
   }
 
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
@@ -163,7 +167,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const buffs: number[] = [];
     if (time < this.frenzyUntil) buffs.push(POWER_FX.frenzy.aspd);
     if (time < this.huntUntil) buffs.push(0.3);
-    if (time < this.cryUntil) buffs.push(AUX_FX.cry.aspd);
+    if (this.buffOn('cry')) buffs.push(BUFF_FX.cry.aspd);
     if (time < this.afterglowUntil) buffs.push(POWER_FX.afterglow.aspd);
     if (b.powers.has('laststand') && run.hp < stats().maxHp * POWER_FX.laststand.below) buffs.push(POWER_FX.laststand.aspd);
     return totalAttackSpeed(stats().attackSpeed, buffs);
@@ -183,7 +187,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (b.powers.has('regrowth') && !this.dead) this.hp += Math.max(1, stats().maxHp * (big ? POWER_FX.regrowth.bossHp : POWER_FX.regrowth.hp));
     if (stats().manaKill > 0) this.mana += stats().manaKill;
     const cd = skillFx().killCdMs;
-    if (cd > 0) this.skillReadyAt = Math.max(time, this.skillReadyAt - cd);
+    if (cd > 0) this.cutUlt(cd);
   }
 
   /** 거인 장비: 달빛 걸음 · 식지 않는 주먹의 피해 */
@@ -196,7 +200,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return m;
   }
 
-  /** 달의 부름: 특수 기술 뒤의 치명타 */
+  /** 달의 부름: 버프 뒤의 치명타 */
   moonCrit(): number {
     return this.scene.time.now < this.howlUntil ? POWER_FX.moonhowl.crit : 0;
   }
@@ -236,7 +240,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 필살기가 끝나는 때부터: 잔광 */
+  /** 궁극기가 끝나는 때부터: 잔광 */
   onUlt(endsAt: number) {
     if (build().powers.has('afterglow')) this.afterglowUntil = endsAt + POWER_FX.afterglow.ms;
   }
@@ -315,7 +319,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.pstate === 'dead';
   }
   get invulnerable() {
-    return this.pstate === 'dodge' || this.pstate === 'dash' || this.scene.time.now < this.invulnUntil;
+    return this.pstate === 'dodge' || this.scene.time.now < this.invulnUntil;
   }
   /** HUD 쿨타임 표시용 (0 = 사용 가능, 1 = 방금 씀) */
   /** HUD: 남은 대기시간 (ratio 0 = 바로 쓸 수 있음) */
@@ -324,8 +328,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const of = (at: number, total: number) => ({ left: Math.max(0, at - now), ratio: Phaser.Math.Clamp((at - now) / total, 0, 1) });
     return {
       dodge: this.extraRollReady(now) && this.pstate !== 'dodge' ? { left: 0, ratio: 0 } : of(this.dodgeReadyAt, PLAYER.dodge.duration + PLAYER.dodge.cooldown),
-      skill: of(this.skillReadyAt, this.skillCooldown),
-      aux: of(this.auxReadyAt, this.auxCooldown),
+      buff: of(this.buffReadyAt, this.buffCooldown),
     };
   }
 
@@ -365,18 +368,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
       }
     }
-    if (controls.skillQueued) {
-      controls.skillQueued = false;
-      if (time >= this.skillReadyAt && this.pstate === 'normal') this.useSkill(time);
-    }
-    if (controls.auxQueued) {
-      controls.auxQueued = false;
-      if (time >= this.auxReadyAt && this.pstate === 'normal') this.useAux(time);
+    if (controls.buffQueued) {
+      controls.buffQueued = false;
+      if (time >= this.buffReadyAt && this.pstate === 'normal') this.useBuff(time);
     }
     if (run.save.ultCd > 0) run.save.ultCd = Math.max(0, run.save.ultCd - delta);
     if (controls.ultQueued) {
       controls.ultQueued = false;
-      if (this.pstate === 'normal') useUlt(this, time);
+      if (this.pstate === 'normal' && useUlt(this, time)) this.ultCutLeft = ULT_FX.maxCutMs;
     }
     if (controls.potionQueued) {
       controls.potionQueued = false;
@@ -389,15 +388,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (moving || this.pstate !== 'normal') this.stillSince = time;
 
     if (this.lookVersion !== run.version) this.refreshLook();
-    if (this.pstate === 'dash') {
-      const d = AUX_FX.dash;
-      body.setVelocity(this.dashDir.x * d.speed, this.dashDir.y * d.speed);
-      this.arena.playerBlast(this.x, this.y, d.radius, { mult: d.mult, heavy: true, knock: 1.3, skip: this.dashHits });
-      if (time >= this.dashUntil) {
-        this.pstate = 'normal';
-        this.setAlpha(1);
-      }
-    } else if (this.pstate === 'dodge') {
+    if (this.pstate === 'dodge') {
       body.setVelocity(this.dodgeDir.x * PLAYER.dodge.speed, this.dodgeDir.y * PLAYER.dodge.speed);
       this.dodgeEffects(time);
       if (time >= this.dodgeUntil) this.endDodge(time);
@@ -427,7 +418,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // ---- 이동 ----
       const attacking = time < this.attackLockUntil;
       const roam = this.arena.roamSpeed(Math.max(this.lastAttackAt, this.lastHurtAt));
-      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.moonUntil ? POWER_FX.moonstep.speed : 1) * (time < this.huntUntil ? 1.15 : 1) * (time < this.whirlUntil ? MAIN_FX.whirl.moveFactor : attacking ? PLAYER.attackMoveFactor : 1);
+      const speed = PLAYER.speed * stats().moveSpeed * roam * (time < this.moonUntil ? POWER_FX.moonstep.speed : 1) * (time < this.huntUntil ? 1.15 : 1) * (this.buffOn('gale') ? BUFF_FX.gale.move : 1) * (time < this.whirlUntil ? MAIN_FX.whirl.moveFactor : attacking ? PLAYER.attackMoveFactor : 1);
       let vx = mx * speed;
       let vy = my * speed;
       if (time < this.lungeUntil) {
@@ -453,19 +444,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.stepAt = time;
         fxOf(this.scene).dust(this.x + Phaser.Math.Between(-2, 2), this.y + 1, 2);
       }
-    } else if (this.pstate !== 'dodge' && this.pstate !== 'dash') {
+    } else if (this.pstate !== 'dodge') {
       this.setScale(1, 1);
       this.setOrigin(0.5, 0.75);
       this.setAngle(0);
       this.bobPhase = 0;
     }
-    if ((this.pstate === 'dodge' || this.pstate === 'dash') && time - this.ghostAt > 45) {
+    if ((this.pstate === 'dodge' || (moving && this.buffOn('gale'))) && time - this.ghostAt > 45) {
       this.ghostAt = time;
       fxOf(this.scene).ghost(this.skin ?? this, 0x9fd8ff);
     }
-    const guarding = time < this.guardUntil;
-    this.guardRing.setVisible(guarding).setPosition(this.x, this.y - 5).setDepth(this.y + 0.7);
-    if (guarding) this.guardRing.setAlpha(this.guardUntil - time < 600 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
+    // 막는 버프는 몸 둘레의 고리로
+    const ringed = this.buffOn('guard') || this.buffOn('counter');
+    this.guardRing.setVisible(ringed).setPosition(this.x, this.y - 5).setDepth(this.y + 0.7);
+    if (ringed) this.guardRing.setAlpha(this.buffUntil - time < 600 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.aura.setPosition(this.x, this.y + 1);
@@ -483,8 +475,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const shieldOn = this.aegisReady;
     this.shield.setVisible(shieldOn).setPosition(this.x, this.y - 5).setDepth(this.y + 0.6);
     // 광란·사냥 본능 중엔 붉은 기운, 잔불 돌파가 쌓이면 불씨가 떠오른다
-    if (time < this.cryUntil) {
-      if (time - this.emberAt > 70) this.spark(0xff5a4a);
+    if (this.buffOn() && this.buffId) {
+      if (time - this.emberAt > 70) this.spark(BUFFS[this.buffId].color);
     } else if (time < this.frenzyUntil || time < this.huntUntil) {
       if (time - this.emberAt > 90) this.spark(0xff7040);
     } else {
@@ -520,43 +512,35 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 특수 기술 공통: 대기시간을 걸고 기술을 쓴다. 메아리면 잠시 뒤 한 번 더 */
-  /** 특수 기술 대기를 줄인다 */
-  cutSkill(ms: number) {
-    this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - ms);
+  /** 궁극기 대기를 줄인다. 한 번에 maxCutMs 까지만 (아무리 줄여도 20초) */
+  cutUlt(ms: number) {
+    const cut = Math.min(ms, this.ultCutLeft, run.save.ultCd);
+    this.ultCutLeft -= cut;
+    run.save.ultCd -= cut;
   }
 
-  private useSkill(time: number) {
-    const w = weaponType();
-    const fx = skillFx();
-    const tech = TECHS[currentTech()];
-    const minCd = w === 'staff' ? 1500 : w === 'axe' ? 1200 : 1000;
-    const rf = runeFx(run.save.techs, run.save.level);
-    const mf = masteryTechFx(w, currentMasteryLevel());
-    this.skillCooldown = Math.max(minCd, (tech.cooldown - fx.spinCdMs) * (1 - rf.cdPct - mf.cdPct - (this.arena.mercCombo('resonance') ? 0.1 : 0)) * (bless().has.has('overload') ? BLESS_FX.overload.cd : 1));
-    this.skillReadyAt = time + this.skillCooldown;
-    this.techTargets = new Set();
-    this.arena.onTechUsed();
+  private useBuff(time: number) {
+    const id = activeBuff(run.save.buff, run.save.level);
+    const d = BUFFS[id];
+    this.buffCooldown = d.cooldown * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1);
+    this.buffReadyAt = time + this.buffCooldown;
+    this.buffId = id;
+    this.buffUntil = time + d.ms;
+    this.countersLeft = id === 'counter' ? BUFF_FX.counter.max : 0;
+    this.guardRing.setStrokeStyle(2, d.color, 0.95).setFillStyle(d.color, 0.12);
+    castBuff(this, id);
+    this.arena.onBuffUsed();
     if (build().powers.has('moonhowl')) {
       this.howlUntil = time + POWER_FX.moonhowl.ms;
       this.spark(0xbfe8ff);
     }
+    const mf = masteryTechFx(weaponType(), currentMasteryLevel());
     if (mf.empowerHits > 0) {
       this.empowerLeft = mf.empowerHits;
       this.empowerUntil = time + 4000;
     }
-    castSkill(this, 1);
     if (build().sealWave) this.sealWave(time);
-    // 메아리: 움직이는 기술(돌진 · 반격 자세)은 겹치면 어색해서 빼고
-    if (build().powers.has('echo') && tech.id !== 'lunge' && tech.id !== 'parry' && tech.id !== 'sigwolf') {
-      this.scene.time.delayedCall(POWER_FX.echo.delayMs, () => {
-        if (this.dead || !this.active) return;
-        castSkill(this, POWER_FX.echo.mult);
-      });
-    }
   }
-
-  // ---- 보스 무기 고유 기술 ----
 
   // ---- 봉인 수호자 3세트 ----
   private sealShieldUntil = 0;
@@ -584,7 +568,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   techHit = (e: Enemy) => {
     const rs = POWER_FX.resonant;
     if (this.techTargets.size < rs.targets && build().powers.has('resonant') && this.techTargets.add(e).size === rs.targets) {
-      this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - rs.refundMs);
+      this.cutUlt(rs.refundMs);
     }
     const rf = runeFx(run.save.techs, run.save.level);
     if (rf.burnPerSec > 0 && e.alive) this.arena.techDot(e, 'fire', rf.burnPerSec, 3000);
@@ -595,22 +579,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.hp > before) this.arena.onPlayerHealed(this.hp - before);
     }
     const kc = masteryTechFx(weaponType(), currentMasteryLevel()).killCdMs;
-    if (kc > 0 && !e.alive) this.skillReadyAt = Math.max(this.scene.time.now, this.skillReadyAt - kc);
+    if (kc > 0 && !e.alive) this.cutUlt(kc);
   };
-
-  parryPower = 1;
-
-  // ---- 보조 기술 ----
-  private useAux(time: number) {
-    const id = run.save.aux;
-    if (!auxUnlocked(id, run.save.level)) return;
-    this.auxCooldown = AUX[id].cooldown * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1);
-    this.auxReadyAt = time + this.auxCooldown;
-    if (id === 'dash') auxDash(this, time);
-    else if (id === 'guard') auxGuard(this, time);
-    else if (id === 'bomb') auxBomb(this);
-    else auxCry(this, time);
-  }
 
   private startDodge(time: number) {
     sfx('dodge');
@@ -632,7 +602,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.dodgeUntil = time + PLAYER.dodge.duration;
-    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1);
+    this.dodgeReadyAt = time + PLAYER.dodge.duration + PLAYER.dodge.cooldown * (1 - skillFx().dodgeCdPct) * (bless().has.has('gale') ? BLESS_FX.gale.roll : 1) * (this.buffOn('gale') ? BUFF_FX.gale.dodgeCd : 1);
     this.attackLockUntil = 0;
     this.whirlUntil = 0;
     this.comboIndex = 0;
@@ -744,7 +714,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const time = this.scene.time.now;
     if (this.pstate === 'dodge') this.perfectDodge(time);
     if (this.dead || this.invulnerable) return false;
-    if (tryParry(this, time, fromX, fromY)) return false;
+    if (tryCounter(this, time, fromX, fromY)) return false;
     if (time < this.sealShieldUntil) {
       this.sealShieldUntil = 0;
       this.invulnUntil = time + 400;
@@ -770,9 +740,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.arena.floatText(this.x, this.y - 18, `결계! (${BLESS_FX.ward.hits - this.wardUsed})`, '#ffe08a', 13);
       return false;
     }
-    const guarding = time < this.guardUntil;
+    const guarding = this.buffOn('guard');
     const gap = gapHere().taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? AUX_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (b.powers.has('manashield') && run.mana > 0) {
       // 체력과 마나를 같은 비율로 쓴다 (체력 10%만큼 막으면 마나 10%)
       const st = stats();

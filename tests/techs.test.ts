@@ -96,8 +96,8 @@ describe('기술 룬', () => {
 
 describe('구간 보상 · 숙련 40/50', () => {
   it('레벨이 오를 때 지나친 구간 보상을 알려 준다', () => {
-    expect(rewardsBetween(24, 25)).toHaveLength(1);
-    expect(rewardsBetween(19, 31)).toHaveLength(3);
+    expect(rewardsBetween(29, 30)).toHaveLength(1);
+    expect(rewardsBetween(19, 31)).toHaveLength(2);
     expect(rewardsBetween(25, 29)).toHaveLength(0);
     expect(nextReward(25)?.level).toBe(30);
     expect(nextReward(60)).toBeNull();

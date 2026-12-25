@@ -48,7 +48,7 @@ export const run = {
   bossRoom: false,
   /** 시련의 굴 안인가 (축복은 굴 안에서만 켜진다) */
   inDeep: false,
-  /** 연습 중이면 시작할 때의 물약 · 필살기 대기시간 (끝나면 되돌린다) */
+  /** 연습 중이면 시작할 때의 물약 · 궁극기 대기시간 (끝나면 되돌린다) */
   practice: null as { potions: number; ultCd: number } | null,
 };
 
@@ -232,7 +232,7 @@ export function persist(): boolean {
   }
 }
 
-/** 연습을 시작하거나(처음 한 번 적어 둔다) 다시 할 때: 물약 · 필살기를 처음대로 */
+/** 연습을 시작하거나(처음 한 번 적어 둔다) 다시 할 때: 물약 · 궁극기를 처음대로 */
 export function beginPractice() {
   run.practice ??= { potions: run.save.potions, ultCd: run.save.ultCd };
   run.save.potions = run.practice.potions;

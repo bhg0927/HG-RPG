@@ -11,7 +11,7 @@ import { GEMS } from '../data/gems';
 import { affixAverage, AFFIXES, affixWeight, type WeaponType, BASE_BY_ID, ITEM_BASES, RARITIES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
-import { AUX, AUX_FX } from '../data/aux';
+import { BUFF_FX, BUFFS } from '../data/buffs';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { RUNE_TYPES, TECHS, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
@@ -182,7 +182,7 @@ function avgHit(st: DerivedStats, def: number, dealt: number): number {
   return computeDamage(st.atk, SWORD_AVG_MULT * dealt * critAvg(st), def, false, 0.5);
 }
 
-/** 보스 예상 시간: 필살기는 준비될 때마다 (시작할 때 한 번, 그 뒤 대기시간마다) */
+/** 보스 예상 시간: 궁극기는 준비될 때마다 (시작할 때 한 번, 그 뒤 대기시간마다) */
 function bossSeconds(hp: number, dps: number, ult: number): number {
   const cd = ULT_FX.cooldownMs / 1000;
   let left = hp;
@@ -222,7 +222,7 @@ export function gauge(st: DerivedStats): { dps: number; ehp: number } {
 export { BASE_BY_ID };
 
 /**
- * 전설 효과를 켰을 때 초당 피해가 몇 배가 되나 (추정. 검 · 회전 베기 · 돌진 베기 기준).
+ * 전설 효과를 켰을 때 초당 피해가 몇 배가 되나 (추정. 검 · 회전 베기 · 전투 함성 기준).
  * 싸우는 모습 가정: 4초마다 구르고, 6초마다 한 대 맞고, 무리(4마리)와 싸우면 3초마다 하나씩 쓰러뜨린다.
  * 배수진은 체력이 낮을 때만 켜지므로 danger 일 때만 센다.
  */
@@ -260,7 +260,7 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   const heavyShare = PLAYER.combo.reduce((s, c) => s + (c.heavy ? c.mult : 0), 0) / comboMult;
   let hits = basic * (1 + cond + (bl.has('crusher') ? B.crusher.dmg * heavyShare : 0) + (bl.has('overload') ? B.overload.basic : 0)) + tech * (1 + cond + (bl.has('overload') ? B.overload.tech : 0));
   if (has.has('weakspot')) hits *= 1 + ((F.weakspot.mult * st.critDmg) / crit - 1) / F.weakspot.every;
-  let sum = hits + (AUX_FX.dash.mult * 1000) / (AUX.dash.cooldown * (has.has('quickaux') ? 1 - F.quickaux.cdPct : 1)) + (ULT_FX.mult * 1000) / ULT_FX.cooldownMs;
+  let sum = hits + (ULT_FX.mult * 1000) / ULT_FX.cooldownMs;
   if (has.has('ambush')) sum += (SWORD_AVG_MULT * ((F.ambush.mult * st.critDmg) / crit - 1)) / roll;
   if (has.has('quake')) sum += F.quake.mult * finishers;
   if (has.has('magnet')) sum += F.magnet.mult * finishers;
@@ -270,7 +270,9 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   if (bl.has('orbit')) sum += (B.orbit.mult * 1000) / B.orbit.everyMs;
   if (bl.has('storm')) sum += (B.storm.mult * Math.min(B.storm.count, n)) / n / roll;
   if (bl.has('meteor')) sum += (B.meteor.mult * 1000) / B.meteor.everyMs;
-  let out = sum * crit * (1 + (bl.has('glass') ? B.glass.dmg : 0) + (bl.has('greed') ? B.greed.dmg : 0));
+  // 전투 함성이 켜져 있는 시간만큼
+  const cry = BUFFS.cry.ms / (BUFFS.cry.cooldown * (has.has('quickaux') ? 1 - F.quickaux.cdPct : 1));
+  let out = sum * crit * (1 + BUFF_FX.cry.dmg * cry) * (1 + (bl.has('glass') ? B.glass.dmg : 0) + (bl.has('greed') ? B.greed.dmg : 0));
   // 지속 피해는 치명타가 없다
   if (has.has('ignite')) out += F.ignite.perSec;
   if (has.has('flametrail')) out += (F.flametrail.mult * F.flametrail.lifeMs) / F.flametrail.tickMs / 2 / roll;

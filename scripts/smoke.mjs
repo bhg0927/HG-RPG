@@ -15,12 +15,7 @@ const URL_ = process.env.SMOKE_URL ?? 'http://localhost:4199/';
 const OUT = process.argv[2];
 if (OUT) mkdirSync(OUT, { recursive: true });
 const MAPS = ['town', 'field', 'dungeon', 'forest', 'den', 'swamp', 'lair', 'volcano', 'peak', 'mine', 'quarry', 'deep'];
-const TECHS = [
-  ['seal_blade', 'spin'], ['seal_blade', 'lunge'], ['seal_blade', 'parry'],
-  ['seal_axe', 'slam'], ['seal_axe', 'whirl'], ['seal_axe', 'throw'],
-  ['seal_staff', 'frost'], ['seal_staff', 'fireball'], ['seal_staff', 'chain'],
-  ['chief_greatblade', 'sig'], ['alpha_cleaver', 'sig'], ['golem_fist', 'sig'], ['hydra_staff', 'sig'], ['wyrm_fang', 'sig'],
-];
+const BUFFS = ['cry', 'guard', 'gale', 'infuse', 'counter'];
 const TABS = ['bag', 'skills', 'journal', 'stats', 'codex', 'settings'];
 const problems = [];
 const browser = await chromium.launch();
@@ -55,45 +50,59 @@ async function maps(list) {
   for (const m of list) { await go(page, m); await shot(page, `map-${m}`); }
   await page.close();
 }
-/** 허수아비 셋을 옆에 세우고 기술을 써서 피해가 들어가는지 */
-async function techs(list) {
-  const page = await open('기술');
+/** 버프 다섯: 버튼을 눌러 켜지는지, 효과가 실제로 드는지, 시간이 지나면 꺼지는지 */
+async function buffs() {
+  const page = await open('버프');
   await go(page, 'field');
-  for (const [weapon, tech] of list) {
-    const dealt = await page.evaluate(async ([weapon, tech]) => {
+  const hud = await page.evaluate(() => [...document.querySelectorAll('.hb')].filter((e) => !e.classList.contains('off')).map((e) => e.classList[1]).filter((c) => !['menu', 'recall'].includes(c)).join());
+  console.log(`  전투 버튼: ${hud}`);
+  if (hud !== 'attack,dodge,buff,ult,potion') problems.push(`[버프] 전투 버튼이 다름: ${hud}`);
+  await shot(page, 'hud-buttons');
+  for (const id of BUFFS) {
+    const x = page.locator('.hb.buff');
+    await page.evaluate((id) => {
       const w = window.game.scene.getScene('world');
-      const run = window.rpg.run;
-      run.save.equip.weapon = { uid: 't', base: weapon, rarity: 2, tier: 8, affixes: [], plus: 0 };
-      run.save.techs.sig = tech === 'sig';
-      if (tech === 'sig') run.save.awaken = JSON.parse(JSON.stringify(run.save.awaken), (k, v) => (typeof v === 'number' ? 9 : v));
-      else run.save.techs.pick[{ seal_blade: 'sword', seal_axe: 'axe', seal_staff: 'staff' }[weapon]] = tech;
-      run.version++;
       const p = w.player;
-      const spots = [[18, 0], [24, 10], [22, -12]];
-      if (!w.dummies) {
-        // 원래 있던 몬스터는 멈춰 세우고 멀리 치운다. 허수아비는 움직이지 않는다
-        if (w.open) w.open.paused = true; // 넓은 지도: 몬스터를 더 내보내지 않게
-        for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
-        w.dummies = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
-        for (const e of w.dummies) e.tick = () => {};
-        p.hurt = () => false;
-        w.home = { x: p.x, y: p.y };
+      if (w.open) w.open.paused = true;
+      for (const e of w.livingEnemies()) if (e !== w.dummy) { e.tick = () => {}; e.body.reset(8, 8); }
+      w.dummy ??= window.__spawn.makeEnemy(w, 'goblin', p.x + 22, p.y);
+      w.dummy.tick = () => {}; w.dummy.maxHp = w.dummy.hp = 1e9; w.dummy.thaw(); w.combat.dots.length = 0; w.combat.shocked.delete(w.dummy);
+      w.dummy.body.reset(p.x + 22, p.y); p.facing = 0;
+      window.rpg.run.save.buff = id; window.rpg.run.hp = window.rpg.run.hp || 1; p.healFull();
+      p.endBuff(); p.buffReadyAt = 0; p.invulnUntil = 0;
+      window.__was = { dmg: p.dmgBuff(), aspd: p.aspd(w.time.now) };
+    }, id);
+    await page.waitForTimeout(150);
+    const box = await x.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); // 진짜로 손가락으로 누른다
+    await page.waitForTimeout(250);
+    await shot(page, `buff-${id}`);
+    const r = await page.evaluate(async (id) => {
+      const w = window.game.scene.getScene('world');
+      const p = w.player;
+      const e = w.dummy;
+      const until = async (ms) => { const t = w.time.now + ms; const real = Date.now() + 8000; while (w.time.now < t && Date.now() < real) await new Promise((r) => setTimeout(r, 15)); };
+      const out = { on: p.buffOn(id), ring: document.querySelector('.hb.buff').classList.contains('active') };
+      const hurt = () => { p.invulnUntil = 0; const hp = p.hp; const e0 = e.hp; p.hurt(250, e.x, e.y); const lost = hp - p.hp; p.healFull(); return { lost, back: e0 - e.hp }; };
+      if (id === 'cry') out.ok = p.dmgBuff() > window.__was.dmg && p.aspd(w.time.now) > window.__was.aspd;
+      if (id === 'guard') { const a = hurt().lost; p.endBuff(); const b = hurt().lost; out.ok = Math.abs(a / b - 0.5) < 0.13; out.n = [a, b]; }
+      if (id === 'gale') {
+        window.rpg.controls.moveX = -1; await until(120); const fast = Math.abs(p.body.velocity.x); p.endBuff(); await until(60); const slow = Math.abs(p.body.velocity.x); window.rpg.controls.moveX = 0;
+        out.ok = Math.abs(fast / slow - 1.3) < 0.03; out.n = [fast, slow];
       }
-      p.body.reset(w.home.x, w.home.y);
-      const es = w.dummies;
-      es.forEach((e, i) => { e.body.reset(p.x + spots[i][0], p.y + spots[i][1]); e.maxHp = e.hp = 1e7; });
-      p.facing = 0; p.skillReadyAt = 0; p.nextAttackAt = 0;
-      window.rpg.controls.skillQueued = true;
-      const before = es.reduce((s, e) => s + e.hp, 0);
-      await new Promise((r) => setTimeout(r, 260));
-      // 컴퓨터가 바쁘면 게임이 느리게 흐른다: 피해가 들어올 때까지 최대 6초 기다린다
-      for (let i = 0; i < 60 && es.reduce((s, e) => s + e.hp, 0) === before; i++) await new Promise((r) => setTimeout(r, 100));
-      await new Promise((r) => setTimeout(r, 900));
-      const d = before - es.reduce((s, e) => s + e.hp, 0);
-      return d;
-    }, [weapon, tech]);
-    if (!(dealt > 0)) problems.push(`[기술] ${weapon}/${tech}: 피해 없음`);
-    else console.log(`  기술 ${weapon}/${tech}: 피해 ${dealt}`);
+      if (id === 'infuse') {
+        const seen = new Set();
+        for (let i = 0; i < 16; i++) { w.combat.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); for (const s of w.combat.statesOf(e)) seen.add(s); await until(200); }
+        out.n = [...seen]; out.ok = ['burn', 'chill', 'shock'].every((s) => seen.has(s));
+      }
+      if (id === 'counter') { const n = []; for (let i = 0; i < 4; i++) n.push(hurt()); out.n = n; out.ok = n.slice(0, 3).every((h) => h.lost === 0 && h.back > 0) && n[3].lost > 0; }
+      // 저절로 꺼지고, 대기가 끝나기 전에는 다시 켜지지 않는다
+      p.buffUntil = w.time.now + 60; await until(120); out.off = !p.buffOn();
+      window.rpg.controls.buffQueued = true; await until(120); out.wait = !p.buffOn();
+      return out;
+    }, id);
+    console.log(`  버프 ${id}: ${JSON.stringify(r)}`);
+    if (!(r.on && r.ring && r.ok && r.off && r.wait)) problems.push(`[버프] ${id}: ${JSON.stringify(r)}`);
   }
   await page.close();
 }
@@ -326,7 +335,7 @@ async function states() {
     const rnd = Math.random;
     Math.random = () => 0.65 + rnd() * 0.35; // 치명타 운을 뺀다
     const hit = () => C.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y });
-    const cast = async () => { const h = e.hp; const o = foes.slice(1).map((f) => f.hp); w.onTechUsed(); C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); const again = C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); await new Promise((r) => w.time.delayedCall(140, r)); return { self: h - e.hp, near: foes.slice(1).map((f, i) => o[i] - f.hp), left: C.statesOf(e), spread: C.statesOf(foes[1]), again }; };
+    const cast = async () => { const h = e.hp; const o = foes.slice(1).map((f) => f.hp); C.newCast(); C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); const again = C.hitEnemy(e, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); await new Promise((r) => w.time.delayedCall(140, r)); return { self: h - e.hp, near: foes.slice(1).map((f, i) => o[i] - f.hp), left: C.statesOf(e), spread: C.statesOf(foes[1]), again }; };
     const clean = async () => { C.dots.length = 0; for (const f of foes) { f.maxHp = f.hp = 1e7; f.thaw(); C.shocked.delete(f); } await wait(300); };
     await clean();
     res.none = await cast();
@@ -339,7 +348,7 @@ async function states() {
       for (let i = 0; i < 3; i++) { hit(); await wait(270); }
       await wait(120);
       const mark = [e.depth, e.marks.length];
-      const glow = document.querySelector('.hb.skill')?.classList.contains('prime');
+      const glow = document.querySelector('.hb.buff')?.classList.contains('prime');
       p.hp = 10;
       res[k] = { ...(await cast()), mark, glow, heal: p.hp > 10 };
     }
@@ -352,20 +361,20 @@ async function states() {
     run.save.skills = { ks_chainreact: 1 }; run.version++;
     put.burn(); put.chill();
     for (let i = 0; i < 3; i++) { hit(); await wait(270); }
-    p.skillReadyAt = w.time.now + 5000;
-    const before = p.skillReadyAt;
-    res.react = { ...(await cast()), cut: before - p.skillReadyAt };
+    run.save.ultCd = 25000; p.ultCutLeft = 10000;
+    const before = run.save.ultCd;
+    res.react = { ...(await cast()), cut: before - run.save.ultCd };
     // 찍을 그림: 상태 둘이 가득 쌓인 모습
     await clean();
     for (const f of foes) { w.techDot(f, 'fire', 0.01, 60000); f.slow(0.3, 60000); w.shock(f, 0.05, 60000); f.hp = f.maxHp * 0.6; f.hpBarUntil = 1e12; }
     for (let i = 0; i < 3; i++) { for (const f of foes) C.hitEnemy(f, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); await wait(270); }
-    p.skillReadyAt = 0;
+    p.buffReadyAt = 0;
     await wait(200);
     Math.random = rnd;
     return res;
   });
   await shot(page, 'states-full');
-  await page.evaluate(() => { const p = window.game.scene.getScene('world').player; p.useSkill(p.scene.time.now); });
+  await page.evaluate(() => { const p = window.game.scene.getScene('world').player; const C = p.scene.combat; C.newCast(); for (const f of window.__foes) C.hitEnemy(f, 0.01, { heavy: false, knock: 0, tech: true, fromX: p.x, fromY: p.y }); });
   await page.waitForTimeout(130);
   await shot(page, 'states-burst');
   const bad = (m) => problems.push(`[상태 연계] ${m}`);
@@ -471,9 +480,9 @@ async function runes(type, weapon, ids) {
   }
   await page.close();
 }
-/** 필살기: 화면의 적 전부가 맞는지, 보스는 최대 체력 12%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
+/** 궁극기: 화면의 적 전부가 맞는지, 보스는 최대 체력 8%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 async function ult() {
-  const page = await open('필살기');
+  const page = await open('궁극기');
   const use = (weapon) => page.evaluate(async (weapon) => {
     const w = window.game.scene.getScene('world');
     const run = window.rpg.run;
@@ -486,25 +495,25 @@ async function ult() {
     for (const e of seen) { e.tick = () => {}; e.body.setVelocity(0, 0); if (e !== w.boss) e.maxHp = e.hp = 1e7; }
     const b = w.boss && seen.includes(w.boss) ? { hp: w.boss.hp, max: w.boss.maxHp } : null;
     window.rpg.controls.ultQueued = true;
-    for (let i = 0; i < 80 && (run.save.ultCd === 0 || run.save.ultCd > 60000 - 1500); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 80 && (run.save.ultCd === 0 || run.save.ultCd > 30000 - 1500); i++) await new Promise((r) => setTimeout(r, 100));
     return { seen: seen.length, missed: seen.filter((e) => e !== w.boss && e.hp >= 1e7).length, cd: run.save.ultCd, boss: b && (b.hp - w.boss.hp) / b.max };
   }, weapon);
   for (const weapon of ['seal_blade', 'seal_axe', 'seal_staff']) {
     await go(page, 'field');
     const r = await use(weapon);
-    console.log(`  필살기 ${weapon}: 화면의 적 ${r.seen}마리, 빗나감 ${r.missed}`);
-    if (!r.seen || r.missed || !(r.cd > 50000)) problems.push(`[필살기] ${weapon}: ${JSON.stringify(r)}`);
+    console.log(`  궁극기 ${weapon}: 화면의 적 ${r.seen}마리, 빗나감 ${r.missed}`);
+    if (!r.seen || r.missed || !(r.cd > 20000)) problems.push(`[궁극기] ${weapon}: ${JSON.stringify(r)}`);
     await shot(page, `ult-${weapon}`);
   }
   await go(page, 'dungeon');
   const kept = await page.evaluate(() => window.rpg.run.save.ultCd);
-  if (!(kept > 40000 && kept < 60000)) problems.push(`[필살기] 지도를 옮기면 대기시간이 사라짐: ${kept}`);
+  if (!(kept > 12000 && kept < 30000)) problems.push(`[궁극기] 지도를 옮기면 대기시간이 사라짐: ${kept}`);
   await go(page, 'peak');
   await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.boss.tick = () => {}; w.player.body.reset(w.boss.x, w.boss.y + 40); });
   await page.waitForTimeout(900);
   const b = await use('seal_blade');
-  console.log(`  필살기 → 보스: 최대 체력의 ${(b.boss * 100).toFixed(1)}%`);
-  if (!(b.boss > 0.02 && b.boss <= 0.121)) problems.push(`[필살기] 보스 피해 이상: ${JSON.stringify(b)}`);
+  console.log(`  궁극기 → 보스: 최대 체력의 ${(b.boss * 100).toFixed(1)}%`);
+  if (!(b.boss > 0.02 && b.boss <= 0.081)) problems.push(`[궁극기] 보스 피해 이상: ${JSON.stringify(b)}`);
   await page.close();
 }
 /** 몬스터 습격: 불러서 끝까지 막아 내면 보상이 떨어지는지 */
@@ -812,7 +821,7 @@ async function powers() {
     for (const e of es) { e.realTick = e.tick.bind(e); e.tick = () => {}; }
     const reset = (gap = 0) => {
       p.pstate = 'normal'; p.setAlpha(1); p.body.reset(home.x, home.y); p.facing = 0;
-      p.skillReadyAt = p.dodgeReadyAt = p.potionReadyAt = p.auxReadyAt = p.invulnUntil = p.nextAttackAt = p.attackLockUntil = 0;
+      p.buffReadyAt = p.dodgeReadyAt = p.potionReadyAt = p.invulnUntil = p.nextAttackAt = p.attackLockUntil = 0;
       controls.moveX = controls.moveY = 0;
       es.forEach((e, i) => { e.body.reset(home.x + 18 + gap + i * 3, home.y + (i - 1) * 11); e.maxHp = e.hp = 1e7; e.knockUntil = 0; e.stunStars?.destroy(); e.stunStars = undefined; e.slowUntil = 0; });
       run.hp = 1e9; p.healFull();
@@ -865,8 +874,8 @@ async function powers() {
     });
     out.perfect = await both('boots', 'perfect', async () => { controls.dodgeQueued = true; await wait(50); p.hurt(10, p.x + 5, p.y); return es.every((e) => e.stunned); });
     await wait(400);
-    out.quickaux = await both('ring', 'quickaux', async () => { run.save.aux = 'dash'; await press('auxQueued', 60); const c = p.auxCooldown; await wait(300); return c === 4500; });
-    out.resonant = await both('ring', 'resonant', async () => { run.save.techs.pick.sword = 'spin'; const t = now(); await press('skillQueued', 400); return p.skillReadyAt - t < p.skillCooldown - 800 && p.techTargets.size === 3; });
+    out.quickaux = await both('ring', 'quickaux', async () => { run.save.buff = 'cry'; p.buffReadyAt = 0; await press('buffQueued', 60); const c = p.buffCooldown; p.endBuff(); await wait(100); return c === 15000; });
+    out.resonant = await both('ring', 'resonant', async () => { run.save.ultCd = 25000; p.ultCutLeft = 10000; p.techTargets = new Set(); es.slice(0, 3).forEach((e) => p.techHit(e)); return run.save.ultCd <= 24000; });
     out.afterglow = await both('ring', 'afterglow', async () => { run.save.ultCd = 0; const a = p.aspd(now()); await press('ultQueued', 100); return p.aspd(now()) > a * 1.1; });
     return out;
   });
@@ -937,7 +946,7 @@ async function deep() {
       for (const on of [false, true]) {
         run.save.deep.picks = on ? [id] : []; run.save.deep.reborn = false; run.version++;
         p.pstate = 'normal'; p.body.reset(home.x, home.y);
-        p.dodgeReadyAt = p.invulnUntil = p.skillReadyAt = p.orbitAt = p.meteorAt = p.stormAt = p.wardUsed = p.heatUntil = 0;
+        p.dodgeReadyAt = p.invulnUntil = p.buffReadyAt = p.orbitAt = p.meteorAt = p.stormAt = p.wardUsed = p.heatUntil = 0;
         es.forEach((e, i) => { e.body.reset(home.x + 16, home.y + (i - 1) * 10); e.maxHp = e.hp = 1e8; e.slowUntil = 0; });
         p.healFull();
         out.push(await f());
@@ -1355,7 +1364,7 @@ async function giantGear() {
     p.hp = 1e9; wear('geode_ring'); p.hp = stats().maxHp; const full = hit(); p.hp = stats().maxHp * 0.5; out.flawless = near(full / hit(), 1.12);
     wear('mirefang_gloves'); const dry = hit(); foe.slow(0.8, 3000); const states = w.combat.statesOf(foe).length; out.venomtouch = states > 0 && near(hit() / dry, 1.12); foe.thaw();
     wear('moonpaw_boots'); const calm = p.giantBuff(); p.endDodge(w.time.now); out.moonstep = calm === 1 && near(p.giantBuff(), 1.1);
-    wear('moonhide_hood'); p.howlUntil = 0; out.moonhowl = p.moonCrit() === 0; run.mana = 999; p.skillReadyAt = 0; for (let i = 0; i < 30 && !p.moonCrit(); i++) { run.mana = 999; window.rpg.controls.skillQueued = true; await wait(100); } out.moonhowl &&= p.moonCrit() > 0.1;
+    wear('moonhide_hood'); p.howlUntil = 0; out.moonhowl = p.moonCrit() === 0; run.mana = 999; p.buffReadyAt = 0; for (let i = 0; i < 30 && !p.moonCrit(); i++) { run.mana = 999; window.rpg.controls.buffQueued = true; await wait(100); } out.moonhowl &&= p.moonCrit() > 0.1;
     wear('magma_fists'); p.lastHurtAt = w.time.now - 11000; const born = p.bornAt; p.bornAt = -1e9; out.unbroken = near(p.giantBuff(), 1.08); p.lastHurtAt = w.time.now; out.unbroken &&= p.giantBuff() === 1; p.bornAt = born;
     wear('mirescale_helm'); p.hp = stats().maxHp * 0.3; const h0 = p.hp; p.onKill(w.time.now); const small = p.hp - h0; const h1 = p.hp; p.onKill(w.time.now, true); out.regrowth = near(small / stats().maxHp, 0.02) && near((p.hp - h1) / stats().maxHp, 0.2);
     const smack = async () => { p.hp = stats().maxHp; p.invulnUntil = 0; p.knockUntil = 0; await wait(50); p.invulnUntil = 0; p.pstate = 'idle'; p.hurt(stats().def + 5, p.x + 10, p.y); return p.knockUntil > w.time.now; };
@@ -1950,7 +1959,7 @@ const jobs = {
   people, people2: () => people2(1), people3: () => people2(2),
   story,
   rebuild,
-  maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), techs1: () => techs(TECHS.slice(0, 7)), techs2: () => techs(TECHS.slice(7)),
+  maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), buffs,
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult, runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
   states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, deep, music, weather,

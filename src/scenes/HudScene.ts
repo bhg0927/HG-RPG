@@ -16,8 +16,6 @@ import { comboExpBonus, powerOf } from '../systems/growth';
 import { expToNext } from '../systems/progression';
 import { giftReady } from '../systems/mainRunes';
 import { pointsLeft } from '../systems/skills';
-import { TECHS } from '../data/techs';
-import { currentTech } from '../entities/player/moveset';
 import { canRecall } from '../systems/travel';
 import { currentGoal } from '../systems/journal';
 import { ui } from '../ui/ui';
@@ -26,7 +24,7 @@ import { Minimap, openBigMap } from '../ui/minimap';
 import { iconHtml, lootHtml } from '../ui/icons';
 import { pixelIcon } from '../ui/pixelIcons';
 import { ULT, ULT_FX, ultUnlocked } from '../data/ult';
-import { auxUnlocked } from '../data/aux';
+import { activeBuff, BUFFS } from '../data/buffs';
 import type { WorldScene } from './WorldScene';
 import { isForest } from './lpcForest';
 import { isVolcano } from './lpcVolcano';
@@ -65,7 +63,7 @@ function safeInsets() {
 const HEAT_COLOR: Partial<Record<string, number>> = { chief: 0xffb03a, bigwolf: 0x8ac0ff, golem: 0xb08aff, hydra: 0x8aff6a, dragon: 0xffa020 };
 
 /** 연출 중에 눌린 버튼이 끝나자마자 나가지 않게 (누르고 있는 이동 · 공격은 그대로) */
-const resetQueued = () => Object.assign(controls, { dodgeQueued: false, skillQueued: false, auxQueued: false, ultQueued: false, potionQueued: false, recallQueued: false, interactQueued: false });
+const resetQueued = () => Object.assign(controls, { dodgeQueued: false, buffQueued: false, ultQueued: false, potionQueued: false, recallQueued: false, interactQueued: false });
 
 export class HudScene extends Phaser.Scene {
   private world!: WorldScene;
@@ -78,8 +76,7 @@ export class HudScene extends Phaser.Scene {
   private joyGfx!: Phaser.GameObjects.Graphics;
   private attackBtn!: Button;
   private dodgeBtn!: Button;
-  private skillBtn!: Button;
-  private auxBtn!: Button;
+  private buffBtn!: Button;
   private ultBtn!: Button;
   private potionBtn!: Button;
   private menuBtn!: Button;
@@ -184,8 +181,7 @@ export class HudScene extends Phaser.Scene {
     this.minimap = new Minimap(this.view.root);
     this.attackBtn = this.makeButton('attack');
     this.dodgeBtn = this.makeButton('dodge');
-    this.skillBtn = this.makeButton('skill');
-    this.auxBtn = this.makeButton('aux');
+    this.buffBtn = this.makeButton('buff');
     this.ultBtn = this.makeButton('ult');
     this.potionBtn = this.makeButton('potion');
     this.menuBtn = this.makeButton('menu');
@@ -241,11 +237,10 @@ export class HudScene extends Phaser.Scene {
     const ar = 46 * s;
     place(this.attackBtn, right - ar, bottom - ar - 12 * s, ar);
     const around = (b: Button, deg: number, dist: number, r: number) => place(b, this.attackBtn.x + Math.cos((deg * Math.PI) / 180) * dist * s, this.attackBtn.y + Math.sin((deg * Math.PI) / 180) * dist * s, r * s);
-    around(this.dodgeBtn, 166, 88, 31);
-    around(this.auxBtn, 215, 86, 27);
-    around(this.skillBtn, 266, 88, 31);
-    around(this.potionBtn, 188, 146, 23);
-    around(this.ultBtn, 278, 164, 33);
+    around(this.dodgeBtn, 170, 91, 31);
+    around(this.buffBtn, 220, 91, 31);
+    around(this.ultBtn, 271, 95, 34);
+    around(this.potionBtn, 191, 150, 23);
     this.view.setTop(this.top);
     this.minimap.place(11, this.top + 96);
     place(this.menuBtn, w - 32, this.top + 21, 22);
@@ -296,8 +291,7 @@ export class HudScene extends Phaser.Scene {
         else controls.attackHeld = true;
       }
       if (btn === this.dodgeBtn) controls.dodgeQueued = true;
-      if (btn === this.skillBtn) controls.skillQueued = true;
-      if (btn === this.auxBtn) controls.auxQueued = true;
+      if (btn === this.buffBtn) controls.buffQueued = true;
       if (btn === this.ultBtn) controls.ultQueued = true;
       if (btn === this.potionBtn) controls.potionQueued = true;
       return;
@@ -545,15 +539,9 @@ export class HudScene extends Phaser.Scene {
     }
     this.view.comboFading(combo >= 3 && world.comboUntil - world.time.now < 1200);
 
-    // 무기에 따라 공격·기술 아이콘
     const wt = weaponType();
-    this.icon('skill', TECHS[currentTech()].icon);
-
-    // 보조 기술: 고른 기술 그림, 아직 못 쓰면 숨김
-    const auxOn = auxUnlocked(s.aux, s.level);
-    this.toggle(this.auxBtn, auxOn);
-    if (auxOn) this.icon('aux', `ico-${s.aux}`);
-    // 필살기: 무기마다 다르다
+    this.icon('buff', BUFFS[activeBuff(s.buff, s.level)].icon);
+    // 궁극기: 무기마다 다르다
     const ultOn = ultUnlocked(s.level);
     this.toggle(this.ultBtn, ultOn);
     if (ultOn) this.icon('ult', ULT[wt].icon);
@@ -576,9 +564,9 @@ export class HudScene extends Phaser.Scene {
     if (player && !player.dead) {
       const cd = player.cooldowns();
       this.view.cooldown('dodge', cd.dodge.ratio, 0);
-      this.view.cooldown('skill', cd.skill.ratio, cd.skill.left);
-      this.view.prime('skill', cd.skill.ratio <= 0 && world.combat.primed);
-      this.view.cooldown('aux', cd.aux.ratio, cd.aux.left);
+      this.view.cooldown('buff', cd.buff.ratio, cd.buff.left);
+      this.view.active('buff', player.buffOn());
+      this.view.prime('buff', cd.buff.ratio <= 0 && world.combat.primed);
       this.view.cooldown('ult', s.ultCd / ULT_FX.cooldownMs, s.ultCd);
       this.view.dim('potion', s.potions <= 0);
     }

@@ -35,7 +35,7 @@ let avoid=0,taken=0,dodged=0,pause=0,dmg=0,side=1;const h=pl.hurt.bind(pl);pl.hu
 while(ms<(window.__max??240000)&&bo.alive&&!pl.dead){now+=16.7;v+=16.7;ms+=16.7;if(g.scene.isActive('world')&&!g.scene.isPaused('world')){active+=16.7;const t=w.time.now;
  let tgt=bo;if(bo.untargetable){tgt=w.nearestEnemy(pl.x,pl.y,120)??bo}
  const dx=tgt.x-pl.x,dy=tgt.y-pl.y,d=Math.hypot(dx,dy)||1,reach=20+tgt.radius;const duty=(active%3000)<2100&&t>pause;
- if(t<pause){C.moveX=-dy/d*side;C.moveY=dx/d*side;C.attackHeld=false}else if(d>reach){C.moveX=dx/d;C.moveY=dy/d;C.attackHeld=false}else{C.moveX=0;C.moveY=0;C.attackHeld=duty;if(duty){C.skillQueued=true;C.auxQueued=true;C.ultQueued=true}}
+ if(t<pause){C.moveX=-dy/d*side;C.moveY=dx/d*side;C.attackHeld=false}else if(d>reach){C.moveX=dx/d;C.moveY=dy/d;C.attackHeld=false}else{C.moveX=0;C.moveY=0;C.attackHeld=duty;if(duty){C.buffQueued=true;C.ultQueued=true}}
  if(run.hp<pl_max()*0.4&&t>drink){C.potionQueued=true;drink=t+1500}}
  else if(ui.isOpen())ui.close();
  g.step(now,16.7);w.cameras.main.preRender?.();}

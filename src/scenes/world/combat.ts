@@ -9,6 +9,7 @@ import { ultHitDamage } from '../../data/ult';
 import { BLESS_FX } from '../../data/blessings';
 import { POWER_FX } from '../../data/powers';
 import type { Enemy } from '../../entities/Enemy';
+import { infuseHit } from '../../entities/player/buffs';
 import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
 import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
@@ -32,7 +33,7 @@ export class WorldCombat {
   /** 이번 특수 기술이 이미 닿은 적 (한 번에 한 번만 터뜨린다) */
   private castSeen = new Set<Enemy>();
   private castBursts = 0;
-  /** 가까이에 상태가 가득 쌓인 적이 있다 (특수 버튼이 빛난다) */
+  /** 가까이에 상태가 가득 쌓인 적이 있다 (버프 버튼이 빛난다) */
   primed = false;
   private marksAt = 0;
   leechAcc = 0;
@@ -85,14 +86,14 @@ export class WorldCombat {
     return hits;
   }
 
-  /** 필살기가 닿는 적: 화면에 보이고, 닫힌 철창 너머가 아닌 */
+  /** 궁극기가 닿는 적: 화면에 보이고, 닫힌 철창 너머가 아닌 */
   private ultTargets(): Enemy[] {
     // 화면이 흔들려도 가장자리 적을 놓치지 않게 조금 넉넉히
     const v = Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(this.w.cameras.main.worldView), 14, 14);
     return this.w.livingEnemies().filter((e) => !e.untargetable && Phaser.Geom.Rectangle.Contains(v, e.x, e.y) && !this.w.gateBetween(this.w.player.y, e.y));
   }
 
-  /** 필살기를 모으는 동안 보통 몬스터는 굳는다 (보스는 그대로) */
+  /** 궁극기를 모으는 동안 보통 몬스터는 굳는다 (보스는 그대로) */
   ultStagger(ms: number) {
     for (const e of this.ultTargets()) e.stun(ms);
   }
@@ -162,6 +163,7 @@ export class WorldCombat {
       const bleed = o.finisher ? skillFx().bleedPerSec : 0;
       if (bleed > 0 && e.alive) this.techDot(e, 'bleed', bleed, BURST.bleedMs);
     }
+    if (o.proc !== false && !o.ult && this.w.player.buffOn('infuse')) infuseHit(this.w.player, e, this.w.time.now);
     o.onHit?.(e, dmg);
     return dmg;
   }
@@ -216,7 +218,7 @@ export class WorldCombat {
       if (p.hp > before) this.w.onPlayerHealed(p.hp - before);
     }
     const react = tech && fx.chainReact && depth >= MAX_DEPTH;
-    if (tech && react && nth <= BURST.cutTargets) p.cutSkill(BURST.cutMs);
+    if (tech && react && nth <= BURST.cutTargets) p.cutUlt(BURST.cutMs);
     const { x, y } = e;
     const near = this.w.enemiesNear(x, y, BURST.range).filter((n) => n !== e && !n.untargetable);
     // 때린 순간 다음에 터져야 눈에 보인다
@@ -266,7 +268,7 @@ export class WorldCombat {
     this.shocked.set(e, { pct: old && old.until > now ? Math.max(old.pct, pct) : pct, until: now + ms });
   }
 
-  /** 머리 위 표시와 특수 버튼 빛 */
+  /** 머리 위 표시와 버프 버튼 빛 */
   updateMarks(time: number) {
     if (time < this.marksAt) return;
     this.marksAt = time + 90;

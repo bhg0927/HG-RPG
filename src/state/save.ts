@@ -26,7 +26,7 @@ import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
 import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
-import { sanitizeAux, type AuxId } from '../data/aux';
+import { sanitizeBuff, type BuffId } from '../data/buffs';
 import { newTown, openStage, sanitizeTown, type TownState } from '../systems/rebuild';
 import { newPeople, type PeopleState, sanitizePeople } from '../systems/people';
 import { newStory, passedChapters, sanitizeStory, type StoryState } from '../systems/story';
@@ -37,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 14;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -108,9 +108,9 @@ export interface SaveData {
   quests: QuestState;
   /** 보스 다시 도전 단계 */
   bossRank: BossRanks;
-  /** 끼고 있는 보조 기술 */
-  aux: AuxId;
-  /** 필살기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
+  /** 고른 버프 */
+  buff: BuffId;
+  /** 궁극기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
   settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; nightLight: number };
@@ -172,7 +172,7 @@ export function newSave(): SaveData {
     journalSeen: '',
     quests: newQuestState(),
     bossRank: {},
-    aux: 'dash',
+    buff: 'cry',
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
@@ -304,6 +304,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 10) migrateRules10(d);
   if (d.rules < 11) migrateRules11(d);
   if (d.rules < 13) migrateRules13(d);
+  if (d.rules < 14) migrateRules14(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -314,7 +315,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
       if (n > 0) d.bossRank[k] = n;
     }
   }
-  d.aux = sanitizeAux(r.aux);
+  d.buff = sanitizeBuff(r.buff, r.aux);
   d.ultCd = num(r.ultCd, 0, 0, ULT_FX.cooldownMs);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
@@ -386,7 +387,7 @@ function migrateRules3(d: SaveData) {
   d.rules = 3;
   const text =
     '■ 공격이 조금 느려진 대신 한 방이 강해졌습니다. 공격 속도 보너스는 서로 더해지고, 가장 빠를 때가 기본의 1.6배입니다.\n' +
-    `■ 필살기가 생겼습니다 (레벨 ${ULT_FX.level}부터, 대기 ${ULT_FX.cooldownMs / 1000}초). 화면의 적을 한꺼번에 쓸어버립니다.`;
+    `■ 필살기가 생겼습니다 (레벨 ${ULT_FX.level}부터). 화면의 적을 한꺼번에 쓸어버립니다.`;
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 
@@ -448,6 +449,16 @@ function migrateRules13(d: SaveData) {
       ? '■ 다섯 지역에 도움을 기다리는 사람이 둘씩, 모두 열 명 있습니다. 구하면 요새에 살면서 부탁을 합니다 (메뉴 → 수첩의 「사람과 부탁」). 구하지 않아도 끝까지 갈 수 있습니다.'
       : '■ 검은 숲 · 광산 · 늪 · 화산에도 구할 사람이 둘씩 생겼습니다 (메뉴 → 수첩의 「사람과 부탁」). 초원에서 구한 사람은 그대로입니다.';
   d.rules = 13;
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 스킬 버튼을 셋으로: 특수 기술을 없애고 보조 기술은 버프가 된다 (옮기는 것은 sanitizeBuff) */
+function migrateRules14(d: SaveData) {
+  d.rules = 14;
+  const text =
+    '■ 스킬 버튼이 셋이 되었습니다: 주공격 · 버프 · 궁극기. 특수 기술 버튼은 없어졌습니다.\n' +
+    '■ 보조 기술은 버프로 바뀌었습니다. 돌진 베기는 「질풍」, 화염병은 「원소 부여」가 되었습니다. 아직 레벨이 모자라면 「전투 함성」이 나갑니다.\n' +
+    `■ 필살기는 「궁극기」로 이름이 바뀌고 대기시간이 ${ULT_FX.cooldownMs / 1000}초로 줄었습니다. 보스에게는 한 번에 최대 체력의 ${Math.round(ULT_FX.bossCap * 100)}%까지 들어갑니다.`;
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

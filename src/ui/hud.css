@@ -47,8 +47,7 @@
 .hb.attack.has-mana::before { inset: calc(var(--d) * 0.085); }
 .hb.attack.dry { --c: #3c3a40; --cl: #85828c; }
 .hb.dodge { --c: #1f4f7a; --cl: #5fa6d8; }
-.hb.skill { --c: #55297d; --cl: #a573d6; }
-.hb.aux { --c: #1d5e47; --cl: #56b08c; }
+.hb.buff { --c: #1d5e47; --cl: #56b08c; }
 .hb.ult { --c: #7a2210; --cl: #ffb347; }
 .hb.potion { --c: #5e1a1a; --cl: #b8524a; }
 .hb.menu { --c: #3e2d1c; --cl: #7d6040; }
@@ -66,10 +65,13 @@
 .hb.recall .hb-badge { right: 50%; transform: translateX(50%); bottom: -12px; font-size: 11px; padding: 0 6px; height: 17px; line-height: 17px; }
 .hb.ready::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 3px solid #fff3c8; opacity: 0; animation: hb-ready 0.5s ease-out; }
 @keyframes hb-ready { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.35); } }
-/* 필살기: 준비되면 둘레가 타오른다 */
+/* 궁극기: 준비되면 둘레가 타오른다 */
 .hb.ult:not(.cooling) { box-shadow: 0 0 0 1.5px var(--bg-0), 0 0 14px 4px rgba(255, 150, 40, 0.75), 0 4px 10px rgba(0, 0, 0, 0.55); animation: ult-glow 1.1s ease-in-out infinite alternate; }
-/* 특수 기술: 상태가 가득 쌓인 적이 곁에 있다 */
-.hb.skill.prime { box-shadow: 0 0 0 2.5px #fff3c8, 0 0 15px 5px rgba(200, 130, 255, 0.9); animation: ult-glow 0.45s ease-in-out infinite alternate; }
+/* 버프가 켜져 있는 동안 */
+.hb.buff.active { box-shadow: 0 0 0 2.5px #c8ffe0, 0 0 14px 4px rgba(90, 255, 170, 0.75); }
+.hb.buff.active .hb-ico { opacity: 1; }
+/* 상태가 가득 쌓인 적이 곁에 있다 */
+.hb.buff.prime { box-shadow: 0 0 0 2.5px #fff3c8, 0 0 15px 5px rgba(200, 130, 255, 0.9); animation: ult-glow 0.45s ease-in-out infinite alternate; }
 @keyframes ult-glow { to { filter: brightness(1.22); } }
 
 /* ---- 큰 글씨 ---- */

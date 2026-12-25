@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, OPEN, POISON, TILE, VIEW_TILES_WIDE, deepDropTier } from '../config';
-import { auxUnlockedBetween } from '../data/aux';
+import { buffsUnlockedBetween } from '../data/buffs';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
 import { MINIONS, type NormalKind } from '../data/foes';
@@ -563,7 +563,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const name = `${BOSS_INFO[p.id].short}${p.lv ? ` 각성 ${p.lv}단계` : ''}`;
       ui.dialog({
         title: won ? '연습 끝: 이겼습니다' : '연습 끝: 쓰러졌습니다',
-        text: `${name}\n걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초${won ? '' : `, 남은 체력 ${left}%`}\n\n쓴 물약과 필살기는 되돌아옵니다.`,
+        text: `${name}\n걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초${won ? '' : `, 남은 체력 ${left}%`}\n\n쓴 물약과 궁극기는 되돌아옵니다.`,
         choices: [
           { label: '다시 연습', primary: true, action: () => this.startPractice(p) },
           { label: '요새로', action: () => this.travel('town', 'a') },
@@ -705,8 +705,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,J,K,L,F,U,E,Q,R,I,SPACE,SHIFT,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.keys.K.on('down', () => (controls.dodgeQueued = true));
     this.keys.SHIFT.on('down', () => (controls.dodgeQueued = true));
-    this.keys.L.on('down', () => (controls.skillQueued = true));
-    this.keys.F.on('down', () => (controls.auxQueued = true));
+    this.keys.L.on('down', () => (controls.buffQueued = true));
+    this.keys.F.on('down', () => (controls.buffQueued = true));
     this.keys.U.on('down', () => (controls.ultQueued = true));
     this.keys.Q.on('down', () => (controls.potionQueued = true));
     this.keys.R.on('down', () => (controls.recallQueued = true));
@@ -908,7 +908,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.game.events.emit(EV.ult, name, color, ms);
   }
 
-  /** 두 높이 사이에 닫힌 철창이 있는가 (필살기가 다음 방까지 닿지 않게) */
+  /** 두 높이 사이에 닫힌 철창이 있는가 (궁극기가 다음 방까지 닿지 않게) */
   gateBetween(y0: number, y1: number): boolean {
     const lo = Math.min(y0, y1);
     const hi = Math.max(y0, y1);
@@ -1273,7 +1273,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const pts = pointsTotal(run.save.level) - pointsTotal(from);
     ui.toast(`레벨 ${run.save.level}!${pts > 0 ? ` 스킬 포인트 +${pts} (가방 메뉴 → 스킬)` : ''}`, 'good');
     // 구간 보상 (기술 변형 · 룬 칸 · 핵심 특성 …)
-    const news = [...rewardsBetween(from, run.save.level), ...auxUnlockedBetween(from, run.save.level).map((d) => `보조 기술 「${d.name}」`)];
+    const news = [...rewardsBetween(from, run.save.level), ...buffsUnlockedBetween(from, run.save.level).map((d) => `버프 「${d.name}」`)];
     if (news.length) {
       this.time.delayedCall(700, () => {
         sfx('legend');
@@ -1378,8 +1378,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return this.companions.length > 0 && this.combos.has(id);
   }
 
-  onTechUsed() {
-    this.combat.newCast();
+  onBuffUsed() {
     if (!this.combos.has('cover')) return;
     for (const c of this.companions) c.coverShot();
   }

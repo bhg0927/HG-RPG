@@ -85,7 +85,7 @@ export const SETS: SetDef[] = [
     boss: '',
     pieces: { weapon: ['seal_blade', 'seal_axe', 'seal_staff'], armor: ['seal_plate'], accessory: ['seal_core'] },
     two: { desc: '특수 기술 피해 +25%', fx: { techPct: 0.25 } },
-    three: { desc: '봉인의 파동: 기술을 쓰면 주변에 파동(공격력 150%)이 퍼지고, 4초 동안 피해를 한 번 막습니다 (보호막은 10초마다)', fx: { sealWave: true } },
+    three: { desc: '봉인의 파동: 버프를 쓰면 주변에 파동(공격력 150%)이 퍼지고, 4초 동안 피해를 한 번 막습니다 (보호막은 10초마다)', fx: { sealWave: true } },
   },
 ];
 

@@ -87,7 +87,7 @@ export const POWERS: PowerDef[] = [
   { id: 'bloodcast', name: '핏빛 시전', desc: '마나가 모자라면 대신 최대 체력의 2%를 내고 주력 기술을 씁니다 (체력 30% 위일 때)', slot: 'accessory' },
   { id: 'cinderheart', name: '타오르는 심장', desc: '체력이 절반 아래로 떨어지면 주변에 불길이 터집니다 (공격력 300%, 20초마다)', slot: 'accessory', only: true },
   // 투구
-  { id: 'moonhowl', name: '달의 부름', desc: '특수 기술을 쓰면 4초간 치명타 확률 +15%', slot: 'helmet', only: true },
+  { id: 'moonhowl', name: '달의 부름', desc: '버프를 쓰면 4초간 치명타 확률 +15%', slot: 'helmet', only: true },
   { id: 'regrowth', name: '되살아나는 살', desc: '적을 쓰러뜨리면 체력 2% 회복 (거인 · 보스는 20%)', slot: 'helmet', only: true },
   { id: 'ironwill', name: '강철 의지', desc: '한 번에 체력 20% 이상을 잃으면 3초간 받는 피해 −50%', slot: 'helmet' },
   { id: 'potionburst', name: '끓는 물약', desc: '물약을 마시면 주변 적을 밀쳐 내고 1초 기절시킵니다 (공격력 150%)', slot: 'helmet' },
@@ -108,9 +108,9 @@ export const POWERS: PowerDef[] = [
   { id: 'perfect', name: '찰나', desc: '공격을 굴러서 흘려 내면 주변 적이 1.2초 기절합니다 (보스는 느려짐, 4초마다)', slot: 'boots' },
   // 반지
   { id: 'flawless', name: '흠 없는 수정', desc: '체력이 80% 이상일 때 주는 피해 +12%', slot: 'ring', only: true },
-  { id: 'quickaux', name: '능숙한 손놀림', desc: '보조 기술 대기시간 −25%', slot: 'ring' },
+  { id: 'quickaux', name: '능숙한 손놀림', desc: '버프 대기시간 −25%', slot: 'ring' },
   { id: 'resonant', name: '공명', desc: '특수 기술 한 번으로 적 3마리 이상을 맞히면 기술 대기시간 −1초', slot: 'ring' },
-  { id: 'afterglow', name: '잔광', desc: '필살기를 쓰면 8초간 공격 속도 +30%', slot: 'ring' },
+  { id: 'afterglow', name: '잔광', desc: '궁극기를 쓰면 8초간 공격 속도 +30%', slot: 'ring' },
   { id: 'wellspring', name: '마르지 않는 샘', desc: '마나가 절반 아래면 초당 마나 회복이 2배가 됩니다', slot: 'ring' },
   // 주력 기술의 쓰임을 바꾸는 효과 (부위마다 하나)
   { id: 'twobeat', name: '두 박자', desc: '주력 기술의 묵직한 한 방이 더 자주 나옵니다 (세 번에 한 번 → 두 번에 한 번)', slot: 'weapon' },

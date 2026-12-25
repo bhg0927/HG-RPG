@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seededRng } from '../src/systems/loot';
 import { fillQuests, isDone, makeQuest, newQuestState, questProgress, questReward, sanitizeQuests, QUEST_SLOTS } from '../src/systems/quests';
 import { bossRankReward, bossRankScale, rankDown, rankUp, sanitizeBossRanks, BOSS_RANK_MAX } from '../src/systems/bossRank';
-import { AUX, AUX_IDS, auxUnlocked, auxUnlockedAt, auxUnlockedBetween, sanitizeAux } from '../src/data/aux';
+import { activeBuff, BUFF_IDS, BUFFS, buffsUnlockedBetween, sanitizeBuff } from '../src/data/buffs';
 import { newSave, normalizeSave } from '../src/state/save';
 
 const noFlags = {};
@@ -96,17 +96,32 @@ describe('보스 다시 도전 단계', () => {
   });
 });
 
-describe('보조 기술', () => {
-  it('레벨에 따라 열린다', () => {
-    expect(auxUnlocked('dash', 1)).toBe(true);
-    expect(auxUnlocked('cry', 19)).toBe(false);
-    expect(auxUnlockedAt(AUX.guard.level)?.id).toBe('guard');
-    expect(auxUnlockedAt(1)).toBeNull();
+describe('버프', () => {
+  it('레벨에 따라 열리고, 잠긴 것을 골라 두었으면 전투 함성', () => {
+    expect(activeBuff('cry', 1)).toBe('cry');
+    expect(activeBuff('counter', 24)).toBe('cry');
+    expect(activeBuff('counter', 25)).toBe('counter');
     // 한 번에 여러 레벨이 올라도 빠뜨리지 않는다
-    expect(auxUnlockedBetween(7, 15).map((d) => d.id)).toEqual(['guard', 'bomb']);
-    expect(auxUnlockedBetween(20, 30)).toEqual([]);
-    expect(AUX_IDS.length).toBe(4);
-    expect(sanitizeAux('nope')).toBe('dash');
+    expect(buffsUnlockedBetween(7, 15).map((d) => d.id)).toEqual(['guard', 'gale']);
+    expect(buffsUnlockedBetween(25, 60)).toEqual([]);
+  });
+  it('켜져 있는 시간이 대기시간의 절반을 넘지 않는다', () => {
+    for (const id of BUFF_IDS) expect(BUFFS[id].ms / BUFFS[id].cooldown).toBeLessThan(0.5);
+  });
+  it('예전 보조 기술을 이어받고 이상한 값은 전투 함성', () => {
+    expect(sanitizeBuff(undefined, 'dash')).toBe('gale');
+    expect(sanitizeBuff(undefined, 'bomb')).toBe('infuse');
+    expect(sanitizeBuff(undefined, 'guard')).toBe('guard');
+    expect(sanitizeBuff('counter', 'dash')).toBe('counter');
+    expect(sanitizeBuff('nope')).toBe('cry');
+    expect(sanitizeBuff(undefined, 'toString')).toBe('cry');
+    const { buff, ...rest } = newSave();
+    const d = normalizeSave({ ...rest, rules: 13, aux: 'dash' })!;
+    expect([buff, d.buff]).toEqual(['cry', 'gale']);
+    expect(d.migrated).toContain('버프');
+    // 옮긴 저장을 다시 읽어도 그대로이고 안내가 또 붙지 않는다
+    const again = normalizeSave(JSON.parse(JSON.stringify(d)))!;
+    expect([again.buff, again.migrated]).toEqual([d.buff, d.migrated]);
   });
 });
 

@@ -64,7 +64,7 @@ export function makeTextures(scene: Phaser.Scene) {
   m5b(scene);
 }
 
-/** 의뢰 게시판 · 보물 고블린 · 보조 기술 아이콘 · 조명 · 바닥 장식 */
+/** 의뢰 게시판 · 보물 고블린 · 버프 아이콘 · 조명 · 바닥 장식 */
 function m5b(scene: Phaser.Scene) {
   const O = 0x1a1414;
   // 보물 고블린: 고블린 + 등에 멘 금화 자루
@@ -105,7 +105,7 @@ function m5b(scene: Phaser.Scene) {
     '..OOdO....OdOO..',
     '................',
   ], { O: 0x2a1a10, b: 0x8a5a34, d: 0x6a4224, w: 0xf2ead2, l: 0x8a7a6a, p: 0xffe08a });
-  // 보조 기술 아이콘 (16x16, 흰 선)
+  // 버프 아이콘 (16x16, 흰 선)
   const W = 0xffffff;
   pixelTexture(scene, 'ico-dash', [
     '................',
@@ -143,24 +143,25 @@ function m5b(scene: Phaser.Scene) {
     '.......OO.......',
     '................',
   ], { O, w: W, y: 0xd8b040 });
-  pixelTexture(scene, 'ico-bomb', [
-    '..........y.....',
-    '.........yry....',
-    '..........y.....',
-    '.........O......',
-    '........OO......',
-    '......OOkkOO....',
-    '.....OwkkkkkO...',
-    '....OwkkkkkkkO..',
-    '....OkkkkkkkkO..',
-    '...OkkkkkkkkkkO.',
-    '...OkkkkkkkkkkO.',
-    '...OkkkkkkkkkkO.',
-    '....OkkkkkkkkO..',
-    '.....OkkkkkkO...',
-    '......OOOOOO....',
+  // 원소 부여: 불 · 얼음 · 번개 구슬 셋
+  pixelTexture(scene, 'ico-infuse', [
     '................',
-  ], { O, w: W, k: 0x5a4a6a, y: 0xffe060, r: 0xff5020 });
+    '......OOOO......',
+    '.....OwrrrO.....',
+    '....OwrrrrrO....',
+    '....OrrrrrrO....',
+    '....OrrrrrrO....',
+    '.....OrrrrO.....',
+    '..OOOOOOOOOOOO..',
+    '.OwcccO..OwyyyO.',
+    'OwcccccOOwyyyyyO',
+    'OccccccOOyyyyyyO',
+    'OccccccOOyyyyyyO',
+    '.OccccO..OyyyyO.',
+    '..OOOO....OOOO..',
+    '................',
+    '................',
+  ], { O, w: W, r: 0xff6a3a, c: 0x6ac8ff, y: 0xffd84a });
   pixelTexture(scene, 'ico-cry', [
     '................',
     '..O.........O...',
@@ -179,8 +180,6 @@ function m5b(scene: Phaser.Scene) {
     '................',
     '................',
   ], { O, w: W, r: 0xff5a4a });
-  // 화염병 (날아가는 것)
-  pixelTexture(scene, 'bomb-proj', ['..y...', '.yry..', '..O...', '.OkkO.', 'OkkkkO', 'OkkkkO', '.OOOO.'], { O, k: 0x5a4a6a, y: 0xffe060, r: 0xff5020 });
   // 벽 횃불
   pixelTexture(scene, 'torch', [
     '...yy...',

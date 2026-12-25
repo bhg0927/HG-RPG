@@ -56,7 +56,7 @@ const one = async ([map, lv, tier, kinds]) => {
     for (let i = 0; i < reps; i++) {
       for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
       pl.body.reset(home.x, home.y);
-      run.mana = 1e9; pl.skillReadyAt = 0;
+      run.mana = 1e9; pl.buffReadyAt = 0;
       const foes = [0, 1, 2, 3].map((n) => makeEnemy(w, kinds[n % 2], home.x + Math.cos(n * 1.57) * 40, home.y - 60 + Math.sin(n * 1.57) * 34, false, boost));
       let ms = 0;
       while (ms < 90000 && foes.some((e) => e.alive)) {
@@ -66,7 +66,7 @@ const one = async ([map, lv, tier, kinds]) => {
         const dx = t.x - pl.x, dy = t.y - pl.y, d = Math.hypot(dx, dy) || 1, near = d < 22 + t.radius;
         C.moveX = near ? 0 : dx / d; C.moveY = near ? 0 : dy / d;
         C.attackHeld = near || !!run.save.techs.main.sword;
-        if (near) C.skillQueued = true;
+        if (near) C.buffQueued = true;
         run.zoneLv = lv;
         g.step(now, 16.7);
       }

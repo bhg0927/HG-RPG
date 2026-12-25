@@ -123,7 +123,7 @@ export interface MercCombo {
 export const MERC_COMBOS: MercCombo[] = [
   { id: 'hammer', name: '망치와 모루', desc: '기절한 적에게 내 피해 +20% (브론의 방패가 기절시킵니다)', mercs: ['warden'], weapon: 'axe' },
   { id: 'icearrow', name: '얼음 화살', desc: '얼거나 기절한 적에게 리나의 화살 피해 +60%', mercs: ['archer'], weapon: 'staff' },
-  { id: 'cover', name: '엄호 사격', desc: '내가 특수 기술을 쓰면 리나가 바로 화살을 쏩니다', mercs: ['archer'], weapon: 'sword' },
+  { id: 'cover', name: '엄호 사격', desc: '내가 버프를 쓰면 리나가 바로 화살을 쏩니다', mercs: ['archer'], weapon: 'sword' },
   { id: 'resonance', name: '마력 공명', desc: '내 특수 기술 대기 −10%', mercs: ['mage'], weapon: 'staff' },
   { id: 'formation', name: '수호 진형', desc: '받는 피해 −10%', mercs: ['warden', 'healer'] },
   { id: 'vanguard', name: '전열과 후열', desc: '두 용병의 피해 +10%', mercs: ['archer', 'warden'] },

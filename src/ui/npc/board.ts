@@ -1,6 +1,6 @@
 import { esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
-import { auxUnlockedBetween } from '../../data/aux';
+import { buffsUnlockedBetween } from '../../data/buffs';
 import { RARITIES } from '../../data/items';
 import { POTION_MAX, addItem, changed, gainExp, lastEmberGain, persist, run, stashItem } from '../../state/game';
 import { BOSS_KINDS, bossRankLabel, bossRankReward, bossRankScale } from '../../systems/bossRank';
@@ -63,7 +63,7 @@ export function renderBoard() {
         sfx('levelup');
         const pts = pointsTotal(s.level) - pointsTotal(from);
         ui.toast(`레벨 ${s.level}!${pts > 0 ? ` 스킬 포인트 +${pts}` : ''}`, 'good');
-        const news = [...rewardsBetween(from, s.level), ...auxUnlockedBetween(from, s.level).map((d) => `보조 기술 「${d.name}」`)];
+        const news = [...rewardsBetween(from, s.level), ...buffsUnlockedBetween(from, s.level).map((d) => `버프 「${d.name}」`)];
         if (news.length) ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
       }
       if (lastEmberGain > 0) ui.toast(`잔불 각인 포인트 +${lastEmberGain}`, 'good');

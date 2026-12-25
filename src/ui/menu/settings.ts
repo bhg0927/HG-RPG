@@ -46,7 +46,7 @@ export function settingsTab(acts: Actions): string {
       <button class="wide-btn ${view.confirm === 'import' ? 'danger' : ''}" data-act="import">${view.confirm === 'import' ? '정말 덮어쓰고 불러오기' : '저장 코드로 불러오기'}</button>
       <button class="wide-btn ${armed ? 'danger' : 'quiet'}" data-act="reset">${armed ? '정말 지우고 처음부터' : '모든 진행 지우고 처음부터'}</button>`,
     )}
-    ${block('도움말', `<details><summary>PC 키보드 조작</summary><p>WASD 이동, J 공격, K 구르기, L 특수 기술, F 보조 기술, U 필살기, Q 물약, E 대화, I 메뉴</p></details>
+    ${block('도움말', `<details><summary>PC 키보드 조작</summary><p>WASD 이동, J 공격, K 구르기, L(F) 버프, U 궁극기, Q 물약, E 대화, I 메뉴</p></details>
       <details><summary>그림 출처</summary><p>Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
     장비 · 재료 · 보석 아이콘 — 7Soul1 (CC0)<br>
     Liberated Pixel Cup (LPC) — Lanea Zimmerman (Sharm), Stephen Challener (Redshrike), William.Thompsonj, Charles Sanchez (CharlesGabriel), bluecarrot16, Johannes Sjölund (wulax), Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), JaidynReiman, ElizaWy, Benjamin K. Smith (BenCreating), Reemax (Tuomo Untinen), Casper Nilsson, Daniel Armstrong (HughSpectrum), Xenodora, Hyptosis, Guido Bos, Daniel Eddeland (daneeklu), DarkwallLKE, Nila122, Sander Frenken (castelonia), Jetrel, Zabin, Surt, Buch, Johann Charlot, Gaurav Munjal, Ivan Voirol (Silver IV), Yar, Paulina Riva (PauR), ansimuz, Leonard Pabin, Chris Phillips, Barbara Rivera, Pierre Vigier (pvigier), Joe White, Luke Mehl, Manuel Riecke (MrBeast), Napsio (Vitruvian Studio), TheraHedwig, Evert, MuffinElZangano, Durrani, Dr. Jamgo, Ahmad3366, kheftel, Puffolotti, Buko Studios, bagzie 외<br>

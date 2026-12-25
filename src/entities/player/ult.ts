@@ -1,5 +1,5 @@
 /**
- * 필살기: 화면에 보이는 적 전부를 여러 번 때린다. 쓰는 동안은 맞지 않는다.
+ * 궁극기: 화면에 보이는 적 전부를 여러 번 때린다. 쓰는 동안은 맞지 않는다.
  */
 import { sfx } from '../../audio/sfx';
 import { ULT, ULT_FX, ultUnlocked } from '../../data/ult';
@@ -8,8 +8,8 @@ import { run, weaponType } from '../../state/game';
 import type { Player } from '../Player';
 import { lockFor } from './techs';
 
-export function useUlt(pl: Player, time: number): void {
-  if (!ultUnlocked(run.save.level) || run.save.ultCd > 0) return;
+export function useUlt(pl: Player, time: number): boolean {
+  if (!ultUnlocked(run.save.level) || run.save.ultCd > 0) return false;
   const w = weaponType();
   const u = ULT[w];
   const scene = pl.scene;
@@ -34,4 +34,5 @@ export function useUlt(pl: Player, time: number): void {
       pl.arena.playerUlt(ULT_FX.mult / ULT_FX.hits, last);
     });
   }
+  return true;
 }

@@ -1,14 +1,12 @@
 /**
- * 특수 기술 (변형 · 보스 고유 기술). Player.ts 에서 부른다.
+ * 큰 기술의 동작과 연출 (무기 기술 · 보스 고유 기술). 특수 기술 버튼은 없어졌고, 궁극기로 옮겨 쓴다.
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { AXE, PLAYER, STAFF } from '../../config';
-import { TECH_FX } from '../../data/techs';
+import { TECH_FX, type TechId } from '../../data/techs';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
-import { swingVisual } from './attack';
-import { currentTech } from './moveset';
 import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { build, currentMasteryLevel, perks, run, skillFx, weaponType } from '../../state/game';
@@ -26,8 +24,7 @@ export function lockFor(pl: Player, ms: number) {
   pl.nextAttackAt = time + ms + 40;
 }
 
-export function castSkill(pl: Player, power: number) {
-  const id = currentTech();
+export function castTech(pl: Player, id: TechId, power: number) {
   const w = weaponType();
   const rf = runeFx(run.save.techs, run.save.level);
   const mf = masteryTechFx(w, currentMasteryLevel());
@@ -38,7 +35,6 @@ export function castSkill(pl: Player, power: number) {
   else if (id === 'slam') groundSlam(pl, p);
   else if (id === 'spin') spinSlash(pl, p);
   else if (id === 'lunge') lungeThrust(pl, p);
-  else if (id === 'parry') parryStance(pl, p);
   else if (id === 'whirl') whirlwind(pl, p);
   else if (id === 'throw') throwAxe(pl, p);
   else if (id === 'fireball') fireball(pl, p);
@@ -214,54 +210,6 @@ export function lungeThrust(pl: Player, power: number) {
     ev.remove();
     pl.sword.setVisible(false);
   });
-}
-
-/** 검 「반격 자세」: 막는 동안 맞으면 큰 반격, 아니면 가벼운 베기 */
-export function parryStance(pl: Player, power: number) {
-  const c = TECH_FX.parry;
-  const time = pl.scene.time.now;
-  pl.parryUntil = time + c.ms;
-  pl.parryPower = power;
-  pl.attackLockUntil = time + c.ms;
-  pl.nextAttackAt = time + c.ms;
-  const scene = pl.scene;
-  scene.tweens.killTweensOf(pl.sword);
-  pl.sword.setVisible(true).setScale(1.3).setRotation(-Math.PI / 2 + 0.3);
-  const ring = scene.add.circle(pl.x, pl.y - 4, 12).setStrokeStyle(2, 0x9fe0ff, 0.9).setDepth(pl.y + 2);
-  scene.tweens.add({ targets: ring, alpha: 0.3, yoyo: true, repeat: 2, duration: c.ms / 6, onUpdate: () => ring.setPosition(pl.x, pl.y - 4), onComplete: () => ring.destroy() });
-  scene.time.delayedCall(c.ms, () => {
-    if (pl.parryUntil === 0 || pl.dead) return; // 이미 반격함
-    pl.parryUntil = 0;
-    pl.sword.setVisible(false);
-    pl.arena.playerStrike({ reach: 28 * techRange(), halfAngle: Math.PI / 2, mult: c.missMult * power, angle: pl.facing, heavy: false, tech: true, onHit: pl.techHit });
-    swingVisual(pl, { heavy: false, hit: true, reach: 28 * techRange() });
-  });
-}
-
-/** 맞는 순간 반격 자세였으면 막고 반격 */
-export function tryParry(pl: Player, time: number, fromX: number, fromY: number): boolean {
-  if (time >= pl.parryUntil) return false;
-  const c = TECH_FX.parry;
-  pl.parryUntil = 0;
-  pl.invulnUntil = time + c.invulnMs;
-  pl.facing = Math.atan2(fromY - pl.y, fromX - pl.x);
-  sfx('legend');
-  pl.scene.cameras.main.flash(120, 200, 240, 255);
-  pl.arena.floatText(pl.x, pl.y - 20, '반격!', '#9fe0ff', 16);
-  pl.arena.playerStrike({ reach: c.counterReach * techRange(), halfAngle: Math.PI, mult: c.counterMult * pl.parryPower, angle: pl.facing, heavy: true, forceCrit: true, knock: 1.4, tech: true, onHit: pl.techHit });
-  const scene = pl.scene;
-  scene.tweens.killTweensOf(pl.sword);
-  pl.sword.setVisible(true).setScale(1.6).setRotation(pl.facing - 1.2);
-  pl.skin?.spin(220);
-  scene.tweens.add({ targets: pl.sword, rotation: pl.facing + 1.2, duration: 160, onComplete: () => pl.sword.setVisible(false) });
-  const fxs = fxOf(scene);
-  const cr = c.counterReach * techRange();
-  fxs.play('spin', 'gold', pl.x, pl.y - 4, { size: cr * 2.2, rot: pl.facing });
-  fxs.play('shock', 'ice', pl.x, pl.y, { size: cr * 2.2, depth: 1.8 });
-  fxs.play('impact', 'gold', (pl.x + fromX) / 2, (pl.y + fromY) / 2 - 4, { size: 60 });
-  pl.attackLockUntil = time + 200;
-  pl.nextAttackAt = time + 220;
-  return true;
 }
 
 /** 도끼 「휩쓸기」: 세 바퀴, 마지막에 끌어당김 */

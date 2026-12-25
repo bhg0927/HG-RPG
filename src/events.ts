@@ -4,7 +4,7 @@ export const EV = {
   float: 'rpg:float',
   /** (ratio: 받은 피해 / 최대 체력) 플레이어가 맞음 → 화면 가장자리가 붉게 */
   hurt: 'rpg:hurt',
-  /** (name, color, ms) 필살기 시작 → 화면이 어두워지고 이름이 뜬다 */
+  /** (name, color, ms) 궁극기 시작 → 화면이 어두워지고 이름이 뜬다 */
   ult: 'rpg:ult',
   /** (open: boolean) 메뉴·대화창이 열리고 닫힘 */
   modal: 'rpg:modal',

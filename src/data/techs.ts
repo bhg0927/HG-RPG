@@ -188,12 +188,10 @@ export function runeMergeGold(grade: number): number {
 /** 레벨 구간 보상 (레벨이 오를 때 알려 주고, 스킬 창에 다음 보상을 보여 준다) */
 export const LEVEL_REWARDS: { level: number; text: string }[] = [
   { level: 5, text: '주력 룬 첫째 칸 · 첫 룬 하나 고르기' },
-  { level: ULT_FX.level, text: '필살기: 화면의 적을 한꺼번에 (대기 60초) · 주력 룬 둘째 칸' },
+  { level: ULT_FX.level, text: '궁극기: 화면의 적을 한꺼번에 (대기 30초) · 주력 룬 둘째 칸' },
   { level: 20, text: '핵심 특성 (스킬 트리 맨 아래)' },
-  { level: 25, text: '기술 변형 ①: 무기마다 두 번째 기술' },
-  { level: 30, text: '특수 룬 첫째 칸 · 주력 룬 셋째 칸 · 용병 2명 동행' },
-  { level: 45, text: '기술 변형 ②: 무기마다 세 번째 기술' },
-  { level: 50, text: '특수 룬 둘째 칸' },
+  { level: 30, text: '궁극기 룬 첫째 칸 · 주력 룬 셋째 칸 · 용병 2명 동행' },
+  { level: 50, text: '궁극기 룬 둘째 칸' },
   { level: 55, text: '용병 고유 기술 대기 −30%' },
   { level: 60, text: '잔불 각인 (끝없는 성장)' },
 ];

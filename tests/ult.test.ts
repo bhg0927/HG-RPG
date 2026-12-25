@@ -16,20 +16,20 @@ describe('공격 속도', () => {
   });
 });
 
-describe('필살기', () => {
+describe('궁극기', () => {
   it('무기 셋 모두 있고 레벨 15부터 쓴다', () => {
     expect(Object.keys(ULT).sort()).toEqual(['axe', 'staff', 'sword']);
     expect(ultUnlocked(ULT_FX.level - 1)).toBe(false);
     expect(ultUnlocked(ULT_FX.level)).toBe(true);
   });
-  it('보스는 한 번에 최대 체력 12%까지만, 보통 몬스터는 그대로', () => {
+  it('보스는 한 번에 최대 체력 8%까지만, 보통 몬스터는 그대로', () => {
     const hits = Array.from({ length: ULT_FX.hits }, () => ultHitDamage(1e6, true, 10000));
-    expect(hits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1200);
+    expect(hits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(800);
     expect(ultHitDamage(1e6, false, 10000)).toBe(1e6);
     expect(ultHitDamage(50, true, 10000)).toBe(50);
   });
   it('대기시간은 저장되고, 이상한 값은 바로잡는다', () => {
-    expect(normalizeSave({ ...newSave(), ultCd: 30000 })!.ultCd).toBe(30000);
+    expect(normalizeSave({ ...newSave(), ultCd: 12000 })!.ultCd).toBe(12000);
     expect(normalizeSave({ ...newSave(), ultCd: 9e9 })!.ultCd).toBeLessThanOrEqual(ULT_FX.cooldownMs);
     expect(normalizeSave({ ...newSave(), ultCd: 'x' })!.ultCd).toBe(0);
   });

@@ -1,5 +1,5 @@
 /**
- * 전투 버튼 그림: 16×16 도트를 32×32 로 다듬고 빛 · 그늘을 넣어 새 배경 그림과 결을 맞춘다. 필살기 그림은 여기서 그린다.
+ * 전투 버튼 그림: 16×16 도트를 32×32 로 다듬고 빛 · 그늘을 넣어 새 배경 그림과 결을 맞춘다. 궁극기 그림은 여기서 그린다.
  */
 import type Phaser from 'phaser';
 
@@ -70,7 +70,7 @@ function smooth(key: string): string {
   return c2.toDataURL();
 }
 
-/** 필살기 그림: 전투 효과와 같은 그림으로 만든다 */
+/** 궁극기 그림: 전투 효과와 같은 그림으로 만든다 */
 function ultIcon(key: string): string {
   const [c, g] = canvas(64);
   g.imageSmoothingEnabled = true;

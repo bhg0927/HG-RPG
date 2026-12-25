@@ -65,8 +65,8 @@ export const SKILLS: SkillDef[] = [
   { id: 'ks_tempest', name: '질풍', per: '공격 속도 +20%, 이동 속도 +10%', max: 1, col: 0, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'finisher', rank: 2 } },
   { id: 'ks_devotion', name: '한 우물', per: '주력 기술 피해 +20%, 특수 기술 · 상태 폭발 피해 -40%', max: 1, col: 0, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'focus', rank: 3 } },
   { id: 'ks_vortex', name: '소용돌이', per: '특수 기술 범위 +30%, 맞은 적을 끌어당김', max: 1, col: 1, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'spin_wide', rank: 1 } },
-  { id: 'ks_flow', name: '기술 순환', per: '적을 쓰러뜨릴 때마다 특수 기술 대기 -0.7초', max: 1, col: 1, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'spin_wide', rank: 1 } },
-  { id: 'ks_chainreact', name: '연쇄 반응', per: '가득 쌓인 상태를 터뜨리면 둘레 적에게 그 상태가 옮고, 특수 기술 대기 -0.8초 (셋까지)', max: 1, col: 1, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'burst', rank: 3 } },
+  { id: 'ks_flow', name: '기술 순환', per: '적을 쓰러뜨릴 때마다 궁극기 대기 -0.7초 (한 번에 10초까지)', max: 1, col: 1, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'spin_wide', rank: 1 } },
+  { id: 'ks_chainreact', name: '연쇄 반응', per: '가득 쌓인 상태를 터뜨리면 둘레 적에게 그 상태가 옮고, 궁극기 대기 -0.8초 (셋까지)', max: 1, col: 1, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'burst', rank: 3 } },
   { id: 'ks_bulwark', name: '불굴', per: '최대 체력 +20%, 받는 피해 -12%', max: 1, col: 2, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'lifesteal', rank: 1 } },
   { id: 'ks_dancer', name: '바람걸음', per: '구르기 대기 -45%, 구르며 지나친 적에게 공격력 80% 피해', max: 1, col: 2, row: 5, keystone: true, minLevel: KEYSTONE_LEVEL, requires: { id: 'lifesteal', rank: 1 } },
 ];

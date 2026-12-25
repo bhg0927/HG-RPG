@@ -71,12 +71,12 @@ export interface ArenaApi {
   shock(e: Enemy, pct: number, ms: number): void;
   /** 지금 켜진 용병 조합 */
   mercCombo(id: ComboId): boolean;
-  /** 필살기 한 타: 화면에 보이는 적 전부 */
+  /** 궁극기 한 타: 화면에 보이는 적 전부 */
   playerUlt(mult: number, last: boolean): number;
-  /** 필살기 시작 연출 */
+  /** 궁극기 시작 연출 */
   onUltStart(name: string, color: number, ms: number): void;
-  /** 내가 특수 기술을 썼다 (엄호 사격) */
-  onTechUsed(): void;
+  /** 내가 버프를 썼다 (엄호 사격) */
+  onBuffUsed(): void;
   /** 번개 한 줄기 (천둥 구르기) */
   boltTo(e: Enemy, mult: number): void;
 }
