@@ -87,6 +87,7 @@ export const ZONE_SCALE: Record<ZoneId, { hp: number; atk: number }> = {
  * v0.8 체력 보정: 주력 기술 · 룬 · 상태 연계로 화력이 오른 만큼 (ZONE_SCALE · DEEP_CURVE 에 더 곱한다).
  * 재 보니 한 적에게는 1.2~1.4배, 무리에게는 1.7~2배 (balance 의 modernGain, scripts/boss-bot · pack-bot).
  * 보스는 오른 만큼, 보통 몬스터는 절반쯤만: 무리를 쓸어버리는 맛은 남기고, 평타만 써도 할 만하게.
+ * 스킬을 세 칸으로 줄인 뒤(v1.0) 봇으로 다시 재니 보스전 시간이 전과 ±10% 안이라 그대로 두었다.
  * 난이도를 다시 만질 때는 여기만 바꾸면 된다. 공격력은 그대로.
  */
 const HP_PUSH: [level: number, mob: number, boss: number][] = [

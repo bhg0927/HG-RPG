@@ -42,9 +42,7 @@ export const PLAYER = {
   /** 검 숙련 5: 4번째 찌르기 */
   thrust: { reach: 32, halfAngle: deg(32), mult: 2.5, interval: 600, lunge: 12, heavy: true } as ComboStep,
   /** 검 숙련 15: 회전 베기 검기 */
-  waves: { radius: 74, mult: 0.8 },
   dodge: { duration: 260, speed: 230, cooldown: 650 },
-  skill: { name: '회전 베기', radius: 34, mult: 2.2, cooldown: 4000 },
   hurtInvulnMs: 700,
   hurtKnockback: 140,
 };
@@ -59,11 +57,9 @@ export const AXE = {
   /** 도끼 숙련 5: 360도 내려찍기 */
   spin: { reach: 34, halfAngle: Math.PI, mult: 2.75, interval: 790, lunge: 4, heavy: true } as ComboStep,
   /** 도끼 숙련 15: 여진 */
-  aftershock: { delayMs: 500, radiusMult: 1.45, mult: 0.7 },
   /** 도끼 숙련 30: 기절한 적 피해 */
   stunnedMult: 1.7,
   knockback: 1.5,
-  skill: { name: '대지 강타', radius: 42, mult: 2.9, cooldown: 5200, stunMs: 1300 },
 };
 
 /** 마법 지팡이: 멀리서 마법탄. 3타째는 터지는 큰 탄. 근접 무기보다 한 방이 약하다 */
@@ -78,10 +74,8 @@ export const STAFF = {
   bolt: { speed: 260, hitRadius: 6, blastRadius: 20 },
   /** 서리 장판: 적 발밑에 깔려 여러 번 피해 + 얼림(잠깐 멈춤) */
   /** 지팡이 숙련 15: 서리 폭발 */
-  frostBurst: 2.5,
   /** 지팡이 숙련 30: 삼중탄 각도 */
   tripleSpread: 0.32,
-  skill: { name: '서리 장판', radius: 34, mult: 0.55, ticks: 6, tickMs: 450, stunMs: 500, cooldown: 6500, range: 100 },
 };
 
 export interface EnemyStats {

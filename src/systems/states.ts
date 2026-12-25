@@ -1,6 +1,6 @@
 /**
  * 상태 연계 (순수 함수). 주력 · 평타로 때릴수록 묻은 상태가 3단계까지 깊어지고,
- * 특수 기술이 닿으면 깊이만큼 세게 터지며 사라진다. 판정은 scenes/world/combat.ts 가 한다.
+ * 가득 찬 적은 묵직한 한 방에 터지고(버프 중이면 더 세게), 궁극기가 닿으면 찬 만큼 모두 터진다. 판정은 scenes/world/combat.ts 가 한다.
  */
 import type { SkillEffects } from './skills';
 
@@ -38,10 +38,21 @@ export const BURST = {
   deepenMs: 250,
   /** 깊은 상처 */
   bleedMs: 3000,
-  /** 연쇄 반응: 특수 대기 줄임 (한 번에 cutTargets 명까지) */
+  /** 연쇄 반응: 궁극기 대기 줄임 (한 번에 cutTargets 명까지) */
   cutMs: 800,
   cutTargets: 3,
+  /** 묵직한 한 방이 터뜨리는 세기: 평소 · 버프 중 (궁극기는 늘 1) */
+  heavyPower: 0.4,
+  buffPower: 1,
+  /** 묵직한 한 방으로 터진 적은 이 시간 동안 다시 터지지 않는다 */
+  againMs: 4000,
 };
+
+/** 숙련 15: 묵직한 한 방에 이어지는 충격 */
+export const WAVE15 = { everyMs: 4000, mult: 1.5, radius: { sword: 74, axe: 56, staff: 50 }, slow: 0.35, slowMs: 1500 };
+
+/** 묵직한 한 방이 가득 찬 상태를 터뜨리는 세기 */
+export const heavyBurst = (buffOn: boolean, detonator: number | null) => (buffOn ? BURST.buffPower : Math.max(BURST.heavyPower, detonator ?? 0));
 
 /** 한 대 맞은 뒤의 깊이. 묻은 상태가 없으면 0 */
 export const deepen = (depth: number, stained: boolean): number => (stained ? Math.min(MAX_DEPTH, Math.max(1, depth) + 1) : 0);

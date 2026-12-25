@@ -1,5 +1,5 @@
 /**
- * 메뉴 「스킬」 탭: 주공격 · 버프 · 궁극기 · 룬 · 특성 트리 · 잔불 각인
+ * 메뉴 「스킬」 탭: 세 칸(주공격 · 버프 · 궁극기)을 누르면 그 칸의 목록과 룬 · 특성 트리 · 잔불 각인
  */
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
@@ -7,8 +7,8 @@ import { MAINS, SIG_MAIN, MAINS_OF, type MainId } from '../../data/mains';
 import { activeBuff, BUFF_IDS, BUFFS, buffUnlocked, type BuffId } from '../../data/buffs';
 import { KEYSTONE_LEVEL, SKILL_BY_ID, SKILL_COLUMNS, SKILLS, type SkillDef, type SkillId } from '../../data/skills';
 import { MAIN_SLOT_LEVELS, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, SIG_STAGE } from '../../data/techs';
-import { ULT, ULT_FX, ultUnlocked } from '../../data/ult';
-import { changed, currentMain, currentMasteryLevel, persist, run, stats } from '../../state/game';
+import { ULT_FX, ULTS, ULTS_OF, type UltId, ultUnlocked, type WeaponUltId } from '../../data/ult';
+import { changed, currentMain, currentMasteryLevel, currentUlt, persist, run, stats, ultNow } from '../../state/game';
 import { BASIC_MULT_PER_SEC, BASIC_PER_SEC, buildGain, critAvg } from '../../systems/balance';
 import { EVO_MASTERY, evoDef, evosOf } from '../../data/evos';
 import { activeEvo, equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, mainRunes, mainSlots, misfit, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
@@ -18,7 +18,7 @@ import { weaponTypeOf } from '../../systems/items';
 import { eulReul } from '../../systems/travel';
 import { MAX_LEVEL } from '../../systems/progression';
 import { autoLearn, canLearn, keystoneOf, learn, pointsLeft, rankOf, resetCost } from '../../systems/skills';
-import { canMergeRune, equipRune, isTechRune, mergeRune, nextReward, parseRune, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, unequipRune } from '../../systems/techs';
+import { canMergeRune, equipRune, isTechRune, mergeRune, nextReward, parseRune, pickUlt, runeDesc, runeMergeGold, runeName, runeSlots, sigOf, unequipRune } from '../../systems/techs';
 import { STATE_IDS, STATES } from '../../systems/states';
 import { iconHtml, lootHtml } from '../icons';
 import { goldHtml, meter, subTabs, techIcon } from '../parts';
@@ -48,12 +48,11 @@ export function skillsTab(acts: Actions): string {
     renderMenu();
   };
   const tabs = subTabs(sub, [
-    { id: 'tech', label: '기술' },
-    { id: 'rune', label: '룬', badge: giftReady(s.techs, s.level) ? '!' : 0 },
+    { id: 'tech', label: '스킬', badge: giftReady(s.techs, s.level) ? '!' : 0 },
     { id: 'tree', label: '특성', badge: pts },
     { id: 'ember', label: '각인', badge: ember ? emberLeft(s.ember) : 0 },
   ]);
-  const body = { tech: techPart, rune: runePart, tree: treePart, ember: emberPart }[sub](acts);
+  const body = { tech: techPart, tree: treePart, ember: emberPart }[sub](acts);
   return tabs + body;
 }
 
@@ -74,9 +73,11 @@ const lock = (t: string) => `<small class="lock">🔒<br>${esc(t)}</small>`;
 function techPart(acts: Actions): string {
   const s = run.save;
   const { wt, sig } = weaponNow();
-  const ultOpen = ultUnlocked(s.level);
   const buff = activeBuff(s.buff, s.level);
-  const load = (icon: string, kind: string, name: string) => `<div>${icon}<small>${kind}</small><b>${esc(name)}</b></div>`;
+  const slot = view.skillSlot;
+  const ultId = currentUlt();
+  const ultOpen = ultUnlocked(s.level, ultId);
+  const load = (id: typeof slot, icon: string, kind: string, name: string) => `<button class="${id === slot ? 'on' : ''}" data-act="slot" data-id="${id}">${icon}<small>${kind}</small><b>${esc(name)}</b></button>`;
   const main = currentMain();
   const mLv = currentMasteryLevel();
   const st = stats();
@@ -117,10 +118,33 @@ function techPart(acts: Actions): string {
     renderMenu();
   };
   const loadout = `<div class="loadout">
-    <div>${main ? techIcon(MAINS[main].icon, 'fire') : wIcon}<small>주공격</small><b>${main ? esc(MAINS[main].name) : '평타'}</b></div>
-    ${load(techIcon(BUFFS[buff].icon, 'green'), '버프', BUFFS[buff].name)}
-    ${load(techIcon(`ico-ult-${wt}`, 'fire', ultOpen ? '' : 'dim'), '궁극기', ultOpen ? ULT[wt].name : `Lv ${ULT_FX.level}에 열림`)}
+    ${load('main', main ? techIcon(MAINS[main].icon, 'fire') : wIcon, '주공격', main ? MAINS[main].name : '평타')}
+    ${load('buff', techIcon(BUFFS[buff].icon, 'green'), '버프', BUFFS[buff].name)}
+    ${load('ult', techIcon(ULTS[ultId].icon, 'fire', ultOpen ? '' : 'dim'), '궁극기', ultOpen ? ULTS[ultId].name : `Lv ${ULT_FX.level}에 열림`)}
   </div>`;
+  acts.slot = (el) => {
+    view.skillSlot = el.dataset.id as typeof slot;
+    renderMenu();
+  };
+  const ultIds: UltId[] = [...ULTS_OF[wt], ...(sig ? [sig.tech] : [])];
+  const ults = ultIds.map((id) => {
+    const u = ULTS[id];
+    const boss = sig && id === sig.tech ? sig : null;
+    const ok = ultUnlocked(s.level, id) && (!boss || boss.open);
+    const on = ok && id === ultId;
+    const why = boss && !boss.open ? `${boss.who} 각성 ${SIG_STAGE}단계` : `Lv ${u.level}`;
+    return techCard(techIcon(u.icon, 'fire', ok ? '' : 'dim'), `${boss ? '★ ' : ''}${u.name}`, ultNow(id).cooldownMs, `${u.desc}. 보스는 한 번에 최대 체력의 ${Math.round(ultNow(id).cap * 100)}%까지`, on ? 'on' : ok ? 'open' : 'lock', on ? USING : ok ? `<button class="primary" data-act="ult" data-id="${id}">고르기</button>` : lock(why));
+  });
+  acts.ult = (el) => {
+    const id = el.dataset.id as UltId;
+    if (sig && id === sig.tech) {
+      if (!sig.open) return;
+      s.techs.sigUlt = true;
+    } else if (!pickUlt(s.techs, id as WeaponUltId, s.level)) return;
+    persist();
+    ui.toast(`궁극기 「${ULTS[id].name}」`, 'good');
+    renderMenu();
+  };
   const buffs = BUFF_IDS.map((id) => {
     const d = BUFFS[id];
     const on = id === buff;
@@ -153,10 +177,13 @@ function techPart(acts: Actions): string {
     renderMenu();
   };
   const nr = nextReward(s.level);
-  return `${loadout}<div class="ui-scroll">
-    <h4 class="sect">주공격 <small>공격 버튼을 누르고 있으면 계속</small></h4><div class="list">${mains.join('')}</div>${evoHtml}
-    <h4 class="sect">버프 <small>무기와 상관없이 하나, 마나 없이 대기시간만</small></h4><div class="list">${buffs.join('')}</div>
-    <h4 class="sect">궁극기</h4><div class="list">${techCard(techIcon(`ico-ult-${wt}`, 'fire', ultOpen ? '' : 'dim'), ULT[wt].name, ULT_FX.cooldownMs, ULT[wt].desc, ultOpen ? 'on' : 'lock', ultOpen ? '' : lock(`Lv ${ULT_FX.level}`))}</div>
+  const body =
+    slot === 'main'
+      ? `<h4 class="sect">주공격 <small>공격 버튼을 누르고 있으면 계속</small></h4><div class="list">${mains.join('')}</div>${evoHtml}${runePart(acts, true)}`
+      : slot === 'buff'
+        ? `<h4 class="sect">버프 <small>무기와 상관없이 하나, 마나 없이 대기시간만</small></h4><div class="list">${buffs.join('')}</div><p class="note">버프가 켜져 있을 때 묵직한 한 방을 먹이면 가득 찬 상태가 가장 세게 터집니다.</p>`
+        : `<h4 class="sect">궁극기 <small>쓰는 동안 맞지 않습니다</small></h4><div class="list">${ults.join('')}</div>${runePart(acts, false)}`;
+  return `${loadout}<div class="ui-scroll" data-slot="${slot}">${body}
     ${nr ? `<p class="note">다음 구간 보상 <b>Lv ${nr.level}</b> ${esc(nr.text)}</p>` : ''}</div>`;
 }
 
@@ -177,7 +204,8 @@ function buildPower(id: MainId, keys: (string | null)[]) {
   return { one: unit * one.gain, pack: unit * pack.gain, uptime: one.uptime };
 }
 
-function runePart(acts: Actions): string {
+/** 고른 칸의 룬: 주공격 룬이거나 궁극기 룬 */
+function runePart(acts: Actions, forMain: boolean): string {
   const s = run.save;
   const st = s.techs;
   const { wt } = weaponNow();
@@ -199,12 +227,13 @@ function runePart(acts: Actions): string {
     ? `<div class="rune-top">${techIcon(MAINS[main].icon, 'fire')}<div class="rslots three">${slotHtml(MAIN_SLOT_LEVELS, mine, 'mruneoff', true)}</div></div>
       ${mine.some(Boolean) ? `<ul class="rune-lines">${mine.filter((k): k is string => !!k).map((k) => `<li style="--g:${RUNES[parseRune(k)!.type].color}">${esc(runeDesc(k, true))}</li>`).join('')}</ul>` : ''}
       <div class="rune-dps"><span>초당 피해 <b>${n0(now.one)}</b> ${mine.some(Boolean) ? pctText(now.one / plain.one) : ''}</span><span>무리 넷 <b>${n0(now.pack)}</b> ${mine.some(Boolean) ? pctText(now.pack / plain.pack) : ''}</span><span>주력 유지 <b>${Math.round(now.uptime * 100)}%</b></span></div>`
-    : `<p class="note">평타에는 룬을 끼울 수 없습니다. 「기술」에서 주력 기술을 먼저 골라 주세요${currentMasteryLevel() < 1 ? ' (무기 숙련 1에 열립니다)' : ''}.</p>`;
+    : `<p class="note">평타에는 룬을 끼울 수 없습니다. 위에서 주력 기술을 먼저 골라 주세요${currentMasteryLevel() < 1 ? ' (무기 숙련 1에 열립니다)' : ''}.</p>`;
   const gift = giftReady(st, s.level)
     ? `<h4 class="sect">첫 룬 고르기 <small>하나만 받습니다</small></h4><div class="list">${GIFT_RUNES[wt].map((t) => `<div class="card open">${runeGem(`${t}1`)}<div class="c-main"><div class="c-title"><span style="color:${RUNES[t].color}">${esc(RUNES[t].name)}</span></div><p>${esc(runeDesc(`${t}1`, true))}</p></div><div class="c-side"><button class="primary" data-act="runegift" data-t="${t}">받기</button></div></div>`).join('')}</div>`
     : '';
-  // 가진 룬 (특수 칸에 끼운 것도 주력에는 쓸 수 있다)
-  const keys = [...new Set([...Object.keys(st.bag).filter((k) => (st.bag[k] ?? 0) > 0), ...st.runes.filter((k): k is string => !!k)])]
+  // 가진 룬 (궁극기 칸에 끼운 것도 주력에는 쓸 수 있다)
+  const keys = [...new Set([...Object.keys(st.bag).filter((k) => (st.bag[k] ?? 0) > 0), ...(forMain ? st.runes.filter((k): k is string => !!k) : [])])]
+    .filter((k) => forMain || isTechRune(parseRune(k)!.type))
     .sort((a, b) => RUNE_TYPES.indexOf(parseRune(a)!.type) - RUNE_TYPES.indexOf(parseRune(b)!.type) || parseRune(b)!.grade - parseRune(a)!.grade);
   const bagHtml = keys.map((k) => {
     const n = st.bag[k] ?? 0;
@@ -213,18 +242,19 @@ function runePart(acts: Actions): string {
     const next = main && !why ? withRune(mine, main, k) : null;
     let line = '';
     let put = '';
-    if (main && why) line = `<p class="flow">주력: ${esc(why)}</p>`;
+    if (!forMain) {
+      if (slots > 0) put = `<button class="primary" data-act="runeon" data-k="${k}">끼우기</button>`;
+    } else if (main && why) line = `<p class="flow">주력: ${esc(why)}</p>`;
     else if (main && mine.includes(k)) line = '<p class="flow"><i class="up">주력에 끼움</i></p>';
     else if (main && now) {
       if (next) {
         const p = buildPower(main, next);
         line = `<p class="flow">끼우면 한 적 ${pctText(p.one / now.one)} · 무리 ${pctText(p.pack / now.pack)}</p>`;
       }
-      if (mainSlots(s.level) > 0) put += `<button class="${next ? 'primary' : ''}" data-act="mruneon" data-k="${k}">주력</button>`;
+      if (mainSlots(s.level) > 0) put += `<button class="${next ? 'primary' : ''}" data-act="mruneon" data-k="${k}">끼우기</button>`;
     }
-    if (slots > 0 && isTechRune(r.type) && n > 0) put += `<button data-act="runeon" data-k="${k}">궁극기</button>`;
     const mg = n >= 3 && r.grade < RUNE_MAX_GRADE ? `<button data-act="runemerge" data-k="${k}" ${canMergeRune(st.bag, k, s.gold) ? '' : 'disabled'}>합치기<small>${goldHtml(runeMergeGold(r.grade))}</small></button>` : '';
-    return `<div class="card">${runeGem(k)}<div class="c-main"><div class="c-title"><span style="color:${RUNES[r.type].color}">${esc(runeName(k))}</span><small>${n > 0 ? `×${n}` : '궁극기 칸에'}</small></div><p>${esc(runeDesc(k, !why && !!main))}</p>${line}</div><div class="c-side">${put}${mg}</div></div>`;
+    return `<div class="card">${runeGem(k)}<div class="c-main"><div class="c-title"><span style="color:${RUNES[r.type].color}">${esc(runeName(k))}</span><small>${n > 0 ? `×${n}` : '궁극기 칸에'}</small></div><p>${esc(runeDesc(k, forMain && !why && !!main))}</p>${line}</div><div class="c-side">${put}${mg}</div></div>`;
   }).join('');
   acts.mruneon = (el) => {
     if (main && equipMainRune(st, main, el.dataset.k!, s.level)) persist();
@@ -277,12 +307,13 @@ function runePart(acts: Actions): string {
     }
     renderMenu();
   };
-  return `<div class="ui-scroll">${gift}
-    <h4 class="sect">주력 룬 <small>${main ? esc(MAINS[main].name) : '평타'}</small></h4>${mainHtml}
-    <h4 class="sect">궁극기 룬 <small>${esc(ULT[wt].name)}</small></h4><div class="rune-top">${techIcon(`ico-ult-${wt}`, 'fire')}<div class="rslots">${slotHtml(RUNE_SLOT_LEVELS, st.runes, 'runeoff', false)}</div></div>
-    <h4 class="sect">가진 룬 <small>${keys.length}종 · 같은 룬 3개는 합치기</small></h4>
-    <p class="note">주력 룬은 가방에 그대로 남아 여러 기술에 함께 끼울 수 있습니다. 피해는 어림값입니다.</p>
-    <div class="list">${bagHtml || '<div class="empty-note">가진 룬이 없습니다.<br><small>보스는 반드시, 강화 몬스터와 정예는 가끔 떨어뜨립니다.</small></div>'}</div></div>`;
+  const top = forMain
+    ? `${gift}<h4 class="sect">주력 룬 <small>${main ? esc(MAINS[main].name) : '평타'}</small></h4>${mainHtml}`
+    : `<h4 class="sect">궁극기 룬 <small>어느 궁극기를 쓰든 듣습니다</small></h4><div class="rune-top">${techIcon(ULTS[currentUlt()].icon, 'fire')}<div class="rslots">${slotHtml(RUNE_SLOT_LEVELS, st.runes, 'runeoff', false)}</div></div>`;
+  return `${top}
+    <h4 class="sect">${forMain ? '가진 룬' : '궁극기에 맞는 룬'} <small>${keys.length}종 · 같은 룬 3개는 합치기</small></h4>
+    ${forMain ? '<p class="note">주력 룬은 가방에 그대로 남아 여러 기술에 함께 끼울 수 있습니다. 피해는 어림값입니다.</p>' : ''}
+    <div class="list">${bagHtml || '<div class="empty-note">가진 룬이 없습니다.<br><small>보스는 반드시, 강화 몬스터와 정예는 가끔 떨어뜨립니다.</small></div>'}</div>`;
 }
 
 function treePart(acts: Actions): string {
@@ -342,7 +373,7 @@ function treePart(acts: Actions): string {
     renderMenu();
   };
   return `<div class="points ${pts ? 'have' : ''}"><span>남은 포인트</span><b>${pts}</b><small>40까지 레벨마다 1점, 그 뒤 2레벨마다 1점. 다 찍을 수 없으니 골라서</small></div>
-    <div class="ui-scroll"><details class="states"><summary>상태 연계: 묻히고, 쌓고, 터뜨리기</summary><p>상태가 묻은 적을 주력 · 평타로 때리면 머리 위 칸이 셋까지 찹니다. 특수 기술로 맞히면 찬 만큼(40 · 70 · 100%) 세게 터지고 사라집니다.</p>${STATE_IDS.map((k) => `<div><i style="background:#${STATES[k].color.toString(16).padStart(6, '0')}"></i><b>${STATES[k].name}</b><span>${STATES[k].desc}</span></div>`).join('')}<p>속성 룬 · 특성 「깊은 상처」 · 화염구 · 서리 장판 · 화염병 · 전설 효과로 묻힙니다.</p></details>${advice ? '<div class="btns"><button class="wide-btn" data-act="skauto">남은 포인트 추천대로 찍기</button></div>' : ''}<div class="tree">${cols}</div>
+    <div class="ui-scroll"><details class="states"><summary>상태 연계: 묻히고, 쌓고, 터뜨리기</summary><p>상태가 묻은 적을 주력 · 평타로 때리면 머리 위 칸이 셋까지 찹니다. 셋이 다 찬 적은 묵직한 한 방에 터집니다: 평소 40%, 버프가 켜져 있으면 100% (적마다 4초에 한 번). 궁극기는 맞은 적을 모두, 찬 칸만큼(40 · 70 · 100%) 터뜨립니다.</p>${STATE_IDS.map((k) => `<div><i style="background:#${STATES[k].color.toString(16).padStart(6, '0')}"></i><b>${STATES[k].name}</b><span>${STATES[k].desc}</span></div>`).join('')}<p>속성 룬 · 특성 「깊은 상처」 · 버프 「원소 부여」 · 일부 궁극기 · 전설 효과로 묻힙니다.</p></details>${advice ? '<div class="btns"><button class="wide-btn" data-act="skauto">남은 포인트 추천대로 찍기</button></div>' : ''}<div class="tree">${cols}</div>
     <h4 class="sect">핵심 특성 <small>레벨 ${KEYSTONE_LEVEL}부터 갈래마다 하나만</small></h4>${ks}
     <div class="btns"><button class="wide-btn ${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말 초기화 (${price})` : `특성 초기화 ${price}`}</button></div></div>`;
 }

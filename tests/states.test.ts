@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SKILLS } from '../src/data/skills';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
-import { burstTotal, techShare } from '../src/systems/balance';
+import { buffUptime, burstTotal, linkShare } from '../src/systems/balance';
 import { computeStats } from '../src/systems/progression';
 import { autoLearn, canLearn, pointsLeft, pointsSpent, pointsTotal, skillEffects } from '../src/systems/skills';
-import { burstMult, deepen, MAX_DEPTH, STATE_IDS } from '../src/systems/states';
+import { burstMult, deepen, MAX_DEPTH, heavyBurst, STATE_IDS } from '../src/systems/states';
 
 const none = skillEffects({});
 const st = { ...computeStats(20, []), attackSpeed: 1 };
@@ -26,12 +26,20 @@ describe('상태 연계', () => {
     expect(burstMult('chill', 3, none, true)).toBeGreaterThan(burstMult('chill', 3, none));
   });
 
-  it('특수의 몫이 상태 하나로 25% 안팎까지 오르고, 주력을 넘지는 않는다', () => {
+  it('묵직한 한 방: 평소 40%, 기폭제 75%, 버프 중 100%', () => {
+    expect(heavyBurst(false, null)).toBe(0.4);
+    expect(heavyBurst(false, 0.75)).toBe(0.75);
+    expect(heavyBurst(true, 0.75)).toBe(1);
+    // 특성을 다 찍어도 버프가 늘 켜져 있지는 않다
+    expect(buffUptime(skillEffects({ spin_fast: 4, spin_wide: 3 }))).toBeLessThan(0.6);
+  });
+
+  it('궁극기 · 폭발의 몫이 20~50%이고, 주력을 넘지는 않는다', () => {
     for (const s of STATE_IDS) {
       // 한 적과 무리의 평균
-      const share = (techShare('wave', st, none, [s], 1).share + techShare('wave', st, none, [s], 4).share) / 2;
-      expect(share, s).toBeGreaterThan(0.22);
-      expect(share, s).toBeLessThan(0.35);
+      const share = (linkShare('wave', 30, st, none, [s], 1).share + linkShare('wave', 30, st, none, [s], 4).share) / 2;
+      expect(share, s).toBeGreaterThan(0.2);
+      expect(share, s).toBeLessThan(0.5);
     }
   });
 
@@ -40,12 +48,12 @@ describe('상태 연계', () => {
     expect(Math.max(...v) / Math.min(...v)).toBeLessThan(2.3);
   });
 
-  it('연계 특성과 주력 특성의 전체 피해가 비슷하다', () => {
+  it('버프 · 궁극 특성과 주력 특성의 전체 피해가 비슷하다', () => {
     const link = skillEffects({ spin_power: 5, spin_fast: 4, burst: 5 });
     const main = skillEffects({ focus: 5, sharp: 9, ks_devotion: 1 });
     for (const n of [1, 4] as const) {
-      const a = techShare('wave', st, link, ['burn'], n).total;
-      const b = techShare('wave', st, main, ['burn'], n).total * (1 + main.atkPct);
+      const a = linkShare('wave', 30, st, link, ['burn'], n).total;
+      const b = linkShare('wave', 30, st, main, ['burn'], n).total * (1 + main.atkPct);
       expect(Math.max(a, b) / Math.min(a, b)).toBeLessThan(1.4);
     }
   });

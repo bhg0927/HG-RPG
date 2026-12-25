@@ -10,13 +10,16 @@ import { BLESS_FX } from '../../data/blessings';
 import { POWER_FX } from '../../data/powers';
 import type { Enemy } from '../../entities/Enemy';
 import { infuseHit } from '../../entities/player/buffs';
-import type { BlastSpec, StrikeSpec } from '../../entities/player/types';
+import type { BlastSpec, StrikeSpec, UltHit } from '../../entities/player/types';
+import type { WeaponType } from '../../data/items';
+import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
-import { bless, build, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { bless, build, currentMasteryLevel, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { masteryTechFx } from '../../systems/techs';
 import { computeDamage, inSector } from '../../systems/combat';
-import { BURST, burstMult, deepen, MAX_DEPTH, STATES, type StateId } from '../../systems/states';
+import { BURST, burstMult, deepen, heavyBurst, MAX_DEPTH, STATES, WAVE15, type StateId } from '../../systems/states';
 
 /** 무기마다 다른 타격 불꽃 색 */
 const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
@@ -30,9 +33,13 @@ export class WorldCombat {
   readonly shocked = new WeakMap<Enemy, { pct: number; until: number }>();
   /** 상태 깊이 */
   private readonly depths = new WeakMap<Enemy, { n: number; next: number }>();
-  /** 이번 특수 기술이 이미 닿은 적 (한 번에 한 번만 터뜨린다) */
+  /** 이번 궁극기가 이미 닿은 적 (한 번에 한 번만 터뜨린다) */
   private castSeen = new Set<Enemy>();
   private castBursts = 0;
+  private lastBurstAt = 0;
+  /** 묵직한 한 방으로 터진 적: 이때부터 다시 터질 수 있다 */
+  private readonly burstAgain = new WeakMap<Enemy, number>();
+  private wave15At = 0;
   /** 가까이에 상태가 가득 쌓인 적이 있다 (버프 버튼이 빛난다) */
   primed = false;
   private marksAt = 0;
@@ -87,7 +94,7 @@ export class WorldCombat {
   }
 
   /** 궁극기가 닿는 적: 화면에 보이고, 닫힌 철창 너머가 아닌 */
-  private ultTargets(): Enemy[] {
+  ultTargets(): Enemy[] {
     // 화면이 흔들려도 가장자리 적을 놓치지 않게 조금 넉넉히
     const v = Phaser.Geom.Rectangle.Inflate(Phaser.Geom.Rectangle.Clone(this.w.cameras.main.worldView), 14, 14);
     return this.w.livingEnemies().filter((e) => !e.untargetable && Phaser.Geom.Rectangle.Contains(v, e.x, e.y) && !this.w.gateBetween(this.w.player.y, e.y));
@@ -98,13 +105,12 @@ export class WorldCombat {
     for (const e of this.ultTargets()) e.stun(ms);
   }
 
-  playerUlt(mult: number, last: boolean): number {
+  playerUlt(list: Enemy[], mult: number, o: UltHit): number {
     const p = this.w.player;
-    const list = this.ultTargets();
-    for (const e of list) this.hitEnemy(e, mult, { heavy: true, knock: last ? 1.4 : 0.1, proc: false, ult: true, fromX: p.x, fromY: p.y });
+    for (const e of list) if (e.alive) this.hitEnemy(e, mult, { heavy: true, knock: o.knock ?? (o.last ? 1.4 : 0.1), stunMs: o.stunMs, proc: false, ult: o.cap, fromX: p.x, fromY: p.y, onHit: o.onHit });
     if (list.length) {
-      this.hitStop(last ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
-      vibrate(last ? FEEL.vibrateHurtMs : FEEL.vibrateHitMs);
+      this.hitStop(o.last ? FEEL.heavyHitStopMs : FEEL.hitStopMs);
+      vibrate(o.last ? FEEL.vibrateHurtMs : FEEL.vibrateHitMs);
     }
     return list.length;
   }
@@ -113,7 +119,7 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; ult?: boolean; tech?: boolean; main?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; /** 궁극기 한 타 = 보스 상한 (최대 체력 비율) */ ult?: number; /** 상태가 터진 피해 */ burst?: boolean; main?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
@@ -124,7 +130,7 @@ export class WorldCombat {
     if (sh && this.w.time.now < sh.until) m *= 1 + sh.pct;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
     if (b.powers.has('laststand') && run.hp < st.maxHp * POWER_FX.laststand.below) m *= POWER_FX.laststand.dmg;
-    if (pk.cap && w === 'axe' && e.stunned) m *= AXE.stunnedMult;
+    if (pk.cap && w === 'axe' && e.stunned && !o.ult) m *= AXE.stunnedMult;
     if (e.stunned && this.w.mercCombo('hammer')) m *= 1.2;
     if (b.powers.has('giantslayer') && (e.champion || e.elite || isGiant(e.kind))) m *= POWER_FX.giantslayer.mult;
     if (b.powers.has('flawless') && run.hp >= st.maxHp * POWER_FX.flawless.above) m *= POWER_FX.flawless.mult;
@@ -136,34 +142,44 @@ export class WorldCombat {
       let add = this.w.player.heatDmg();
       if (bl.has('opening') && e.hp > e.maxHp * BLESS_FX.opening.above) add += BLESS_FX.opening.dmg;
       if (bl.has('crusher') && o.finisher) add += BLESS_FX.crusher.dmg;
-      if (bl.has('overload') && !o.ult) add += o.tech ? BLESS_FX.overload.tech : BLESS_FX.overload.basic;
+      if (bl.has('overload')) add += o.ult || o.burst ? BLESS_FX.overload.tech : BLESS_FX.overload.basic;
       m *= 1 + add;
     }
-    const states = o.ult ? [] : this.statesOf(e);
+    const states = this.statesOf(e);
     const frozen = e.stunned;
-    const full = !!o.tech && states.length > 0 && this.depthOf(e) >= MAX_DEPTH && !this.castSeen.has(e);
+    const now = this.w.time.now;
+    const ripe = states.length > 0 && this.depthOf(e) >= MAX_DEPTH;
+    // 가득 찬 적: 묵직한 한 방은 적마다 4초에 한 번, 궁극기는 언제나 터뜨린다
+    const heavyPop = ripe && !!o.finisher && o.proc !== false && now >= (this.burstAgain.get(e) ?? 0);
+    const full = heavyPop || (ripe && !!o.ult && !this.castSeen.has(e));
     const weak = b.powers.has('weakspot') && !o.ult && o.proc !== false && this.weakHit(e);
     if (weak) m *= POWER_FX.weakspot.mult;
     const crit = !!o.forceCrit || weak || Math.random() < st.crit + this.w.player.moonCrit() + (o.finisher ? skillFx().finisherCrit : 0) + (full ? skillFx().fullCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
     const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
-    const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp) : raw;
+    const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp, o.ult) : raw;
     if (crit) this.critHit = true;
     e.knockMult = o.knock ?? 1;
     fxOf(this.w).hitPal = HIT_PAL[w];
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
     fxOf(this.w).hitPal = 'steel';
     if (bl.has('frost') && e.alive) e.slow(BLESS_FX.frost.slow, BLESS_FX.frost.ms);
-    if (o.stunMs && e.alive) e.stun(o.stunMs);
+    if (o.stunMs && e.alive) e.stun(Math.round(o.stunMs * (1 + this.mastery().stunPct)));
     if (o.proc !== false) this.procs(e, dmg, crit, o.main);
-    if (o.tech) this.detonate(e, states, frozen);
-    else if (o.proc !== false && !o.ult) {
-      if (o.finisher && states.length && this.depthOf(e) >= MAX_DEPTH && b.powers.has('detonator')) this.detonate(e, states, frozen, POWER_FX.detonator.power);
-      else this.deepenHit(e, states.length > 0);
+    if (o.ult) this.detonate(e, states, frozen, 1, true);
+    else if (o.proc !== false) {
+      if (heavyPop) {
+        this.burstAgain.set(e, now + BURST.againMs);
+        this.detonate(e, states, frozen, heavyBurst(this.w.player.buffOn(), b.powers.has('detonator') ? POWER_FX.detonator.power : null), false);
+      } else this.deepenHit(e, states.length > 0);
+      if (o.finisher && pk.skill && now >= this.wave15At) {
+        this.wave15At = now + WAVE15.everyMs;
+        this.wave15(e, w);
+      }
       const bleed = o.finisher ? skillFx().bleedPerSec : 0;
       if (bleed > 0 && e.alive) this.techDot(e, 'bleed', bleed, BURST.bleedMs);
     }
-    if (o.proc !== false && !o.ult && this.w.player.buffOn('infuse')) infuseHit(this.w.player, e, this.w.time.now);
+    if (o.proc !== false && !o.ult && this.w.player.buffOn('infuse')) infuseHit(this.w.player, e, now);
     o.onHit?.(e, dmg);
     return dmg;
   }
@@ -189,19 +205,44 @@ export class WorldCombat {
     this.depths.set(e, { n: deepen(d?.n ?? 0, stained), next: now + BURST.deepenMs });
   }
 
-  /** 특수 기술을 새로 썼다 */
+  private mastery() {
+    return masteryTechFx(weaponType(), currentMasteryLevel());
+  }
+
+  /** 숙련 15: 검기 · 여진 · 서리 폭발 */
+  private wave15(e: Enemy, w: WeaponType) {
+    const p = this.w.player;
+    const [x, y] = w === 'sword' ? [p.x, p.y - 3] : [e.x, e.y];
+    const r = WAVE15.radius[w];
+    this.w.time.delayedCall(w === 'sword' ? 90 : 260, () => {
+      if (p.dead || !p.active) return;
+      this.playerBlast(x, y, r, { mult: WAVE15.mult, heavy: false, knock: 0.5, proc: false, onHit: w === 'staff' ? (t) => t.alive && t.slow(WAVE15.slow, WAVE15.slowMs) : undefined });
+      const f = fxOf(this.w);
+      if (w === 'axe') f.groundHit(x, y, r, 'earth', { crack: 'earth', debris: 0x8a6a4a });
+      else if (w === 'staff') f.play('ice', 'ice', x, y, { size: r * 2 });
+      else
+        for (let i = 0; i < 8; i++) {
+          const a = (Math.PI * 2 * i) / 8;
+          const s = this.w.add.sprite(x, y, fxKey('slash', 'gold'), 1).setRotation(a).setScale(0.4).setDepth(p.y + 2);
+          this.w.tweens.add({ targets: s, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, alpha: 0, duration: 300, ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
+        }
+    });
+  }
+
+  /** 궁극기를 새로 썼다 */
   newCast() {
     this.castSeen = new Set();
     this.castBursts = 0;
   }
 
-  /** 특수 기술이 닿음: 묻어 있던 상태가 모두 터진다. 기술이 스스로 묻힌 상태는 그 기술로 터지지 않는다 */
-  private detonate(e: Enemy, states: readonly StateId[], frozen: boolean, power = 1) {
-    // power < 1 = 기폭제: 특수 기술과 따로 센다
-    const tech = power === 1;
-    if (tech && this.castSeen.has(e)) return;
-    if (tech) this.castSeen.add(e);
+  /** 묻어 있던 상태가 모두 터진다. 궁극기는 적마다 처음 닿을 때 한 번 (스스로 묻힌 상태는 그 궁극기로 터지지 않는다) */
+  private detonate(e: Enemy, states: readonly StateId[], frozen: boolean, power: number, ult: boolean) {
+    if (ult && this.castSeen.has(e)) return;
+    if (ult) this.castSeen.add(e);
     if (!states.length) return;
+    const now = this.w.time.now;
+    if (!ult && now - this.lastBurstAt > 400) this.castBursts = 0;
+    this.lastBurstAt = now;
     const fx = skillFx();
     const depth = this.depthOf(e);
     const poison = this.dots.find((d) => d.e === e && d.kind === 'poison');
@@ -209,7 +250,7 @@ export class WorldCombat {
     this.shocked.delete(e);
     this.depths.delete(e);
     e.thaw();
-    const nth = tech ? ++this.castBursts : 1;
+    const nth = ++this.castBursts;
     const p = this.w.player;
     const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal : 0) : 0) * power * stats().maxHp;
     if (heal > 0 && !p.dead) {
@@ -217,8 +258,8 @@ export class WorldCombat {
       p.hp = Math.min(stats().maxHp, p.hp + heal);
       if (p.hp > before) this.w.onPlayerHealed(p.hp - before);
     }
-    const react = tech && fx.chainReact && depth >= MAX_DEPTH;
-    if (tech && react && nth <= BURST.cutTargets) p.cutUlt(BURST.cutMs);
+    const react = fx.chainReact && depth >= MAX_DEPTH;
+    if (react && nth <= BURST.cutTargets) p.cutUlt(BURST.cutMs);
     const { x, y } = e;
     const near = this.w.enemiesNear(x, y, BURST.range).filter((n) => n !== e && !n.untargetable);
     // 때린 순간 다음에 터져야 눈에 보인다
@@ -229,8 +270,9 @@ export class WorldCombat {
         const top = states.reduce((a, s) => (BURST.self[s] > BURST.self[a] ? s : a));
         this.w.floatText(x, y - 42, states.length > 1 ? `연쇄 ${STATES[top].burst}` : STATES[top].burst, `#${STATES[top].color.toString(16).padStart(6, '0')}`, depth >= MAX_DEPTH ? 17 : 12);
       }
+      const link = 1 + build().techPct + this.mastery().linkPct;
       const hurt = (t: Enemy, m: number) => {
-        if (t.active && t.alive && !t.untargetable) this.hitEnemy(t, m, { heavy: false, knock: 0.3, proc: false, fromX: x, fromY: y });
+        if (t.active && t.alive && !t.untargetable) this.hitEnemy(t, m * link, { heavy: false, knock: 0.3, proc: false, burst: true, fromX: x, fromY: y });
       };
       hurt(e, states.reduce((sum, s) => sum + burstMult(s, depth, fx, frozen), 0) * power);
       const k = burstMult('burn', depth, fx) / BURST.self.burn * power;

@@ -76,14 +76,12 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .cost { margin-top: 3px; font-size: 12.5px; }
 
 /* ---- 스킬 ---- */
-.loadout { display: grid; grid-template-columns: repeat(3, 1fr); padding: 9px 4px 8px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
-.loadout.four { grid-template-columns: repeat(4, 1fr); }
-.loadout.four b { font-size: 12.5px; }
+.loadout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; padding: 5px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
 .mana-t { color: #7ab8ff; }
 .tcard .flow { color: var(--ink-3); font-size: 11.5px; }
 .tcard .flow .up { font-style: normal; color: var(--good); }
-.loadout div { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.loadout div + div { border-left: 1px solid rgba(255, 220, 150, 0.12); }
+.ui-panel .loadout button { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; padding: 6px 2px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; }
+.ui-panel .loadout button.on { background: rgba(255, 210, 122, 0.13); box-shadow: inset 0 0 0 1.5px var(--brass-lt); }
 .loadout small { margin-top: 5px; font-size: 11px; color: var(--ink-3); line-height: 1.3; }
 .loadout b { font-size: 13.5px; line-height: 1.3; }
 .points { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); font-size: 13.5px; }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EVO_MASTERY, evosOf, type EvoId } from '../src/data/evos';
 import { isSigMain, MAINS, MAINS_OF, SIG_MAIN, type MainId } from '../src/data/mains';
-import { SIG_OF_SET, SIG_STAGE, TECHS } from '../src/data/techs';
+import { SIG_OF_SET, SIG_STAGE } from '../src/data/techs';
+import { ULTS } from '../src/data/ult';
 import { currentMain, currentMainFx, run } from '../src/state/game';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { masteryKillsFor } from '../src/systems/growth';
@@ -59,7 +60,7 @@ describe('보스 무기의 주력 기술', () => {
     for (const d of Object.values(SIG_OF_SET)) {
       const m = MAINS[SIG_MAIN[d!.tech]];
       expect(isSigMain(m.id)).toBe(true);
-      expect(m.icon).toBe(TECHS[d!.tech].icon);
+      expect(m.icon).toBe(ULTS[d!.tech].icon);
     }
     expect(Object.values(MAINS_OF).flat().some(isSigMain)).toBe(false);
     expect(sanitizeMains({ sword: 'mchief' })).toEqual({});

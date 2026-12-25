@@ -88,6 +88,28 @@ function ultIcon(key: string): string {
     put('fx-blade-gold', 0, 14, 28, 12, 0.22);
     put('fx-blade-gold', 0, 50, 28, 12, -0.22);
     put('fx-blade-gold', 0, 32, 30, 17);
+  } else if (key === 'ico-ult-sword2') {
+    put('fx-spin-ice', 2, 32, 34, 58);
+    put('fx-slash-steel', 1, 30, 30, 58, -0.7);
+    put('fx-slash-gold', 1, 34, 34, 52, 2.3);
+  } else if (key === 'ico-ult-axe2') {
+    put('fx-crack-fire', 0, 32, 46, 62);
+    put('fx-impact-gold', 1, 32, 32, 62);
+    put('fx-blast-fire', 1, 32, 34, 34);
+  } else if (key === 'ico-ult-staff2') {
+    put('fx-shock-arcane', 2, 32, 50, 56);
+    put('fx-impact-arcane', 1, 32, 40, 46);
+    g.lineJoin = 'round';
+    for (const [w, col] of [[11, '#2a4ac0'], [6, '#8fc8ff'], [2.5, '#ffffff']] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(42, 3);
+      g.lineTo(26, 24);
+      g.lineTo(38, 25);
+      g.lineTo(29, 48);
+      g.stroke();
+    }
   } else if (key === 'ico-ult-axe') {
     put('fx-shock-fire', 2, 32, 44, 66);
     put('fx-crack-fire', 0, 32, 46, 60);

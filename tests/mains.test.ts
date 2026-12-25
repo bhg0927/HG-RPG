@@ -112,18 +112,19 @@ describe('등록 · 저장', () => {
     const old = JSON.parse(JSON.stringify(newSave())) as Record<string, unknown>;
     old.rules = 4;
     old.migrated = '';
-    (old.techs as Record<string, unknown>).pick = { sword: 'lunge' };
+    Object.assign(old.techs as object, { pick: { sword: 'lunge' }, sig: true, sigUlt: undefined });
     delete (old.techs as Record<string, unknown>).main;
     const d = normalizeSave(old)!;
     expect(d.rules).toBe(RULES_VERSION);
     expect(d.techs.main).toEqual({});
-    expect(d.techs.pick).toEqual({ sword: 'lunge' });
+    expect(d.techs.sigUlt).toBe(true); // 보스 고유 기술을 쓰던 저장은 그 궁극기로
+    expect('pick' in d.techs).toBe(false);
     expect(d.migrated).toContain('주력 기술');
     d.migrated = '';
     expect(normalizeSave(JSON.parse(JSON.stringify(d)))!.migrated).toBe('');
   });
 
-  it('기술 강화는 단계마다 14%', () => {
-    expect(skillEffects({ spin_power: 5 }).spinMult).toBeCloseTo(0.7);
+  it('궁극 연마는 단계마다 12%', () => {
+    expect(skillEffects({ spin_power: 5 }).ultPct).toBeCloseTo(0.6);
   });
 });

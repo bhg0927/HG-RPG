@@ -13,12 +13,12 @@ import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { BUFF_FX, BUFFS } from '../data/buffs';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
-import { RUNE_TYPES, TECHS, type RuneType } from '../data/techs';
+import { RUNE_TYPES, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
 import { EVO_MASTERY, evoDef, evosOf } from '../data/evos';
 import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
 import { manaFlow } from './mana';
-import { ULT_FX, ultUnlocked } from '../data/ult';
+import { ULT_FX, ULT_LEVEL2, ULTS, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
 import { computeDamage } from './combat';
@@ -136,20 +136,36 @@ export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets:
   return { uptime, gain: uptime * main * evo + (1 - uptime) * (targets > 1 ? 1.5 : 1) };
 }
 
-/** 특수 기술 한 번(깊이 3단계)이 무리에게 주는 상태 폭발 배율의 합 */
+/** 가득 찬 적 무리를 한꺼번에 터뜨렸을 때 상태 폭발 배율의 합 (세기 1) */
 export function burstTotal(states: readonly StateId[], fx: SkillEffects, targets: 1 | 4): number {
   const near = targets - 1;
   const k = (1 + fx.burstPct) * fx.techMult;
   return states.reduce((sum, s) => sum + burstMult(s, 3, fx) + (s === 'burn' ? BURST.burnSplash * near * k : s === 'shock' ? BURST.shockArc * Math.min(near, BURST.spread) * k : 0), 0) * targets;
 }
 
-/** 전체 피해에서 특수 기술의 몫 (회전 베기, 준비될 때마다, 주력은 마나 걱정 없이) */
-export function techShare(id: MainId, st: DerivedStats, fx: SkillEffects, states: readonly StateId[], targets: 1 | 4): { share: number; total: number } {
+/** 버프가 켜져 있는 시간의 몫 */
+export const buffUptime = (fx: SkillEffects) => (BUFFS.cry.ms + fx.buffMs) / (BUFFS.cry.cooldown - fx.buffCdMs);
+
+/** 적 하나가 초마다 터지는 세기: 묵직한 한 방(4초에 한 번 + 다시 차는 1초)과 궁극기 */
+export function burstsPerSec(fx: SkillEffects, ult = true): number {
+  const up = buffUptime(fx);
+  return (BURST.buffPower * up + BURST.heavyPower * (1 - up)) / (BURST.againMs / 1000 + 1) + (ult ? 1000 / (ULT_FX.cooldownMs - fx.ultCdMs) : 0);
+}
+
+/** 궁극기가 초마다 주는 배율 (한 적에게는 집중형, 무리에게는 화면 전체형) */
+export function ultPerSec(level: number, fx: SkillEffects, targets: 1 | 4): number {
+  if (!ultUnlocked(level)) return 0;
+  const u = targets === 1 && level >= ULT_LEVEL2 ? ULTS.moonflash : ULTS.blades;
+  return (u.mult * targets * (1 + fx.ultPct) * fx.techMult * 1000) / (ULT_FX.cooldownMs - fx.ultCdMs);
+}
+
+/** 전체 피해에서 궁극기 · 상태 폭발의 몫 (주력은 마나 걱정 없이, 전투 함성 포함) */
+export function linkShare(id: MainId, level: number, st: DerivedStats, fx: SkillEffects, states: readonly StateId[], targets: 1 | 4): { share: number; total: number } {
   const d = MAINS[id];
   const main = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon] * Math.min(targets, d.cleave) * st.attackSpeed * (1 + fx.mainPct);
-  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
-  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * fx.techMult * targets + burstTotal(states, fx, targets)) / cd;
-  return { share: tech / (main + tech), total: main + tech };
+  const link = ultPerSec(level, fx, targets) + burstTotal(states, fx, targets) * burstsPerSec(fx, ultUnlocked(level));
+  const buff = 1 + (BUFF_FX.cry.dmg + fx.buffDmg) * buffUptime(fx);
+  return { share: link / (main + link), total: (main + link) * buff };
 }
 
 /** 마나까지 셈한 실제 배수: 마나가 있을 때는 주력, 없을 때는 평타 */
@@ -208,7 +224,7 @@ export function fight(
   if (boss) {
     const per = computeDamage(st.atk, g.dealt * critAvg(st), boss.def, false, 0.5);
     const dps = per * SWORD_MULT_PER_SEC * st.attackSpeed * BOSS_UPTIME;
-    out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? Math.min(per * ULT_FX.mult, boss.hp * ULT_FX.bossCap) : 0);
+    out.bossSec = bossSeconds(boss.hp, dps, ultUnlocked(playerLv) ? (playerLv >= ULT_LEVEL2 ? Math.min(per * ULTS.moonflash.mult, boss.hp * ULTS.moonflash.cap) : Math.min(per * ULTS.blades.mult, boss.hp * ULTS.blades.cap)) : 0);
     out.bossHitPct = (computeDamage(boss.atk, 1, st.def, false, 0.5) * g.taken) / st.maxHp;
   }
   return out;
@@ -222,7 +238,7 @@ export function gauge(st: DerivedStats): { dps: number; ehp: number } {
 export { BASE_BY_ID };
 
 /**
- * 전설 효과를 켰을 때 초당 피해가 몇 배가 되나 (추정. 검 · 회전 베기 · 전투 함성 기준).
+ * 전설 효과를 켰을 때 초당 피해가 몇 배가 되나 (추정. 검 평타 · 천검난무 · 전투 함성 기준).
  * 싸우는 모습 가정: 4초마다 구르고, 6초마다 한 대 맞고, 무리(4마리)와 싸우면 3초마다 하나씩 쓰러뜨린다.
  * 배수진은 체력이 낮을 때만 켜지므로 danger 일 때만 센다.
  */
@@ -252,15 +268,13 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   const finishers = aspd / comboSec;
   // 매 초 적 하나에게 들어가는 배율 (모든 항은 치명타 평균을 곱한다)
   const basic = comboMult * finishers;
-  const techCd = TECHS.spin.cooldown - (has.has('resonant') && n >= F.resonant.targets ? F.resonant.refundMs : 0);
-  let tech = (PLAYER.skill.mult * 1000) / techCd / (bl.has('overload') ? B.overload.cd : 1);
-  if (has.has('echo')) tech *= 1 + F.echo.mult;
   // 조건이 붙은 축복: 무리와 싸울 때 열기는 평균 6번 쌓이고, 첫 일격은 다섯 대 중 한 대
   const cond = (bl.has('heat') && n > 1 ? B.heat.per * 6 : 0) + (bl.has('opening') && n > 1 ? B.opening.dmg / 5 : 0);
   const heavyShare = PLAYER.combo.reduce((s, c) => s + (c.heavy ? c.mult : 0), 0) / comboMult;
-  let hits = basic * (1 + cond + (bl.has('crusher') ? B.crusher.dmg * heavyShare : 0) + (bl.has('overload') ? B.overload.basic : 0)) + tech * (1 + cond + (bl.has('overload') ? B.overload.tech : 0));
+  let hits = basic * (1 + cond + (bl.has('crusher') ? B.crusher.dmg * heavyShare : 0) + (bl.has('overload') ? B.overload.basic : 0));
   if (has.has('weakspot')) hits *= 1 + ((F.weakspot.mult * st.critDmg) / crit - 1) / F.weakspot.every;
-  let sum = hits + (ULT_FX.mult * 1000) / ULT_FX.cooldownMs;
+  const ultCd = Math.max(ULT_FX.minMs, ULT_FX.cooldownMs * (1 - (bl.has('overload') ? B.overload.cd : 0)) - (has.has('resonant') && n >= F.resonant.targets ? F.resonant.refundMs : 0));
+  let sum = hits + ((ULTS.blades.mult * 1000) / ultCd) * (1 + cond + (bl.has('overload') ? B.overload.tech : 0)) * (has.has('echo') ? 1 + F.echo.mult : 1);
   if (has.has('ambush')) sum += (SWORD_AVG_MULT * ((F.ambush.mult * st.critDmg) / crit - 1)) / roll;
   if (has.has('quake')) sum += F.quake.mult * finishers;
   if (has.has('magnet')) sum += F.magnet.mult * finishers;
@@ -318,19 +332,16 @@ export function refRunes(id: MainId, level: number): MainRuneFx[] {
 const TINT_STATE: Record<Tint, StateId> = { ember: 'burn', frost: 'chill', shock: 'shock', venom: 'poison' };
 
 /**
- * v0.8 기술(주력 + 룬 + 상태 연계)을 쓰면 예전 방식(평타 + 특수 기술)의 몇 배로 때리나.
+ * 주력 · 룬 · 상태 · 궁극기를 다 쓰면 평타만 칠 때의 몇 배로 때리나.
  * 룬 조합의 가운데 값, 마나까지 셈한다. 몬스터 체력을 정하는 근거.
  */
 export function modernGain(id: MainId, level: number, st: DerivedStats, targets: 1 | 4): number {
-  const w = MAINS[id].weapon;
   const fx = skillEffects(refSkills(level));
-  const cd = Math.max(1000, TECHS.spin.cooldown - fx.spinCdMs) / 1000;
-  const basic = BASIC_MULT_PER_SEC[w] * st.attackSpeed;
-  const tech = (PLAYER.skill.mult * (1 + fx.spinMult) * targets) / cd;
+  const basic = BASIC_MULT_PER_SEC[MAINS[id].weapon] * st.attackSpeed;
   // 평타는 앞쪽 부채꼴이라 무리에게 1.5명쯤 닿는다
-  const old = basic * (targets > 1 ? 1.5 : 1) + tech;
+  const old = basic * (targets > 1 ? 1.5 : 1);
   const all = refRunes(id, level)
-    .map((r) => (basic * buildGain(id, r, st, targets).gain + tech + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) / cd : 0)) / old)
+    .map((r) => (basic * buildGain(id, r, st, targets).gain + ultPerSec(level, fx, targets) + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) * burstsPerSec(fx, ultUnlocked(level)) : 0)) / old)
     .sort((a, b) => a - b);
   return all[all.length >> 1];
 }

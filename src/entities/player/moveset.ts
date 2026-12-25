@@ -12,7 +12,7 @@ function comboFor(base: ComboStep[], extra: ComboStep, on: boolean): ComboStep[]
 /** 무기 종류별 싸우는 방식 */
 export function moveset() {
   const pk = perks();
-  if (weaponType() === 'staff') return { combo: STAFF.combo, resetMs: STAFF.comboResetMs, skill: STAFF.skill, knock: 0.5, tex: 'staff' };
-  if (weaponType() === 'axe') return { combo: comboFor(AXE.combo, AXE.spin, pk.combo), resetMs: AXE.comboResetMs, skill: AXE.skill, knock: AXE.knockback, tex: 'axe' };
-  return { combo: comboFor(PLAYER.combo, PLAYER.thrust, pk.combo), resetMs: PLAYER.comboResetMs, skill: PLAYER.skill, knock: 1, tex: 'sword' };
+  if (weaponType() === 'staff') return { combo: STAFF.combo, resetMs: STAFF.comboResetMs, knock: 0.5, tex: 'staff' };
+  if (weaponType() === 'axe') return { combo: comboFor(AXE.combo, AXE.spin, pk.combo), resetMs: AXE.comboResetMs, knock: AXE.knockback, tex: 'axe' };
+  return { combo: comboFor(PLAYER.combo, PLAYER.thrust, pk.combo), resetMs: PLAYER.comboResetMs, knock: 1, tex: 'sword' };
 }

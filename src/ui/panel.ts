@@ -42,7 +42,9 @@ export const view = {
   practice: {} as Partial<Record<BossId, number>>,
   hallSub: 'story' as 'story' | 'title' | 'giant',
   /** 탭 안의 작은 갈래 */
-  skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
+  skillsSub: 'tech' as 'tech' | 'tree' | 'ember',
+  /** 스킬 화면에서 고른 칸 */
+  skillSlot: 'main' as 'main' | 'buff' | 'ult',
   codexSub: 'mon' as 'mon' | 'item',
   statsSub: 'me' as 'me' | 'grow' | 'title',
   /** 불러오기 확인 중인 저장 코드 */

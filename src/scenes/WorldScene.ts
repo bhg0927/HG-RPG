@@ -14,7 +14,7 @@ import { Companion, type CompanionHost } from '../entities/Companion';
 import { Enemy } from '../entities/Enemy';
 import { type ChiefHost } from '../entities/GoblinChief';
 import { Player } from '../entities/Player';
-import type { ArenaApi, BlastSpec, StrikeSpec } from '../entities/player/types';
+import type { ArenaApi, BlastSpec, StrikeSpec, UltHit } from '../entities/player/types';
 import { EV, type FloatKind } from '../events';
 import { Fx, newFx } from '../fx/fx';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
@@ -899,11 +899,16 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.combat.boltTo(e, mult);
   }
 
-  playerUlt(mult: number, last: boolean): number {
-    return this.combat.playerUlt(mult, last);
+  ultTargets(): Enemy[] {
+    return this.combat.ultTargets();
+  }
+
+  playerUlt(list: Enemy[], mult: number, o: UltHit): number {
+    return this.combat.playerUlt(list, mult, o);
   }
 
   onUltStart(name: string, color: number, ms: number) {
+    this.combat.newCast();
     this.combat.ultStagger(ms);
     this.game.events.emit(EV.ult, name, color, ms);
   }

@@ -19,7 +19,6 @@ export interface StrikeSpec {
   /** 연속 공격의 막타 */
   finisher?: boolean;
   /** 기술로 맞힘 (룬 · 숙련 효과) */
-  tech?: boolean;
   /** 주력 기술로 맞힘: 연쇄 번개는 0.3초마다 한 번만 */
   main?: boolean;
   /** 맞힌 직후 (적, 피해) */
@@ -39,10 +38,17 @@ export interface BlastSpec {
   forceCrit?: boolean;
   /** 이미 맞은 적 (구르기 공격처럼 한 번만 맞히기) */
   skip?: Set<Enemy>;
-  tech?: boolean;
   /** 주력 기술로 맞힘: 연쇄 번개는 0.3초마다 한 번만 */
   main?: boolean;
   onHit?: (e: Enemy, dmg: number) => void;
+}
+
+export interface UltHit {
+  last: boolean;
+  cap: number;
+  knock?: number;
+  stunMs?: number;
+  onHit?: (e: Enemy) => void;
 }
 
 /** 플레이어가 지도 장면(WorldScene)에 요청하는 것들 */
@@ -71,8 +77,10 @@ export interface ArenaApi {
   shock(e: Enemy, pct: number, ms: number): void;
   /** 지금 켜진 용병 조합 */
   mercCombo(id: ComboId): boolean;
-  /** 궁극기 한 타: 화면에 보이는 적 전부 */
-  playerUlt(mult: number, last: boolean): number;
+  /** 궁극기가 닿을 수 있는 적: 화면에 보이고, 닫힌 철창 너머가 아닌 */
+  ultTargets(): Enemy[];
+  /** 궁극기 한 타. cap = 보스가 이 한 타에 받는 상한 (최대 체력 비율) */
+  playerUlt(list: Enemy[], mult: number, o: UltHit): number;
   /** 궁극기 시작 연출 */
   onUltStart(name: string, color: number, ms: number): void;
   /** 내가 버프를 썼다 (엄호 사격) */

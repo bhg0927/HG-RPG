@@ -7,12 +7,13 @@ import { TILE } from '../../config';
 import { MAPS } from '../../data/maps';
 import { shopNews } from '../../data/shop';
 import { firstText, STORY } from '../../data/story';
-import { SIG_OF_SET, SIG_STAGE, TECHS } from '../../data/techs';
+import { SIG_OF_SET, SIG_STAGE } from '../../data/techs';
 import { persist, run } from '../../state/game';
 import { type BossId, onBossKill } from '../../systems/awaken';
 import { type BossFlag, UNLOCK_NEWS } from '../../systems/journal';
 import { makeItem } from '../../systems/loot';
 import { earnedTitles, titleName } from '../../systems/titles';
+import { ULTS } from '../../data/ult';
 import { MAINS, SIG_MAIN } from '../../data/mains';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
@@ -27,7 +28,7 @@ export function stageUp(world: WorldScene, id: BossId, foughtLv: number): number
     const sig = Object.values(SIG_OF_SET).find((d) => d!.boss === id)!;
     world.time.delayedCall(1800, () => ui.banner(`${sig.who} 각성 ${opened}단계가 열렸습니다`, '다음에 만나면 더 강합니다. 단계는 촌장에게서 바꿀 수 있어요', '#d8b0ff'));
     if (foughtLv === SIG_STAGE) {
-      world.time.delayedCall(6500, () => ui.banner(`「${TECHS[sig.tech].name}」 · 주력 「${MAINS[SIG_MAIN[sig.tech]].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 고르세요`, '#ffb43a'));
+      world.time.delayedCall(6500, () => ui.banner(`궁극기 「${ULTS[sig.tech].name}」 · 주력 「${MAINS[SIG_MAIN[sig.tech]].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 고르세요`, '#ffb43a'));
     }
   }
   return opened;

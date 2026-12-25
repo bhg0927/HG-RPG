@@ -1,6 +1,6 @@
 /**
  * 주력 기술: 공격 버튼을 누르고 있으면 평타 대신 나가는 기술. Player.ts 에서 마나를 낸 뒤 부른다.
- * 기술의 무적 · 룬 · 메아리 같은 「특수 기술」 효과는 붙이지 않는다 (쉬지 않고 나가므로).
+ * 무적 · 궁극기 룬 · 메아리 같은 궁극기 효과는 붙이지 않는다 (쉬지 않고 나가므로).
  */
 import { sfx } from '../../audio/sfx';
 import { EVO_FX } from '../../data/evos';
@@ -17,7 +17,7 @@ import { mainRange, type MainRuneFx } from '../../systems/mainRunes';
 import { angles, fly, landed, palOf, spec, TINT, tintOf, tooMany, type Cast } from './mainCast';
 import { side, blades, comeBack, drink, flurry, lava, meteor, orbit, rumble, scatter, shade, smite, spike, storm } from './mainEvo';
 import { breath, hunt, march, pulse, spit } from './mainSig';
-import { flyAxe } from './techs';
+import { flyAxe } from './aim';
 
 export function attackMain(pl: Player, time: number, id: MainId, target: Enemy | null, rx: MainRuneFx) {
   const def = MAINS[id];

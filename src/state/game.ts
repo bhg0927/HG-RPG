@@ -8,7 +8,11 @@ import { settings } from '../input/controls';
 import { masteryLevel, masteryPerks, type MasteryPerks } from '../systems/growth';
 import { codexBonus, recordItem, recordKill } from '../systems/codex';
 import { SIG_MAIN, type MainId } from '../data/mains';
-import { sigOf } from '../systems/techs';
+import { masteryTechFx, runeFx, sigOf } from '../systems/techs';
+import { activeUlt, type UltNumbers, ultNumbers } from '../systems/ult';
+import { activeCombos } from '../systems/mercs';
+import type { UltId } from '../data/ult';
+import { BLESS_FX } from '../data/blessings';
 import { activeEvo, mainRuneFx, mainRunes, NO_RUNES, type MainRuneFx } from '../systems/mainRunes';
 import { activeMain } from '../systems/mana';
 import { sellPrice, weaponTypeOf } from '../systems/items';
@@ -97,6 +101,19 @@ export function currentMain(): MainId | null {
   const sig = st.sigMain ? sigOf(run.save.equip.weapon?.base, run.save.awaken) : null;
   if (sig?.open) return SIG_MAIN[sig.tech];
   return activeMain(st.main, weaponType(), currentMasteryLevel());
+}
+
+/** 지금 쓰는 궁극기 */
+export function currentUlt(): UltId {
+  const sig = sigOf(run.save.equip.weapon?.base, run.save.awaken);
+  return activeUlt(run.save.techs, weaponType(), run.save.level, sig?.open ? sig.tech : null);
+}
+
+/** 지금 궁극기의 위력 · 대기 · 범위 */
+export function ultNow(id: UltId = currentUlt()): UltNumbers {
+  const w = weaponType();
+  const combo = activeCombos(run.save.mercs.party, w).includes('resonance') ? 0.1 : 0;
+  return ultNumbers(id, { fx: skillFx(), rune: runeFx(run.save.techs, run.save.level), mastery: masteryTechFx(w, currentMasteryLevel()), techPct: build().techPct, extraCd: combo + (bless().has.has('overload') ? BLESS_FX.overload.cd : 0) });
 }
 
 /** 지금 주력 기술에 끼운 룬의 효과 */

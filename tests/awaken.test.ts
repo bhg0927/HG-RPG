@@ -8,7 +8,8 @@ import { generateRift, RIFT_BOSSES } from '../src/systems/dungeonGen';
 import { makeItem, seededRng } from '../src/systems/loot';
 import { buildFx } from '../src/systems/build';
 import { newEmber } from '../src/systems/ember';
-import { activeTech, newTechState, pickTech, sigOf } from '../src/systems/techs';
+import { newTechState, pickUlt, sigOf } from '../src/systems/techs';
+import { activeUlt } from '../src/systems/ult';
 import { itemName, itemStats } from '../src/systems/items';
 import { earnedTitles } from '../src/systems/titles';
 import { BASE_BY_ID, type Item } from '../src/data/items';
@@ -135,7 +136,7 @@ describe('각성 보상', () => {
     for (let i = 0; i < 1500; i++) expect(BASE_BY_ID[makeItem(8, rng, { allowBoss: true }).base].sealed).toBeFalsy();
   });
 
-  it('봉인 세트 효과: 2세트 기술 피해, 3세트 파동', () => {
+  it('봉인 세트 효과: 2세트 궁극기 · 폭발 피해, 3세트 파동', () => {
     const two = buildFx([item('seal_blade'), item('seal_plate')], newEmber());
     expect(two.techPct).toBeCloseTo(0.25);
     expect(two.sealWave).toBe(false);
@@ -152,11 +153,11 @@ describe('각성 보상', () => {
     expect(sigOf('iron_sword', aw)).toBeNull();
     expect(sigOf('seal_blade', aw)).toBeNull();
     const st = newTechState();
-    st.sig = true;
-    expect(activeTech(st, 'staff', 60, 'sigwyrm')).toBe('sigwyrm');
-    expect(activeTech(st, 'staff', 60, null)).toBe('frost');
-    pickTech(st, 'chain', 60);
-    expect(activeTech(st, 'staff', 60, 'sigwyrm')).toBe('chain');
+    st.sigUlt = true;
+    expect(activeUlt(st, 'staff', 60, 'sigwyrm')).toBe('sigwyrm');
+    expect(activeUlt(st, 'staff', 60, null)).toBe('meteor');
+    pickUlt(st, 'thunder', 60);
+    expect(activeUlt(st, 'staff', 60, 'sigwyrm')).toBe('thunder');
   });
 
   it('각성한 세트 조각: 초반 보스 무기도 용 무기만큼 세지고, 저장에 남는다', () => {
@@ -181,11 +182,11 @@ describe('각성 보상', () => {
     for (let i = 1; i <= 5; i++) onBossKill(s.awaken, 'chief', i);
     expect(earnedTitles(s)).toEqual(['knight', 'chief5']);
     s.title = 'chief5';
-    s.techs.sig = true;
+    s.techs.sigUlt = true;
     s.inventory.push(item('seal_core'));
     const back = importCode(exportCode(s))!;
     expect(back.title).toBe('chief5');
-    expect(back.techs.sig).toBe(true);
+    expect(back.techs.sigUlt).toBe(true);
     expect(back.awaken).toEqual(s.awaken);
     expect(back.inventory.some((i) => i.base === 'seal_core')).toBe(true);
     s.title = 'all10';

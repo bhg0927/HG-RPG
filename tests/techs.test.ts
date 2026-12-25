@@ -1,28 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { TECHS, TECHS_OF, RUNE_TYPES } from '../src/data/techs';
+import { RUNE_TYPES } from '../src/data/techs';
 import {
-  activeTech, canMergeRune, equipRune, masteryTechFx, mergeRune, newTechState, nextReward, parseRune, pickTech,
+  canMergeRune, equipRune, masteryTechFx, mergeRune, newTechState, nextReward, parseRune, pickUlt,
   rewardsBetween, rollRune, runeFx, runeKey, runeName, runeSlots, sanitizeTechs, unequipRune,
 } from '../src/systems/techs';
+import { ULTS, ULTS_OF } from '../src/data/ult';
+import { activeUlt } from '../src/systems/ult';
 import { MASTERY_UNLOCKS } from '../src/systems/growth';
 import { newSave, normalizeSave } from '../src/state/save';
 import { seededRng } from '../src/systems/loot';
 
-describe('기술 변형', () => {
-  it('무기마다 3종: 기본(1) · 25 · 45 레벨', () => {
+describe('궁극기 고르기', () => {
+  it('무기마다 둘: 화면 전체(15) · 한 적 집중(45)', () => {
     for (const w of ['sword', 'axe', 'staff'] as const) {
-      expect(TECHS_OF[w].map((id) => TECHS[id].level)).toEqual([1, 25, 45]);
-      for (const id of TECHS_OF[w]) expect(TECHS[id].weapon).toBe(w);
+      expect(ULTS_OF[w].map((id) => ULTS[id].level)).toEqual([15, 45]);
+      expect(ULTS_OF[w].map((id) => ULTS[id].kind)).toEqual(['screen', 'duel']);
+      for (const id of ULTS_OF[w]) expect(ULTS[id].weapon).toBe(w);
     }
   });
-  it('잠긴 기술은 못 고르고, 고른 기술이 잠기면 기본 기술', () => {
+  it('잠긴 것은 못 고르고, 고른 것이 잠기면 첫 궁극기', () => {
     const st = newTechState();
-    expect(activeTech(st, 'sword', 10)).toBe('spin');
-    expect(pickTech(st, 'lunge', 24)).toBe(false);
-    expect(pickTech(st, 'lunge', 25)).toBe(true);
-    expect(activeTech(st, 'sword', 30)).toBe('lunge');
-    expect(activeTech(st, 'sword', 20)).toBe('spin');
-    expect(activeTech(st, 'axe', 30)).toBe('slam'); // 무기마다 따로
+    expect(activeUlt(st, 'sword', 20)).toBe('blades');
+    expect(pickUlt(st, 'moonflash', 44)).toBe(false);
+    expect(pickUlt(st, 'moonflash', 45)).toBe(true);
+    expect(activeUlt(st, 'sword', 50)).toBe('moonflash');
+    expect(activeUlt(st, 'sword', 30)).toBe('blades');
+    expect(activeUlt(st, 'axe', 50)).toBe('quake'); // 무기마다 따로
   });
 });
 
@@ -75,21 +78,21 @@ describe('기술 룬', () => {
     expect(n).toBeGreaterThan(140);
     expect(n).toBeLessThan(270);
     expect(RUNE_TYPES.length).toBe(15);
-    // 모양 룬은 특수 칸에 못 끼운다
+    // 모양 룬은 궁극기 칸에 못 끼운다
     const st = newTechState();
     st.bag = { multi1: 1 };
     expect(equipRune(st, 0, 'multi1', 60)).toBe(false);
   });
   it('저장 검증: 이상한 값은 버린다', () => {
-    const t = sanitizeTechs({ pick: { sword: 'slam', axe: 'whirl' }, runes: ['might1', 'might2', 'x'], bag: { flow2: 3, bad: 5, ember1: -1 } });
-    expect(t.pick).toEqual({ axe: 'whirl' });
+    const t = sanitizeTechs({ ult: { sword: 'mountain', axe: 'mountain', staff: 'sigwyrm' }, runes: ['might1', 'might2', 'x'], bag: { flow2: 3, bad: 5, ember1: -1 } });
+    expect(t.ult).toEqual({ axe: 'mountain' });
     expect(t.runes).toEqual(['might1', null]);
     expect(t.bag).toEqual({ flow2: 3 });
     const s = newSave();
-    s.techs.pick.staff = 'chain';
+    s.techs.ult.staff = 'thunder';
     s.techs.bag[runeKey('siphon', 1)] = 2;
     const d = normalizeSave(JSON.parse(JSON.stringify(s)))!;
-    expect(d.techs.pick.staff).toBe('chain');
+    expect(d.techs.ult.staff).toBe('thunder');
     expect(d.techs.bag.siphon1).toBe(2);
   });
 });
@@ -108,8 +111,8 @@ describe('구간 보상 · 숙련 40/50', () => {
     }
     expect(masteryTechFx('sword', 39).empowerHits).toBe(0);
     expect(masteryTechFx('sword', 40).empowerHits).toBe(3);
-    expect(masteryTechFx('sword', 50).cdPct).toBeCloseTo(0.2);
-    expect(masteryTechFx('axe', 50).dmgPct).toBeCloseTo(0.3);
+    expect(masteryTechFx('sword', 50).cdPct).toBeCloseTo(0.1);
+    expect(masteryTechFx('axe', 50).linkPct).toBeCloseTo(0.25);
     expect(masteryTechFx('staff', 40).killCdMs).toBe(1000);
   });
 });

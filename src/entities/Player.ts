@@ -91,7 +91,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private meteorAt = 0;
   private wardUsed = 0;
   /** 공명: 이번 기술로 맞힌 적 */
-  private techTargets = new Set<Enemy>();
+  /** 이번 궁극기로 맞힌 적 (공명) */
+  private ultSeen = new Set<Enemy>();
   private lastFireAt = 0;
   private lookVersion = -1;
   private bodyTint = 0xffffff;
@@ -104,7 +105,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private buffUntil = 0;
   countersLeft = 0;
   /** 이번 궁극기 대기에서 더 줄일 수 있는 시간 */
-  private ultCutLeft = (run.save.ultCd * ULT_FX.maxCutMs) / ULT_FX.cooldownMs;
+  private ultCutLeft = (run.save.ultCd * (ULT_FX.cooldownMs - ULT_FX.minMs)) / ULT_FX.cooldownMs;
   private guardRing!: Phaser.GameObjects.Arc;
 
   constructor(scene: Phaser.Scene, x: number, y: number, readonly arena: ArenaApi) {
@@ -127,7 +128,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 전투 함성 중 주는 피해 배율 */
   dmgBuff(): number {
-    return this.buffOn('cry') ? 1 + BUFF_FX.cry.dmg : 1;
+    return (1 + (this.buffOn('cry') ? BUFF_FX.cry.dmg : 0)) * (1 + (this.buffOn() ? skillFx().buffDmg : 0));
   }
 
   /** 이 버프가 켜져 있는가 (id 가 없으면 아무거나) */
@@ -242,6 +243,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 궁극기가 끝나는 때부터: 잔광 */
   onUlt(endsAt: number) {
+    this.ultSeen = new Set();
+    this.siphonLeft = 5;
     if (build().powers.has('afterglow')) this.afterglowUntil = endsAt + POWER_FX.afterglow.ms;
   }
 
@@ -375,7 +378,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (run.save.ultCd > 0) run.save.ultCd = Math.max(0, run.save.ultCd - delta);
     if (controls.ultQueued) {
       controls.ultQueued = false;
-      if (this.pstate === 'normal' && useUlt(this, time)) this.ultCutLeft = ULT_FX.maxCutMs;
+      if (this.pstate === 'normal' && useUlt(this, time)) this.ultCutLeft = run.save.ultCd - ULT_FX.minMs;
     }
     if (controls.potionQueued) {
       controls.potionQueued = false;
@@ -512,7 +515,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  /** 궁극기 대기를 줄인다. 한 번에 maxCutMs 까지만 (아무리 줄여도 20초) */
+  /** 궁극기 대기를 줄인다. 아무리 줄여도 minMs(20초)는 기다린다 */
   cutUlt(ms: number) {
     const cut = Math.min(ms, this.ultCutLeft, run.save.ultCd);
     this.ultCutLeft -= cut;
@@ -522,10 +525,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private useBuff(time: number) {
     const id = activeBuff(run.save.buff, run.save.level);
     const d = BUFFS[id];
-    this.buffCooldown = d.cooldown * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1);
+    const mf = masteryTechFx(weaponType(), currentMasteryLevel());
+    this.buffCooldown = (d.cooldown - skillFx().buffCdMs) * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1) * (1 - mf.cdPct);
     this.buffReadyAt = time + this.buffCooldown;
     this.buffId = id;
-    this.buffUntil = time + d.ms;
+    this.buffUntil = time + d.ms + skillFx().buffMs;
     this.countersLeft = id === 'counter' ? BUFF_FX.counter.max : 0;
     this.guardRing.setStrokeStyle(2, d.color, 0.95).setFillStyle(d.color, 0.12);
     castBuff(this, id);
@@ -534,7 +538,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.howlUntil = time + POWER_FX.moonhowl.ms;
       this.spark(0xbfe8ff);
     }
-    const mf = masteryTechFx(weaponType(), currentMasteryLevel());
+    if (skillFx().pull) this.arena.playerBlast(this.x, this.y, 90, { mult: 0.3, heavy: false, knock: -1.4, proc: false });
     if (mf.empowerHits > 0) {
       this.empowerLeft = mf.empowerHits;
       this.empowerUntil = time + 4000;
@@ -564,12 +568,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  /** 기술로 맞힐 때 공통: 불길의 룬 · 흡수의 룬 · 마력 순환 */
-  techHit = (e: Enemy) => {
+  /** 궁극기로 맞힐 때: 공명 · 불길의 룬 · 흡수의 룬 · 마력 순환 */
+  ultHit = (e: Enemy) => {
     const rs = POWER_FX.resonant;
-    if (this.techTargets.size < rs.targets && build().powers.has('resonant') && this.techTargets.add(e).size === rs.targets) {
-      this.cutUlt(rs.refundMs);
-    }
+    if (this.ultSeen.size < rs.targets && build().powers.has('resonant') && !this.ultSeen.has(e) && this.ultSeen.add(e).size === rs.targets) this.cutUlt(rs.refundMs);
     const rf = runeFx(run.save.techs, run.save.level);
     if (rf.burnPerSec > 0 && e.alive) this.arena.techDot(e, 'fire', rf.burnPerSec, 3000);
     if (rf.siphonPct > 0 && this.siphonLeft > 0 && !this.dead) {

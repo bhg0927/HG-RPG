@@ -53,7 +53,7 @@ describe('스킬 트리', () => {
     expect(boosted.atk).toBe(Math.round(base.atk * 1.08));
     expect(boosted.maxHp).toBe(Math.round(base.maxHp * 1.05));
     expect(boosted.def).toBe(base.def + 2);
-    expect(skillEffects({ spin_fast: 2 }).spinCdMs).toBe(1000);
+    expect(skillEffects({ spin_fast: 2 })).toMatchObject({ ultCdMs: 1000, buffCdMs: 2000 });
   });
 
   it('저장된 스킬 값 검증', () => {

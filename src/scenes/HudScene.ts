@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { UI } from '../config';
 import { EV, type FloatKind } from '../events';
 import { controls, settings } from '../input/controls';
-import { currentMain, run, stats, weaponType } from '../state/game';
+import { currentMain, currentUlt, run, stats, weaponType } from '../state/game';
 import { MAINS } from '../data/mains';
 import { applyDeadZone } from '../systems/combat';
 import { comboExpBonus, powerOf } from '../systems/growth';
@@ -23,7 +23,7 @@ import { HudView, type BtnId } from '../ui/hud';
 import { Minimap, openBigMap } from '../ui/minimap';
 import { iconHtml, lootHtml } from '../ui/icons';
 import { pixelIcon } from '../ui/pixelIcons';
-import { ULT, ULT_FX, ultUnlocked } from '../data/ult';
+import { ULT_FX, ULTS, ultUnlocked } from '../data/ult';
 import { activeBuff, BUFFS } from '../data/buffs';
 import type { WorldScene } from './WorldScene';
 import { isForest } from './lpcForest';
@@ -544,7 +544,7 @@ export class HudScene extends Phaser.Scene {
     // 궁극기: 무기마다 다르다
     const ultOn = ultUnlocked(s.level);
     this.toggle(this.ultBtn, ultOn);
-    if (ultOn) this.icon('ult', ULT[wt].icon);
+    if (ultOn) this.icon('ult', ULTS[currentUlt()].icon);
 
     // 보스 체력
     const boss = world.boss;

@@ -20,8 +20,8 @@ export const TINTS: readonly RuneType[] = ['ember', 'frost', 'shock', 'venom'];
 const FLYING: readonly MainId[] = ['wave', 'throw', 'fireball'];
 /** 룬이 맞는 기술과, 안 맞을 때의 이유. 여기 없는 주력용 룬은 모두에 맞는다 */
 const FITS: Partial<Record<RuneType, { to: readonly MainId[]; why: string }>> = {
-  flow: { to: [], why: '대기시간이 있는 특수 기술 전용' },
-  siphon: { to: [], why: '특수 기술 전용' },
+  flow: { to: [], why: '대기시간이 있는 궁극기 전용' },
+  siphon: { to: [], why: '궁극기 전용' },
   multi: { to: FLYING, why: '날아가는 기술에만' },
   bounce: { to: [...FLYING, 'chain'], why: '날아가는 기술과 번개에만' },
   pierce: { to: ['wave', 'fireball'], why: '적에게 막히는 기술에만' },
@@ -39,7 +39,7 @@ export function mainSlots(level: number): number {
   return MAIN_SLOT_LEVELS.filter((l) => level >= l).length;
 }
 
-/** 가진 룬인가 (특수 칸에 끼워 둔 것도 센다) */
+/** 가진 룬인가 (궁극기 칸에 끼워 둔 것도 센다) */
 export function ownsRune(st: RuneOwner, key: string): boolean {
   return (st.bag[key] ?? 0) > 0 || st.runes.includes(key);
 }

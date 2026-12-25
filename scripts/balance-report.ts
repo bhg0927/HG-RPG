@@ -5,7 +5,7 @@
 import { BIGWOLF, CHIEF, DRAGON, GOLEM, HYDRA, SLIME, GOBLIN, BAT, WOLF, SLINGER, SKELETON, KOBOLD, TOAD, WITCH, SPIRIT, DRAKE, type EnemyStats } from '../src/config';
 import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
-import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, modernGain, powerGain, refStats, techShare, type RefPlayer } from '../src/systems/balance';
+import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, modernGain, powerGain, refStats, linkShare, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
 import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
@@ -145,15 +145,15 @@ for (const d of Object.values(MAINS)) {
 }
 const TREES: [string, SkillRanks][] = [
   ['특성 없음', {}],
-  ['연계 특성', { spin_power: 5, spin_fast: 4, burst: 5 }],
+  ['버프 · 궁극 특성', { spin_power: 5, spin_fast: 4, burst: 5 }],
   ['주력 특성 + 한 우물', { focus: 5, ks_devotion: 1 }],
 ];
-lines.push('', `| 칼바람 + 회전 베기: 특수의 몫 (한 적 / 무리 넷) | 상태 없음 | ${STATE_IDS.map((k) => STATES[k].name).join(' | ')} |`, `|---|---|${STATE_IDS.map(() => '---').join('|')}|`);
+lines.push('', `| 칼바람: 궁극기 · 상태 폭발의 몫, Lv30 (한 적 / 무리 넷) | 상태 없음 | ${STATE_IDS.map((k) => STATES[k].name).join(' | ')} |`, `|---|---|${STATE_IDS.map(() => '---').join('|')}|`);
 for (const [name, ranks] of TREES) {
-  const cell = (s: readonly StateId[]) => ([1, 4] as const).map((n) => pct(techShare('wave', lean, skillEffects(ranks), s, n).share)).join(' / ');
+  const cell = (s: readonly StateId[]) => ([1, 4] as const).map((n) => pct(linkShare('wave', 30, lean, skillEffects(ranks), s, n).share)).join(' / ');
   lines.push(`| ${name} | ${cell([])} | ${STATE_IDS.map((k) => cell([k])).join(' | ')} |`);
 }
-lines.push('', '| v0.8 화력 (평타 + 특수만 쓸 때의 몇 배, 주력 9종 낮은 값 / 가운데 / 높은 값) | 한 적 | 무리 넷 | 몬스터 체력 보정 | 보스 체력 보정 |', '|---|---|---|---|---|');
+lines.push('', '| 화력 (평타만 칠 때의 몇 배, 주력 9종 낮은 값 / 가운데 / 높은 값) | 한 적 | 무리 넷 | 몬스터 체력 보정 | 보스 체력 보정 |', '|---|---|---|---|---|');
 for (const [lv, gear] of [[3, 0], [7, 1], [12, 3], [20, 5], [29, 6], [39, 7], [44, 7], [60, 8]] as const) {
   const st = lv === 60 ? endSt : refStats({ level: lv, gearTier: gear, rarity: 1, plus: 2, gem: 0, masteryLv: Math.floor(lv / 3), codexAtkPct: 0.03 });
   const cell = (n: 1 | 4) => { const a = Object.values(MAINS).filter((d) => d.mastery).map((d) => modernGain(d.id, lv, st, n)).sort((x, y) => x - y); return `×${a[0].toFixed(2)} / ${a[4].toFixed(2)} / ${a[8].toFixed(2)}`; };

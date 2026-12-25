@@ -33,7 +33,7 @@ export const BLESS_FX = {
   stone: { taken: 0.7, move: 0.9 },
   blood: { leech: 0.04, hp: 0.75 },
   gale: { roll: 0.5, move: 1.15, hp: 0.85 },
-  overload: { tech: 0.8, cd: 0.65, basic: -0.15 },
+  overload: { tech: 0.7, cd: 0.2, basic: -0.1 },
 };
 
 const F = BLESS_FX;
@@ -55,7 +55,7 @@ export const BLESSINGS: BlessingDef[] = [
   { id: 'stone', name: '돌 갑옷', desc: `받는 피해 −${p(1 - F.stone.taken)}`, cost: `이동 속도 −${p(1 - F.stone.move)}`, art: 'guard_plate' },
   { id: 'blood', name: '피의 계약', desc: `입힌 피해의 ${p(F.blood.leech)}만큼 체력 회복`, cost: `최대 체력 −${p(1 - F.blood.hp)}`, art: 'alpha_mantle' },
   { id: 'gale', name: '질풍', desc: `구르기 대기시간 −${p(1 - F.gale.roll)}, 이동 속도 +${p(F.gale.move - 1)}`, cost: `최대 체력 −${p(1 - F.gale.hp)}`, art: 'drake_boots' },
-  { id: 'overload', name: '마력 폭주', desc: `특수 기술 피해 +${p(F.overload.tech)}, 대기시간 −${p(1 - F.overload.cd)}`, cost: `공격 버튼 피해 −${p(F.overload.basic)}`, art: 'hydra_staff' },
+  { id: 'overload', name: '마력 폭주', desc: `궁극기 · 상태 폭발 피해 +${p(F.overload.tech)}, 궁극기 대기 −${p(F.overload.cd)}`, cost: `공격 버튼 피해 −${p(F.overload.basic)}`, art: 'hydra_staff' },
 ];
 
 export const BLESSING_BY_ID = Object.fromEntries(BLESSINGS.map((b) => [b.id, b])) as Record<BlessingId, BlessingDef>;

@@ -3,7 +3,7 @@
  */
 import { GIANT_DEFS } from '../data/giants';
 import type { RegionId } from '../data/items';
-import { ULT_FX } from '../data/ult';
+import { ULT_FX, ULT_LEVEL2, ULTS } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
 import { MATERIAL_IDS, type Materials } from '../data/crafting';
@@ -96,7 +96,7 @@ export interface SaveData {
   title: string;
   /** 전설 없이 떨어진 장비 수 */
   pity: number;
-  /** 특수 기술 변형 · 기술 룬 */
+  /** 고른 주력 · 궁극기 · 룬 */
   techs: TechState;
   /** 밸런스 규칙 판 (RULES_VERSION) */
   rules: number;
@@ -455,10 +455,14 @@ function migrateRules13(d: SaveData) {
 /** 스킬 버튼을 셋으로: 특수 기술을 없애고 보조 기술은 버프가 된다 (옮기는 것은 sanitizeBuff) */
 function migrateRules14(d: SaveData) {
   d.rules = 14;
+  d.freeReset ||= Object.keys(d.skills).length > 0;
   const text =
     '■ 스킬 버튼이 셋이 되었습니다: 주공격 · 버프 · 궁극기. 특수 기술 버튼은 없어졌습니다.\n' +
     '■ 보조 기술은 버프로 바뀌었습니다. 돌진 베기는 「질풍」, 화염병은 「원소 부여」가 되었습니다. 아직 레벨이 모자라면 「전투 함성」이 나갑니다.\n' +
-    `■ 필살기는 「궁극기」로 이름이 바뀌고 대기시간이 ${ULT_FX.cooldownMs / 1000}초로 줄었습니다. 보스에게는 한 번에 최대 체력의 ${Math.round(ULT_FX.bossCap * 100)}%까지 들어갑니다.`;
+    `■ 필살기는 「궁극기」로 이름이 바뀌고 대기시간이 ${ULT_FX.cooldownMs / 1000}초로 줄었습니다. 보스에게는 한 번에 최대 체력의 ${Math.round(ULTS.blades.cap * 100)}%까지 들어갑니다.\n` +
+    `■ 레벨 ${ULT_LEVEL2}에 무기마다 둘째 궁극기가 열립니다. 한 적에게 몰아치는 궁극기라 보스에게 좋습니다. 보스 무기의 고유 기술은 그 무기의 궁극기가 되었고, 특수 기술에 끼운 룬은 궁극기에 듣습니다.\n` +
+    '■ 머리 위 칸이 다 찬 적은 묵직한 한 방에 터집니다. 버프가 켜져 있으면 훨씬 세게, 궁극기는 맞은 적을 모두 터뜨립니다.\n' +
+    '■ 특성 「연계」 갈래가 「버프 · 궁극」으로 바뀌었습니다. 찍어 둔 특성은 그대로 새 효과가 되고, 특성 초기화를 한 번 무료로 드립니다.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

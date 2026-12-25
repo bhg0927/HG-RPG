@@ -523,7 +523,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.host.onEnemyKilled(this);
   }
 
-  /** 상태 깊이 세 칸. 가득 차면 흰 테두리가 깜빡인다 = 특수 기술로 터뜨릴 때 */
+  /** 상태 깊이 세 칸. 가득 차면 흰 테두리가 깜빡인다 = 묵직한 한 방 · 궁극기로 터뜨릴 때 */
   private drawMarks(time: number) {
     const x = this.x - 8;
     const y = this.y - this.headRoom - 10;

@@ -73,17 +73,18 @@ export function resetCost(level: number): number {
   return 10 * level;
 }
 
-/** 기술 강화 한 단계: 특수 기술 피해 (모든 특수 기술에 똑같이 곱한다) */
-export const SPIN_POWER_PER_RANK = 0.14;
-
 export interface SkillEffects {
   atkPct: number;
   critAdd: number;
   finisherMult: number;
-  /** 특수 기술 피해 (+0.14 = 14%) */
-  spinMult: number;
-  spinCdMs: number;
-  spinRadiusPct: number;
+  /** 궁극기 피해 (+0.12 = 12%) */
+  ultPct: number;
+  ultCdMs: number;
+  buffCdMs: number;
+  /** 버프 지속 */
+  buffMs: number;
+  /** 버프가 켜진 동안의 피해 (소용돌이) */
+  buffDmg: number;
   hpPct: number;
   defAdd: number;
   healOnKillPct: number;
@@ -102,11 +103,11 @@ export interface SkillEffects {
   bleedPerSec: number;
   /** 상태 폭발 피해 */
   burstPct: number;
-  /** 상태가 가득 쌓인 적에게 특수 기술 치명타 */
+  /** 가득 찬 상태를 터뜨리는 공격의 치명타 */
   fullCrit: number;
   /** 터뜨린 적마다 회복 (최대 체력 비율) */
   burstHeal: number;
-  /** 특수 기술 · 상태 폭발에 곱하는 값 (한 우물) */
+  /** 궁극기 · 상태 폭발에 곱하는 값 (한 우물) */
   techMult: number;
   chainReact: boolean;
 }
@@ -118,9 +119,11 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
     atkPct: 0.03 * r('sharp'),
     critAdd: 0.02 * r('precision'),
     finisherMult: 0.25 * r('finisher') + (k('ks_executioner') ? 0.6 : 0),
-    spinMult: SPIN_POWER_PER_RANK * r('spin_power'),
-    spinCdMs: 500 * r('spin_fast'),
-    spinRadiusPct: 0.15 * r('spin_wide') + (k('ks_vortex') ? 0.3 : 0),
+    ultPct: 0.12 * r('spin_power'),
+    ultCdMs: 500 * r('spin_fast'),
+    buffCdMs: 1000 * r('spin_fast'),
+    buffMs: 700 * r('spin_wide'),
+    buffDmg: k('ks_vortex') ? 0.15 : 0,
     hpPct: 0.05 * r('vigor') + (k('ks_bulwark') ? 0.2 : 0),
     defAdd: 2 * r('guard'),
     healOnKillPct: 0.02 * r('lifesteal'),
@@ -134,7 +137,7 @@ export function skillEffects(ranks: SkillRanks): SkillEffects {
     dodgeStrike: k('ks_dancer'),
     mainPct: 0.04 * r('focus') + (k('ks_devotion') ? 0.2 : 0),
     bleedPerSec: 0.08 * r('deepcut'),
-    burstPct: 0.12 * r('burst'),
+    burstPct: 0.15 * r('burst'),
     fullCrit: 0.1 * r('exploit'),
     burstHeal: 0.007 * r('harvest'),
     techMult: k('ks_devotion') ? 0.6 : 1,

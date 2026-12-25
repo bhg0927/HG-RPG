@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROWS = [['field', 3, 0, ['slime', 'goblin']], ['forest', 12, 3, ['wolf', 'slinger']], ['mine', 20, 5, ['skeleton', 'kobold']], ['swamp', 29, 6, ['toad', 'witch']], ['volcano', 39, 7, ['spirit', 'drake']]];
-const REPS = +(process.env.REPS ?? 7);
+const REPS = +(process.env.REPS ?? 6);
 const b = await chromium.launch();
 const one = async ([map, lv, tier, kinds]) => {
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
@@ -56,7 +56,9 @@ const one = async ([map, lv, tier, kinds]) => {
     for (let i = 0; i < reps; i++) {
       for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
       pl.body.reset(home.x, home.y);
-      run.mana = 1e9; pl.buffReadyAt = 0;
+      run.mana = 1e9;
+      // 무리를 10초마다 만난다고 보면 버프는 두 번에 한 번, 궁극기는 세 번에 한 번
+      pl.buffReadyAt = i % 2 ? 1e12 : 0; pl.endBuff(); run.save.ultCd = i % 3 ? 30000 : 0;
       const foes = [0, 1, 2, 3].map((n) => makeEnemy(w, kinds[n % 2], home.x + Math.cos(n * 1.57) * 40, home.y - 60 + Math.sin(n * 1.57) * 34, false, boost));
       let ms = 0;
       while (ms < 90000 && foes.some((e) => e.alive)) {
@@ -66,16 +68,19 @@ const one = async ([map, lv, tier, kinds]) => {
         const dx = t.x - pl.x, dy = t.y - pl.y, d = Math.hypot(dx, dy) || 1, near = d < 22 + t.radius;
         C.moveX = near ? 0 : dx / d; C.moveY = near ? 0 : dy / d;
         C.attackHeld = near || !!run.save.techs.main.sword;
-        if (near) C.buffQueued = true;
+        if (near) C.buffQueued = C.ultQueued = true;
         run.zoneLv = lv;
         g.step(now, 16.7);
       }
       secs.push(ms / 1000);
     }
     g.loop.callback = cb; g.scene.render = render;
-    return secs.sort((a, c) => a - c);
+    const mid = (l) => l.sort((a, c) => a - c)[l.length >> 1] ?? 0;
+    const has = lv >= 15;
+    const dry = secs.filter((_, i) => !has || i % 3);
+    return [mid(dry), dry.filter((x) => x >= 89).length, dry.length, mid(secs.filter((_, i) => has && i % 3 === 0))];
   }, [kinds, REPS, map, lv]);
-  console.log(`${map} Lv${lv} 무리 넷: 가운데 ${r[r.length >> 1].toFixed(1)}초 (${r[0].toFixed(1)}~${r[r.length - 1].toFixed(1)})`);
+  console.log(`${map} Lv${lv} 무리 넷: 궁극기 없이 가운데 ${r[0].toFixed(1)}초 (90초 넘김 ${r[1]}/${r[2]}) · 궁극기로 ${r[3].toFixed(1)}초`);
   await p.close();
 };
 await Promise.all(ROWS.map((r) => one(r).catch((e) => console.log(r[0], e.message.slice(0, 200)))));

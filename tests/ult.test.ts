@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ASPD_CAP, PLAYER } from '../src/config';
-import { ULT, ULT_FX, ultHitDamage, ultUnlocked } from '../src/data/ult';
+import { ULT_FX, ULTS, ultHitDamage, ultUnlocked } from '../src/data/ult';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
+import { skillEffects } from '../src/systems/skills';
+import { masteryTechFx, newTechState, runeFx } from '../src/systems/techs';
+import { ultNumbers } from '../src/systems/ult';
 import { totalAttackSpeed } from '../src/systems/progression';
 
 describe('공격 속도', () => {
@@ -17,16 +20,34 @@ describe('공격 속도', () => {
 });
 
 describe('궁극기', () => {
-  it('무기 셋 모두 있고 레벨 15부터 쓴다', () => {
-    expect(Object.keys(ULT).sort()).toEqual(['axe', 'staff', 'sword']);
+  it('타격 몫을 더하면 1이고, 레벨 15부터 쓴다', () => {
+    for (const u of Object.values(ULTS)) expect(u.beats.reduce((a, b) => a + b, 0), u.id).toBeCloseTo(1);
     expect(ultUnlocked(ULT_FX.level - 1)).toBe(false);
     expect(ultUnlocked(ULT_FX.level)).toBe(true);
   });
-  it('보스는 한 번에 최대 체력 8%까지만, 보통 몬스터는 그대로', () => {
-    const hits = Array.from({ length: ULT_FX.hits }, () => ultHitDamage(1e6, true, 10000));
-    expect(hits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(800);
-    expect(ultHitDamage(1e6, false, 10000)).toBe(1e6);
-    expect(ultHitDamage(50, true, 10000)).toBe(50);
+  it('보스는 한 번에 정해진 몫까지만, 보통 몬스터는 그대로', () => {
+    for (const u of Object.values(ULTS)) {
+      const sum = u.beats.reduce((a, b) => a + ultHitDamage(1e9, true, 100000, u.cap * b), 0);
+      expect(sum, u.id).toBeLessThanOrEqual(100000 * u.cap);
+      expect(sum, u.id).toBeGreaterThan(100000 * u.cap * 0.99);
+      expect(u.cap).toBeLessThanOrEqual(ULT_FX.capMax);
+    }
+    expect(ultHitDamage(1e6, false, 10000, 0.01)).toBe(1e6);
+    expect(ultHitDamage(50, true, 10000, 0.01)).toBe(50);
+  });
+  it('룬 · 특성 · 숙련을 다 모아도 대기는 20초, 보스 상한은 12%', () => {
+    const t = { ...newTechState(), runes: ['flow3', 'might3'] };
+    const n = ultNumbers('moonflash', { fx: skillEffects({ spin_power: 5, spin_fast: 4 }), rune: runeFx(t, 60), mastery: masteryTechFx('sword', 50), techPct: 0.25, extraCd: 0.3 });
+    expect(n.cooldownMs).toBe(ULT_FX.minMs);
+    expect(n.cap).toBe(ULT_FX.capMax);
+    expect(n.dmg).toBeGreaterThan(1.8);
+    const plain = ultNumbers('blades', { fx: skillEffects({}), rune: runeFx(newTechState(), 60), mastery: masteryTechFx('sword', 0), techPct: 0 });
+    expect(plain).toEqual({ dmg: 1, cap: 0.08, cooldownMs: 30000, range: 1 });
+  });
+  it('확장의 룬: 화면 전체형은 피해, 나머지는 범위', () => {
+    const o = { fx: skillEffects({}), rune: runeFx({ ...newTechState(), runes: ['wide3', null] }, 60), mastery: masteryTechFx('sword', 0), techPct: 0 };
+    expect(ultNumbers('blades', o).dmg).toBeCloseTo(1.175);
+    expect(ultNumbers('moonflash', o)).toMatchObject({ dmg: 1, range: 1.35 });
   });
   it('대기시간은 저장되고, 이상한 값은 바로잡는다', () => {
     expect(normalizeSave({ ...newSave(), ultCd: 12000 })!.ultCd).toBe(12000);

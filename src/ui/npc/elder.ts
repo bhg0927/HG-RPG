@@ -3,7 +3,7 @@
  */
 import { MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN } from '../../data/mercs';
 import { SIG_STAGE } from '../../data/techs';
-import { ULT_FX } from '../../data/ult';
+import { ULT_FX, ULT_LEVEL2, ULTS } from '../../data/ult';
 import { persist, run } from '../../state/game';
 import { AWAKEN_MAX, BOSSES, type BossId, RIFT_EVERY, RIFT_FROM, awakenScale, awakenedBoss, clearedStage, maxPick, sealedChance } from '../../systems/awaken';
 import { MAX_LEVEL } from '../../systems/progression';
@@ -23,7 +23,7 @@ function helpText(): string {
     '■ 공격(큰 주황 버튼): 길게 누르면 연속 공격, 가까운 적 자동 조준. 사람 옆에선 말풍선으로 바뀌어 대화\n' +
     '■ 구르기(파란 화살표): 잠깐 무적. 바닥의 빨간 예고를 보고 피하세요\n' +
     '■ 버프(초록 버튼): 몇 초 동안 강해집니다. 전투 함성 · 수호 태세(Lv 8) · 질풍(Lv 14) · 원소 부여(Lv 20) · 반격 태세(Lv 25) 중 하나를 메뉴 → 스킬에서 고르기\n' +
-    `■ 궁극기(타오르는 버튼, Lv ${ULT_FX.level}): 화면의 적을 한꺼번에 쓸어버립니다. 대기 ${ULT_FX.cooldownMs / 1000}초, 쓰는 동안 무적. 보스는 한 번에 최대 체력의 ${Math.round(ULT_FX.bossCap * 100)}%까지\n` +
+    `■ 궁극기(타오르는 버튼, Lv ${ULT_FX.level}): 화면의 적을 한꺼번에 쓸어버립니다. 대기 ${ULT_FX.cooldownMs / 1000}초, 쓰는 동안 무적. 보스는 한 번에 최대 체력의 ${Math.round(ULTS.blades.cap * 100)}%까지. Lv ${ULT_LEVEL2}에는 한 적에게 몰아치는 둘째 궁극기\n` +
     '■ 물약(빨간 병): 체력 회복. 숫자는 남은 개수\n' +
     '■ 귀환(가방 아래 푸른 소용돌이): 1.5초 가만히 있으면 요새로. 요새의 푸른 문으로 떠났던 자리에 돌아갑니다\n\n' +
     '【길 찾기】\n' +
@@ -40,7 +40,7 @@ function helpText(): string {
     (run.save.flags.dragonDefeated
       ? '\n\n【엔딩 뒤】\n' +
         '■ 각성: 우두머리 다섯이 드래곤 급으로 강해집니다. 단계는 촌장에게서 고르기\n' +
-        `■ 각성 ${SIG_STAGE}단계를 잡으면 그 보스 무기의 고유 기술과 주력 기술이 열리고, 「봉인 수호자」 세트 조각이 나옵니다\n` +
+        `■ 각성 ${SIG_STAGE}단계를 잡으면 그 보스 무기의 궁극기와 주력 기술이 열리고, 「봉인 수호자」 세트 조각이 나옵니다\n` +
         `■ 시련의 굴 ${RIFT_FROM}층부터 ${RIFT_EVERY}층마다 보스가 지키는 「봉인의 균열」\n` +
         `■ 레벨 ${MAX_LEVEL} 뒤의 경험치는 「잔불 각인」으로\n` +
         '■ 재건 3단계: 건물마다 마지막 기능이 열립니다. 훈련장에서는 잡아 본 우두머리와 잃는 것 없이 연습합니다\n' +
@@ -108,7 +108,7 @@ function renderAwaken() {
   }).join('');
   show(
     `<h3>보스 각성</h3>
-     <p class="note">열린 가장 높은 단계를 잡으면 다음 단계가 열립니다. 0단계는 이야기에서 만난 원래 모습입니다. 각성한 보스의 세트 조각은 최종 장비만큼 강합니다.<br><b>${SIG_STAGE}단계</b> 처치: 그 보스 무기의 고유 기술, 「봉인 수호자」 세트 조각. <b>5 · 10단계</b>: 칭호</p>
+     <p class="note">열린 가장 높은 단계를 잡으면 다음 단계가 열립니다. 0단계는 이야기에서 만난 원래 모습입니다. 각성한 보스의 세트 조각은 최종 장비만큼 강합니다.<br><b>${SIG_STAGE}단계</b> 처치: 그 보스 무기의 궁극기, 「봉인 수호자」 세트 조각. <b>5 · 10단계</b>: 칭호</p>
      <div class="ui-scroll list">${rows}</div>`,
     {
       step: (el) => {
