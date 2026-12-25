@@ -33,7 +33,6 @@ h4.sect small { font: 400 12px/1.3 system-ui, 'Apple SD Gothic Neo', sans-serif;
 .ui-panel button.price.danger { color: #fff; }
 .ui-panel button.wide-btn { width: 100%; }
 .ui-panel button.quiet { background: none; box-shadow: none; border-color: rgba(255, 123, 102, 0.4); color: var(--bad); }
-.using { color: var(--gold); font-size: 13px; }
 small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .chips { gap: 6px; margin-bottom: 8px; }
 .ui-panel .chip { position: relative; border-radius: 17px; }
@@ -76,64 +75,18 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .cost { margin-top: 3px; font-size: 12.5px; }
 
 /* ---- 스킬 ---- */
-.loadout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; padding: 5px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
-.mana-t { color: #7ab8ff; }
-.tcard .flow { color: var(--ink-3); font-size: 11.5px; }
-.tcard .flow .up { font-style: normal; color: var(--good); }
-.ui-panel .loadout button { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; padding: 6px 2px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; }
-.ui-panel .loadout button.on { background: rgba(255, 210, 122, 0.13); box-shadow: inset 0 0 0 1.5px var(--brass-lt); }
-.loadout small { margin-top: 5px; font-size: 11px; color: var(--ink-3); line-height: 1.3; }
-.loadout b { font-size: 13.5px; line-height: 1.3; }
-.points { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); font-size: 13.5px; }
-.points b { font: 800 24px/1 var(--title-font); color: var(--ink-3); }
-.points.have b { color: var(--gold); text-shadow: 0 0 10px rgba(255, 170, 50, 0.6); }
-.points small { font-size: 11.5px; color: var(--ink-3); line-height: 1.35; }
-.points + .ui-scroll { margin-top: 8px; }
 .c-atk { --cc: #d8573f; }
 .c-tech { --cc: #8f6be0; }
 .c-life { --cc: #58a85a; }
-.tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.tree-col { display: flex; flex-direction: column; align-items: stretch; }
-.ui-panel .tree-col h4 { margin: 0 0 6px; padding: 3px 0; text-align: center; font-size: 14px; color: #fff4df; border-radius: 6px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cc) 60%, transparent), transparent); }
-.link { align-self: center; width: 3px; height: 9px; background: color-mix(in srgb, var(--cc) 65%, #000); box-shadow: 0 0 0 1px var(--bg-0); }
-.node { display: flex; flex-direction: column; min-width: 0; padding: 7px 6px 6px; text-align: center; border-radius: 8px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.12); }
-.node.has { background: linear-gradient(color-mix(in srgb, var(--cc) 22%, transparent), rgba(0, 0, 0, 0.2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc) 75%, #fff0c4 10%); }
-.node.locked .n-art, .node.locked .n-name { opacity: 0.45; }
-.n-art { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.n-art b { font-size: 16px; font-variant-numeric: tabular-nums; }
-.n-art b small { font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
-.n-name { font-weight: 700; font-size: 13px; line-height: 1.3; margin: 2px 0 4px; }
-.n-per { flex: 1; margin: 5px 0; font-size: 11.5px; line-height: 1.35; color: var(--ink-2); }
-.n-why { font-size: 11px; line-height: 1.3; color: var(--ink-3); padding: 4px 0; }
-.n-why.full { color: var(--gold); font-weight: 700; font-size: 12px; }
-.ui-panel .node button { padding: 4px 0; min-height: 36px; font-size: 13px; }
-.ks-pair { display: grid; grid-template-columns: 34px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 7px; }
-.ks-pair > span { display: flex; align-items: center; justify-content: center; border-radius: 6px; font: 800 13px/1.2 var(--title-font); color: #fff4df; background: color-mix(in srgb, var(--cc) 40%, #0f0b08); }
 .states { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.3); font-size: 12.5px; line-height: 1.45; }
 .states summary { font-weight: 700; color: var(--gold); min-height: 24px; }
 .states p { margin: 6px 0; color: var(--ink-2); }
 .states div { display: grid; grid-template-columns: 10px 34px 1fr; gap: 7px; align-items: baseline; margin: 3px 0; }
 .states i { width: 10px; height: 10px; border-radius: 2px; }
-.node.ks.has { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 180, 60, 0.3); }
-.rune-top { display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 9px; background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px var(--brass-dk); }
-.rslots { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rslots.three { grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.rslots.three b { font-size: 12px; line-height: 1.25; }
-.rune-lines { margin: 7px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; }
-.rune-lines li { padding-left: 14px; position: relative; }
-.rune-lines li + li { margin-top: 3px; }
-.rune-lines li::before { content: '◆'; position: absolute; left: 0; color: var(--g); font-size: 9px; top: 2px; }
-.rune-dps { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 6px; margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); font-size: 11.5px; color: var(--ink-3); }
-.rune-dps b { display: block; font-size: 15px; color: var(--ink); }
 .up { font-style: normal; color: var(--good); }
 .down { font-style: normal; color: #e07a5a; }
-.mini-runes { display: inline-flex; margin-left: 5px; vertical-align: middle; }
-.mini-runes .rune { width: 17px; height: 17px; margin: 0 1px; font-size: 9px; }
-.rslot { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 13px; }
-.rslot small { font-size: 11.5px; line-height: 1.35; color: var(--ink-3); }
-.ui-panel .rslot button { min-height: 34px; padding: 3px 14px; font-size: 13px; }
 .rune { --g: #777; flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin: 3px; font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: linear-gradient(135deg, color-mix(in srgb, var(--g) 60%, #fff), var(--g) 45%, color-mix(in srgb, var(--g) 40%, #000)); }
-.rune.none { background: #0c0907; color: var(--ink-3); }
+.rune.none { background: #35291d; color: var(--ink-3); }
 .ember-bars { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 9px; }
 .ember-bars small { font-size: 12px; color: var(--ink-2); }
 
@@ -362,15 +315,6 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .mapgear .none .ico { filter: brightness(0) opacity(0.8); }
 .mapgear small { color: var(--ink-3); }
 .tile .setmark.reg { color: #8fd8ff; }
-.evos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.ui-panel .evos .card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 9px; min-width: 0; }
-.evos .evo b { font-size: 14px; }
-.evos .evo p { flex: 1; margin: 0; font-size: 12px; line-height: 1.4; }
-.evos .evo p.flow { flex: none; }
-.evos .evo.on { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 10px rgba(255, 180, 60, 0.3); }
-.evos .evo.lock b, .evos .evo.lock p { opacity: 0.6; }
-.ui-panel .evos button { min-height: 36px; padding: 4px 0; }
-.evo-now { color: var(--gold); font-weight: 700; }
 
 /* ---- 요새 재건 ---- */
 .rb-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding-right: 40px; min-height: 40px; }
@@ -439,3 +383,133 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .optsum { display: flex; flex-wrap: wrap; gap: 6px; }
 .optsum span { padding: 4px 9px; font-size: 13px; border-radius: 7px; background: rgba(0, 0, 0, 0.26); color: var(--info); }
 .optsum .max { color: #ffd27a; }
+
+/* ---- 스킬 메뉴: 기술 · 룬 · 특성 · 각인이 같은 모양을 쓴다 ----
+   .picks 그림 고르기, .detail / .dock 고른 것의 설명, .facts 숫자 세 칸 */
+.up { font-style: normal; color: var(--good); }
+.down { font-style: normal; color: var(--bad); }
+.loadout, .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.targets { grid-template-columns: 1fr 1fr; }
+.ui-panel .loadout button, .ui-panel .targets button, .ui-panel .picks button, .ui-panel .rslot, .ui-panel .kslot, .ui-panel .tn, .ui-panel .evo, .ui-panel .go-rune { min-width: 0; border: 0; box-shadow: none; text-shadow: none; background: none; color: inherit; }
+.ui-panel .loadout button { display: flex; flex-direction: column; align-items: center; padding: 8px 2px 7px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.ui-panel .targets button { display: flex; align-items: center; gap: 9px; padding: 6px 9px; text-align: left; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.ui-panel .loadout button.on, .ui-panel .targets button.on { background: rgba(255, 210, 122, 0.15); box-shadow: inset 0 0 0 1.5px var(--brass-lt); }
+.loadout small, .targets small { margin-top: 5px; font-size: 11.5px; color: var(--ink-3); line-height: 1.3; }
+.targets small { margin: 0; }
+.targets .tico { width: 36px; height: 36px; }
+.targets .tico img { width: 28px; height: 28px; }
+.targets span:last-child { min-width: 0; }
+.loadout b, .targets b { font-size: 13.5px; line-height: 1.3; }
+.picks { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+.ui-panel .picks button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 1px 6px; border-radius: 9px; }
+.ui-panel .picks button.look { background: rgba(255, 224, 160, 0.13); }
+.picks b { font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--ink-2); }
+.picks .look b { color: var(--ink); font-weight: 700; }
+.picks .tico { width: 44px; height: 44px; }
+.picks .tico.fire img { width: 36px; height: 36px; }
+.picks .on::after { content: '✓'; position: absolute; top: 3px; right: calc(50% - 27px); width: 17px; height: 17px; border-radius: 50%; background: #3f8f3a; color: #fff; font: 800 11px/17px system-ui, sans-serif; box-shadow: 0 0 0 2px var(--bg-1); }
+.picks .lock .tico::after { content: '🔒'; position: absolute; font-size: 15px; }
+.picks .lock .rune, .picks .lock b { opacity: 0.45; }
+.picks em { position: absolute; top: 34px; left: calc(50% + 6px); padding: 0 4px; border-radius: 7px; background: #0f0b08; font: 700 11px/15px system-ui, sans-serif; color: var(--ink); }
+.detail { margin-top: 6px; padding: 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); }
+.detail p, .dock p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.d-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.d-head b { font-size: 16.5px; line-height: 1.3; }
+.d-head small { white-space: nowrap; font-size: 12.5px; color: var(--ink-3); }
+.detail .wide-btn, .detail .d-state { margin-top: 10px; }
+.d-state { padding: 9px 6px; text-align: center; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: var(--good); }
+.d-state.off { color: var(--ink-3); font-weight: 400; }
+.detail .d-state { border-radius: 7px; background: rgba(255, 255, 255, 0.045); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; text-align: center; }
+.facts div + div { border-left: 1px solid rgba(255, 220, 150, 0.12); }
+.facts small { display: block; font-size: 11.5px; color: var(--ink-3); }
+.facts b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.facts div > i { margin-left: 4px; font-size: 12px; }
+.ui-panel .detail p.note { font-size: 11.5px; color: var(--ink-3); }
+.evos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ui-panel .evo { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; text-align: left; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
+.ui-panel .evo.on { background: rgba(255, 210, 122, 0.15); box-shadow: inset 0 0 0 1.5px var(--brass-lt); }
+.evo b { font-size: 14px; }
+.evo span { flex: 1; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.evo .gain-t { flex: none; display: flex; flex-wrap: wrap; gap: 0 10px; }
+.gain-t > span { white-space: nowrap; }
+.ui-panel .go-rune { display: flex; align-items: center; gap: 2px; width: 100%; margin-top: 8px; padding: 5px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); font-size: 13.5px; }
+.go-rune > span:first-child { margin-right: 8px; color: var(--ink-2); }
+.go-rune .rune { width: 28px; height: 28px; font-size: 12px; }
+.go-rune i { margin-left: auto; font-style: normal; color: var(--brass-lt); }
+.rslots { display: flex; justify-content: space-evenly; padding: 8px 0 4px; }
+.ui-panel .rslot { display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 5px 4px; border-radius: 9px; }
+.ui-panel .rslot.look { background: rgba(255, 224, 160, 0.13); }
+.rslot .rune { width: 46px; height: 46px; font-size: 16px; }
+.ui-panel .rslot small { margin-top: 3px; font-size: 12px; color: var(--ink-2); }
+.dock { box-sizing: border-box; min-height: 104px; margin-top: 8px; padding: 11px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.36); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc, var(--brass)) 55%, transparent); }
+.ui-panel .dock p.empty { margin: 28px 0; text-align: center; color: var(--ink-3); }
+.dock p small { margin-right: 7px; font-size: 11.5px; color: var(--ink-3); }
+.dock p.next { color: var(--good); }
+.dock .lock-t { color: var(--bad); }
+.d-row { display: flex; align-items: center; gap: 11px; }
+.d-main { flex: 1; min-width: 0; }
+.d-side { flex: none; width: 78px; }
+.d-side button { width: 100%; padding-inline: 4px; }
+.d-side .d-state { padding: 0; font-size: 12.5px; }
+.d-btns { display: flex; gap: 7px; margin-top: 9px; }
+.d-btns button { flex: 1; min-width: 0; }
+.ui-panel .d-btns button small { display: inline; }
+.points { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 4px; font-size: 13.5px; color: var(--ink-2); }
+.points b { font: 800 26px/1 var(--title-font); color: var(--ink-3); }
+.points.have b { color: var(--gold); }
+.points span { flex: 1; }
+.points small { display: block; font-size: 11.5px; color: var(--ink-3); }
+.ui-panel .points button { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+.tree2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.tcol { border-radius: 10px; background: color-mix(in srgb, var(--cc) 9%, rgba(0, 0, 0, 0.24)); }
+.ui-panel .tcol h4 { margin: 0; padding: 6px 0 2px; text-align: center; font-size: 13.5px; color: color-mix(in srgb, var(--cc) 55%, #fff); }
+.tbox { --rh: 75px; position: relative; height: calc(var(--rh) * 4); }
+.tbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tbox path { fill: none; stroke: rgba(255, 230, 190, 0.17); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.tbox path.lit { stroke: var(--cc); }
+.ui-panel .tn { position: absolute; left: calc(var(--x) * 50%); top: calc(var(--y) * var(--rh)); width: 50%; height: var(--rh); min-height: 0; padding: 3px 0 0; display: flex; flex-direction: column; align-items: center; }
+.ui-panel .tn[style*='--x:0.5'] { left: 25%; }
+.tn > span { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: #17110c; box-shadow: inset 0 0 0 1.5px rgba(255, 230, 190, 0.2); }
+.tn.has > span { background: color-mix(in srgb, var(--cc) 34%, #17110c); box-shadow: inset 0 0 0 1.5px var(--cc); }
+.tn.full > span { box-shadow: inset 0 0 0 2px var(--gold); }
+.ui-panel .tn.look > span { box-shadow: inset 0 0 0 2px #fff; }
+.tn em { position: absolute; bottom: -5px; padding: 0 5px; border-radius: 7px; background: #0f0b08; font: 700 11px/14px system-ui, sans-serif; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tn.has em { color: var(--ink); }
+.tn.full em { color: var(--gold); }
+.tn.can em { color: #fff; background: #3f8f3a; }
+.tn b { margin-top: 7px; position: relative; font-size: 11px; font-weight: 500; line-height: 1.2; white-space: nowrap; letter-spacing: -0.7px; color: var(--ink-2); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
+.tn.look b { color: #fff; font-weight: 700; }
+.tn.locked > span > :not(em) { filter: grayscale(1); opacity: 0.4; }
+.tn.locked b { color: var(--ink-3); }
+.kslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ui-panel .kslot { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 46px; padding: 3px 5px; border-radius: 10px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 0 0 1px rgba(255, 230, 190, 0.14); }
+.ui-panel .kslot.has { background: color-mix(in srgb, var(--cc) 30%, #17110c); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.ui-panel .kslot.can { box-shadow: inset 0 0 0 1.5px #5fb458; }
+.ui-panel .kslot.look { box-shadow: inset 0 0 0 2px #fff; }
+.kslot b { font-size: 12.5px; }
+.kslot i { font-style: normal; }
+.kslot.locked { color: var(--ink-3); }
+.ks-tabs { display: flex; gap: 4px; margin-bottom: 9px; }
+.ui-panel .ks-tabs button { flex: 1; min-width: 0; min-height: 38px; padding: 3px 2px; font-size: 13px; }
+.ui-panel .ks-tabs button.on { background: color-mix(in srgb, var(--cc) 45%, #17110c); border-color: var(--cc); color: #fff; font-weight: 700; }
+.ui-panel .states { margin: 10px 0 0; padding: 6px 10px; }
+@media (max-height: 720px) {
+  .tbox { --rh: 68px; }
+  .tn > span { width: 38px; height: 38px; }
+}
+
+@media (max-width: 374px) {
+  .tn b { font-size: 10px; }
+  .d-head b { font-size: 15.5px; }
+}
+
+/* 메뉴 공통: 납작한 탭 줄 (반짝이는 단추는 실제로 누를 일에만) */
+.ui-panel.keep .head { gap: 0; margin: 0 -4px 10px; padding: 2px 38px 0 0; border-bottom: 1px solid var(--brass-dk); }
+.ui-panel.keep .tab { min-height: 44px; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 15px; color: var(--ink-3); }
+.ui-panel.keep .tab.on { color: var(--gold); background: none; box-shadow: inset 0 -3px 0 var(--gold); }
+.ui-panel.keep .tab .badge { top: 1px; right: 0; }
+.chips.subs { gap: 0; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.38); }
+.ui-panel .subs .chip { min-height: 38px; border: 0; border-radius: 8px; background: none; box-shadow: none; font-size: 13.5px; color: var(--ink-2); }
+.ui-panel .subs .chip.on { background: #6d4a22; color: #fff8e4; }
+.subs .chip .badge { top: -3px; right: 2px; }

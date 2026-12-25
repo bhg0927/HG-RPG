@@ -143,6 +143,24 @@ function m5b(scene: Phaser.Scene) {
     '.......OO.......',
     '................',
   ], { O, w: W, y: 0xd8b040 });
+  pixelTexture(scene, 'ico-parry', [
+    '................',
+    '....OOOOOOOO....',
+    '...OccccccccO...',
+    '...OcwwwwwwcO...',
+    '...OcwOOOOwcO...',
+    '...OcwOccOwcO...',
+    '...OcwOccOwcO...',
+    '...OcwOOOOwcO...',
+    '....OcwwwwcO....',
+    '....OccwwccO....',
+    '.....OccccO.....',
+    '......OccO......',
+    '.......OO.......',
+    '.O..........O...',
+    '..O........O....',
+    '................',
+  ], { O: 0x1a3050, w: 0xe6f6ff, c: 0x6aa8ff });
   // 원소 부여: 불 · 얼음 · 번개 구슬 셋
   pixelTexture(scene, 'ico-infuse', [
     '................',

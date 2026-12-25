@@ -27,7 +27,7 @@ import { iconHtml, lootHtml } from '../icons';
 import { goldHtml, meter, subTabs } from '../parts';
 import { renderMenu } from './index';
 
-const num = (n: number) => n.toLocaleString('ko-KR');
+const num = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 
 export function statsTab(acts: Actions): string {
   const s = run.save;
@@ -62,7 +62,7 @@ function me(): string {
     <div class="cells">
       ${cell('체력', num(st.maxHp), `지금 ${num(run.hp)}`)}${cell('공격력', num(st.atk), fx.dmgMult > 1 ? `피해 +${pct(fx.dmgMult - 1)}` : '')}${cell('방어력', num(st.def), fx.takenMult < 1 ? `받는 피해 -${pct(1 - fx.takenMult)}` : '')}
       ${cell('치명타', pct(st.crit), `피해 ${pct(st.critDmg)}`)}${cell('이동 속도', pct(st.moveSpeed))}${cell('공격 속도', pct(st.attackSpeed), st.attackSpeed >= ASPD_CAP.base ? '최대' : '')}
-      ${cell('최대 마나', num(st.maxMana), `지금 ${num(Math.floor(run.mana))}`)}${cell('초당 마나 회복', num(st.manaRegen), `기본 ${MANA.regen}`)}${cell('적중 · 처치 마나', `${st.manaHit} · ${st.manaKill}`, '장비 옵션')}
+      ${cell('최대 마나', num(st.maxMana), `지금 ${num(Math.floor(run.mana))}`)}${cell('초당 마나 회복', num(st.manaRegen), `기본 ${MANA.regen}`)}${cell('적중 · 처치 마나', `${num(st.manaHit)} · ${num(st.manaKill)}`, '장비 옵션')}
     </div>
     ${opts}${blessingList()}
     <h4 class="sect">기록</h4><table class="stats">

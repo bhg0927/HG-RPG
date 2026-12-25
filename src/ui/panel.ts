@@ -1,6 +1,7 @@
 /**
  * 창 하나를 띄우는 바탕: HTML 을 그리고 data-act 단추를 동작에 잇는다. 화면들이 함께 쓰는 상태도 여기 둔다.
  */
+import type { SkillId } from '../data/skills';
 import { sfx } from '../audio/sfx';
 import type { MaterialId } from '../data/crafting';
 import type { Slot } from '../data/items';
@@ -44,9 +45,16 @@ export const view = {
   practice: {} as Partial<Record<BossId, number>>,
   hallSub: 'story' as 'story' | 'title' | 'giant',
   /** 탭 안의 작은 갈래 */
-  skillsSub: 'tech' as 'tech' | 'tree' | 'ember',
+  skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
   /** 스킬 화면에서 고른 칸 */
   skillSlot: 'main' as 'main' | 'buff' | 'ult',
+  /** 그 칸에서 들여다보는 기술 (null = 쓰고 있는 것, '' = 평타) */
+  skillPick: null as string | null,
+  /** 룬 화면: 끼울 곳과 들여다보는 룬 */
+  runeFor: 'main' as 'main' | 'ult',
+  runePick: null as string | null,
+  /** 특성 화면에서 들여다보는 특성 */
+  treePick: 'sharp' as SkillId,
   codexSub: 'mon' as 'mon' | 'item',
   statsSub: 'me' as 'me' | 'grow' | 'title',
   /** 불러오기 확인 중인 저장 코드 */

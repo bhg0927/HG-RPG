@@ -64,7 +64,7 @@ export function rarityColor(item: Item): string {
 
 export function formatStat(stat: StatKey, value: number): string {
   const sign = MINUS_STATS.has(stat) ? '−' : value >= 0 ? '+' : '';
-  return `${STAT_LABEL[stat]} ${sign}${value}${PERCENT_STATS.has(stat) ? '%' : ''}`;
+  return `${STAT_LABEL[stat]} ${sign}${Number(value.toFixed(1))}${PERCENT_STATS.has(stat) ? '%' : ''}`;
 }
 
 /** 옵션 한 줄: 글 · 그 단계의 범위 · 범위 안의 자리(0~1) */

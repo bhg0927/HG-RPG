@@ -22,6 +22,10 @@ export function pointsLeft(level: number, ranks: SkillRanks): number {
   return pointsTotal(level) - pointsSpent(ranks);
 }
 
+/** 단계만큼 곱한 효과 (부호나 % 가 붙은 수만. 「3초 출혈」 같은 시간은 그대로) */
+export const perAt = (per: string, rank: number) =>
+  per.replace(/([+-]?)(\d+(?:\.\d+)?)(%?)/g, (m, sign: string, n: string, p: string) => (sign || p ? `${sign}${Number((Number(n) * rank).toFixed(1))}${p}` : m));
+
 export type LearnCheck = { ok: true } | { ok: false; reason: string };
 
 /** 같은 갈래에서 이미 고른 핵심 특성 */

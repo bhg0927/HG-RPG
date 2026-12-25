@@ -832,12 +832,37 @@ async function menus() {
     // 궁극기 고르기와 룬 끼우기가 저장되는가
     await page.evaluate(() => { const s = window.rpg.run.save; s.techs.bag = { might2: 1, flow1: 3, multi1: 1 }; window.rpg.ui.openMenu('skills'); });
     await page.click('[data-act=slot][data-id=ult]');
+    await page.click('[data-act=look][data-id=moonflash]');
     await page.click('[data-act=ult][data-id=moonflash]');
+    await page.click('[data-act=torune]');
+    await page.click('.picks [data-k=might2]');
     await page.click('[data-act=runeon][data-k=might2]');
     await shot(page, 'menu-skills-ult-rune');
-    const got = await page.evaluate(() => { const t = window.rpg.run.save.techs; const r = [t.ult.sword, t.runes[0], !!document.querySelector('[data-k=multi1]')]; t.ult = {}; t.runes = [null, null]; t.bag = {}; return r; });
-    if (got[0] !== 'moonflash' || got[1] !== 'might2' || got[2]) problems.push(`[메뉴] 궁극기 고르기 ${got}`);
-    await page.click('[data-act=slot][data-id=main]');
+    const got = await page.evaluate(() => { const t = window.rpg.run.save.techs; const r = [t.ult.sword, t.runes[0], !!document.querySelector('.picks .lock[data-k=multi1]')]; t.ult = {}; t.runes = [null, null]; t.bag = {}; return r; });
+    if (got[0] !== 'moonflash' || got[1] !== 'might2' || !got[2]) problems.push(`[메뉴] 궁극기 고르기 ${got}`);
+    // 주공격 룬: 끼우기 → 빼기, 특성: 배우기 → 핵심 특성 고르기
+    const steps = await page.evaluate(() => {
+      const s = window.rpg.run.save;
+      const old = structuredClone({ techs: s.techs, skills: s.skills, level: s.level, mastery: s.mastery });
+      const go = (q) => { const e = document.querySelector(`.ui-panel ${q}`); if (!e) throw new Error(`없음: ${q}`); e.click(); };
+      const out = [];
+      s.level = 40; s.skills = {}; s.mastery.sword = 9000; s.techs.main.sword = 'wave'; s.techs.bag = { ember1: 1 }; s.techs.gift = true;
+      window.rpg.ui.openMenu('skills');
+      go('[data-act=runefor][data-id=main]'); go('.picks [data-k=ember1]'); go('[data-act=mruneon]');
+      out.push(s.techs.mainRunes.wave?.[0] === 'ember1');
+      go('[data-act=mruneoff]'); out.push(!s.techs.mainRunes.wave?.[0]);
+      go('[data-act=sub][data-id=tech]'); go('[data-act=slot][data-id=main]'); go('.evo'); out.push(!!s.techs.evo.wave);
+      go('[data-act=look][data-id=spin]'); go('[data-act=main]'); out.push(s.techs.main.sword === 'spin');
+      go('[data-act=sub][data-id=tree]');
+      const learn = (id, n) => { go(`[data-act=node][data-id=${id}]`); for (let i = 0; i < n; i++) go('[data-act=learn]'); };
+      learn('sharp', 3); learn('precision', 2); learn('finisher', 2);
+      go('.kslot.can'); go('[data-act=node][data-id=ks_tempest]'); go('[data-act=learn]');
+      out.push(s.skills.ks_tempest === 1 && s.skills.finisher === 2);
+      Object.assign(s, old);
+      window.rpg.ui.openMenu('skills'); go('[data-act=sub][data-id=tech]');
+      return out;
+    });
+    if (steps.some((x) => !x)) problems.push(`[메뉴] 룬 · 진화 · 기술 · 특성 고르기 ${steps}`);
   }
   await page.evaluate(() => window.rpg.ui.close());
   for (const n of ['merchant', 'smith', 'elder', 'captain', 'waypoint', 'board', 'campfire', 'inn', 'hall', 'tower']) {

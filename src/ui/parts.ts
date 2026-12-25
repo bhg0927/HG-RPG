@@ -39,7 +39,7 @@ export function npcHead(id: NpcId, name: string, line: string): string {
 
 /** 탭 안의 작은 갈래 단추 줄 (동작 이름: sub) */
 export function subTabs<T extends string>(now: T, items: { id: T; label: string; badge?: number | string }[]): string {
-  return `<div class="chips">${items.map((t) => `<button class="chip ${now === t.id ? 'on' : ''}" data-act="sub" data-id="${t.id}">${esc(t.label)}${t.badge ? `<span class="badge">${t.badge}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="chips subs">${items.map((t) => `<button class="chip ${now === t.id ? 'on' : ''}" data-act="sub" data-id="${t.id}">${esc(t.label)}${t.badge ? `<span class="badge">${t.badge}</span>` : ''}</button>`).join('')}</div>`;
 }
 
 /** 채워지는 막대. color 는 CSS 색 */

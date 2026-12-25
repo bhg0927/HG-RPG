@@ -39,7 +39,7 @@ export function dollHtml(): string {
       <div class="hero ${sets.some((x) => x.n >= 3) ? 'set' : legend ? 'lit' : ''}"><div class="hero-img" style="background-image:url(assets/lpc/knight-${wt === 'sword' ? 'sword' : 'bare'}.png);background-position-y:${-128 * 10}px"></div></div>
       <div class="eqs">${RIGHT.map(box).join('')}<div class="hero-pw"><small>전투력</small><b>${powerOf(st).toLocaleString('ko-KR')}</b></div></div>
     </div>
-    <div class="statbar">${cell('공격', st.atk)}${cell('방어', st.def)}${cell('체력', st.maxHp)}${cell('치명타', pct(st.crit))}${cell('공속', pct(st.attackSpeed))}${cell('이속', pct(st.moveSpeed))}</div>
+    <div class="statbar">${cell('공격', Math.round(st.atk))}${cell('방어', Math.round(st.def))}${cell('체력', Math.round(st.maxHp))}${cell('치명타', pct(st.crit))}${cell('공속', pct(st.attackSpeed))}${cell('이속', pct(st.moveSpeed))}</div>
     ${sets.map((x) => `<div class="setline">◆ ${esc(x.set.name)} 세트 ${x.n}/3 · ${esc(x.n >= 3 ? x.set.three.desc : x.set.two.desc)}</div>`).join('')}`;
 }
 
