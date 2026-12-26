@@ -80,9 +80,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   /** 느려짐 (서리 발자국 · 찰나): 이 시각까지 걸음이 느리다 */
   private slowUntil = 0;
   private slowPct = 0;
-  /** 머리 위 상태 표시: 묻은 상태의 색과 깊이 (전투 판정이 채운다) */
+  /** 머리 위 상태 표시: 묻은 상태의 색과 깊이 (전투 판정이 채운다). depth 는 Phaser 의 그리기 순서라 이름을 따로 쓴다 */
   marks: readonly number[] = [];
-  depth = 0;
+  markDepth = 0;
   home: { x: number; y: number };
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
@@ -528,9 +528,9 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     const x = this.x - 8;
     const y = this.y - this.headRoom - 10;
     const g = this.hpBar.setDepth(this.y + 2);
-    if (this.depth >= 3 && time % 400 < 240) g.fillStyle(0xffffff, 1).fillRect(x - 2, y - 2, 20, 7);
+    if (this.markDepth >= 3 && time % 400 < 240) g.fillStyle(0xffffff, 1).fillRect(x - 2, y - 2, 20, 7);
     g.fillStyle(0x000000, 0.75).fillRect(x - 1, y - 1, 18, 5);
-    for (let i = 0; i < this.depth; i++) g.fillStyle(this.marks[i % this.marks.length], 1).fillRect(x + i * 5.5, y, 5, 3);
+    for (let i = 0; i < this.markDepth; i++) g.fillStyle(this.marks[i % this.marks.length], 1).fillRect(x + i * 5.5, y, 5, 3);
   }
 
   private drawHpBar(time: number) {
