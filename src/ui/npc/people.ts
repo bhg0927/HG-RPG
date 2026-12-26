@@ -18,7 +18,7 @@ function join(p: PersonDef) {
   giveReward(run.save, p.reward);
   persist();
   sfx('success');
-  ui.banner(`${p.name} 구조!`, `요새에서 지냅니다 · ${rewardText(p.reward)}`, '#ffb0e0');
+  ui.banner(`${p.name} 구조!`, `요새 합류 · ${rewardText(p.reward)}`, '#ffb0e0');
   if (ui.here === 'town') ui.hooks.folkHome();
   else ui.hooks.folk(p.id, 'saved');
 }
@@ -47,7 +47,7 @@ export function talkPerson(id: PersonId) {
         action: () => {
           accept(run.save.people, id);
           persist();
-          ui.toast('부탁을 맡았습니다. 지도와 수첩에 자리가 표시됩니다', 'good');
+          ui.toast('부탁 수락. 지도와 수첩에 위치 표시', 'good');
         },
       },
       { label: '나중에', action: nothing },
@@ -92,7 +92,7 @@ export function lookErrand() {
     if (!findErrand(run.save.people, p.id)) return;
     persist();
     sfx('success');
-    ui.toast(`${p.errand.name}: 찾았습니다. 요새의 ${p.name}에게 알려 주세요`, 'good');
+    ui.toast(`${p.errand.name}: 발견. 요새의 ${p.name}에게 보고`, 'good');
     ui.hooks.folk(p.id, 'found');
   });
 }

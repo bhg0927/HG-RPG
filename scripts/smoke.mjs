@@ -1347,7 +1347,7 @@ async function night(map) {
     out.rested = await until(() => s.clock >= 39 * MIN && s.clock < 40 * MIN, 5000);
     await wait(800);
     window.rpg.ui.talk('campfire');
-    out.again = document.body.innerText.includes('조금 전에 쉬었습니다');
+    out.again = document.body.innerText.includes('조금 전 휴식');
     window.rpg.ui.close();
     return out;
   }, [map, MIN]);
@@ -1659,7 +1659,7 @@ async function rebuild() {
   const r1 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.town.meal]);
   if (!(r1[0] > c0 + 60000) || r1[1] !== 'pie') bad(`여관에서 쉬기가 안 됨: ${r1}`);
   await talk('campfire');
-  if (!(await text()).includes('조금 전에 쉬었습니다')) bad('여관에서 쉰 뒤 모닥불이 기다리게 하지 않음');
+  if (!(await text()).includes('조금 전 휴식')) bad('여관에서 쉰 뒤 모닥불이 기다리게 하지 않음');
   await page.evaluate(() => { window.rpg.run.save.restAt = 0; });
   await talk('campfire'); await click('[data-act=c0]'); await page.waitForTimeout(1800);
   if (await page.evaluate(() => window.rpg.run.save.town.meal)) bad('쉬었는데 식사가 남아 있음');
@@ -2072,7 +2072,7 @@ async function practice(ids) {
     // 이기기 → 다시 → 쓰러지기 → 요새로
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = Infinity; const hit = () => { if (!w.boss.alive) return; w.boss.takeHit(1e9, false, 0, true); setTimeout(hit, 150); }; hit(); });
     await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 15000 }).catch(() => {});
-    if (!(await text()).includes('이겼습니다')) { bad(`${id}: 이긴 창이 안 뜸 ${(await text()).slice(0, 40)}`); }
+    if (!(await text()).includes('연습 종료: 승리')) { bad(`${id}: 이긴 창이 안 뜸 ${(await text()).slice(0, 40)}`); }
     if (id === ids[0]) await shot(page, 'practice-win');
     n = await entries();
     await click('[data-act=c0]'); await settled(n);
@@ -2080,7 +2080,7 @@ async function practice(ids) {
     if (again.join() !== `${id},5,false`) bad(`${id}: 다시 연습이 다름 ${again}`);
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = 0; const hit = () => { if (w.player.dead || w.leaving) return; w.player.invulnUntil = 0; w.player.hurt(1e6, w.player.x + 5, w.player.y); setTimeout(hit, 100); }; hit(); });
     await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 15000 }).catch(() => {});
-    if (!(await text()).includes('쓰러졌습니다')) bad(`${id}: 진 창이 안 뜸`);
+    if (!(await text()).includes('연습 종료: 패배')) bad(`${id}: 진 창이 안 뜸`);
     n = await entries();
     await click('[data-act=c1]'); await settled(n);
     const map = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return [w.map.id, !!w.returnGate, w.player.dead, w.practice]; });

@@ -166,7 +166,7 @@ export class TownPeople {
     const { x, y } = this.dog.folk;
     sfx('coin');
     this.world.floatAt(x, y - 20, '♥', '#ff9ab8', 18);
-    ui.toast(['멍! 꼬리를 세차게 흔듭니다', '손에 머리를 비빕니다', '배를 보이며 드러눕습니다'][Math.floor(Math.random() * 3)], 'good');
+    ui.toast(['멍! 세차게 흔드는 꼬리', '손에 비비는 머리', '배를 보이며 벌러덩'][Math.floor(Math.random() * 3)], 'good');
   }
 
   update(time: number, delta: number) {

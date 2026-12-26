@@ -12,7 +12,6 @@ import { fxOf } from '../../fx/fx';
 import { build, persist, run } from '../../state/game';
 import { dayIndex } from '../../systems/daytime';
 import { type GiantState, giantReward, giantState } from '../../systems/giants';
-import { eulReul } from '../../systems/travel';
 import { ui } from '../../ui/ui';
 import { dropSheet, loadSheet } from '../regionArt';
 import type { WorldScene } from '../WorldScene';
@@ -133,7 +132,7 @@ export class GiantLair {
     run.bossRoom = true;
     world.hordeAt = 0;
     world.openFog(true);
-    if (run.save.level < def!.level - 2) world.time.delayedCall(1200, () => this.fighting && ui.toast('아직 버거운 상대입니다! 거인은 느리니 멀리 달아나면 쫓아오지 않습니다', 'danger'));
+    if (run.save.level < def!.level - 2) world.time.delayedCall(1200, () => this.fighting && ui.toast('아직 버거운 상대! 거인은 느리니 멀리 달아나면 추격 없음', 'danger'));
     else if (!run.save.codex.kills[def!.kind]) world.time.delayedCall(1200, () => this.fighting && ui.toast(def!.say.tip, 'warn'));
   }
 
@@ -194,6 +193,6 @@ export class GiantLair {
     }
     persist();
     world.bigMoment(def!.look.glow);
-    ui.banner(`${eulReul(def!.name)} 쓰러뜨렸다!`, `거인의 심장석 +${hearts} (가진 것 ${s.hearts}개 · 대장간에서 ${HEART_COST}개로 거인 장비를 만듭니다). 내일 다시 일어납니다`, '#b8f08a');
+    ui.banner(`${def!.name} 격파!`, `거인의 심장석 +${hearts} (가진 것 ${s.hearts}개 · 대장간에서 ${HEART_COST}개로 거인 장비 제작). 내일 다시 출현`, '#b8f08a');
   }
 }

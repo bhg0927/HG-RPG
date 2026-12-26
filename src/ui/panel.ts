@@ -56,6 +56,10 @@ export const view = {
   /** 특성 화면에서 들여다보는 특성 */
   treePick: 'sharp' as SkillId,
   codexSub: 'mon' as 'mon' | 'item',
+  /** 도감에서 설명을 보는 몬스터 · 장비 */
+  codexMon: null as string | null,
+  codexItem: null as string | null,
+  settingsSub: 'game' as 'game' | 'save' | 'info',
   statsSub: 'me' as 'me' | 'grow' | 'title' | 'log',
   /** 능력 화면에서 설명을 보는 능력치 · 무기 */
   statPick: 'atk',

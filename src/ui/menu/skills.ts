@@ -91,10 +91,10 @@ function techPart(acts: Actions): string {
       const open = boss ? boss.open : mainUnlocked(id, mLv);
       const fx = mainRuneFx(mainRunes(s.techs, id, s.level), activeEvo(s.techs.evo, id, mLv));
       const f = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[wt], fx);
-      const facts = `<div class="facts"><div><small>한 적</small><b>${pctText(buildGain(id, fx, st, 1).gain)}</b></div><div><small>무리</small><b>${pctText(buildGain(id, fx, st, 4).gain)}</b></div><div><small>마나 유지</small><b>${Math.round(Math.min(1, f.uptime) * 100)}%</b></div></div><p class="note">피해는 평타만 쓸 때와 견준 어림값. 마나가 떨어진 동안에는 평타가 나갑니다.</p>`;
+      const facts = `<div class="facts"><div><small>한 적</small><b>${pctText(buildGain(id, fx, st, 1).gain)}</b></div><div><small>무리</small><b>${pctText(buildGain(id, fx, st, 4).gain)}</b></div><div><small>마나 유지</small><b>${Math.round(Math.min(1, f.uptime) * 100)}%</b></div></div><p class="note">피해는 평타만 쓸 때와 견준 어림값. 마나가 떨어진 동안에는 평타 발동.</p>`;
       return { id, icon: mainIcon(id, open ? '' : 'dim'), name: `${boss ? '★ ' : ''}${m.name}`, tag: `마나 ${Number((m.cost * fx.cost).toFixed(1))}${m.beats.length > 3 ? ' (한 번)' : ''}`, desc: m.desc, on: id === main, lock: open ? '' : boss ? `${boss.who} 각성 ${SIG_STAGE}단계에 열림` : `무기 숙련 ${m.mastery}에 열림`, extra: open ? facts : '', evo: open ? evoHtml(id) : '' };
     });
-    return [{ id: '', icon: mainIcon(null), name: '평타', tag: '마나 없음', desc: '기본 연속 공격만 씁니다. 맞힐 때마다 마나를 조금 되찾습니다', on: !main, lock: '' }, ...list];
+    return [{ id: '', icon: mainIcon(null), name: '평타', tag: '마나 없음', desc: '기본 연속 공격. 맞힐 때마다 마나 소량 회복', on: !main, lock: '' }, ...list];
   };
   const evoOpen = mLv >= EVO_MASTERY;
   const evoHtml = (id: MainId) => {
@@ -122,9 +122,9 @@ function techPart(acts: Actions): string {
   const list = { main: mains, buff: buffs, ult: ults }[slot]();
   const cur = list.find((p) => p.id === view.skillPick) ?? list.find((p) => p.on) ?? list[0];
   const hint = {
-    main: '공격 버튼을 누르고 있으면 계속 나갑니다',
-    buff: '켜진 동안 묵직한 한 방을 먹이면 가득 찬 상태가 가장 세게 터집니다',
-    ult: '쓰는 동안 맞지 않습니다',
+    main: '공격 버튼을 누르고 있으면 연속 발동',
+    buff: '켜진 동안 묵직한 한 방을 먹이면 가득 찬 상태가 가장 세게 폭발',
+    ult: '쓰는 동안 무적',
   }[slot];
 
   acts.slot = (el) => {

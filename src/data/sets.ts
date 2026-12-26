@@ -68,7 +68,7 @@ export const SETS: SetDef[] = [
     boss: 'hydra',
     pieces: { weapon: ['hydra_staff'], armor: ['hydra_scale'], accessory: ['hydra_eye'] },
     two: { desc: '치명타 +8%', fx: { critAdd: 0.08 } },
-    three: { desc: '맹독: 맞힌 적이 중독됩니다 (초당 공격력 30%), 주는 피해 +15%', fx: { poison: true, dmgPct: 0.15 } },
+    three: { desc: '맹독: 맞힌 적 중독 (초당 공격력 30%), 주는 피해 +15%', fx: { poison: true, dmgPct: 0.15 } },
   },
   {
     id: 'wyrm',
@@ -85,7 +85,7 @@ export const SETS: SetDef[] = [
     boss: '',
     pieces: { weapon: ['seal_blade', 'seal_axe', 'seal_staff'], armor: ['seal_plate'], accessory: ['seal_core'] },
     two: { desc: '궁극기 · 상태 폭발 피해 +25%', fx: { techPct: 0.25 } },
-    three: { desc: '봉인의 파동: 버프를 쓰면 주변에 파동(공격력 150%)이 퍼지고, 4초 동안 피해를 한 번 막습니다 (보호막은 10초마다)', fx: { sealWave: true } },
+    three: { desc: '봉인의 파동: 버프를 쓰면 주변에 파동(공격력 150%), 4초 동안 피해 한 번 차단 (보호막은 10초마다)', fx: { sealWave: true } },
   },
 ];
 

@@ -267,7 +267,7 @@ describe('저장', () => {
     raw.rules = 1;
     const s = normalizeSave(raw)!;
     expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.migrated).toBe(s.migrated);
-    expect(s.migrated.endsWith('니다.')).toBe(true);
+    expect(s.migrated.trimEnd().endsWith('.')).toBe(true);
   });
   it('저장 코드로 옮겨도 그대로, 이상한 값은 고친다', () => {
     const s = rich({ chiefDefeated: true, golemDefeated: true });
@@ -391,8 +391,8 @@ describe('지난 이야기', () => {
     expect(SCENES.filter((x) => x.seen(s.flags))).toHaveLength(0);
     s.flags.introSeen = s.flags.chiefDefeated = true;
     expect(SCENES.filter((x) => x.seen(s.flags)).map((x) => x.id)).toEqual(['intro', 'chief']);
-    expect(firstText(STORY.chief)).toContain('요새로 돌아갑니다');
-    expect(STORY.chief.pages[0].text).not.toContain('요새로 돌아갑니다');
+    expect(firstText(STORY.chief)).toContain('요새 귀환');
+    expect(STORY.chief.pages[0].text).not.toContain('요새 귀환');
     expect(new Set(SCENES.map((x) => x.id)).size).toBe(SCENES.length);
   });
 });

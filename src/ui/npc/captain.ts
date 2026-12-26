@@ -43,7 +43,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const dmg = (t: number) => mercDamage(atk, id, t, { partySize: size, gear: g });
     const gearLine = g
       ? `<div class="m-gear">${itemBox(g)}<span><b class="r${g.rarity}">${esc(itemName(g))}</b><small>피해 +${gb.atk}${gb.crit ? `, 치명타 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? `, 치료 +${gb.hp}` : ''}</small></span><button data-act="ungear" data-id="${id}" ${s.inventory.length >= INVENTORY_MAX ? 'disabled' : ''}>돌려받기</button></div>`
-      : `<div class="m-gear"><span class="gem-box empty">+</span><span><small>장신구를 맡기면 더 세집니다</small></span><button data-act="gear" data-id="${id}">맡기기</button></div>`;
+      : `<div class="m-gear"><span class="gem-box empty">+</span><span><small>장신구를 맡기면 전력 상승</small></span><button data-act="gear" data-id="${id}">맡기기</button></div>`;
     return card(
       inParty ? 'on' : '',
       `${meter(lv / MERC_TRAIN_MAX, '#d9a441', `훈련 ${lv} / ${MERC_TRAIN_MAX}`)}<p>피해 <b>${dmg(lv)}</b>${maxed ? '' : ` → <b class="up">${dmg(lv + 1)}</b>`}, ${(mercInterval(id, lv) / 1000).toFixed(2)}초마다${size >= 2 ? ' <small>(2명 동행: 절반)</small>' : ''}</p>`,
@@ -66,7 +66,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
       m.owned.push(id);
       toggleParty(m, id, s.level);
       persist();
-      ui.toast(`${d.name}을(를) 고용했습니다! 사냥터에서 함께 싸웁니다`, 'good');
+      ui.toast(`${d.name} 고용! 사냥터에서 함께 전투`, 'good');
       renderCaptain();
     },
     toggle: (el) => {
@@ -85,7 +85,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
       s.materials.bone = (s.materials.bone ?? 0) - need;
       m.train[id] = lv + 1;
       persist();
-      ui.toast(lv + 1 === MERC_SKILL_TRAIN ? `${MERCS[id].name}: 고유 기술 「${MERCS[id].skill.name}」을(를) 익혔습니다!` : `${MERCS[id].name} 훈련 ${lv + 1}단계!`, 'good');
+      ui.toast(lv + 1 === MERC_SKILL_TRAIN ? `${MERCS[id].name}: 고유 기술 「${MERCS[id].skill.name}」 습득!` : `${MERCS[id].name} 훈련 ${lv + 1}단계!`, 'good');
       renderCaptain();
     },
     gear: (el) => renderCaptain(el.dataset.id as MercId),
@@ -99,10 +99,10 @@ export function renderCaptain(pickFor: MercId | null = null) {
       renderCaptain();
     },
   };
-  const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병을 <b>두 명</b>까지 데려갈 수 있습니다 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 데려갈 수 있습니다 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
+  const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병 <b>두 명</b>까지 동행 가능 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 동행 가능 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
   show(
     `${npcHead('captain', '용병대장 하르크', `동행 ${m.party.length} / ${max}명`)}
-     <p class="note">${partyText} 용병은 맞지 않고, 피해는 내 공격력에 비례합니다. 맡긴 장신구 공격력의 3배가 용병 피해에 더해집니다.${s.town.built.yard >= 2 ? ' <b>훈련장 2단계: 훈련에 드는 뼛조각 절반.</b>' : ''}</p>
+     <p class="note">${partyText} 용병은 피격 없음, 피해는 내 공격력에 비례. 맡긴 장신구 공격력의 3배를 용병 피해에 합산.${s.town.built.yard >= 2 ? ' <b>훈련장 2단계: 훈련에 드는 뼛조각 절반.</b>' : ''}</p>
      <div class="ui-scroll list">${rows}
        <h4 class="sect">조합 효과 <small>지금 동행과 무기 기준</small></h4><div class="combos">${combos}</div>
      </div>`,
@@ -122,10 +122,10 @@ function renderMercGearPick(id: MercId) {
           return itemCard(it, `용병 피해 +${gb.atk}${gb.crit ? `, 치명타 ${Math.round(gb.crit * 100)}%` : ''}${id === 'healer' && gb.hp ? `, 치료 +${gb.hp}` : ''}`, `<button class="primary" data-act="put" data-uid="${esc(it.uid)}">맡기기</button>`);
         })
         .join('')
-    : '<div class="empty-note">가방에 장신구가 없습니다.</div>';
+    : '<div class="empty-note">가방에 장신구 없음.</div>';
   show(
     `<div class="npc-head">${face(id)}<div class="npc-who"><b>${esc(MERCS[id].name)}</b><small>맡길 장신구 고르기</small></div></div>
-     <p class="note">맡긴 장신구는 언제든 돌려받습니다. 강화 · 옵션 · 보석은 용병 능력에 들어가지만, 세트 · 전설 고유 능력은 적용되지 않습니다.</p>
+     <p class="note">맡긴 장신구는 언제든 회수 가능. 강화 · 옵션 · 보석은 용병 능력에 반영, 세트 · 전설 고유 능력은 미적용.</p>
      <div class="ui-scroll list">${rows}</div>
      <div class="btns"><button class="wide-btn" data-act="back">돌아가기</button></div>`,
     {
@@ -137,7 +137,7 @@ function renderMercGearPick(id: MercId) {
         if (old) s.inventory.push(old);
         s.mercs.gear[id] = it;
         persist();
-        ui.toast(`${MERCS[id].name}에게 ${itemName(it)}을(를) 맡겼습니다`, 'good');
+        ui.toast(`${MERCS[id].name}에게 ${itemName(it)} 맡김`, 'good');
         renderCaptain();
       },
       back: () => renderCaptain(),

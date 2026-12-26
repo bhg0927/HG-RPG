@@ -44,20 +44,20 @@ export interface RuneDef {
 
 export const RUNES: Record<RuneType, RuneDef> = {
   might: { name: '위력의 룬', values: [0.15, 0.25, 0.35], desc: '궁극기 피해 +{v}%', color: '#ff8a6a', main: { values: [0.06, 0.1, 0.14], desc: '피해 +{v}%' } },
-  wide: { name: '확장의 룬', values: [0.15, 0.25, 0.35], desc: '궁극기 범위 +{v}%. 화면 전체를 때리는 궁극기는 그 절반만큼 피해가 늡니다', color: '#7ad0ff', main: { values: [0.12, 0.2, 0.28], desc: '범위 · 거리 +{v}%' } },
+  wide: { name: '확장의 룬', values: [0.15, 0.25, 0.35], desc: '궁극기 범위 +{v}%. 화면 전체를 때리는 궁극기는 그 절반만큼 피해 증가', color: '#7ad0ff', main: { values: [0.12, 0.2, 0.28], desc: '범위 · 거리 +{v}%' } },
   flow: { name: '순환의 룬', values: [0.1, 0.15, 0.2], desc: '궁극기 대기시간 −{v}% (아무리 줄여도 20초)', color: '#b8ff8a' },
-  ember: { name: '불길의 룬', values: [0.6, 0.9, 1.3], desc: '궁극기에 맞은 적이 3초간 불탑니다 (초당 공격력 {v}%)', color: '#ffb43a', main: { values: [0.2, 0.32, 0.45], desc: '맞은 적이 3초간 불탑니다 (초당 공격력 {v}%)' } },
+  ember: { name: '불길의 룬', values: [0.6, 0.9, 1.3], desc: '궁극기에 맞은 적 3초간 화상 (초당 공격력 {v}%)', color: '#ffb43a', main: { values: [0.2, 0.32, 0.45], desc: '맞은 적 3초간 화상 (초당 공격력 {v}%)' } },
   siphon: { name: '흡수의 룬', values: [0.03, 0.045, 0.06], desc: '궁극기가 적을 맞힐 때마다 최대 체력의 {v}% 회복 (한 번에 다섯 번까지)', color: '#e08aff' },
-  multi: { name: '갈래의 룬', values: [0.74, 0.82, 0.9], desc: '세 갈래로 나갑니다. 한 갈래의 피해는 {v}%, 같은 적은 한 번만 맞습니다', color: '#ffd84a' },
-  bounce: { name: '튕김의 룬', values: [0.5, 0.65, 0.8], desc: '맞힌 뒤 가까운 다른 적에게 튑니다 (피해 {v}%). 처음 피해 −8%', color: '#7affc8' },
-  pierce: { name: '관통의 룬', values: [0.9, 0.95, 1], desc: '적 둘을 더 뚫고 지나갑니다. 피해는 {v}%', color: '#d8e4f0' },
+  multi: { name: '갈래의 룬', values: [0.74, 0.82, 0.9], desc: '세 갈래로 발사. 한 갈래의 피해는 {v}%, 같은 적은 한 번만 적중', color: '#ffd84a' },
+  bounce: { name: '튕김의 룬', values: [0.5, 0.65, 0.8], desc: '맞힌 뒤 가까운 다른 적에게 튐 (피해 {v}%). 처음 피해 −8%', color: '#7affc8' },
+  pierce: { name: '관통의 룬', values: [0.9, 0.95, 1], desc: '적 둘을 더 관통. 피해는 {v}%', color: '#d8e4f0' },
   focus: { name: '집중의 룬', values: [0.14, 0.2, 0.26], desc: '피해 +{v}%, 대신 범위 −25%', color: '#ff5a7a' },
-  after: { name: '여진의 룬', values: [0.4, 0.55, 0.7], desc: '묵직한 한 방 자리가 잠시 뒤 또 터집니다 (그 한 방의 {v}%). 공격 속도 −8%', color: '#d8a060' },
-  haste: { name: '속사의 룬', values: [0.18, 0.23, 0.28], desc: '공격 속도 +{v}%, 한 번의 피해 −12%. 마나도 그만큼 빨리 씁니다', color: '#fff27a' },
-  thrift: { name: '절약의 룬', values: [0.18, 0.27, 0.36], desc: '마나를 {v}% 덜 씁니다', color: '#5a9cff' },
-  frost: { name: '서리의 룬', values: [0.2, 0.28, 0.36], desc: '얼음 속성: 맞은 적이 {v}% 느려지고, 묵직한 한 방에 잠깐 얼어붙습니다 (보스는 얼지 않음)', color: '#a8e8ff' },
+  after: { name: '여진의 룬', values: [0.4, 0.55, 0.7], desc: '묵직한 한 방 자리가 잠시 뒤 다시 폭발 (그 한 방의 {v}%). 공격 속도 −8%', color: '#d8a060' },
+  haste: { name: '속사의 룬', values: [0.18, 0.23, 0.28], desc: '공격 속도 +{v}%, 한 번의 피해 −12%. 마나도 그만큼 빨리 소모', color: '#fff27a' },
+  thrift: { name: '절약의 룬', values: [0.18, 0.27, 0.36], desc: '마나 소모 −{v}%', color: '#5a9cff' },
+  frost: { name: '서리의 룬', values: [0.2, 0.28, 0.36], desc: '얼음 속성: 맞은 적 {v}% 느려짐, 묵직한 한 방에 잠깐 빙결 (보스는 얼지 않음)', color: '#a8e8ff' },
   shock: { name: '감전의 룬', values: [0.05, 0.08, 0.12], desc: '번개 속성: 맞은 적이 3초간 받는 모든 피해 +{v}%', color: '#a08aff' },
-  venom: { name: '맹독의 룬', values: [0.3, 0.36, 0.42], desc: '독 속성: 바로 주는 피해 −20%, 대신 독이 5번까지 쌓입니다 (다 쌓이면 이 기술 피해의 {v}%가 더 들어감)', color: '#8ee05a' },
+  venom: { name: '맹독의 룬', values: [0.3, 0.36, 0.42], desc: '독 속성: 바로 주는 피해 −20%, 대신 독이 5번까지 누적 (다 쌓이면 이 기술 피해의 {v}% 추가)', color: '#8ee05a' },
 };
 
 /** 주력 기술의 룬 칸이 열리는 레벨 */

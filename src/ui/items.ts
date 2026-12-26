@@ -84,7 +84,7 @@ export function deltaHtml(item: Item): string {
   const { cur, next } = statsWith(item);
   const style =
     slot === 'weapon' && weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon)
-      ? `<div class="muted small">싸우는 방식이 ${WEAPON_LABEL[weaponTypeOf(item)]}(으)로 바뀝니다</div>`
+      ? `<div class="muted small">싸우는 방식이 ${WEAPON_LABEL[weaponTypeOf(item)]}(으)로 변경</div>`
       : '';
   const line = (label: string, a: number, b: number, pct = '', cls = '') => {
     const d = b - a;
@@ -166,7 +166,7 @@ export function itemPopup(item: Item, equipped: boolean, buttons: string): strin
       const owned = Object.entries(run.save.gems).filter(([, c]) => c > 0).sort((a, b) => parseGem(b[0])!.grade - parseGem(a[0])!.grade);
       sockets += owned.length
         ? `<div class="gempick">${owned.map(([k, c]) => `<button data-act="sock" data-g="${k}">${lootHtml(k)} ${esc(gemName(k))} ×${c}<br><small>${esc(formatStatShort(gemStat(k)!.stat, gemStat(k)!.value))}</small></button>`).join('')}</div>`
-        : '<div class="muted small">가진 보석이 없습니다. 몬스터·보스가 가끔 떨어뜨립니다.</div>';
+        : '<div class="muted small">가진 보석 없음. 몬스터·보스가 가끔 떨어뜨림.</div>';
     }
   }
   // 세트
@@ -218,7 +218,7 @@ export function socketActs(acts: Actions, rerender: () => void) {
     changed();
     persist();
     sfx('success');
-    ui.toast(`${gemName(g)}을(를) 박았습니다`, 'good');
+    ui.toast(`${gemName(g)} 장착`, 'good');
     rerender();
   };
   acts.unsock = (el) => {
@@ -228,7 +228,7 @@ export function socketActs(acts: Actions, rerender: () => void) {
     if (!it || !g) return;
     const cost = unsocketGold(parseGem(g)!.grade);
     if (s.gold < cost) {
-      ui.toast(`골드가 부족합니다 (${cost} G)`, 'warn');
+      ui.toast(`골드 부족 (${cost} G)`, 'warn');
       return;
     }
     s.gold -= cost;
@@ -257,7 +257,7 @@ export function announceSets(before: Partial<Record<string, number>>) {
 /** 팔거나 버린 장비의 보석을 주머니로 돌려주고 알린다 */
 export function giveBackGems(it: Item) {
   const n = returnGems(run.save.gems, it);
-  if (n > 0) ui.toast(`박혀 있던 보석 ${n}개를 주머니로 돌려받았습니다`, 'good');
+  if (n > 0) ui.toast(`박혀 있던 보석 ${n}개 주머니로 회수`, 'good');
 }
 
 export function matsHtml(m: Materials): string {

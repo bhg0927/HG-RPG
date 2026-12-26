@@ -87,10 +87,10 @@ function world() {
       return `<button class="wnode ${open ? 'wide' : ''} ${ok ? '' : 'lock'} ${id === picked ? 'on' : ''}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%" data-act="pick" data-id="${id}"><span>${pic}</span>${tag}<small>${ok ? esc(SHORT[id] ?? nameOf(id)) : '???'}</small></button>`;
     })
     .join('');
-  const ret = s.portal ? `<p class="note lit">귀환 문이 열려 있습니다: <b>${esc(s.portal.map === 'deep' ? `시련의 굴 지하 ${s.portal.depth}층` : nameOf(s.portal.map))}</b> <span class="muted">(요새의 푸른 문)</span></p>` : '';
+  const ret = s.portal ? `<p class="note lit">열려 있는 귀환 문: <b>${esc(s.portal.map === 'deep' ? `시련의 굴 지하 ${s.portal.depth}층` : nameOf(s.portal.map))}</b> <span class="muted">(요새의 푸른 문)</span></p>` : '';
   show(
     `<h3>길잡이 돌</h3>
-     <p class="note">가본 곳을 누르세요. 큰 그림은 <b>넓은 지역</b>이라 지도를 펼쳐 돌을 고를 수 있습니다.</p>
+     <p class="note">가 본 곳을 누르면 이동. 큰 그림은 <b>넓은 지역</b>, 지도를 펼쳐 돌 선택 가능.</p>
      <div class="worldmap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
      ${card(picked)}${ret}`,
     {
@@ -135,7 +135,7 @@ function region(id: FixedMapId) {
   const left = o.stones.length - pins.length + 1;
   show(
     `<h3>${esc(m.name)}</h3>
-     <p class="note">가고 싶은 곳의 <b>🗿 돌</b>을 누르면 바로 이동합니다.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>
+     <p class="note">가고 싶은 곳의 <b>🗿 돌</b>을 누르면 바로 이동.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>
      <div class="bigmap pins"><canvas></canvas>${btn.join('')}</div>
      ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자']])}
      <div class="map-back"><button data-act="back">← 세계 지도</button></div>`,

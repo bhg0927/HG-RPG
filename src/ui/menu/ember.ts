@@ -14,7 +14,7 @@ export function emberPart(acts: Actions): string {
   const s = run.save;
   const e = s.ember;
   if (s.level < MAX_LEVEL && e.earned <= 0) {
-    return `<div class="ui-scroll"><div class="empty-note big">레벨 ${MAX_LEVEL}에 열립니다<br><small>최고 레벨 뒤에도 경험치로 끝없이 강해지는 「잔불 각인」입니다.</small>${meter(s.level / MAX_LEVEL, '#ff9a3c', `Lv ${s.level} / ${MAX_LEVEL}`)}</div></div>`;
+    return `<div class="ui-scroll"><div class="empty-note big">레벨 ${MAX_LEVEL}에 해금<br><small>최고 레벨 뒤에도 경험치로 끝없이 강해지는 「잔불 각인」.</small>${meter(s.level / MAX_LEVEL, '#ff9a3c', `Lv ${s.level} / ${MAX_LEVEL}`)}</div></div>`;
   }
   const left = emberLeft(e);
   const need = emberExpFor(e.earned);
@@ -36,7 +36,7 @@ export function emberPart(acts: Actions): string {
     }
     renderMenu();
   };
-  return `<div class="points ${left ? 'have' : ''}"><b>${left}</b><span>남은 포인트<small>레벨 ${MAX_LEVEL} 뒤의 경험치가 포인트가 됩니다</small></span></div>
+  return `<div class="points ${left ? 'have' : ''}"><b>${left}</b><span>남은 포인트<small>레벨 ${MAX_LEVEL} 뒤의 경험치는 포인트로 전환</small></span></div>
     <div class="ember-bars"><small>다음 포인트</small>${meter(e.exp / need, 'var(--exp)', `${e.exp.toLocaleString('ko-KR')} / ${need.toLocaleString('ko-KR')}`)}
     <small>다음 돌파</small>${meter(into / EMBER_BREAK_EVERY, '#ff9a3c', `${into} / ${EMBER_BREAK_EVERY}점`)}</div>
     <p class="note">돌파 ${emberBreaks(e)}회, 주는 피해 +${Math.round(emberBreaks(e) * EMBER_BREAK_DMG * 100)}%</p>

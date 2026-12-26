@@ -29,7 +29,7 @@ export function updateHorde(world: WorldScene, time: number) {
     world.horde = { wave: 0, left: new Set(), nextWaveAt: time + 2200 };
     sfx('roar');
     world.cameras.main.shake(300, 0.005);
-    ui.banner('⚔ 몬스터 무리가 몰려온다!', `${HORDE.waves}번에 걸쳐 몰려옵니다. 모두 쓰러뜨리면 보상`, '#ff9a7a');
+    ui.banner('⚔ 몬스터 무리가 몰려온다!', `${HORDE.waves}번에 걸친 습격. 모두 쓰러뜨리면 보상`, '#ff9a7a');
     return;
   }
   const h = world.horde;
@@ -39,7 +39,7 @@ export function updateHorde(world: WorldScene, time: number) {
   if (h.wave < HORDE.waves) {
     if (h.nextWaveAt === 0) {
       h.nextWaveAt = time + 1400;
-      ui.toast(`${h.wave + 1}번째 무리가 옵니다!`, 'danger');
+      ui.toast(`${h.wave + 1}번째 무리 접근!`, 'danger');
     }
     if (time < h.nextWaveAt) return;
     h.wave++;
@@ -90,7 +90,7 @@ export function hordeCleared(world: WorldScene) {
   if (gainExp(exp) > 0) world.levelUp(before);
   if (lastEmberGain > 0) world.emberPoint();
   world.bigMoment(0xff9a7a);
-  ui.banner('⚔ 무리를 막아냈다!', '보상이 바닥에 떨어졌습니다', '#ff9a7a');
+  ui.banner('⚔ 무리를 막아냈다!', '바닥에 떨어진 보상', '#ff9a7a');
   world.questEvent({ type: 'horde' });
   persist();
 }

@@ -100,18 +100,18 @@ const BOSS_OF_FLAG: Record<NonNullable<ExitDef['requires']>, string> = {
 /** 막힌 출구가 어떻게 막혀 있나 */
 export function blockedLook(to: MapId): string {
   return to === 'forest'
-      ? '가시덤불이 길을 막고 있습니다'
+      ? '길을 막은 가시덤불'
       : to === 'swamp'
-        ? '불어난 물에 길이 잠겨 있습니다'
+        ? '불어난 물에 잠긴 길'
         : to === 'volcano'
-          ? '들끓는 용암이 길을 막고 있습니다'
+          ? '길을 막은 들끓는 용암'
           : to === 'mine'
-            ? '무너진 갱도 입구가 막혀 있습니다'
-            : '무너진 돌무더기가 길을 막고 있습니다';
+            ? '막혀 버린 무너진 갱도 입구'
+            : '길을 막은 무너진 돌무더기';
 }
 
 /** 아직 막힌 출구에 닿았을 때 안내 문구 (어느 보스를 잡아야 열리는지) */
 export function lockedExitHint(exit: ExitDef): string {
   const what = blockedLook(exit.to);
-  return exit.requires ? `${what}. (${eulReul(BOSS_OF_FLAG[exit.requires])} 쓰러뜨리면 열립니다 · 메뉴 → 수첩)` : `${what}.`;
+  return exit.requires ? `${what}. (${eulReul(BOSS_OF_FLAG[exit.requires])} 쓰러뜨리면 열림 · 메뉴 → 수첩)` : `${what}.`;
 }

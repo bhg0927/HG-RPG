@@ -111,17 +111,17 @@ export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): s
   if (f.wolfDefeated && !o.mercOwned) out.push('용병대장 하르크가 요새에 와 있다. 돈을 내면 사냥터까지 함께 간다.');
   if (f.golemDefeated && !f.staffFound) out.push('안개 늪의 마녀들이 묘한 지팡이를 쓴다고 한다. 하나 빼앗아 볼까?');
   if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
-  if (o.level >= 25 && !f.dragonDefeated) out.push('버프가 모두 열렸다. 메뉴 → 스킬에서 싸우는 방식에 맞는 것을 골라 보자.');
+  if (o.level >= 25 && !f.dragonDefeated) out.push('버프 전부 해금. 메뉴 → 스킬에서 싸우는 방식에 맞게 선택.');
   if (f.dragonDefeated) out.push('각성한 우두머리를 3단계까지 쓰러뜨리면, 그 우두머리의 무기에 잠든 고유 기술이 깨어난다고 한다.');
   return out;
 }
 
 /** 보스를 처음 쓰러뜨렸을 때: 어디에 새 길이 열렸는지 (대략적인 방향만) */
 export const UNLOCK_NEWS: Partial<Record<BossFlag, string>> = {
-  chiefDefeated: '초원 서쪽의 가시덤불이 걷히고, 북동쪽 바위 굴도 다시 열렸다는 소식이 들립니다.',
-  wolfDefeated: '검은 숲 서쪽 끝, 무너졌던 갱도 입구가 드러났다고 합니다.',
-  golemDefeated: '초원 남동쪽 강 아래에서 물이 빠지는 소리가 들린다고 합니다.',
-  hydraDefeated: '초원 북동쪽 끝의 용암이 식어 화산으로 오를 수 있게 되었다고 합니다.',
+  chiefDefeated: '초원 서쪽의 가시덤불이 걷히고, 북동쪽 바위 굴도 다시 열렸다는 소식.',
+  wolfDefeated: '검은 숲 서쪽 끝, 무너졌던 갱도 입구가 드러났다는 소식.',
+  golemDefeated: '초원 남동쪽 강 아래에서 물이 빠지는 소리가 들린다는 소식.',
+  hydraDefeated: '초원 북동쪽 끝의 용암이 식어 화산으로 오를 수 있게 되었다는 소식.',
 };
 
 const BOSS_NAME: Record<BossFlag, string> = {

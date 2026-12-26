@@ -26,9 +26,9 @@ export function stageUp(world: WorldScene, id: BossId, foughtLv: number): number
   persist();
   if (opened) {
     const sig = Object.values(SIG_OF_SET).find((d) => d!.boss === id)!;
-    world.time.delayedCall(1800, () => ui.banner(`${sig.who} 각성 ${opened}단계가 열렸습니다`, '다음에 만나면 더 강합니다. 단계는 촌장에게서 바꿀 수 있어요', '#d8b0ff'));
+    world.time.delayedCall(1800, () => ui.banner(`${sig.who} 각성 ${opened}단계 개방`, '다음 만남은 더 강하게. 단계 변경은 촌장에게서', '#d8b0ff'));
     if (foughtLv === SIG_STAGE) {
-      world.time.delayedCall(6500, () => ui.banner(`궁극기 「${ULTS[sig.tech].name}」 · 주력 「${MAINS[SIG_MAIN[sig.tech]].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 고르세요`, '#ffb43a'));
+      world.time.delayedCall(6500, () => ui.banner(`궁극기 「${ULTS[sig.tech].name}」 · 주력 「${MAINS[SIG_MAIN[sig.tech]].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 선택`, '#ffb43a'));
     }
   }
   return opened;
@@ -45,7 +45,7 @@ export function onRiftCleared(world: WorldScene, x: number, y: number) {
   openGate(world, '1');
   world.cameras.main.flash(500, 200, 170, 255);
   persist();
-  world.time.delayedCall(1200, () => ui.banner('균열이 닫혔습니다', '위쪽 창살이 열렸습니다. 상자를 열고 더 깊이 내려가세요', '#d8b0ff'));
+  world.time.delayedCall(1200, () => ui.banner('균열 봉쇄', '위쪽 창살 개방. 상자를 열고 더 깊은 곳으로', '#d8b0ff'));
   placeEcho(world, x, y);
 }
 
@@ -66,7 +66,7 @@ export function onChiefDefeated(world: WorldScene, x: number, y: number) {
         choices: [{ label: '확인', action: () => unlockNews(world, 'chiefDefeated') }],
       });
     } else {
-      ui.toast('족장을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      ui.toast('족장 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
     }
   });
 }
@@ -90,7 +90,7 @@ export function onWolfDefeated(world: WorldScene, x: number, y: number) {
         choices: [{ label: '확인', action: () => unlockNews(world, 'wolfDefeated') }],
       });
     } else {
-      ui.toast('거대 늑대를 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      ui.toast('거대 늑대 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
     }
   });
 }
@@ -113,7 +113,7 @@ export function onGolemDefeated(world: WorldScene, x: number, y: number) {
         choices: [{ label: '확인', action: () => unlockNews(world, 'golemDefeated') }],
       });
     } else {
-      ui.toast('골렘을 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      ui.toast('골렘 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
     }
   });
 }
@@ -132,7 +132,7 @@ export function onDragonDefeated(world: WorldScene, x: number, y: number, fought
   openPortal(world, x, y);
   world.time.delayedCall(2200, () => {
     if (first) ui.ending(() => world.travel('town', 'a'));
-    else if (!opened) ui.toast('드래곤을 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+    else if (!opened) ui.toast('드래곤 토벌. 푸른 문으로 요새 귀환 가능', 'good');
   });
 }
 
@@ -146,9 +146,9 @@ export function onFirstStaff(world: WorldScene, x: number, y: number) {
       title: '마녀의 지팡이를 주웠다!',
       text:
         '늪 마녀가 쓰던 지팡이에서 차가운 기운이 흐릅니다.\n\n' +
-        '■ 마법 지팡이: 멀리 있는 적에게 마법탄을 쏩니다. 3번째 탄은 터지며 주변까지 맞힙니다.\n' +
-        '■ 기술 「서리 장판」: 적 발밑에 얼음 장판을 깔아 여러 번 피해를 주고 얼립니다.\n' +
-        '■ 한 방은 약하지만 멀리서 싸울 수 있습니다. 메뉴 → 장비에서 바꿔 들어 보세요.',
+        '■ 마법 지팡이: 멀리 있는 적에게 마법탄 발사. 3번째 탄은 터지며 주변까지 타격.\n' +
+        '■ 기술 「서리 장판」: 적 발밑에 얼음 장판, 여러 번 피해와 빙결.\n' +
+        '■ 한 방은 약하지만 원거리 전투 가능. 메뉴 → 장비에서 교체.',
       choices: [{ label: '확인', action: () => {} }],
     });
   });
@@ -172,7 +172,7 @@ export function onHydraDefeated(world: WorldScene, x: number, y: number) {
         choices: [{ label: '확인', action: () => unlockNews(world, 'hydraDefeated') }],
       });
     } else {
-      ui.toast('히드라를 다시 쓰러뜨렸습니다. 푸른 문으로 요새에 돌아갈 수 있습니다', 'good');
+      ui.toast('히드라 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
     }
   });
 }
@@ -189,7 +189,7 @@ export function unlockNews(world: WorldScene, flag: BossFlag) {
 /** 상인에게 새 장비가 들어왔다는 알림 */
 export function shopArrival(world: WorldScene, flag: BossFlag, delay: number) {
   const g = shopNews(flag);
-  if (g) world.time.delayedCall(delay, () => ui.toast(`🛒 상인 브람에게 「${MAPS[g.zone].name}」 장비가 들어왔습니다`, 'good'));
+  if (g) world.time.delayedCall(delay, () => ui.toast(`🛒 상인 브람에게 「${MAPS[g.zone].name}」 장비 입고`, 'good'));
 }
 
 /** 보스를 잡으면 요새로 돌아가는 푸른 문 */
@@ -211,9 +211,9 @@ export function openGate(world: WorldScene, ch: string) {
   }
   world.cameras.main.shake(200, 0.004);
   if (ch === '3') {
-    ui.toast('묵직한 철창이 올라갑니다… 안쪽에서 거친 숨소리가 들립니다', 'warn');
+    ui.toast('올라가는 묵직한 철창… 안쪽에서 들리는 거친 숨소리', 'warn');
     if (world.boss) world.boss.aggroRange = 100;
   } else {
-    ui.toast('철창이 열렸습니다');
+    ui.toast('철창 개방');
   }
 }

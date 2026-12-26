@@ -11,7 +11,6 @@ import { BASIC_MULT_PER_SEC, buildGain, critAvg } from '../../systems/balance';
 import { activeEvo, equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, mainRunes, misfit, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
 import { weaponTypeOf } from '../../systems/items';
 import { canMergeRune, equipRune, isTechRune, mergeRune, parseRune, runeDesc, runeMergeGold, runeName, runeSlots, unequipRune } from '../../systems/techs';
-import { eulReul } from '../../systems/travel';
 import { goldHtml, techIcon } from '../parts';
 import { ui } from '../ui';
 import { renderMenu } from './index';
@@ -38,7 +37,7 @@ export function runePart(acts: Actions): string {
   /** 고른 칸에 쓸 수 없는 까닭 (쓸 수 있으면 null) */
   const why = (k: string) => {
     const t = parseRune(k)!.type;
-    if (forMain) return main ? misfit(t, main) : '평타에는 끼울 수 없습니다';
+    if (forMain) return main ? misfit(t, main) : '평타에는 장착 불가';
     return isTechRune(t) ? null : '주공격 전용';
   };
   const all = [...new Set([...Object.keys(st.bag).filter((k) => (st.bag[k] ?? 0) > 0), ...st.runes.filter((k): k is string => !!k)])].sort(
@@ -56,7 +55,7 @@ export function runePart(acts: Actions): string {
   };
   acts.mruneon = (el) => {
     if (main && equipMainRune(st, main, el.dataset.k!, s.level)) persist();
-    else ui.toast('룬 칸이 가득 찼습니다. 끼운 룬을 눌러 먼저 빼 주세요', 'warn');
+    else ui.toast('룬 칸 가득 참. 끼운 룬을 눌러 먼저 빼기', 'warn');
     renderMenu();
   };
   acts.mruneoff = (el) => {
@@ -73,7 +72,7 @@ export function runePart(acts: Actions): string {
     if (main && !misfit(t, main)) equipMainRune(st, main, k, s.level);
     persist();
     sfx('legend');
-    ui.toast(`✧ ${eulReul(RUNES[t].name)} 받았습니다`, 'item', RUNES[t].color);
+    ui.toast(`✧ ${RUNES[t].name} 획득`, 'item', RUNES[t].color);
     renderMenu();
   };
   acts.runeon = (el) => {
@@ -84,7 +83,7 @@ export function runePart(acts: Actions): string {
     const free = Array.from({ length: slots }, (_, i) => i).find((i) => !st.runes[i]);
     const at = same >= 0 ? same : free;
     if (at !== undefined && equipRune(st, at, k, s.level)) persist();
-    else ui.toast('룬 칸이 가득 찼습니다. 끼운 룬을 눌러 먼저 빼 주세요', 'warn');
+    else ui.toast('룬 칸 가득 참. 끼운 룬을 눌러 먼저 빼기', 'warn');
     renderMenu();
   };
   acts.runeoff = (el) => {
@@ -103,7 +102,7 @@ export function runePart(acts: Actions): string {
       view.runePick = to;
       persist();
       sfx('legend');
-      ui.toast(`✧ ${runeName(to)}이 되었습니다`, 'item', RUNES[r.type].color);
+      ui.toast(`✧ ${runeName(to)} 완성`, 'item', RUNES[r.type].color);
     }
     renderMenu();
   };
@@ -126,11 +125,11 @@ export function runePart(acts: Actions): string {
     sum = `<div class="facts"><div><small>한 적 초당 피해</small><b>${n0(now.one)}</b>${up(now.one, plain.one)}</div><div><small>무리 초당 피해</small><b>${n0(now.pack)}</b>${up(now.pack, plain.pack)}</div><div><small>마나 유지</small><b>${Math.round(now.uptime * 100)}%</b></div></div>`;
   }
   const gift = giftReady(st, s.level)
-    ? `<h4 class="sect">첫 룬 선물 <small>하나만 받습니다</small></h4><div class="list">${gifts.map((t) => `<div class="card">${runeGem(`${t}1`)}<div class="c-main"><div class="c-title">${colored(`${t}1`)}</div><p>${esc(runeDesc(`${t}1`, true))}</p></div><div class="c-side"><button class="primary" data-act="runegift" data-t="${t}">받기</button></div></div>`).join('')}</div>`
+    ? `<h4 class="sect">첫 룬 선물 <small>단 하나만 선택</small></h4><div class="list">${gifts.map((t) => `<div class="card">${runeGem(`${t}1`)}<div class="c-main"><div class="c-title">${colored(`${t}1`)}</div><p>${esc(runeDesc(`${t}1`, true))}</p></div><div class="c-side"><button class="primary" data-act="runegift" data-t="${t}">받기</button></div></div>`).join('')}</div>`
     : '';
   const bag = all.map((k) => `<button class="${k === pick ? 'look' : ''} ${set.includes(k) ? 'on' : ''} ${why(k) ? 'lock' : ''}" data-act="runelook" data-k="${k}">${runeGem(k)}<b>${esc(RUNES[parseRune(k)!.type].name.replace(/의 룬$/, ''))}</b>${(st.bag[k] ?? 0) > 1 ? `<em>×${st.bag[k]}</em>` : ''}</button>`).join('');
 
-  let dock = `<p class="empty">${all.length ? '룬을 누르면 여기에 설명이 나옵니다' : '보스는 룬을 반드시, 강화 몬스터와 정예는 가끔 떨어뜨립니다'}</p>`;
+  let dock = `<p class="empty">${all.length ? '룬을 누르면 여기에 설명 표시' : '보스는 반드시, 강화 몬스터와 정예는 가끔 룬을 떨어뜨림'}</p>`;
   if (pick) {
     const r = parseRune(pick)!;
     const n = st.bag[pick] ?? 0;
@@ -152,8 +151,8 @@ export function runePart(acts: Actions): string {
   }
   return `<div class="targets">${target('main', mainIcon(main), '주공격', main ? MAINS[main].name : '평타')}${target('ult', techIcon(ULTS[currentUlt()].icon, 'fire'), '궁극기', '모든 궁극기')}</div>
     <div class="ui-scroll" data-for="${view.runeFor}">${gift}
-      ${forMain && !main ? '<p class="note">평타에는 룬을 끼울 수 없습니다. 「기술」에서 주공격 기술을 먼저 골라 주세요.</p>' : `<div class="rslots">${slotsHtml}</div>${sum}`}
+      ${forMain && !main ? '<p class="note">평타에는 룬 장착 불가. 「기술」에서 주공격 기술 먼저 선택.</p>' : `<div class="rslots">${slotsHtml}</div>${sum}`}
       <h4 class="sect">가진 룬 <small>${forMain ? '한 룬을 여러 기술에 함께 쓸 수 있음' : '흐린 룬은 주공격 전용'}</small></h4>
-      <div class="picks gems" style="--n:5">${bag}</div>${all.length ? '' : '<div class="empty-note">가진 룬이 없습니다.</div>'}</div>
+      <div class="picks gems" style="--n:5">${bag}</div>${all.length ? '' : '<div class="empty-note">가진 룬 없음.</div>'}</div>
     <div class="dock">${dock}</div>`;
 }

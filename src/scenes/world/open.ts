@@ -17,7 +17,6 @@ import { gainExp, lastEmberGain, persist, run } from '../../state/game';
 import { chestReady, dayKey, regionLog, type RegionLog, reveal } from '../../systems/explore';
 import { levelGap } from '../../systems/levels';
 import { expToNext } from '../../systems/progression';
-import { eulReul } from '../../systems/travel';
 import { fxOf } from '../../fx/fx';
 import { ui } from '../../ui/ui';
 import { dyeSheet } from '../lpc';
@@ -155,7 +154,7 @@ export class OpenField {
     if (def.camp && this.campLeft(def.camp) > 0) {
       if (this.world.time.now > this.world.lockWarnedAt + 2500) {
         this.world.lockWarnedAt = this.world.time.now;
-        ui.toast(`상자가 잠겨 있습니다. 둘레의 무리를 모두 쓰러뜨리세요 (남은 ${this.campLeft(def.camp)}마리)`, 'warn');
+        ui.toast(`잠긴 상자. 둘레의 무리를 모두 쓰러뜨리면 열림 (남은 ${this.campLeft(def.camp)}마리)`, 'warn');
       }
       return false;
     }
@@ -174,7 +173,7 @@ export class OpenField {
     const p = this.world.player;
     const camp = this.campAt(p.x / TILE, p.y / TILE);
     const left = camp ? this.campLeft(camp) : 0;
-    return left > 0 ? `야영지를 먼저 비워야 쉴 수 있습니다 (남은 ${left}마리).` : null;
+    return left > 0 ? `야영지를 먼저 비워야 휴식 가능 (남은 ${left}마리).` : null;
   }
 
   private campLeft(id: string) {
@@ -274,7 +273,7 @@ export class OpenField {
     e.aggroRange = 130;
     this.hunter = e;
     sfx('roar');
-    ui.toast(`🌙 밤의 사냥꾼이 가까이에 있습니다 (지도의 보랏빛 점). ${HUNTERS[id]!.tell}`, 'danger');
+    ui.toast(`🌙 가까이에 밤의 사냥꾼 (지도의 보랏빛 점). ${HUNTERS[id]!.tell}`, 'danger');
   }
 
   /** 변종을 처음 만나면 무엇을 조심할지 알려 준다 */
@@ -347,11 +346,11 @@ export class OpenField {
         makeEnemy(world, VARIANTS[child].base, spot.x, spot.y, false, undefined, child).notice();
       });
     }
-    if (v?.king) ui.banner(`${eulReul(v.name)} 쓰러뜨렸다!`, '10분쯤 뒤에 다시 나타납니다', v.title ?? '#ffb0c8');
+    if (v?.king) ui.banner(`${v.name} 격파!`, '10분쯤 뒤 다시 출현', v.title ?? '#ffb0c8');
     if (v?.hunter) {
       run.save.hunted[world.map.id as RegionId] = dayIndex(run.save.clock);
       persist();
-      ui.banner('밤의 사냥꾼을 쓰러뜨렸다!', '다음 밤에 다시 나타납니다', '#c8b4ff');
+      ui.banner('밤의 사냥꾼 격파!', '다음 밤에 다시 출현', '#c8b4ff');
     }
     const post = this.posts.find((s) => s.enemy === e);
     const camp = post?.def.camp;
@@ -359,7 +358,7 @@ export class OpenField {
       const chest = world.map.open!.chests.find((c) => c.camp === camp);
       const ready = !!chest && chestReady(this.log, chest.id);
       sfx('success');
-      ui.banner(`${eulReul(world.map.open!.places.find((p) => p.id === camp)?.name ?? '야영지')} 비웠다!`, ready ? '잠겨 있던 상자가 열립니다' : '오늘 상자는 이미 열었습니다', '#ffd27a');
+      ui.banner(`${world.map.open!.places.find((p) => p.id === camp)?.name ?? '야영지'} 소탕!`, ready ? '잠겨 있던 상자 개방' : '오늘 상자는 이미 개봉', '#ffd27a');
     }
   }
 
@@ -378,7 +377,7 @@ export class OpenField {
       log.stones.push(s.id);
       this.version++;
       sfx('success');
-      ui.toast(`🗿 길잡이 돌 「${s.name}」을 찾았습니다. 이제 요새나 다른 돌에서 바로 올 수 있습니다`, 'good');
+      ui.toast(`🗿 길잡이 돌 「${s.name}」 발견. 이제 요새나 다른 돌에서 바로 이동 가능`, 'good');
       persist();
     }
     for (const pl of o.places) {

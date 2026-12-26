@@ -19,7 +19,7 @@ export function blessingList(): string {
   if (!r) return '';
   const next = floorsToNextPick(r);
   const rows = r.picks.map((id) => `<div class="card">${iconHtml(BLESSING_BY_ID[id].art)}<div class="c-main"><div class="c-title">${esc(BLESSING_BY_ID[id].name)}${id === 'rebirth' && r.reborn ? ' <small class="muted">(씀)</small>' : ''}</div><p>${text(id)}</p></div></div>`).join('');
-  return `<h4 class="sect">시련의 굴 축복 <small>${r.picks.length} / ${PICK_MAX}${next ? ` · ${next}층 더 내려가면 하나 더` : ''}</small></h4>${rows || '<p class="note">아직 고른 축복이 없습니다.</p>'}`;
+  return `<h4 class="sect">시련의 굴 축복 <small>${r.picks.length} / ${PICK_MAX}${next ? ` · ${next}층 더 내려가면 하나 더` : ''}</small></h4>${rows || '<p class="note">아직 고른 축복 없음.</p>'}`;
 }
 
 /** 굴 입구 · 길잡이 돌: 이어하기 또는 시작 층 고르기 */
@@ -42,10 +42,10 @@ export function renderDeepGate(): void {
   };
   show(
     `<h3>시련의 굴</h3>
-     <p class="note">${PICK_EVERY}층 내려갈 때마다 축복을 하나 고릅니다 (최대 ${PICK_MAX}개). <b>${HEAD_START_FROM}층 이상에서 시작하면 ${HEAD_START_PICKS}개를 먼저 고르고 출발</b>합니다. 요새에 다녀와도 이어지고, 굴에서 쓰러지면 축복이 사라집니다.</p>
+     <p class="note">${PICK_EVERY}층 내려갈 때마다 축복 하나 선택 (최대 ${PICK_MAX}개). <b>${HEAD_START_FROM}층 이상에서 시작하면 ${HEAD_START_PICKS}개를 먼저 고르고 출발</b>. 요새에 다녀와도 유지, 굴에서 쓰러지면 축복 소멸.</p>
      <div class="ui-scroll list">
        ${r ? `<div class="btns col"><button class="primary big" data-act="resume">이어서 하기 <small>지하 ${r.floor}층 · 축복 ${r.picks.length}개</small></button></div>` : ''}
-       <h4 class="sect">${r ? '새로 시작 <small>지금 축복은 사라집니다</small>' : `시작 층 <small>최고 ${s.deepest}층</small>`}</h4>
+       <h4 class="sect">${r ? '새로 시작 <small>지금 축복은 소멸</small>' : `시작 층 <small>최고 ${s.deepest}층</small>`}</h4>
        <div class="floors">${floors.map(btn).join('')}</div>
        ${r ? blessingList() : ''}
      </div>`,
@@ -73,7 +73,7 @@ export function renderBlessingPick(onDone: () => void): void {
     .map((id) => `<button class="bless-card ${BLESSING_BY_ID[id].cost ? 'trade' : ''}" data-act="pick" data-id="${id}">${iconHtml(BLESSING_BY_ID[id].art)}<span class="b-main"><b>${esc(BLESSING_BY_ID[id].name)}</b><span>${text(id)}</span></span></button>`)
     .join('');
   show(
-    `<h3>축복을 하나 고르세요</h3>
+    `<h3>축복 하나 선택</h3>
      <p class="note">지금 ${r.picks.length}개 · 이번에 고를 것 ${due}개${r.picks.length ? `<br>${r.picks.map((id) => esc(BLESSING_BY_ID[id].name)).join(' · ')}` : ''}</p>
      <div class="ui-scroll list">${cards}</div>`,
     {

@@ -40,15 +40,15 @@ const F = BLESS_FX;
 const p = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
 
 export const BLESSINGS: BlessingDef[] = [
-  { id: 'storm', name: '천둥 구르기', desc: `구르면 가까운 적 ${F.storm.count}마리에게 번개가 떨어집니다 (공격력 ${p(F.storm.mult)}, ${F.storm.cdMs / 1000}초마다)`, art: 'mistsilver_sword' },
-  { id: 'frost', name: '서리 손길', desc: `때린 적이 ${F.frost.ms / 1000}초간 ${p(F.frost.slow)} 느려집니다 (보스는 절반)`, art: 'mist_charm' },
-  { id: 'orbit', name: '맴도는 칼날', desc: `칼날이 1초마다 주변 적을 벱니다 (공격력 ${p(F.orbit.mult)})`, art: 'alpha_cleaver' },
-  { id: 'meteor', name: '별 떨어뜨리기', desc: `${F.meteor.everyMs / 1000}초마다 가까운 적에게 별이 떨어집니다 (공격력 ${p(F.meteor.mult)})`, art: 'cinder_amulet' },
-  { id: 'rebirth', name: '부활의 불씨', desc: `쓰러질 때 체력 ${p(F.rebirth.hp)}로 일어납니다 (이번 도전에 한 번)`, art: 'wyrm_heart' },
+  { id: 'storm', name: '천둥 구르기', desc: `구르면 가까운 적 ${F.storm.count}마리에게 번개 낙하 (공격력 ${p(F.storm.mult)}, ${F.storm.cdMs / 1000}초마다)`, art: 'mistsilver_sword' },
+  { id: 'frost', name: '서리 손길', desc: `때린 적이 ${F.frost.ms / 1000}초간 ${p(F.frost.slow)} 느려짐 (보스는 절반)`, art: 'mist_charm' },
+  { id: 'orbit', name: '맴도는 칼날', desc: `칼날이 1초마다 주변 적을 벰 (공격력 ${p(F.orbit.mult)})`, art: 'alpha_cleaver' },
+  { id: 'meteor', name: '별 떨어뜨리기', desc: `${F.meteor.everyMs / 1000}초마다 가까운 적에게 별 낙하 (공격력 ${p(F.meteor.mult)})`, art: 'cinder_amulet' },
+  { id: 'rebirth', name: '부활의 불씨', desc: `쓰러질 때 체력 ${p(F.rebirth.hp)}로 부활 (이번 도전에 한 번)`, art: 'wyrm_heart' },
   { id: 'harvest', name: '생명 수확', desc: `적을 쓰러뜨릴 때마다 체력 ${p(F.harvest.hp)} 회복`, art: 'hydra_eye' },
   { id: 'heat', name: '사냥의 열기', desc: `적을 쓰러뜨릴 때마다 피해 +${p(F.heat.per)} (${F.heat.max}번까지 쌓이고 ${F.heat.ms / 1000}초 뒤 사라짐)`, art: 'ember_ring' },
   { id: 'opening', name: '첫 일격', desc: `체력이 ${p(F.opening.above)} 넘게 남은 적에게 피해 +${p(F.opening.dmg)}`, art: 'fang_necklace' },
-  { id: 'ward', name: '수호 결계', desc: `층마다 처음 ${F.ward.hits}번의 피해를 막아 줍니다`, art: 'seal_charm' },
+  { id: 'ward', name: '수호 결계', desc: `층마다 처음 ${F.ward.hits}번의 피해 차단`, art: 'seal_charm' },
   { id: 'crusher', name: '분쇄', desc: `연속 공격의 묵직한 막타 피해 +${p(F.crusher.dmg)}`, art: 'golem_fist' },
   { id: 'glass', name: '유리 검', desc: `주는 피해 +${p(F.glass.dmg)}`, cost: `받는 피해 +${p(F.glass.taken - 1)}`, art: 'runed_sword' },
   { id: 'greed', name: '탐욕', desc: `골드 ${F.greed.gold}배, 전리품 운 +${p(F.greed.fortune - 1)}`, cost: `주는 피해 −${p(F.greed.dmg)}`, art: 'drakefire_ring' },

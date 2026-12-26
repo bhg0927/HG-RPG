@@ -73,10 +73,10 @@ export const WEATHER_TINT: Record<Weather, number> = {
 export const RAIN_SOUND: Record<Weather, number> = { clear: 0, rain: 0.55, storm: 0.9, fog: 0, downpour: 0.9, ash: 0, cinder: 0 };
 
 export const WEATHER_NEWS: Record<Exclude<Weather, 'clear'>, string> = {
-  rain: '🌧 비가 내리기 시작합니다',
-  storm: '⛈ 천둥과 함께 비가 쏟아집니다',
-  fog: '🌫 숲에 짙은 안개가 깔립니다',
-  downpour: '🌧 늪에 장대비가 쏟아집니다',
-  ash: '🌋 화산재가 흩날립니다',
-  cinder: '🔥 불티 폭풍이 붑니다',
+  rain: '🌧 내리기 시작한 비',
+  storm: '⛈ 천둥과 함께 쏟아지는 비',
+  fog: '🌫 숲에 깔리는 짙은 안개',
+  downpour: '🌧 늪에 쏟아지는 장대비',
+  ash: '🌋 흩날리는 화산재',
+  cinder: '🔥 몰아치는 불티 폭풍',
 };

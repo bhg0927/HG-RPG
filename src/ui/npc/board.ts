@@ -64,7 +64,7 @@ export function renderBoard() {
         const pts = pointsTotal(s.level) - pointsTotal(from);
         ui.toast(`레벨 ${s.level}!${pts > 0 ? ` 스킬 포인트 +${pts}` : ''}`, 'good');
         const news = [...rewardsBetween(from, s.level), ...buffsUnlockedBetween(from, s.level).map((d) => `버프 「${d.name}」`)];
-        if (news.length) ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
+        if (news.length) ui.banner('새로운 해금!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
       }
       if (lastEmberGain > 0) ui.toast(`잔불 각인 포인트 +${lastEmberGain}`, 'good');
       if (qs.done % QUEST_STREAK === 0) {
@@ -72,7 +72,7 @@ export function renderBoard() {
         const item = makeItem(tier, Math.random, { minRarity: 2 });
         if (addItem(item) || stashItem(item)) {
           sfx('rare');
-          ui.banner(`📜 의뢰 ${qs.done}회 달성!`, `[${RARITIES[item.rarity].name}] ${itemName(item)} 을(를) 받았습니다`, RARITIES[item.rarity].color);
+          ui.banner(`📜 의뢰 ${qs.done}회 달성!`, `[${RARITIES[item.rarity].name}] ${itemName(item)} 획득`, RARITIES[item.rarity].color);
         }
       }
       fillQuests(qs, s.flags, Math.random);
@@ -94,7 +94,7 @@ export function renderBoard() {
     `<div class="board-head"><h3>의뢰 게시판</h3><div class="purse">${goldHtml(s.gold)}</div></div>
      <div class="streak">${meter((qs.done % QUEST_STREAK) / QUEST_STREAK, '#5a86c4', `희귀 이상 장비까지 ${toStreak}개`)}<small>지금까지 ${qs.done}개 완료</small></div>
      <div class="ui-scroll list">${rows}
-     ${ranks ? `<h4 class="sect">보스 다시 도전</h4><p class="note">잡을 때마다 한 단계 올라 세지고 보상이 커집니다 (최대 ★10). 그 보스에게 쓰러지면 한 단계 내려갑니다.</p>${ranks}` : ''}</div>`,
+     ${ranks ? `<h4 class="sect">보스 다시 도전</h4><p class="note">잡을 때마다 한 단계 상승, 적은 강해지고 보상은 증가 (최대 ★10). 그 보스에게 쓰러지면 한 단계 하락.</p>${ranks}` : ''}</div>`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: 'board' },
   );

@@ -25,10 +25,10 @@ interface Light {
 }
 
 const NEWS: Record<Phase, [string, 'info' | 'good' | 'warn']> = {
-  dusk: ['🌇 해가 기웁니다. 곧 밤이 됩니다', 'info'],
-  night: [`🌙 밤이 되었습니다. 몬스터가 사나워지지만 경험치 · 골드 +${Math.round((NIGHT_BONUS.exp - 1) * 100)}%, 지역 장비도 더 잘 나옵니다`, 'warn'],
-  dawn: ['🌅 동이 틉니다. 밤의 몬스터가 물러갑니다', 'good'],
-  day: ['☀ 아침이 밝았습니다', 'good'],
+  dusk: ['🌇 기우는 해. 다가오는 밤', 'info'],
+  night: [`🌙 밤의 시작. 사나워진 몬스터, 대신 경험치 · 골드 +${Math.round((NIGHT_BONUS.exp - 1) * 100)}%, 지역 장비 확률 상승`, 'warn'],
+  dawn: ['🌅 동틀 녘. 물러가는 밤의 몬스터', 'good'],
+  day: ['☀ 밝아 온 아침', 'good'],
 };
 
 export class Daylight {

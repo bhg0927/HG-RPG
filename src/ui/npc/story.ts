@@ -83,7 +83,7 @@ export function lookClue() {
     if (!findClue(st, c.id)) return;
     persist();
     sfx('success');
-    ui.toast(echo ? '🔎 촌장 에드릭에게 이 목소리 이야기를 해 보세요' : `🔎 옛 기사단의 단서 ${cluesFound(st)} / ${CLUES.length}`, 'good', '#ffe9b8');
+    ui.toast(echo ? '🔎 촌장 에드릭에게 이 목소리 이야기 전하기' : `🔎 옛 기사단의 단서 ${cluesFound(st)} / ${CLUES.length}`, 'good', '#ffe9b8');
     ui.hooks.clueFound(c.id);
   });
 }

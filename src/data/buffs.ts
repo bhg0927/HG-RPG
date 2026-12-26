@@ -32,8 +32,8 @@ export const BUFFS: Record<BuffId, BuffDef> = {
   cry: { id: 'cry', name: '전투 함성', desc: `6초 동안 공격력 +${pct(F.cry.dmg)}, 공격 속도 +${pct(F.cry.aspd)}`, level: 1, ms: 6000, cooldown: 20000, icon: 'ico-cry', color: 0xff5a4a },
   guard: { id: 'guard', name: '수호 태세', desc: `6초 동안 받는 피해 −${pct(1 - F.guard.taken)}, 밀려나지 않음`, level: 8, ms: 6000, cooldown: 20000, icon: 'ico-guard', color: 0xffd86a },
   gale: { id: 'gale', name: '질풍', desc: `8초 동안 이동 속도 +${pct(F.gale.move - 1)}, 구르기 대기시간 −${pct(1 - F.gale.dodgeCd)}`, level: 14, ms: 8000, cooldown: 18000, icon: 'ico-dash', color: 0x9ff0d0 },
-  infuse: { id: 'infuse', name: '원소 부여', desc: '8초 동안 공격에 화상 · 한기 · 감전이 1초씩 돌아가며 묻습니다', level: 20, ms: 8000, cooldown: 20000, icon: 'ico-infuse', color: 0xb8a0ff },
-  counter: { id: 'counter', name: '반격 태세', desc: `6초 동안 맞으면 피해를 막고 되받아칩니다 (공격력 ${pct(F.counter.mult)}, 반드시 치명타, ${F.counter.max}번까지)`, level: 25, ms: 6000, cooldown: 20000, icon: 'ico-parry', color: 0x9fe0ff },
+  infuse: { id: 'infuse', name: '원소 부여', desc: '8초 동안 공격에 화상 · 한기 · 감전이 1초씩 돌아가며 부여', level: 20, ms: 8000, cooldown: 20000, icon: 'ico-infuse', color: 0xb8a0ff },
+  counter: { id: 'counter', name: '반격 태세', desc: `6초 동안 맞으면 피해를 막고 반격 (공격력 ${pct(F.counter.mult)}, 반드시 치명타, ${F.counter.max}번까지)`, level: 25, ms: 6000, cooldown: 20000, icon: 'ico-parry', color: 0x9fe0ff },
 };
 
 export const BUFF_IDS: BuffId[] = ['cry', 'guard', 'gale', 'infuse', 'counter'];

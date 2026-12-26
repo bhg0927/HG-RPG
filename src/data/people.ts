@@ -157,7 +157,7 @@ export const PEOPLE: PersonDef[] = [
     id: 'hunter', name: H, map: 'field', place: 'grave', x: 14, y: 79,
     trail: [[55, 86], [49, 84], [42, 81], [33, 77], [25, 73], [17, 73]],
     bring: { x: 53, y: 88, name: '남쪽 갈림길' },
-    told: '다리를 저는 발자국입니다', hide: '숨어 있겠소!',
+    told: '다리를 저는 발자국', hide: '숨어 있겠소!',
     cry: '거기 누구 있소?',
     rumor: '변경 초원 「남쪽 갈림길」 길잡이 돌 옆에서 다리를 저는 발자국이 서쪽으로 이어진다고 한다.',
     hello: [
@@ -241,7 +241,7 @@ export const PEOPLE: PersonDef[] = [
   {
     id: 'peddler', name: P, map: 'forest', place: 'cart', x: 107, y: 82,
     trail: [[72, 71], [78, 79], [87, 80], [96, 80]],
-    told: '짐을 끌고 간 자국입니다',
+    told: '짐을 끌고 간 자국',
     cry: '누구 없어요?',
     rumor: '검은 숲 「숲속 갈림길」에서 동쪽으로 짐을 끌고 간 자국이 나 있다고 한다.',
     hello: [
@@ -322,7 +322,7 @@ export const PEOPLE: PersonDef[] = [
     id: 'apprentice', name: A, map: 'mine', place: 'iron', x: 111, y: 69,
     trail: [[82, 77], [88, 76], [94, 73], [102, 73]],
     bring: { x: 82, y: 76, name: '아래층 갈림길' },
-    told: '헤맨 듯한 작은 발자국입니다', hide: '저 숨을게요!',
+    told: '헤맨 듯한 작은 발자국', hide: '저 숨을게요!',
     cry: '여기가 어디지…',
     rumor: '버려진 광산 「아래층 갈림길」 길잡이 돌에서 작은 발자국이 동쪽으로 헤매고 있다고 한다.',
     hello: [
@@ -406,7 +406,7 @@ export const PEOPLE: PersonDef[] = [
   {
     id: 'monk', name: N, map: 'swamp', place: 'chapel', x: 84, y: 73,
     trail: [[70, 58], [69, 64], [68, 69], [76, 70]],
-    told: '맨발로 걸은 발자국입니다',
+    told: '맨발로 걸은 발자국',
     cry: '길 잃은 분입니까?',
     rumor: '안개 늪 「가운데 섬」에서 맨발 자국이 「가라앉은 예배당」 쪽으로 이어진다고 한다.',
     hello: [
@@ -486,7 +486,7 @@ export const PEOPLE: PersonDef[] = [
   {
     id: 'archivist', name: I, map: 'volcano', place: 'outpost', x: 42, y: 108,
     trail: [[56, 102], [47, 104]],
-    told: '종이 조각이 함께 떨어진 발자국입니다',
+    told: '종이 조각이 함께 떨어진 발자국',
     cry: '밟지 마세요, 기록이에요!',
     rumor: '잿불 화산 「기슭 갈림길」에서 「기사단 전초기지 잔해」 쪽으로 종이 조각이 흩어져 있다고 한다.',
     hello: [

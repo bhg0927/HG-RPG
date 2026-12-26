@@ -26,7 +26,7 @@ export function renderPractice() {
     .join('');
   show(
     `<h3>우두머리와 연습</h3>
-     <p class="note">경험치 · 골드 · 전리품은 없고, 쓰러져도 잃는 것이 없습니다. 쓴 물약과 궁극기도 끝나면 되돌아옵니다. 그만두려면 귀환 버튼을 누르세요.</p>
+     <p class="note">경험치 · 골드 · 전리품 없음, 쓰러져도 손실 없음. 쓴 물약과 궁극기도 끝나면 원상 복구. 그만두려면 귀환 버튼.</p>
      <div class="ui-scroll list">${rows}</div>`,
     {
       step: (el) => {

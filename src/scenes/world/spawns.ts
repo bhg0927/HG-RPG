@@ -101,14 +101,14 @@ export function spawnBoss(world: WorldScene, id: BossId, x: number, y: number) {
   boss.rift = rift;
   boss.basePace = awakenScale(lv).pace;
   if (id === 'chief' && world.gates.has('3')) boss.aggroRange = practice ? 100 : 0; // 철창이 열리면 깨어난다
-  if (practice) world.time.delayedCall(700, () => ui.toast(`연습: ${st.name}. 보상도 잃는 것도 없습니다. 그만두려면 귀환 버튼`, 'info'));
+  if (practice) world.time.delayedCall(700, () => ui.toast(`연습: ${st.name}. 보상도 손실도 없음. 그만두려면 귀환 버튼`, 'info'));
   if (lv > 0) {
     boss.setBaseTint(0xd8b0ff);
     run.zoneLv = AWAKEN_LEVEL;
     run.elevated = true;
     const sc = awakenScale(lv);
     if (!practice) world.time.delayedCall(700, () =>
-      ui.toast(rift ? `봉인의 균열! ${st.name}이(가) 길을 막습니다. 쓰러뜨리면 창살이 열립니다 (각성 ${lv}단계급)` : `${st.name} (각성 1단계 = 드래곤 급 · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계는 촌장에게서 바꿀 수 있습니다`, 'warn'),
+      ui.toast(rift ? `봉인의 균열! ${st.name} 출현! 쓰러뜨리면 창살 개방 (각성 ${lv}단계급)` : `${st.name} (각성 1단계 = 드래곤 급 · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계 변경은 촌장에게서`, 'warn'),
     );
   }
   world.boss = boss;
@@ -215,11 +215,11 @@ export function maybeGoldSlime(world: WorldScene) {
   if (!p) return;
   const st = scaled(world, GOLD_SLIME.stats);
   const g = new GoldSlime(world, p.x, p.y, world, st);
-  g.onEscape = () => ui.toast('황금 슬라임이 땅속으로 도망쳤습니다…', 'warn');
+  g.onEscape = () => ui.toast('땅속으로 도망친 황금 슬라임…', 'warn');
   world.enemies.add(g);
   world.time.delayedCall(1200, () => {
     sfx('goldslime');
-    ui.toast('✨ 어디선가 짤랑거리는 소리가… 황금 슬라임이 나타났습니다!', 'item', '#ffd54a');
+    ui.toast('✨ 어디선가 짤랑거리는 소리가… 황금 슬라임 출현!', 'item', '#ffd54a');
   });
 }
 
@@ -253,10 +253,10 @@ export function maybeTreasureGoblin(world: WorldScene) {
     const amount = Math.max(1, Math.round(TREASURE_GOB.coinPerHit * tierScale(world).gold * build().goldMult));
     spawnPickup(world, 'gold', g.x, g.y - 2, amount);
   };
-  g.onEscape = () => ui.toast('보물 고블린이 금빛 문으로 사라졌습니다…', 'warn');
+  g.onEscape = () => ui.toast('금빛 문으로 사라진 보물 고블린…', 'warn');
   world.enemies.add(g);
   world.time.delayedCall(1400, () => {
     sfx('goldslime');
-    ui.toast('💰 짤랑짤랑… 자루를 멘 보물 고블린이 나타났습니다! 놓치기 전에 잡으세요', 'item', '#ffd54a');
+    ui.toast('💰 짤랑짤랑… 자루를 멘 보물 고블린 출현! 놓치기 전에 처치', 'item', '#ffd54a');
   });
 }

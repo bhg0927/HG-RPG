@@ -198,7 +198,7 @@ export function updateRecall(world: WorldScene, time: number) {
   if (controls.recallQueued) {
     controls.recallQueued = false;
     if (!canRecall(world.map.id, world.map.safe)) {
-      ui.toast('이미 요새 안입니다');
+      ui.toast('이미 요새 안');
     } else if (!world.recall) {
       const p = world.player;
       const fx = world.add.ellipse(p.x, p.y + 2, 10, 5, 0x5ab0ff, 0.55).setDepth(p.y + 50).setStrokeStyle(1, 0xbfe2ff, 0.9);
@@ -206,7 +206,7 @@ export function updateRecall(world: WorldScene, time: number) {
       p.setTint(0xbfe2ff);
       world.recall = { until: time + RECALL_MS, hp: run.hp, fx };
       sfx('recall');
-      ui.toast(world.practice ? '연습을 그만둡니다… (움직이거나 맞으면 끊김)' : '귀환 주문을 외웁니다… (움직이거나 맞으면 끊김)');
+      ui.toast(world.practice ? '연습 중단 중… (움직이거나 맞으면 끊김)' : '귀환 주문 영창… (움직이거나 맞으면 끊김)');
     }
   }
   const r = world.recall;
@@ -218,7 +218,7 @@ export function updateRecall(world: WorldScene, time: number) {
     r.fx.destroy();
     p.restoreTint();
     world.recall = null;
-    ui.toast('귀환이 끊겼습니다', 'warn');
+    ui.toast('귀환 중단', 'warn');
     return;
   }
   if (time < r.until) return;

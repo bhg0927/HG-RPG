@@ -37,7 +37,8 @@ export function journalTab(acts: Actions): string {
     const name = done || i === now ? (BOSSES.find((b) => b.id === t.boss)?.short ?? '') : '???';
     return `<div class="${done ? 'done' : i === now ? 'now' : ''}">${face(t.boss, done || i === now ? '' : 'unknown')}<small>${esc(name)}</small></div>`;
   }).join('');
-  const places = WAYPOINT_IDS.map((id) => (s.visited.includes(id) ? `<span class="tag">${esc(MAPS[id].name)}</span>` : '<span class="tag off">???</span>')).join('');
+  const been = WAYPOINT_IDS.filter((id) => s.visited.includes(id));
+  const list = (lines: string[]) => `<ul class="notes">${lines.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
   acts.clue = () => {
     cluesShown.add(goal.id);
     renderMenu();
@@ -50,9 +51,10 @@ export function journalTab(acts: Actions): string {
       ${cluesShown.has(goal.id) ? `<div class="clue"><b>단서</b>${esc(goal.clue)}</div>` : '<button data-act="clue">단서 펼치기</button>'}
     </div>
     <h4 class="sect">봉인석 파편 <small>${s.shards} / 5</small></h4><div class="trail">${trail}</div>
-    ${folk.length ? `<h4 class="sect">사람과 부탁 <small>${saved(s.people).length} / ${PEOPLE.length}</small></h4><ul class="notes">${folk.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-    ${notes.length ? `<h4 class="sect">곁가지 소문</h4><ul class="notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-    <h4 class="sect">가 본 곳 <small>${WAYPOINT_IDS.filter((id) => s.visited.includes(id)).length} / ${WAYPOINT_IDS.length}</small></h4><div class="tags">${places}</div>
-    <p class="note">가시덤불, 잔해, 물, 용암으로 막힌 길은 보스를 쓰러뜨리면 열립니다. 지도 가장자리의 이정표가 가 본 곳의 이름을 알려 줍니다.</p>
+    ${folk.length ? `<h4 class="sect">사람과 부탁 <small>${saved(s.people).length} / ${PEOPLE.length}</small></h4>${list(folk)}` : ''}
+    ${notes.length ? `<h4 class="sect">곁가지 소문</h4>${list(notes)}` : ''}
+    <h4 class="sect">가 본 곳 <small>${been.length} / ${WAYPOINT_IDS.length}</small></h4>
+    <p class="been">${been.length ? been.map((id) => esc(MAPS[id].name)).join(' · ') : '아직 없음'}</p>
+    <p class="note">가시덤불 · 잔해 · 물 · 용암으로 막힌 길은 보스를 쓰러뜨리면 열림.</p>
   </div>`;
 }

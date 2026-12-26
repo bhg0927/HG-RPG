@@ -376,7 +376,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.setupTown();
       this.folk = new TownPeople(this);
     }
-    ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적이 노리고 있어 쉴 수 없습니다.' : (this.open?.restBlock() ?? null));
+    ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적에게 노려지는 중, 휴식 불가.' : (this.open?.restBlock() ?? null));
     ui.hooks.rest = (meal = '', price = 0) => this.rest(meal, price);
 
     this.setupKeyboard();
@@ -387,13 +387,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const wasHurt = run.hp < stats().maxHp;
       run.hp = stats().maxHp;
       run.mana = stats().maxMana;
-      if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 쉬어 체력을 회복했습니다');
+      if (wasHurt && !this.startInfo.intro) ui.toast('요새에서 휴식, 체력 회복');
     }
     ui.here = this.map.id;
     ui.onTravel = (to, arrive, depth) => this.travel(to, arrive, depth);
     if (this.map.id !== 'town' && this.map.id !== 'deep' && !run.save.visited.includes(this.map.id)) {
       run.save.visited.push(this.map.id);
-      if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역이 새겨졌습니다: ${this.map.name}`, 'good'));
+      if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역 추가: ${this.map.name}`, 'good'));
     }
     if (pos && run.save.portal && !this.startInfo.rebuilt && !this.practice) run.save.portal = null;
     if (this.map.id === 'town') {
@@ -405,26 +405,26 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     if (this.map.id === 'forest' && !run.save.flags.forestVisited) {
       run.save.flags.forestVisited = true;
-      this.time.delayedCall(800, () => ui.toast('늑대는 무리 지어 둘러쌉니다. 한 마리씩 달려드는 순간(직선 예고)을 노려 구르세요', 'warn'));
+      this.time.delayedCall(800, () => ui.toast('늑대는 무리 지어 포위. 한 마리씩 달려드는 순간(직선 예고)에 구르기', 'warn'));
     }
     if (this.map.id === 'mine' && !run.save.flags.mineVisited) {
       run.save.flags.mineVisited = true;
-      this.time.delayedCall(800, () => ui.toast('해골은 쓰러져도 다시 일어납니다. 뼈 무더기를 연속 공격 마지막 타·기술로 부수세요', 'warn'));
-      this.time.delayedCall(4200, () => ui.toast('바닥의 가시 함정은 붉게 깜빡인 뒤 솟아오릅니다'));
+      this.time.delayedCall(800, () => ui.toast('해골은 쓰러져도 다시 기상. 뼈 무더기를 연속 공격 마지막 타·기술로 파괴', 'warn'));
+      this.time.delayedCall(4200, () => ui.toast('바닥의 가시 함정: 붉게 깜빡인 뒤 솟아오름'));
     }
     if (this.map.id === 'swamp' && !run.save.flags.swampVisited) {
       run.save.flags.swampVisited = true;
-      this.time.delayedCall(800, () => ui.toast('짙은 안개로 멀리 보이지 않습니다. 초록 독 웅덩이는 밟으면 계속 아픕니다', 'warn'));
-      this.time.delayedCall(4400, () => ui.toast('늪 마녀는 붙으면 순간이동합니다. 마녀가 마법 지팡이를 갖고 있다는 소문이…'));
+      this.time.delayedCall(800, () => ui.toast('짙은 안개로 좁아진 시야. 초록 독 웅덩이는 밟는 동안 계속 피해', 'warn'));
+      this.time.delayedCall(4400, () => ui.toast('늪 마녀는 붙으면 순간이동. 마녀가 마법 지팡이를 갖고 있다는 소문…'));
     }
     if (this.map.id === 'volcano' && !run.save.flags.volcanoVisited) {
       run.save.flags.volcanoVisited = true;
-      this.time.delayedCall(800, () => ui.toast('용암은 건널 수 없습니다. 분화구가 붉게 달아오르면 곧 불기둥이 솟습니다', 'warn'));
+      this.time.delayedCall(800, () => ui.toast('용암은 통행 불가. 분화구가 붉게 달아오르면 곧 불기둥', 'warn'));
     }
     if (this.practice) this.practiceFrom = this.time.now;
-    else if (this.map.id === 'peak') this.time.delayedCall(900, () => ui.toast('드래곤이 불을 뿜고 나면 목의 열기 배출구가 드러납니다. 그때가 기회입니다', 'warn'));
-    if (this.map.id === 'lair') this.time.delayedCall(900, () => ui.toast('히드라가 진흙에서 솟아오른 직후, 머리가 땅에 박혀 무방비가 됩니다', 'warn'));
-    if (this.map.id === 'quarry') this.time.delayedCall(900, () => ui.toast('골렘이 땅을 내리친 직후, 가슴의 심장석을 노리세요', 'warn'));
+    else if (this.map.id === 'peak') this.time.delayedCall(900, () => ui.toast('드래곤이 불을 뿜고 나면 목의 열기 배출구 노출. 그때가 기회', 'warn'));
+    if (this.map.id === 'lair') this.time.delayedCall(900, () => ui.toast('히드라가 진흙에서 솟아오른 직후, 머리가 땅에 박혀 무방비', 'warn'));
+    if (this.map.id === 'quarry') this.time.delayedCall(900, () => ui.toast('골렘이 땅을 내리친 직후, 가슴의 심장석이 약점', 'warn'));
     maybeGoldSlime(this);
     maybeTreasureGoblin(this);
     scheduleHorde(this);
@@ -432,7 +432,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     announceBossRank(this);
     if (this.map.id === 'dungeon' && !run.save.flags.dungeonVisited) {
       run.save.flags.dungeonVisited = true;
-      this.time.delayedCall(700, () => ui.toast('철창 너머로 가려면 방의 몬스터를 모두 쓰러뜨리세요'));
+      this.time.delayedCall(700, () => ui.toast('철창을 여는 조건: 방의 몬스터 전멸'));
     }
     if (this.map.depth) {
       if (this.map.depth > run.save.deepest) {
@@ -441,7 +441,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         newTitles(this, titles, 2500);
         if (this.map.depth > 1) this.time.delayedCall(700, () => ui.toast(`최고 기록: 지하 ${this.map.depth}층`, 'good'));
       }
-      if (this.map.depth === 1) this.time.delayedCall(900, () => ui.toast('들어올 때마다 모양이 바뀝니다. 계단(▼)은 더 깊이, 푸른 문은 요새로'));
+      if (this.map.depth === 1) this.time.delayedCall(900, () => ui.toast('들어올 때마다 바뀌는 굴. 계단(▼)은 더 깊이, 푸른 문은 요새로'));
       this.askBlessings();
     }
     persist();
@@ -470,7 +470,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       resetControls();
       ui.pickBlessings(() => {
         this.bigMoment(0xffd27a);
-        ui.toast('축복을 받았습니다 (메뉴 → 능력에서 다시 볼 수 있습니다)', 'good', '#ffd27a');
+        ui.toast('축복 획득 (메뉴 → 능력에서 확인)', 'good', '#ffd27a');
       });
     });
   }
@@ -496,7 +496,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const fin = questProgress(run.save.quests, ev);
     for (const q of fin) {
       sfx('success');
-      ui.toast(`📜 의뢰 완료: ${questTitle(q)} — 요새의 의뢰 게시판에서 보상을 받으세요`, 'good', '#ffe08a');
+      ui.toast(`📜 의뢰 완료: ${questTitle(q)} — 요새의 의뢰 게시판에서 보상 수령`, 'good', '#ffe08a');
     }
     if (fin.length) persist();
   }
@@ -562,8 +562,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       resetControls();
       const name = `${BOSS_INFO[p.id].short}${p.lv ? ` 각성 ${p.lv}단계` : ''}`;
       ui.dialog({
-        title: won ? '연습 끝: 이겼습니다' : '연습 끝: 쓰러졌습니다',
-        text: `${name}\n걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초${won ? '' : `, 남은 체력 ${left}%`}\n\n쓴 물약과 궁극기는 되돌아옵니다.`,
+        title: won ? '연습 종료: 승리' : '연습 종료: 패배',
+        text: `${name}\n걸린 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초${won ? '' : `, 남은 체력 ${left}%`}\n\n쓴 물약과 궁극기는 원상 복구.`,
         choices: [
           { label: '다시 연습', primary: true, action: () => this.startPractice(p) },
           { label: '요새로', action: () => this.travel('town', 'a') },
@@ -618,7 +618,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
             : '드래곤이 잠들었으니 이제 요새를 제대로 완성할 때일세.\n\n용비늘로 건물을 3단계까지 올릴 수 있네. 훈련장에서는 자네가 잡은 우두머리들과 연습도 할 수 있을 게야.',
       choices: [
         { label: '재건 보기', primary: true, action: () => ui.rebuild() },
-        { label: '나중에', action: () => ui.toast('촌장에게 말을 걸면 언제든 볼 수 있습니다') },
+        { label: '나중에', action: () => ui.toast('촌장과 대화하면 언제든 다시 보기 가능') },
       ],
     });
   }
@@ -644,7 +644,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (!this.leaving) cam.fadeIn(700, 0, 0, 0);
       sfx('success');
       if (meal) ui.toast(`${MEAL_BY_ID[meal].name}: ${MEAL_BY_ID[meal].desc} (${mealUntil(run.save.town)})`, 'good');
-      else if (run.save.town.meal) ui.toast(`${MEAL_BY_ID[run.save.town.meal].name} 효과가 이어집니다 (${mealUntil(run.save.town)})`, 'good');
+      else if (run.save.town.meal) ui.toast(`${MEAL_BY_ID[run.save.town.meal].name} 효과 유지 (${mealUntil(run.save.town)})`, 'good');
     });
   }
 
@@ -870,8 +870,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       }
     }
     this.pickups = [];
-    if (stashed > 0) ui.toast(`가방이 넘쳐 장비 ${stashed}개를 더 담았습니다. 정리할 때까지 새 장비를 줍지 못합니다`, 'warn');
-    if (soldGold > 0) ui.toast(`가방에 더 담을 수 없어 남은 장비를 ${soldGold} G에 팔았습니다`, 'warn');
+    if (stashed > 0) ui.toast(`가방이 넘쳐 장비 ${stashed}개 초과 보관. 정리할 때까지 새 장비 획득 불가`, 'warn');
+    if (soldGold > 0) ui.toast(`가방에 더 담을 수 없어 남은 장비를 ${soldGold} G에 판매`, 'warn');
     persist();
     const cam = this.cameras.main;
     cam.fadeOut(220, 0, 0, 0);
@@ -1002,12 +1002,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     let rankNote = '';
     if (this.boss && this.boss.alive && this.boss.rank > 0) {
       const r = rankDown(s.bossRank, this.boss.kind);
-      rankNote = `\n보스의 다시 도전 단계가 한 단계 내려갔습니다 (${r > 0 ? bossRankLabel(r) : '기본'}).`;
+      rankNote = `\n보스의 다시 도전 단계 1 하락 (${r > 0 ? bossRankLabel(r) : '기본'}).`;
     }
     // 굴에서 쓰러지면 도전이 끝난다
     let deepNote = '';
     if (this.map.depth && s.deep) {
-      deepNote = `\n\n이번 도전: 지하 ${s.deep.start}층 → ${s.deep.floor}층, 축복 ${s.deep.picks.length}개. 축복은 사라졌지만 최고 기록(${s.deepest}층)은 남습니다.`;
+      deepNote = `\n\n이번 도전: 지하 ${s.deep.start}층 → ${s.deep.floor}층, 축복 ${s.deep.picks.length}개. 축복은 사라졌지만 최고 기록(${s.deepest}층)은 유지.`;
       s.deep = null;
       if (s.portal?.map === 'deep') s.portal = null;
     }
@@ -1015,7 +1015,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.time.delayedCall(900, () => {
       ui.dialog({
         title: '쓰러졌다…',
-        text: `정신을 잃은 당신을 순찰병이 요새로 데려왔습니다.${lost > 0 ? `\n치료비로 ${lost} G를 냈습니다.` : ''}${rankNote}${deepNote}`,
+        text: `정신을 잃은 뒤, 순찰병의 손에 요새로 귀환.${lost > 0 ? `\n치료비로 ${lost} G 지불.` : ''}${rankNote}${deepNote}`,
         choices: [{ label: '요새에서 다시 일어나기', action: () => this.travel('town', 'a') }],
       });
     });
@@ -1106,7 +1106,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       for (let i = 0; i < asc.bonusItems; i++) drop.items.push(makeItem(8, Math.random, { minRarity: 3, allowBoss: true, luck: b.fortune }));
       if (Math.random() < sealedChance(awakenLv, enemy.rift)) {
         drop.items.push(setPiece('sealed', 8, b.fortune));
-        this.time.delayedCall(500, () => ui.toast('봉인 수호자 세트 조각이 떨어졌습니다!', 'item', '#b48aff'));
+        this.time.delayedCall(500, () => ui.toast('봉인 수호자 세트 조각 등장!', 'item', '#b48aff'));
       }
     }
     const x = enemy.x;
@@ -1127,7 +1127,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random);
       if (rune) {
         run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
-        this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)}을(를) 얻었습니다 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
+        this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)} 획득 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
       }
     }
     // 보스 세트 조각
@@ -1143,11 +1143,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     spawnDrop(this, drop, x, y, bossTier || giant || kind === 'goldslime' || kind === 'treasure' ? 10 : enemy.champion ? 5 : 3);
     if (kind === 'goldslime') {
       this.cameras.main.flash(200, 255, 220, 90);
-      ui.toast('황금 슬라임을 잡았다! 금화가 쏟아집니다', 'item', '#ffd54a');
+      ui.toast('황금 슬라임 처치! 쏟아지는 금화', 'item', '#ffd54a');
     } else if (kind === 'treasure') {
       this.cameras.main.flash(220, 255, 220, 90);
       this.cameras.main.shake(200, 0.006);
-      ui.toast('보물 고블린을 잡았다! 자루가 터지며 보물이 쏟아집니다', 'item', '#ffd54a');
+      ui.toast('보물 고블린 처치! 자루가 터지며 쏟아지는 보물', 'item', '#ffd54a');
       this.questEvent({ type: 'treasure' });
     } else if (enemy.champion) {
       this.floatAt(x, y - 14, '강화 몬스터 처치!', '#ffd27a', 14);
@@ -1176,10 +1176,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
         const first = !run.save.techs.main[weaponType()] && main.mastery === 1;
         if (first) run.save.techs.main[weaponType()] = main.id;
         this.bigMoment(0x8ac8ff);
-        ui.banner(`주력 기술 「${main.name}」 해금!`, first ? '공격 버튼을 누르고 있으면 나갑니다. 마나가 바닥나면 평타로 되찾습니다' : `${main.desc} (메뉴 → 스킬에서 고르기)`, '#8ac8ff');
+        ui.banner(`주력 기술 「${main.name}」 해금!`, first ? '공격 버튼을 누르고 있으면 연속 발동. 마나가 바닥나면 평타로 회복' : `${main.desc} (메뉴 → 스킬에서 고르기)`, '#8ac8ff');
       } else if (mastery === EVO_MASTERY) {
         this.bigMoment(0xffd27a);
-        ui.banner(`${name} 숙련 ${mastery} · 주력 기술 진화!`, '기술마다 두 갈래 중 하나. 메뉴 → 스킬에서 고르고 언제든 바꿉니다', '#ffd27a');
+        ui.banner(`${name} 숙련 ${mastery} · 주력 기술 진화!`, '기술마다 두 갈래 중 하나. 메뉴 → 스킬에서 선택, 언제든 변경', '#ffd27a');
       } else if (un) {
         this.bigMoment(0xffb070);
         ui.banner(`${name} 숙련 ${mastery} · 「${un.name}」 해금!`, un.desc, '#ffb070');
@@ -1194,7 +1194,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.combo >= 10) this.questEvent({ type: 'combo', n: this.combo });
     if (bossTier && !enemy.rift && !run.save.flags.dragonDefeated && enemy.kind !== 'dragon') {
       const next = rankUp(run.save.bossRank, enemy.kind);
-      if (next > rank) this.time.delayedCall(3200, () => ui.toast(`다음 도전부터 ${enemy.stats.name.replace(/ ★\d+$/, '')} ${bossRankLabel(next)}: 더 세지고 보상도 커집니다`, 'info', '#ffd27a'));
+      if (next > rank) this.time.delayedCall(3200, () => ui.toast(`다음 도전부터 ${enemy.stats.name.replace(/ ★\d+$/, '')} ${bossRankLabel(next)}: 난이도 상승, 보상 증가`, 'info', '#ffd27a'));
     }
 
     if (enemy.rift) onRiftCleared(this, x, y);
@@ -1230,7 +1230,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.floatAt(p.x, p.y - 28, '✦ 잔불 각인 +1', '#ffb050', 16);
     sfx('levelup');
     const left = emberLeft(run.save.ember);
-    ui.toast(`잔불 각인 포인트를 얻었습니다 (남은 ${left}점 · 메뉴 → 스킬)`, 'good');
+    ui.toast(`잔불 각인 포인트 획득 (남은 ${left}점 · 메뉴 → 스킬)`, 'good');
   }
 
   /** 큰 성장 순간 연출: 번쩍 + 흔들림 + 불꽃 고리 */
@@ -1282,7 +1282,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (news.length) {
       this.time.delayedCall(700, () => {
         sfx('legend');
-        ui.banner('새로 열렸습니다!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
+        ui.banner('새로운 해금!', `${news.join(' · ')} (가방 메뉴 → 스킬)`, '#ffd27a');
       });
     }
     vibrate(60);
@@ -1292,7 +1292,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   summonMinions(x: number, y: number) {
     const bk = this.boss?.kind;
     sfx('roar');
-    ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 무리가 달려옵니다' : bk === 'hydra' ? '히드라의 포효! 늪에서 독두꺼비가 튀어나옵니다' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 드레이크가 날아듭니다' : bk === 'golem' ? '골렘이 땅을 울립니다! 광산 깊은 곳에서 무언가 기어 나옵니다' : '족장의 함성! 졸개들이 몰려옵니다', 'warn');
+    ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 달려오는 무리' : bk === 'hydra' ? '히드라의 포효! 늪에서 튀어나오는 독두꺼비' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 날아드는 드레이크' : bk === 'golem' ? '골렘의 땅울림! 광산 깊은 곳에서 기어 나오는 무언가' : '족장의 함성! 몰려오는 졸개들', 'warn');
     const kinds = MINIONS[(bk ?? 'chief') as BossId];
     // 각성한 보스의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
     // 초반 지역 · 균열에서도 드래곤 급 졸개가 되도록 지금 지도 배율을 되돌려 맞춘다
@@ -1342,12 +1342,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sfx('phase');
     const bk = this.boss?.kind;
     if (bk === 'dragon') {
-      ui.toast(phase === 3 ? '드래곤이 분노했습니다! 하늘에서 쉬지 않고 불덩이가 떨어집니다' : '드래곤의 비늘이 붉게 달아오릅니다! 더 빨라지고 유성이 늘어납니다', 'danger');
+      ui.toast(phase === 3 ? '드래곤의 분노! 하늘에서 쉬지 않고 떨어지는 불덩이' : '붉게 달아오른 드래곤의 비늘! 속도 상승, 유성 증가', 'danger');
       this.cameras.main.shake(350, 0.009);
       return;
     }
     ui.toast(
-      bk === 'bigwolf' ? '거대 늑대의 눈이 붉게 타오릅니다! 연속 공격이 늘어납니다' : bk === 'hydra' ? '히드라의 세 번째 머리가 깨어났습니다! 물어뜯기와 독 뱉기가 늘어납니다' : bk === 'golem' ? '골렘의 금이 붉게 달아오릅니다! 낙석이 늘어납니다' : isGiant(bk) ? giantOf(bk)!.say.rage : '족장이 분노했습니다! 공격이 빨라집니다',
+      bk === 'bigwolf' ? '붉게 타오르는 거대 늑대의 눈! 연속 공격 증가' : bk === 'hydra' ? '깨어난 히드라의 세 번째 머리! 물어뜯기와 독 뱉기 증가' : bk === 'golem' ? '붉게 달아오른 골렘의 금! 낙석 증가' : isGiant(bk) ? giantOf(bk)!.say.rage : '족장의 분노! 공격 속도 상승',
       'danger',
     );
     this.cameras.main.shake(250, 0.006);
@@ -1357,11 +1357,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     sfx('roar');
     this.cameras.main.shake(400, 0.01);
     this.floatAt(enemy.x, enemy.y - 40, '광폭화!', '#ff4a3a', 18);
-    ui.toast('보스가 광폭해졌습니다! 붉은 고리가 차오르면 굴러서 빠져나오세요', 'danger');
+    ui.toast('보스 광폭화! 붉은 고리가 차오르면 굴러서 탈출', 'danger');
   }
 
   onSkeletonDown(enemy: Enemy) {
-    if (!run.save.flags.golemDefeated && run.save.stats.kills < 400) this.floatAt(enemy.x, enemy.y - 16, '묵직한 공격으로 부수세요!', '#e8e2cc', 11);
+    if (!run.save.flags.golemDefeated && run.save.stats.kills < 400) this.floatAt(enemy.x, enemy.y - 16, '묵직한 공격으로 파괴!', '#e8e2cc', 11);
   }
 
   // ---------------------------------------------------------------------------
@@ -1467,7 +1467,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
           action: () => {
             run.save.flags.introSeen = true;
             persist();
-            ui.toast('촌장 에드릭에게 다가가 말풍선 버튼(오른쪽 아래)을 누르세요');
+            ui.toast('촌장 에드릭에게 다가가 말풍선 버튼(오른쪽 아래) 누르기');
           },
         },
       ],

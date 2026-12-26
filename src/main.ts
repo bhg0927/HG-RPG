@@ -35,7 +35,7 @@ const worldRunning = () => game.scene.isActive('world') || game.scene.isPaused('
 const landscape = window.matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 540px)');
 const rotateNote = document.createElement('div');
 rotateNote.id = 'rotate-note';
-rotateNote.innerHTML = '<div><div class="ico">📱↻</div>폰을 <b>세로</b>로 돌려 주세요<br><small>세로 한 손 화면에 맞춰 만든 게임입니다</small></div>';
+rotateNote.innerHTML = '<div><div class="ico">📱↻</div>폰을 <b>세로</b>로 회전<br><small>세로 한 손 화면 전용 게임</small></div>';
 document.body.appendChild(rotateNote);
 
 /** 창이 없고 세로 화면일 때만 게임이 움직인다 */

@@ -114,7 +114,7 @@ export function openBigMap(world: WorldScene) {
   const left = m.open.chests.filter((c) => chestReady(o.log, c.id)).length;
   const region = m.id as RegionId;
   const has = (id: string) => run.save.codex.items.includes(id);
-  const gear = `<div class="mapgear"><b>지역 한정 장비 ${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length}</b><div>${REGIONAL[region].map((b) => `<span class="gem-box ${has(b.id) ? '' : 'none'}">${iconHtml(b.id)}</span>`).join('')}</div><small>상자 · 야영지 · 강적에게서 나옵니다 (자세히: 메뉴 → 도감 → 장비)</small></div>`;
+  const gear = `<div class="mapgear"><b>지역 한정 장비 ${regionalFound(region, run.save.codex.items)} / ${REGIONAL[region].length}</b><div>${REGIONAL[region].map((b) => `<span class="gem-box ${has(b.id) ? '' : 'none'}">${iconHtml(b.id)}</span>`).join('')}</div><small>상자 · 야영지 · 강적에게서 획득 (자세히: 메뉴 → 도감 → 장비)</small></div>`;
   show(
     `<h3>${esc(m.name)}</h3>
      <p class="note">찾은 곳 <b>${o.log.places.length} / ${m.open.places.length}</b> · 길잡이 돌 <b>${o.log.stones.length} / ${m.open.stones.length}</b> · 오늘 남은 상자 <b>${left} / ${m.open.chests.length}</b></p>

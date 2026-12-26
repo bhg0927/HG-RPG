@@ -83,7 +83,7 @@ export function updatePickups(world: WorldScene, time: number, delta: number) {
     if (full) {
       if (d < 12 && !pk.warned) {
         pk.warned = true;
-        ui.toast(pk.kind === 'item' ? '가방이 가득 찼습니다 (메뉴에서 정리)' : '물약을 더 들 수 없습니다', 'warn');
+        ui.toast(pk.kind === 'item' ? '가방 가득 참 (메뉴에서 정리)' : '물약 소지 한도 도달', 'warn');
       }
       if (d > 30) pk.warned = false;
       continue;
@@ -217,7 +217,7 @@ export function updateChests(world: WorldScene) {
     if (c.def) dropRegional(world, drop, c.def.camp ? 'camp' : 'chest', b.fortune);
     drop.gold = Math.round(drop.gold * tierScale(world).gold * b.goldMult);
     spawnDrop(world, drop, c.x, c.y + 6);
-    ui.toast(c.def ? '보물 상자를 열었습니다! 내일 다시 채워집니다' : '보물 상자를 열었습니다!', 'good');
+    ui.toast(c.def ? '보물 상자 개봉! 내일 다시 채워짐' : '보물 상자 개봉!', 'good');
     sfx('chest');
     world.questEvent({ type: 'chest' });
   }

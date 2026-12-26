@@ -27,7 +27,7 @@ const fineName = (g: FineGood) => (g.kind === 'gear' ? itemName(g.item!) : g.kin
 function fineCard(g: FineGood, btn: string): string {
   if (g.item) return itemCard(g.item, `${esc(itemMini(g.item))}<br>${gainTag(g.item)}`, btn);
   const art = g.kind === 'rune' ? `<span class="rune" style="--g:${RUNES[parseRune(g.key!)!.type].color}">${parseRune(g.key!)!.grade}</span>` : `<span class="gem-box r2">${lootHtml(g.kind === 'gem' ? g.key! : 'ore')}</span>`;
-  const desc = g.kind === 'rune' ? runeDesc(g.key!) : g.kind === 'gem' ? '희귀 · 전설 장비의 홈에 박습니다' : '브람이 평소에는 팔지 않는 것';
+  const desc = g.kind === 'rune' ? runeDesc(g.key!) : g.kind === 'gem' ? '희귀 · 전설 장비의 홈에 장착' : '브람이 평소에는 팔지 않는 것';
   return `<div class="card">${art}<div class="c-main"><div class="c-title">${esc(fineName(g))}</div><p>${esc(desc)}</p></div><div class="c-side">${btn}</div></div>`;
 }
 
@@ -56,7 +56,7 @@ export function renderShop() {
     const rows = shopGroups(s.flags)
       .map((g) => `<h4 class="sect">${esc(MAPS[g.zone].name)} <small>${BASE_BY_ID[g.items[0]].tier}단계 장비</small></h4>${g.items.map(itemRow).join('')}`)
       .join('');
-    const more = SHOP_GROUPS.some((g) => g.flag && !s.flags[g.flag]) ? '<p class="note">우두머리를 쓰러뜨릴 때마다 새 장비가 들어옵니다.</p>' : '';
+    const more = SHOP_GROUPS.some((g) => g.flag && !s.flags[g.flag]) ? '<p class="note">우두머리를 쓰러뜨릴 때마다 새 장비 입고.</p>' : '';
     body = `<div class="ui-scroll list">${more}${potionRow}${rows}</div>`;
     acts.buyPotion = () => {
       if (s.gold < POTION.price || s.potions >= POTION_MAX) return;
@@ -68,12 +68,12 @@ export function renderShop() {
       const b = BASE_BY_ID[el.dataset.id!];
       if (s.gold < b.price) return;
       if (s.inventory.length >= INVENTORY_MAX) {
-        ui.toast('가방이 가득 찼습니다', 'warn');
+        ui.toast('가방 가득 참', 'warn');
         return;
       }
       s.gold -= b.price;
       addItem(makeItem(b.tier, Math.random, { baseId: b.id, rarity: 0 }));
-      ui.toast(`${b.name}을(를) 샀습니다. 메뉴 → 장비에서 장착하세요`, 'good');
+      ui.toast(`${b.name} 구매. 메뉴 → 장비에서 장착`, 'good');
       renderShop();
     };
   } else if (view.shopTab === 'back') {
@@ -81,15 +81,15 @@ export function renderShop() {
     const rows = s.town.sold
       .map((it) => itemCard(it, `${esc(itemMini(it))}<br>${gainTag(it)}`, `<button class="price" data-act="back" data-uid="${esc(it.uid)}" ${full || s.gold < sellPrice(it) ? 'disabled' : ''}>${full ? '가득' : goldHtml(sellPrice(it))}</button>`))
       .join('');
-    body = `<p class="note">최근에 판 장비 ${SOLD_KEEP}개를 판 값 그대로 되삽니다. 박혀 있던 보석은 팔 때 주머니로 돌아왔습니다.</p>
-      <div class="ui-scroll list">${rows || '<div class="empty-note">최근에 판 장비가 없습니다.</div>'}</div>`;
+    body = `<p class="note">최근에 판 장비 ${SOLD_KEEP}개를 판 값 그대로 재매입. 박혀 있던 보석은 팔 때 주머니로 회수 완료.</p>
+      <div class="ui-scroll list">${rows || '<div class="empty-note">최근에 판 장비 없음.</div>'}</div>`;
     acts.back = (el) => {
       if (s.inventory.length >= INVENTORY_MAX) return;
       const it = buyBack(s, el.dataset.uid!);
       if (!it) return;
       addItem(it);
       persist();
-      ui.toast(`${itemName(it)}을(를) 되샀습니다`, 'good');
+      ui.toast(`${itemName(it)} 재매입`, 'good');
       renderShop();
     };
   } else if (view.shopTab === 'mat') {
@@ -102,7 +102,7 @@ export function renderShop() {
         return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[m].from}</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
       })
       .join('');
-    body = `<p class="note">가 본 지역의 재료만 들여옵니다. 우두머리를 잡을수록 값이 오릅니다. 철광석은 팔지 않습니다.</p><div class="ui-scroll list">${rows}</div>`;
+    body = `<p class="note">가 본 지역의 재료만 입고. 우두머리를 잡을수록 값 상승. 철광석은 취급하지 않음.</p><div class="ui-scroll list">${rows}</div>`;
     acts.mat = (el) => {
       if (!buyMaterial(s, el.dataset.id as MaterialId, Number(el.dataset.n), tier)) return;
       persist();
@@ -115,21 +115,21 @@ export function renderShop() {
     const full = g.kind === 'gear' && s.inventory.length >= INVENTORY_MAX;
     const btn = `<button class="price" data-act="fine" ${sold || full || s.gold < g.price ? 'disabled' : ''}>${sold ? '샀음' : full ? '가득' : goldHtml(g.price)}</button>`;
     const left = Math.max(1, Math.ceil(((day + 1) * DAY_MS - s.clock) / 60000));
-    body = `<p class="note">게임 속 하루에 하나씩 들여옵니다. 사지 않아도 아침이 오면 다른 물건으로 바뀝니다 (${left}분쯤 뒤).</p><div class="ui-scroll list">${fineCard(g, btn)}</div>`;
+    body = `<p class="note">게임 속 하루에 하나씩 입고. 사지 않아도 아침이 오면 다른 물건으로 교체 (${left}분쯤 뒤).</p><div class="ui-scroll list">${fineCard(g, btn)}</div>`;
     acts.fine = () => {
       if (g.kind === 'gear' && s.inventory.length >= INVENTORY_MAX) return;
       const got = buyFine(s, day);
       if (!got) return;
       if (got.item) addItem(got.item);
       persist();
-      ui.toast(`${fineName(got)}을(를) 샀습니다`, 'item', '#ffd27a');
+      ui.toast(`${fineName(got)} 구매`, 'item', '#ffd27a');
       renderShop();
     };
   } else {
     const rows = s.inventory
       .map((it) => {
         const armed = view.confirm === 'sell:' + it.uid;
-        return itemCard(it, `${esc(itemMini(it))}${it.gems?.length ? `<br>보석 ${it.gems.length}개는 주머니로 돌아옵니다` : `<br>${gainTag(it)}`}`, `<button class="price ${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : goldHtml(sellPrice(it))}</button>`);
+        return itemCard(it, `${esc(itemMini(it))}${it.gems?.length ? `<br>보석 ${it.gems.length}개는 주머니로 회수` : `<br>${gainTag(it)}`}`, `<button class="price ${armed ? 'danger' : ''}" data-act="sell" data-uid="${esc(it.uid)}">${armed ? '판매 확인' : goldHtml(sellPrice(it))}</button>`);
       })
       .join('');
     // 등급별로 한 번에 팔기: 아껴 둘 만한 장비는 빼고 센다 (systems/items.ts 의 bulkSellable)
@@ -142,9 +142,9 @@ export function renderShop() {
     const armed = groups.find((g) => view.confirm === `bulk:${g.rarity}`);
     const bulkBtn = groups.length
       ? `<div class="btns bulk">${groups.map((g) => `<button class="${g === armed ? 'danger' : ''}" data-act="sellBulk" data-r="${g.rarity}"><span class="r${g.rarity}">${RARITIES[g.rarity].name} ${g.items.length}개</span><small>${g === armed ? '한 번 더 눌러 팔기' : goldHtml(g.sum)}</small></button>`).join('')}</div>
-        <p class="note">등급별로 한 번에 팔기. 더 강한 장비(▲) · 세트 · 강화했거나 보석을 박은 장비는 남깁니다.</p>`
+        <p class="note">등급별로 한 번에 팔기. 더 강한 장비(▲) · 세트 · 강화했거나 보석을 박은 장비는 제외.</p>`
       : '';
-    body = `${bulkBtn}<div class="ui-scroll list">${rows || '<div class="empty-note">팔 물건이 없습니다.<br><small>장착 중인 장비는 팔 수 없습니다.</small></div>'}</div>`;
+    body = `${bulkBtn}<div class="ui-scroll list">${rows || '<div class="empty-note">팔 물건 없음.<br><small>장착 중인 장비는 판매 불가.</small></div>'}</div>`;
     acts.sellBulk = (el) => {
       const g = groups.find((x) => x.rarity === Number(el.dataset.r));
       if (!g) return;
@@ -157,7 +157,7 @@ export function renderShop() {
         if (removeItem(it.uid)) sellItem(it);
       }
       view.confirm = null;
-      ui.toast(`${RARITIES[g.rarity].name} 장비 ${g.items.length}개를 ${g.sum.toLocaleString('ko-KR')} G에 팔았습니다`, 'good');
+      ui.toast(`${RARITIES[g.rarity].name} 장비 ${g.items.length}개를 ${g.sum.toLocaleString('ko-KR')} G에 판매`, 'good');
       renderShop();
     };
     acts.sell = (el) => {
@@ -170,7 +170,7 @@ export function renderShop() {
       const it = removeItem(el.dataset.uid!);
       if (it) {
         const { gems } = sellItem(it);
-        if (gems) ui.toast(`박혀 있던 보석 ${gems}개를 주머니로 돌려받았습니다`, 'good');
+        if (gems) ui.toast(`박혀 있던 보석 ${gems}개 주머니로 회수`, 'good');
       }
       view.confirm = null;
       renderShop();

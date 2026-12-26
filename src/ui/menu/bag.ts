@@ -54,7 +54,7 @@ export function bagTab(acts: Actions): string {
   const selEq = SLOTS.map((sl) => s.equip[sl]).find((i) => i?.uid === view.selected);
   const selInv = s.inventory.find((i) => i.uid === view.selected);
   const sel = selEq ?? selInv;
-  let dock = `<div class="dock"><p class="empty">${s.inventory.length ? '장비를 누르면 여기에서 비교합니다<br>위쪽 칸을 누르면 그 부위만 보입니다' : '몬스터를 쓰러뜨리면 장비가 나옵니다'}</p></div>`;
+  let dock = `<div class="dock"><p class="empty">${s.inventory.length ? '장비를 누르면 여기에서 비교<br>위쪽 칸을 누르면 그 부위만 표시' : '장비는 몬스터를 쓰러뜨려 획득'}</p></div>`;
   let pop = '';
   if (sel) {
     const armed = view.confirm === 'drop:' + sel.uid;
@@ -70,7 +70,7 @@ export function bagTab(acts: Actions): string {
   const body = `
     ${dollHtml()}
     <div class="bag-head"><b>${all ? '가방' : `${view.bagFilter === 'weapon' ? '무기' : SLOT_LABEL[view.bagFilter as Slot]} ${shown.length}개`}</b>${all ? `<span class="${full ? 'lack' : ''}">${s.inventory.length} / ${INVENTORY_MAX}${full ? ' 가득 참' : ''}</span>` : '<button data-act="allbag">전체 보기</button>'}<em>${goldHtml(s.gold)}</em></div>
-    <div class="ui-scroll">${shown.length ? `<div class="grid">${tiles}</div>` : `<div class="empty-note">${s.inventory.length ? '이 부위의 다른 장비가 없습니다' : '가방이 비었습니다'}</div>`}
+    <div class="ui-scroll">${shown.length ? `<div class="grid">${tiles}</div>` : `<div class="empty-note">${s.inventory.length ? '이 부위의 다른 장비 없음' : '텅 빈 가방'}</div>`}
       <p class="note mats">${matsHtml(s.materials)}</p></div>${dock}${pop}`;
   acts.slotpick = (el) => {
     const slot = el.dataset.slot as Slot;
@@ -115,7 +115,7 @@ export function bagTab(acts: Actions): string {
   };
   socketActs(acts, renderMenu);
   acts.unequip = (el) => {
-    if (!unequip(el.dataset.slot as Slot)) ui.toast('가방이 가득 찼습니다', 'warn');
+    if (!unequip(el.dataset.slot as Slot)) ui.toast('가방 가득 참', 'warn');
     view.itemMore = false;
     renderMenu();
   };

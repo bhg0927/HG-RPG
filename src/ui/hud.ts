@@ -44,7 +44,7 @@ export class HudView {
       </div>
       <div class="hud-boss"><div class="name"></div><div class="bar boss"><i class="trail"></i><i class="fill"></i><span></span></div></div>
       <div class="hud-clock"></div>
-      <div class="hud-skip">화면을 누르면 건너뜁니다</div>
+      <div class="hud-skip">화면을 누르면 건너뛰기</div>
       <div class="hud-zone"><b></b><small></small></div>
       <div class="hud-ult"><small>궁극기</small><b></b></div>
       <div class="hud-combo"><b></b><small></small></div>

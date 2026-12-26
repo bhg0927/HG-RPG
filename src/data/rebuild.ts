@@ -36,9 +36,9 @@ export const BUILDING_IDS = BUILDINGS.map((b) => b.id);
 
 /** 단계가 열리는 때 */
 export const STAGE_UNLOCK: Record<Built, { flag: 'chiefDefeated' | 'golemDefeated' | 'dragonDefeated'; text: string }> = {
-  1: { flag: 'chiefDefeated', text: '고블린 족장을 쓰러뜨리면 열립니다' },
-  2: { flag: 'golemDefeated', text: '광산의 골렘을 쓰러뜨리면 열립니다' },
-  3: { flag: 'dragonDefeated', text: '흑요 드래곤을 쓰러뜨리면 열립니다' },
+  1: { flag: 'chiefDefeated', text: '고블린 족장을 쓰러뜨리면 열림' },
+  2: { flag: 'golemDefeated', text: '광산의 골렘을 쓰러뜨리면 열림' },
+  3: { flag: 'dragonDefeated', text: '흑요 드래곤을 쓰러뜨리면 열림' },
 };
 
 /** 건물 하나에 드는 골드 (설계안 3장) */

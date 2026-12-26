@@ -49,7 +49,7 @@ export function renderSmith() {
   if (view.smithTab === 'enhance') {
     const rows = SLOTS.map((slot) => {
       const it = s.equip[slot];
-      if (!it) return `<div class="card lock"><span class="gem-box empty">+</span><div class="c-main"><p>${SLOT_LABEL[slot]}: 끼고 있는 장비가 없습니다</p></div></div>`;
+      if (!it) return `<div class="card lock"><span class="gem-box empty">+</span><div class="c-main"><p>${SLOT_LABEL[slot]}: 장착한 장비 없음</p></div></div>`;
       const chance = enhanceChance(it.plus);
       const cost = enhanceCost(it);
       const maxed = chance <= 0;
@@ -58,7 +58,7 @@ export function renderSmith() {
       const diff = maxed ? '' : ([['atk', '공격력'], ['def', '방어력'], ['hp', '체력'], ['mana', '마나'], ['manaRegen', '마나 회복']] as const).filter(([k]) => now[k] !== up[k]).map(([k, label]) => `${label} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
       return itemCard(it, maxed ? '최대 강화' : `${diff}<br>${meter(chance, chance >= 0.7 ? '#6fae5c' : chance >= 0.4 ? '#d9a441' : '#d0583f', `성공 ${Math.round(chance * 100)}%`)}`, `<button class="price" data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `+${it.plus + 1} 강화<small>${goldHtml(cost)}</small>`}</button>`);
     }).join('');
-    body = `<p class="note">장착 중인 장비를 강화합니다. 실패해도 단계가 내려가지는 않${refund ? '고, <b>골드 절반을 돌려받습니다</b> (대장간 3단계)' : '지만 비용은 사라집니다'}.</p>
+    body = `<p class="note">장착 중인 장비 강화. 실패해도 단계 유지${refund ? ', <b>골드 절반 환급</b> (대장간 3단계)' : ', 비용은 소모'}.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.enh = (el) => {
       const it = s.equip[el.dataset.slot as Slot];
@@ -95,8 +95,8 @@ export function renderSmith() {
         return itemCard(to, `가방의 <b class="r${from.rarity}">${esc(itemName(from))}</b> 에서<br>+${to.plus} → <b class="up">+${from.plus}</b> (원래 장비는 +0)`, `<button class="price ${armed ? 'danger' : ''}" data-act="move" data-slot="${slot}" ${s.gold < cost ? 'disabled' : ''}>${armed ? '한 번 더' : '옮기기'}<small>${goldHtml(cost)}</small></button>`);
       })
       .join('');
-    body = `<p class="note">가방에 있는 장비의 강화 단계를, 끼고 있는 같은 부위 장비로 옮깁니다. 실패하지 않습니다. 단계가 비슷한 장비끼리는 값이 쌉니다.</p>
-      <div class="ui-scroll list">${rows || '<div class="empty-note">옮길 수 있는 장비가 없습니다.<br><small>새 장비를 끼면, 벗은 장비의 강화를 여기서 옮길 수 있습니다.</small></div>'}</div>`;
+    body = `<p class="note">가방에 있는 장비의 강화 단계를, 끼고 있는 같은 부위 장비로 이전. 실패 없음. 단계가 비슷한 장비끼리는 저렴한 비용.</p>
+      <div class="ui-scroll list">${rows || '<div class="empty-note">옮길 수 있는 장비 없음.<br><small>새 장비를 끼면, 벗은 장비의 강화를 여기서 이전 가능.</small></div>'}</div>`;
     acts.move = (el) => {
       const p = pairs.find((x) => x.slot === el.dataset.slot);
       if (!p || s.gold < p.cost) return;
@@ -111,7 +111,7 @@ export function renderSmith() {
       changed();
       persist();
       sfx('success');
-      ui.toast(`강화를 옮겼습니다: ${itemName(p.to)}`, 'good');
+      ui.toast(`강화 이전 완료: ${itemName(p.to)}`, 'good');
       renderSmith();
     };
   } else if (view.smithTab === 'craft') {
@@ -122,14 +122,14 @@ export function renderSmith() {
       return `<div class="card"><span class="gem-box ${r.kind === 'item' ? 'r1' : ''}">${art}</span><div class="c-main"><div class="c-title">${esc(r.name)}${r.kind === 'item' ? `<small>${tier}단계</small>` : ''}</div><p>${esc(r.desc)}</p><div class="cost">${costHtml(r)}</div></div>
         <div class="c-side"><button data-act="craft" data-id="${r.id}" class="${canAfford(s, r) && !full ? 'primary' : ''}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div></div>`;
     }).join('');
-    body = `<p class="note">몬스터가 떨어뜨린 재료로 만듭니다. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 오릅니다.</p>
+    body = `<p class="note">몬스터가 떨어뜨린 재료로 제작. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 상승.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.craft = (el) => {
       const r = RECIPES.find((x) => x.id === el.dataset.id);
       if (!r || !pay(s, r)) return;
       if (r.kind === 'potion') {
         s.potions = Math.min(POTION_MAX, s.potions + 1);
-        ui.toast('물약을 달였습니다', 'good');
+        ui.toast('물약 제조 완료', 'good');
       } else {
         const item = makeItem(tier, Math.random, { slot: r.slot, weapon: r.weapon, minRarity: 1 });
         addItem(item);
@@ -143,13 +143,13 @@ export function renderSmith() {
     const full = s.inventory.length >= INVENTORY_MAX;
     const can = s.hearts >= HEART_COST && !full;
     const rows = GIANT_REGIONS.flatMap(giantGear).map((b) => {
-      if (!beaten(s, b.region!)) return `<div class="card lock"><span class="gem-box">?</span><div class="c-main"><div class="c-title">???<small>${SLOT_LABEL[b.slot]} · ${b.tier}단계</small></div><p>${esc(GIANTS[b.region!]!.name)}을(를) 먼저 쓰러뜨려야 합니다</p></div></div>`;
+      if (!beaten(s, b.region!)) return `<div class="card lock"><span class="gem-box">?</span><div class="c-main"><div class="c-title">???<small>${SLOT_LABEL[b.slot]} · ${b.tier}단계</small></div><p>${esc(GIANTS[b.region!]!.name)} 처치 필요</p></div></div>`;
       const pw = POWER_BY_ID[b.power!];
       const has = s.codex.items.includes(b.id);
       return `<div class="card"><span class="gem-box r2">${iconHtml(b.id)}</span><div class="c-main"><div class="c-title">${esc(b.name)}<small>${SLOT_LABEL[b.slot]} · ${b.tier}단계${has ? ' · 얻음' : ''}</small></div><p>★ ${esc(pw.name)} — ${esc(pw.desc)}</p></div>
         <div class="c-side"><button data-act="forge" data-id="${b.id}" class="${can ? 'primary' : ''}" ${can ? '' : 'disabled'}>${full ? '가득' : `만들기<small>심장석 ${HEART_COST}</small>`}</button></div></div>`;
     }).join('');
-    body = `<p class="note">거인의 심장석 <b>${s.hearts}개</b>. ${HEART_COST}개로 원하는 거인 장비를 희귀 이상으로 만듭니다. 잡아 본 거인의 장비만 만들 수 있고, 심장석은 거인을 잡을 때마다 하나씩 나옵니다.</p>
+    body = `<p class="note">거인의 심장석 <b>${s.hearts}개</b>. ${HEART_COST}개로 원하는 거인 장비를 희귀 이상으로 제작. 잡아 본 거인의 장비만 가능, 심장석은 거인을 잡을 때마다 하나씩 획득.</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.forge = (el) => {
       if (s.inventory.length >= INVENTORY_MAX) return;
@@ -178,8 +178,8 @@ export function renderSmith() {
     const bulk = groups.length
       ? `<div class="btns bulk">${groups.map((g) => { const armed = view.confirm === `bulk:${g.r}`; return `<button class="${armed ? 'danger' : ''}" data-act="breakBulk" data-r="${g.r}"><span class="r${g.r}">${RARITIES[g.r].name} ${g.items.length}개</span><small>${armed ? '한 번 더 눌러 분해' : '모두 분해'}</small></button>`; }).join('')}</div>`
       : '';
-    body = `<p class="note">가방의 장비를 재료로 되돌립니다. 되돌릴 수 없고 골드는 나오지 않습니다. 한꺼번에 할 때는 더 강한 장비(▲) · 세트 · 강화한 장비를 남깁니다.</p>${bulk}
-      <div class="ui-scroll list">${rows || '<div class="empty-note">가방에 장비가 없습니다.</div>'}</div>`;
+    body = `<p class="note">가방의 장비를 재료로 분해. 되돌리기 불가, 골드 없음. 한꺼번에 할 때는 더 강한 장비(▲) · 세트 · 강화한 장비 제외.</p>${bulk}
+      <div class="ui-scroll list">${rows || '<div class="empty-note">가방에 장비 없음.</div>'}</div>`;
     acts.break = (el) => {
       const it = s.inventory.find((x) => x.uid === el.dataset.uid);
       if (!it) return;
@@ -200,7 +200,7 @@ export function renderSmith() {
         view.confirm = null;
         g.items.forEach(take);
         sfx('success');
-        ui.toast(`${RARITIES[g.r].name} 장비 ${g.items.length}개를 분해했습니다`, 'good');
+        ui.toast(`${RARITIES[g.r].name} 장비 ${g.items.length}개 분해 완료`, 'good');
         persist();
       }
       renderSmith();
@@ -218,7 +218,7 @@ export function renderSmith() {
         return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[from].name} ${rate}개 → 1개</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
       })
       .join('');
-    body = `<p class="note">내놓을 재료를 고르세요. ${SWAP_RATE}개를 다른 재료 하나로 바꾸고, 철광석은 ${SWAP_RATE_ORE}개가 듭니다. 가 본 지역의 재료만 됩니다.</p>
+    body = `<p class="note">내놓을 재료 선택. ${SWAP_RATE}개를 다른 재료 하나로 바꾸고, 철광석은 ${SWAP_RATE_ORE}개 필요. 가 본 지역의 재료만 가능.</p>
       <div class="swap-row">${chips}</div><div class="ui-scroll list">${rows}</div>`;
     acts.from = (el) => {
       view.swapFrom = el.dataset.id as MaterialId;
@@ -244,7 +244,7 @@ export function renderSmith() {
       }
       return `<div class="gemrow"><div class="gemrow-h" style="color:${GEMS[t].color}">${GEMS[t].name} <small class="muted">${STAT_NAMES[GEMS[t].stat]}</small></div><div class="gemcells">${cells.join('')}</div></div>`;
     }).join('');
-    body = `<p class="note">같은 보석 3개를 합쳐 한 등급 위 보석 1개를 만듭니다. 등급이 오를수록 수치가 크게 뜁니다 (5등급 = 왕실의 보석). 박는 곳: 장비 창에서 희귀·전설 장비를 눌러 빈 홈.</p>
+    body = `<p class="note">같은 보석 3개를 합쳐 한 등급 위 보석 1개로. 등급이 오를수록 수치 대폭 상승 (5등급 = 왕실의 보석). 박는 곳: 장비 창에서 희귀·전설 장비를 눌러 빈 홈.</p>
       <div class="ui-scroll">${rows}</div>`;
     acts.merge = (el) => {
       const k = el.dataset.k!;
@@ -256,17 +256,17 @@ export function renderSmith() {
       persist();
       if (g + 1 >= 4) {
         sfx('legend');
-        ui.banner(`${gemName(up)} 완성!`, `${formatStatShort(gemStat(up)!.stat, gemStat(up)!.value)} — 장비 홈에 박으세요`, gemColor(up));
+        ui.banner(`${gemName(up)} 완성!`, `${formatStatShort(gemStat(up)!.stat, gemStat(up)!.value)} — 장비 홈에 장착 가능`, gemColor(up));
       } else {
         sfx('success');
-        ui.toast(`${gemName(up)}을(를) 만들었습니다`, 'good');
+        ui.toast(`${gemName(up)} 완성`, 'good');
       }
       renderSmith();
     };
   } else {
     const rows = SLOTS.map((slot) => {
       const it = s.equip[slot];
-      if (!it) return `<div class="card lock"><span class="gem-box empty">+</span><div class="c-main"><p>${SLOT_LABEL[slot]}: 끼고 있는 장비가 없습니다</p></div></div>`;
+      if (!it) return `<div class="card lock"><span class="gem-box empty">+</span><div class="c-main"><p>${SLOT_LABEL[slot]}: 장착한 장비 없음</p></div></div>`;
       const ok = it.rarity >= 1;
       const lock = lockOf(it);
       const cost = lock === null ? REROLL : REROLL_LOCK;
@@ -276,7 +276,7 @@ export function renderSmith() {
       return `<div class="reroll">${card}${lines ? `<div class="locklines">${lines}</div>` : ''}</div>`;
     }).join('');
     const old = SLOTS.some((slot) => (s.equip[slot]?.rarity ?? 0) >= OWN_RARITY && !s.equip[slot]!.affixes.some((a) => a.own));
-    body = `<p class="note">고급 이상 장비의 옵션을 다시 뽑습니다. 옵션 줄을 누르면 그 줄은 잠기고 나머지만 바뀝니다. 괄호는 나올 수 있는 범위입니다.${old ? ' 전용 옵션이 없는 희귀 · 전설은 재련하면 한 줄이 더 생깁니다.' : ''}</p>
+    body = `<p class="note">고급 이상 장비의 옵션 다시 뽑기. 옵션 줄을 누르면 그 줄은 잠기고 나머지만 변경. 괄호는 나올 수 있는 범위.${old ? ' 전용 옵션이 없는 희귀 · 전설은 재련하면 한 줄 추가.' : ''}</p>
       <div class="cost reroll-cost"><span>전부 ${costHtml(REROLL)}</span><span>한 줄 잠금 ${costHtml(REROLL_LOCK)}</span></div>
       <div class="ui-scroll list">${rows}</div>`;
     acts.lock = (el) => {
@@ -296,7 +296,7 @@ export function renderSmith() {
       if (kept) view.rerollLock = { uid: it.uid, i: it.affixes.indexOf(kept) };
       changed();
       persist();
-      ui.toast(kept ? '나머지 옵션이 새로 새겨졌습니다' : '새 옵션이 새겨졌습니다', 'good');
+      ui.toast(kept ? '나머지 옵션 새로 각인' : '새 옵션 각인', 'good');
       renderSmith();
     };
   }

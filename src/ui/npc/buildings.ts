@@ -46,9 +46,9 @@ export function renderInn() {
       <div class="c-side"><button class="price" data-act="restMeal" data-id="${m.id}" ${s.gold < rest + meal ? 'disabled' : ''}>${price(rest + meal, '먹고 쉬기')}</button><button class="price" data-act="eat" data-id="${m.id}" ${s.gold < meal || (now?.id === m.id && (stage < 3 || s.town.mealMore)) ? 'disabled' : ''}>${price(meal, '먹기만')}</button></div></div>`,
   ).join('');
   show(
-    `${head('여관', `${to}까지 푹 쉬어 가세요`)}
+    `${head('여관', `${to}까지 깊은 휴식`)}
      <div class="ui-scroll list">
-       <div class="card"><div class="c-main"><div class="c-title">${to}까지 쉬기</div><p>10분을 기다리지 않아도 됩니다. 체력이 가득 찹니다.${now ? (s.town.mealMore ? `<br><b class="up">쉬어도 「${now.name}」 효과가 한 번 더 이어집니다.</b>` : `<br><b class="lack">쉬면 「${now.name}」 효과가 끝납니다.</b>`) : ''}</p></div><div class="c-side"><button class="price" data-act="rest" ${s.gold < rest ? 'disabled' : ''}>${price(rest, '쉬기')}</button></div></div>
+       <div class="card"><div class="c-main"><div class="c-title">${to}까지 쉬기</div><p>10분 대기 없이 휴식 가능. 체력 완전 회복.${now ? (s.town.mealMore ? `<br><b class="up">쉬어도 「${now.name}」 효과 한 번 더 유지.</b>` : `<br><b class="lack">쉬면 「${now.name}」 효과 종료.</b>`) : ''}</p></div><div class="c-side"><button class="price" data-act="rest" ${s.gold < rest ? 'disabled' : ''}>${price(rest, '쉬기')}</button></div></div>
        ${stage >= 2 ? `<h4 class="sect">식사 <small>한 번에 하나, ${stage >= 3 ? '두 번' : '다음에'} 쉴 때까지</small></h4>${rows}` : ''}
      </div>
      ${upgrade(stage, '식사 고르기', '식사가 한 번 더 이어짐')}`,
@@ -89,16 +89,16 @@ export function renderTower() {
   const row = (r: RegionId, art: string, name: string, state: string, cls: string, note: string) =>
     known(r)
       ? `<div class="card ${cls === 'up' ? 'on' : ''}">${face(art)}<div class="c-main"><div class="c-title">${esc(MAPS[r].name)}<small>${esc(name)}</small></div><p><b class="${cls}">${state}</b><br>${esc(note)}</p></div></div>`
-      : `<div class="card lock">${face(art, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 가 보지 않은 지역입니다</p></div></div>`;
+      : `<div class="card lock">${face(art, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 가 보지 않은 지역</p></div></div>`;
   const giants = GIANT_REGIONS.map((r) => {
     const g = GIANTS[r]!;
     const st = giantState(s.clock, s.giants[r]);
     const [state, cls, note] =
       st === 'awake'
-        ? (['깨어나 걸어 다닙니다', 'up', '노을이 질 때까지 만날 수 있습니다'] as const)
+        ? (['깨어나 배회 중', 'up', '노을이 질 때까지 출현'] as const)
         : st === 'gone'
-          ? (['오늘은 이미 잡았습니다', 'muted', '다음 날 다시 깨어납니다'] as const)
-          : (['잠들어 있습니다', 'muted', phase === 'day' ? '곧 일어납니다' : '아침이 되고 조금 뒤에 일어납니다'] as const);
+          ? (['오늘은 이미 처치', 'muted', '다음 날 다시 기상'] as const)
+          : (['잠든 상태', 'muted', phase === 'day' ? '곧 기상' : '아침이 되고 조금 뒤 기상'] as const);
     return row(r, g.kind, g.name, state, cls, `권장 Lv ${g.level} · ${note}`);
   }).join('');
   const night = isNight(s.clock);
@@ -106,7 +106,7 @@ export function renderTower() {
     .map((r) => {
       const id = NIGHT_FOES[r]![1];
       const done = s.hunted[r] === dayIndex(s.clock);
-      const state = done ? '오늘 밤 몫은 이미 잡았습니다' : night ? '지금 돌아다닙니다' : phase === 'dawn' ? '날이 밝아 물러갔습니다' : '오늘 밤 나타납니다';
+      const state = done ? '오늘 밤 몫은 이미 처치' : night ? '지금 배회 중' : phase === 'dawn' ? '날이 밝아 물러감' : '오늘 밤 출현';
       return row(r, VARIANTS[id].base, VARIANTS[id].name, state, done || phase === 'dawn' ? 'muted' : 'up', HUNTERS[id]!.tell);
     })
     .join('');
@@ -117,10 +117,10 @@ export function renderTower() {
       return `<div class="card"><div class="c-main"><div class="c-title">${esc(MAPS[r].name)}<small>지금 ${WEATHER_NAME[now]}</small></div><p>${now === next ? `${minutes(left)}분 뒤에도 ${WEATHER_NAME[next]}` : `<b class="up">${minutes(left)}분쯤 뒤 ${WEATHER_NAME[next]}</b>`}</p></div></div>`;
     })
     .join('');
-  const when = { day: `낮입니다. ${minutes(left)}분쯤 뒤에 해가 기웁니다`, dusk: `노을입니다. ${minutes(left)}분쯤 뒤에 밤이 됩니다`, night: `밤입니다. ${minutes(left)}분쯤 뒤에 동이 틉니다`, dawn: `새벽입니다. ${minutes(left)}분쯤 뒤에 아침이 옵니다` }[phase];
+  const when = { day: `낮. ${minutes(left)}분쯤 뒤 해 질 녘`, dusk: `노을. ${minutes(left)}분쯤 뒤 밤`, night: `밤. ${minutes(left)}분쯤 뒤 동틀 녘`, dawn: `새벽. ${minutes(left)}분쯤 뒤 아침` }[phase];
   show(
     `${head('파수탑', when)}
-     <div class="ui-scroll list"><h4 class="sect">거인</h4>${giants}${stage >= 2 ? `<h4 class="sect">밤의 사냥꾼</h4>${hunters}` : ''}${stage >= 3 ? `<h4 class="sect">하늘 <small>날씨는 풍경만 바꿉니다</small></h4>${sky}` : ''}</div>
+     <div class="ui-scroll list"><h4 class="sect">거인</h4>${giants}${stage >= 2 ? `<h4 class="sect">밤의 사냥꾼</h4>${hunters}` : ''}${stage >= 3 ? `<h4 class="sect">하늘 <small>풍경만 바뀌는 날씨</small></h4>${sky}` : ''}</div>
      ${upgrade(stage, '사냥꾼이 나올 지역', '지역마다 다음 날씨')}`,
     { up: () => renderRebuild('tower') },
     { closable: true, wide: true, cls: 'keep', view: 'tower' },
@@ -171,11 +171,11 @@ export function renderHall() {
     const scene = (sc: Scene) =>
       sc.seen(s.flags)
         ? `<div class="card">${face(sc.face ?? '')}<div class="c-main"><div class="c-title">${esc(sc.name)}</div><p>${esc(sc.pages[0].title)}</p></div><div class="c-side"><button data-act="replay" data-id="${sc.id}">다시 보기</button></div></div>`
-        : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기입니다</p></div></div>`;
+        : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기</p></div></div>`;
     const chapter = (c: Chapter) =>
       s.story.seen.includes(c.id)
         ? `<div class="card">${face(c.face)}<div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(CHAPTER_NOTE)}</p></div><div class="c-side"><button data-act="chapter" data-id="${c.id}">다시 보기</button></div></div>`
-        : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>${esc(c.hint ?? '아직 보지 못한 이야기입니다')}</p></div></div>`;
+        : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>${esc(c.hint ?? '아직 보지 못한 이야기')}</p></div></div>`;
     // 우두머리를 쓰러뜨린 장면 바로 뒤에 그다음 요새 장면
     body = SCENES.map((sc, i) => scene(sc) + (i ? chapter(CHAPTERS[i - 1]) : '')).join('');
     // 뒷이야기는 엔딩을 본 뒤에만 자리가 보인다
@@ -183,7 +183,7 @@ export function renderHall() {
     const found = CLUES.filter((c) => s.story.clues.includes(c.id));
     body += `<h4 class="sect">옛 기사단의 단서 <small>${found.length} / ${CLUES.length}</small></h4>${found
       .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(MAPS[c.map].name)} · ${esc(MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name)}</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
-      .join('')}${found.length < CLUES.length ? '<p class="note">넓은 지역의 명소에서 반짝이는 자리를 살펴보세요. 가 본 지역의 소문은 메뉴 → 수첩에 있습니다.</p>' : ''}`;
+      .join('')}${found.length < CLUES.length ? '<p class="note">넓은 지역의 명소에서 반짝이는 자리 조사. 가 본 지역의 소문은 메뉴 → 수첩.</p>' : ''}`;
     body += ECHOES.filter((c) => s.story.clues.includes(c.id))
       .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>시련의 굴 · 봉인의 균열</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
       .join('');
@@ -191,7 +191,7 @@ export function renderHall() {
     body =
       TITLES.filter((t) => got.includes(t.id))
         .map((t) => `<div class="card ${s.title === t.id ? 'on' : ''}"><div class="c-main"><div class="c-title gold-t">${esc(t.name)}</div><p>${esc(t.how)}</p></div><div class="c-side"><button data-act="title" data-id="${t.id}">${s.title === t.id ? '떼기' : '달기'}</button></div></div>`)
-        .join('') || '<div class="empty-note">아직 얻은 칭호가 없습니다.<br><small>거인이나 드래곤을 쓰러뜨리면 이곳에 걸립니다.</small></div>';
+        .join('') || '<div class="empty-note">아직 얻은 칭호 없음.<br><small>거인이나 드래곤을 쓰러뜨리면 이곳에 전시.</small></div>';
   } else {
     body = GIANT_DEFS.map((g) => {
       const n = s.codex.kills[g.kind] ?? 0;
@@ -210,5 +210,5 @@ export function renderHall() {
           { id: 'giant', label: `거인 전리품 ${GIANT_DEFS.filter((g) => s.codex.kills[g.kind]).length}/${GIANT_DEFS.length}` },
         ])
       : '';
-  show(`${head('기사단 회관', stage >= 3 ? '벽에 금빛 깃발이 걸려 있습니다' : '벽에 낡은 깃발이 걸려 있습니다')}${tabs}<div class="ui-scroll list">${body}</div>${upgrade(stage, '칭호 · 거인 전리품', '금빛 깃발')}`, acts, { closable: true, wide: true, cls: 'keep', view: `hall:${view.hallSub}` });
+  show(`${head('기사단 회관', stage >= 3 ? '벽에 걸린 금빛 깃발' : '벽에 걸린 낡은 깃발')}${tabs}<div class="ui-scroll list">${body}</div>${upgrade(stage, '칭호 · 거인 전리품', '금빛 깃발')}`, acts, { closable: true, wide: true, cls: 'keep', view: `hall:${view.hallSub}` });
 }

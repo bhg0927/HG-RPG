@@ -55,26 +55,26 @@ const DUEL = { kind: 'duel', mult: 34, cap: 0.11, reach: 150, level: ULT_LEVEL2 
 const AREA = { kind: 'area', weapon: null, mult: 24, cap: 0.09, level: ULT_FX.level } as const;
 
 export const ULTS: Record<UltId, UltDef> = {
-  blades: { ...SCREEN, id: 'blades', weapon: 'sword', name: '천검난무', desc: '빛의 검이 화면 가득 쏟아집니다 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-sword', color: 0xffe28a },
-  quake: { ...SCREEN, id: 'quake', weapon: 'axe', name: '대지붕괴', desc: '땅을 쪼개 화면 전체를 뒤흔듭니다 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-axe', color: 0xff9a4a },
-  meteor: { ...SCREEN, id: 'meteor', weapon: 'staff', name: '유성우', desc: '하늘에서 불타는 별이 쏟아집니다 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-staff', color: 0xb79bff },
+  blades: { ...SCREEN, id: 'blades', weapon: 'sword', name: '천검난무', desc: '화면 가득 쏟아지는 빛의 검 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-sword', color: 0xffe28a },
+  quake: { ...SCREEN, id: 'quake', weapon: 'axe', name: '대지붕괴', desc: '땅을 쪼개 화면 전체를 뒤흔드는 일격 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-axe', color: 0xff9a4a },
+  meteor: { ...SCREEN, id: 'meteor', weapon: 'staff', name: '유성우', desc: '하늘에서 쏟아지는 불타는 별 (모든 적에게 공격력 2,000%)', icon: 'ico-ult-staff', color: 0xb79bff },
   moonflash: {
-    ...DUEL, id: 'moonflash', weapon: 'sword', name: '월영난무', desc: '가장 강한 적 하나를 그림자처럼 오가며 벱니다 (공격력 3,400%, 둘레 적 30%). 끝에 출혈', icon: 'ico-ult-sword2', color: 0xbfd8ff,
+    ...DUEL, id: 'moonflash', weapon: 'sword', name: '월영난무', desc: '가장 강한 적 하나를 그림자처럼 오가며 난도질 (공격력 3,400%, 둘레 적 30%). 끝에 출혈', icon: 'ico-ult-sword2', color: 0xbfd8ff,
     beats: [...Array.from({ length: 7 }, () => 0.09), 0.37], gapMs: 105, splash: { share: 0.3, range: 46 },
   },
   mountain: {
-    ...DUEL, id: 'mountain', weapon: 'axe', name: '파산격', desc: '가장 강한 적 하나를 세 번 내리찍습니다 (공격력 3,400%, 둘레 적 30%). 끝에 1.5초 기절', icon: 'ico-ult-axe2', color: 0xffb060,
+    ...DUEL, id: 'mountain', weapon: 'axe', name: '파산격', desc: '가장 강한 적 하나에게 내려찍기 세 번 (공격력 3,400%, 둘레 적 30%). 끝에 1.5초 기절', icon: 'ico-ult-axe2', color: 0xffb060,
     beats: [0.18, 0.22, 0.6], gapMs: 330, splash: { share: 0.3, range: 60 }, stunMs: 1500,
   },
   thunder: {
-    ...DUEL, id: 'thunder', weapon: 'staff', name: '뇌신창', desc: '가장 강한 적 하나에게 벼락을 여섯 번 꽂습니다 (공격력 3,400%, 둘레 적 30%). 끝에 감전', icon: 'ico-ult-staff2', color: 0x8fb8ff,
+    ...DUEL, id: 'thunder', weapon: 'staff', name: '뇌신창', desc: '가장 강한 적 하나에게 벼락 여섯 번 (공격력 3,400%, 둘레 적 30%). 끝에 감전', icon: 'ico-ult-staff2', color: 0x8fb8ff,
     beats: [...Array.from({ length: 5 }, () => 0.12), 0.4], gapMs: 135, splash: { share: 0.3, range: 80 }, stunMs: 400,
   },
-  sigchief: { ...AREA, id: 'sigchief', name: '왕의 호령', desc: '발을 굴러 충격파를 세 겹 퍼뜨립니다 (둘레에 공격력 2,400%). 끝에 1.5초 기절', icon: 'ico-sigchief', color: 0xffd060, beats: [0.25, 0.3, 0.45], gapMs: 260, reach: 120, stunMs: 1500 },
-  sigwolf: { ...AREA, id: 'sigwolf', name: '송곳니 연격', desc: '가까운 적 셋 사이를 뛰어다니며 열 번 뭅니다 (모두 합쳐 공격력 3,000%). 문 자리마다 출혈', icon: 'ico-sigwolf', color: 0xff8080, mult: 30, beats: even(10), gapMs: 95, reach: 140 },
-  siggolem: { ...AREA, id: 'siggolem', name: '심장석 파동', desc: '둘레로 파동이 네 번 퍼집니다 (공격력 2,400%). 끝에 1.5초 기절', icon: 'ico-siggolem', color: 0xff9a5a, beats: even(4), gapMs: 230, reach: 120, stunMs: 1500 },
-  sighydra: { ...AREA, id: 'sighydra', name: '맹독 분출', desc: '적 다섯의 발밑에서 독이 솟구칩니다 (공격력 2,400%). 끝에 5초 중독 (초당 50%)', icon: 'ico-sighydra', color: 0x9ae04a, beats: even(4), gapMs: 200, reach: 170 },
-  sigwyrm: { ...AREA, id: 'sigwyrm', name: '용염 베기', desc: '앞쪽으로 용의 불길을 길게 뿜습니다 (공격력 2,400%). 끝에 5초 화상 (초당 50%)', icon: 'ico-sigwyrm', color: 0xff8a3a, beats: even(6), gapMs: 130, reach: 160 },
+  sigchief: { ...AREA, id: 'sigchief', name: '왕의 호령', desc: '발을 굴러 퍼뜨리는 세 겹 충격파 (둘레에 공격력 2,400%). 끝에 1.5초 기절', icon: 'ico-sigchief', color: 0xffd060, beats: [0.25, 0.3, 0.45], gapMs: 260, reach: 120, stunMs: 1500 },
+  sigwolf: { ...AREA, id: 'sigwolf', name: '송곳니 연격', desc: '가까운 적 셋 사이를 뛰어다니며 열 번 물기 (모두 합쳐 공격력 3,000%). 문 자리마다 출혈', icon: 'ico-sigwolf', color: 0xff8080, mult: 30, beats: even(10), gapMs: 95, reach: 140 },
+  siggolem: { ...AREA, id: 'siggolem', name: '심장석 파동', desc: '둘레로 네 번 퍼지는 파동 (공격력 2,400%). 끝에 1.5초 기절', icon: 'ico-siggolem', color: 0xff9a5a, beats: even(4), gapMs: 230, reach: 120, stunMs: 1500 },
+  sighydra: { ...AREA, id: 'sighydra', name: '맹독 분출', desc: '적 다섯의 발밑에서 솟구치는 독 (공격력 2,400%). 끝에 5초 중독 (초당 50%)', icon: 'ico-sighydra', color: 0x9ae04a, beats: even(4), gapMs: 200, reach: 170 },
+  sigwyrm: { ...AREA, id: 'sigwyrm', name: '용염 베기', desc: '앞쪽으로 길게 뿜는 용의 불길 (공격력 2,400%). 끝에 5초 화상 (초당 50%)', icon: 'ico-sigwyrm', color: 0xff8a3a, beats: even(6), gapMs: 130, reach: 160 },
 };
 
 export const ULTS_OF: Record<WeaponType, WeaponUltId[]> = {

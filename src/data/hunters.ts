@@ -15,10 +15,10 @@ export interface HunterDef {
 }
 
 export const HUNTERS: Partial<Record<VariantId, HunterDef>> = {
-  huntgoblin: { trick: 'vanish', tell: '그림자 속으로 사라졌다가 곁에서 튀어나옵니다', cry: '스르륵…' },
-  huntwolf: { trick: 'phantoms', tell: '사라진 뒤 그림자 늑대들이 차례로 가로지릅니다', cry: '아우우-!' },
-  huntwitch: { trick: 'curtain', tell: '둘레를 어둡게 덮고 저주를 떨어뜨립니다. 멈추지 말고 걸으세요', cry: '어두워져라…' },
-  huntdrake: { trick: 'nightfire', tell: '불 고리로 둘러쌉니다. 고리가 끊긴 쪽으로 빠져나오세요', cry: '크아앙-!' },
+  huntgoblin: { trick: 'vanish', tell: '그림자 속으로 사라졌다가 곁에서 기습', cry: '스르륵…' },
+  huntwolf: { trick: 'phantoms', tell: '사라진 뒤 그림자 늑대들의 연이은 돌진', cry: '아우우-!' },
+  huntwitch: { trick: 'curtain', tell: '둘레를 어둡게 덮고 저주 낙하. 멈추지 말고 이동', cry: '어두워져라…' },
+  huntdrake: { trick: 'nightfire', tell: '불 고리로 포위. 고리가 끊긴 쪽으로 탈출', cry: '크아앙-!' },
 };
 
 /** 시간은 ms, 거리는 px. [처음, 체력이 절반 아래일 때] */

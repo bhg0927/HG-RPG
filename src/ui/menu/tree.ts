@@ -98,7 +98,7 @@ export function treePart(acts: Actions): string {
       changed();
       persist();
       view.confirm = null;
-      ui.toast('스킬 포인트를 돌려받았습니다', 'good');
+      ui.toast('스킬 포인트 회수', 'good');
     }
     renderMenu();
   };
@@ -122,6 +122,6 @@ export function treePart(acts: Actions): string {
       ${advice ? '<button data-act="skauto">추천대로 찍기</button>' : ''}${spent ? `<button class="${armed ? 'danger' : ''}" data-act="skreset" ${s.gold < cost ? 'disabled' : ''}>${armed ? `정말? ${cost ? goldHtml(cost) : '무료'}` : '초기화'}</button>` : ''}</div>
     <div class="ui-scroll"><div class="tree2">${cols}</div>
       <h4 class="sect">핵심 특성 <small>레벨 ${KEYSTONE_LEVEL}부터 갈래마다 하나씩</small></h4><div class="kslots">${stones}</div>
-      <details class="states"><summary>상태 연계란?</summary><p>상태가 묻은 적을 주공격 · 평타로 때리면 머리 위 칸이 셋까지 찹니다. 셋이 다 찬 적은 묵직한 한 방에 터집니다: 평소 40%, 버프가 켜져 있으면 100% (적마다 4초에 한 번). 궁극기는 맞은 적을 모두, 찬 칸만큼(40 · 70 · 100%) 터뜨립니다.</p>${STATE_IDS.map((k) => `<div><i style="background:#${STATES[k].color.toString(16).padStart(6, '0')}"></i><b>${STATES[k].name}</b><span>${STATES[k].desc}</span></div>`).join('')}<p>속성 룬 · 특성 「깊은 상처」 · 버프 「원소 부여」 · 일부 궁극기 · 전설 효과로 묻힙니다.</p></details></div>
+      <details class="states"><summary>상태 연계란?</summary><p>상태가 묻은 적을 주공격 · 평타로 때리면 머리 위 칸이 셋까지 충전. 셋이 다 찬 적은 묵직한 한 방에 폭발: 평소 40%, 버프가 켜져 있으면 100% (적마다 4초에 한 번). 궁극기는 맞은 적을 모두, 찬 칸만큼(40 · 70 · 100%) 폭발.</p>${STATE_IDS.map((k) => `<div><i style="background:#${STATES[k].color.toString(16).padStart(6, '0')}"></i><b>${STATES[k].name}</b><span>${STATES[k].desc}</span></div>`).join('')}<p>상태를 묻히는 방법: 속성 룬 · 특성 「깊은 상처」 · 버프 「원소 부여」 · 일부 궁극기 · 전설 효과.</p></details></div>
     <div class="dock ${COL_CLASS[pick.col]}">${sibs}<div class="d-row"><span class="gem-box">${art(pick.id)}</span><div class="d-main"><div class="d-head"><b>${esc(pick.name)}</b>${pick.keystone ? '' : `<small>${r} / ${pick.max}단계</small>`}</div>${effect}</div><div class="d-side">${button}</div></div></div>`;
 }

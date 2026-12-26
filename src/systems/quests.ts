@@ -157,7 +157,7 @@ export function questHint(q: Quest): string {
   switch (q.kind) {
     case 'kill': {
       const r = QUEST_REGIONS.find((x) => x.kinds.includes(q.target ?? ''));
-      return r ? `${r.name}에 많습니다` : '';
+      return r ? `${r.name}에 다수 출몰` : '';
     }
     case 'champion':
       return '이름표가 붙은 큰 몬스터 (단단한·흉포한·날쌘)';
@@ -166,11 +166,11 @@ export function questHint(q: Quest): string {
     case 'chest':
       return '초소 지하 · 시련의 굴 곳곳에';
     case 'horde':
-      return '사냥터에 오래 머물면 가끔 몰려옵니다';
+      return '사냥터에 오래 머물면 가끔 습격';
     case 'treasure':
-      return '자루를 멘 고블린. 사냥터에 가끔 나타나 도망칩니다';
+      return '자루를 멘 고블린. 사냥터에 가끔 나타나 도주';
     case 'boss':
-      return '이미 잡은 보스도 됩니다';
+      return '이미 잡은 보스도 가능';
   }
 }
 

@@ -96,7 +96,7 @@ export class FieldPeople {
   private wait(p: PersonDef) {
     const { world } = this;
     const { x, y } = at(p.x, p.y);
-    const ring = p.ring ? new Waves(world, [p.ring], x, y, () => ui.toast(`${p.name}: 몬스터에게 둘러싸여 있습니다. 모두 쓰러뜨리세요`, 'warn')) : null;
+    const ring = p.ring ? new Waves(world, [p.ring], x, y, () => ui.toast(`${p.name}: 몬스터에게 포위된 상태. 모두 쓰러뜨리면 구조`, 'warn')) : null;
     this.waiting.push({ p, folk: new Folk(world, p.id, x, y, p.name), ring, open: false, cryAt: 0 });
     if (p.trail && !this.track) this.lay(p, p.trail);
   }
@@ -131,7 +131,7 @@ export class FieldPeople {
     for (let k = pts.length - 1; k >= t.i; k--) {
       const q = at(...(pts[k] as [number, number]));
       if (dist(x, y, q.x, q.y) > TRACK_NEAR) continue;
-      if (t.i === 0) ui.toast(`👣 ${t.p.told ?? '발자국입니다'}. 작은 지도의 분홍 점을 따라가 보세요`, 'good');
+      if (t.i === 0) ui.toast(`👣 ${t.p.told ?? '발자국 발견'}. 작은 지도의 분홍 점을 따라 추적`, 'good');
       sfx('coin');
       t.i = k + 1;
       const next = pts[t.i] ?? [t.p.x, t.p.y];
@@ -157,7 +157,7 @@ export class FieldPeople {
     const folk = e.thing === 'dog' ? new Folk(world, 'dog', x, y, e.name) : null;
     const piece = e.thing && e.thing !== 'dog' && world.textures.exists(e.thing.tex) ? e.thing : null;
     const img = piece ? world.add.image(x, y + 5, piece.tex, piece.frame).setOrigin(0.5, 1).setScale(0.5).setTint(piece.tint ?? 0xffffff).setDepth(y) : null;
-    const waves = e.waves ? new Waves(world, e.waves, x, y, (i, n) => ui.toast(`${eulReul(e.name)} 노리는 무리가 몰려옵니다 (${i + 1} / ${n})`, 'warn')) : null;
+    const waves = e.waves ? new Waves(world, e.waves, x, y, (i, n) => ui.toast(`${eulReul(e.name)} 노리는 무리 접근 (${i + 1} / ${n})`, 'warn')) : null;
     const mark: Phaser.GameObjects.GameObject[] = [];
     if (!folk) {
       const glow = world.add.image(x, y, 'glow').setTint(0xffa8e0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(0.7).setDepth(img ? y - 0.5 : 9000);
@@ -198,7 +198,7 @@ export class FieldPeople {
       this.follow = { p: w.p, folk: w.folk, stopped: false, asked: false };
       const b = w.p.bring!;
       trace.at = { map: world.map.id, x: b.x, y: b.y, label: b.name };
-      ui.toast(`「${b.name}」까지 함께 갑니다 (작은 지도의 분홍 점). 요새로 바로 귀환해도 됩니다`, 'good');
+      ui.toast(`「${b.name}」까지 동행 (작은 지도의 분홍 점). 요새로 바로 귀환해도 무방`, 'good');
       return;
     }
     trace.at = null;
@@ -232,7 +232,7 @@ export class FieldPeople {
       if (!w.open && (!w.ring || w.ring.done)) {
         w.open = true;
         world.npcs.push({ id: w.p.id, sprite: w.folk.sprite });
-        if (w.ring) ui.toast(`${w.p.name}에게 말을 걸어 보세요`, 'good');
+        if (w.ring) ui.toast(`${w.p.name}에게 말 걸기`, 'good');
       }
       if (d < HEAR && d > 60 && (!w.ring || !w.open) && time > w.cryAt) {
         w.cryAt = time + 5000;
@@ -246,7 +246,7 @@ export class FieldPeople {
       if (!e.open && e.waves?.done) {
         e.open = true;
         world.npcs.push({ id: 'errand', sprite: e.sprite });
-        ui.toast(`모두 물리쳤습니다. ${e.p.errand.name} 곁으로 가 보세요`, 'good');
+        ui.toast(`모두 격퇴. ${e.p.errand.name} 곁으로 이동`, 'good');
       }
       if (!e.folk) continue;
       e.folk.face(px, py);
