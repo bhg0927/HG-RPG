@@ -322,8 +322,8 @@ export class WorldCombat {
       const st = this.statesOf(e);
       if (!st.length) this.depths.delete(e);
       e.marks = st.map((s) => STATES[s].color);
-      e.depth = st.length ? this.depthOf(e) : 0;
-      if (e.depth >= MAX_DEPTH && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 90) this.primed = true;
+      e.markDepth = st.length ? this.depthOf(e) : 0;
+      if (e.markDepth >= MAX_DEPTH && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < 90) this.primed = true;
     }
   }
 
