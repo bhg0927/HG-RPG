@@ -35,6 +35,7 @@ export function renderMenu() {
     tab: (el) => {
       view.tab = el.dataset.tab as typeof view.tab;
       view.selected = null;
+      view.itemMore = false;
       view.confirm = null;
       view.importDraft = '';
       renderMenu();
@@ -42,5 +43,7 @@ export function renderMenu() {
   };
 
   const body = TAB_BODY[view.tab](acts);
-  show(`<div class="head">${tabs}</div>${body}`, acts, { closable: true, wide: true, cls: 'keep', view: `menu:${view.tab}` });
+  // 작은 갈래나 부위를 바꾸면 맨 위부터 보여 준다
+  const key = `menu:${view.tab}:${{ bag: view.bagFilter, skills: `${view.skillsSub}:${view.skillSlot}:${view.runeFor}`, stats: view.statsSub, codex: view.codexSub, journal: '', settings: '' }[view.tab]}`;
+  show(`<div class="head">${tabs}</div>${body}`, acts, { closable: true, wide: true, cls: 'keep', view: key });
 }

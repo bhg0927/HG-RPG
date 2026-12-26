@@ -4,7 +4,7 @@
 import type { SkillId } from '../data/skills';
 import { sfx } from '../audio/sfx';
 import type { MaterialId } from '../data/crafting';
-import type { Slot } from '../data/items';
+import type { Slot, WeaponType } from '../data/items';
 import type { BossId } from '../systems/awaken';
 import { ui } from './ui';
 
@@ -56,7 +56,12 @@ export const view = {
   /** 특성 화면에서 들여다보는 특성 */
   treePick: 'sharp' as SkillId,
   codexSub: 'mon' as 'mon' | 'item',
-  statsSub: 'me' as 'me' | 'grow' | 'title',
+  statsSub: 'me' as 'me' | 'grow' | 'title' | 'log',
+  /** 능력 화면에서 설명을 보는 능력치 · 무기 */
+  statPick: 'atk',
+  masteryPick: null as WeaponType | null,
+  /** 고른 장비의 자세한 창이 떠 있나 */
+  itemMore: false,
   /** 불러오기 확인 중인 저장 코드 */
   importDraft: '',
   importPreview: '',
