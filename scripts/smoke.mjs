@@ -348,7 +348,7 @@ async function states() {
       put[k]();
       for (let i = 0; i < 3; i++) { hit(); await wait(270); }
       await wait(120);
-      const mark = [e.depth, e.marks.length];
+      const mark = [e.markDepth, e.marks.length];
       const glow = document.querySelector('.hb.buff')?.classList.contains('prime');
       p.hp = 10;
       res[k] = { ...(await cast()), mark, glow, heal: p.hp > 10 };
