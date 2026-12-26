@@ -2,6 +2,7 @@
  * 넓은 지역의 작은 지도(왼쪽 위)와, 누르면 열리는 큰 지도.
  * 가 본 곳만 보이고, 출구와 지금 목표는 처음부터 표시한다.
  */
+import { themeHtml } from './runeArt';
 import { TILE } from '../config';
 import type { MapDef } from '../data/maps';
 import { VARIANTS } from '../data/variants';
@@ -120,7 +121,7 @@ export function openBigMap(world: WorldScene) {
      <p class="note">찾은 곳 <b>${o.log.places.length} / ${m.open.places.length}</b> · 길잡이 돌 <b>${o.log.stones.length} / ${m.open.stones.length}</b> · 오늘 남은 상자 <b>${left} / ${m.open.chests.length}</b></p>
      <div class="bigmap"><canvas></canvas></div>
      ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#6ad0ff', '길잡이 돌'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자'], [FOLK, '사람 · 부탁'], ...(GIANTS[region] ? [['#a6f04a', '거인'] as [string, string]] : [])])}
-     ${gear}
+     ${gear}${themeHtml(m.id)}
      <p class="muted small">목표: ${esc(goal.title)}</p>`,
     {},
     { closable: true, view: 'bigmap' },

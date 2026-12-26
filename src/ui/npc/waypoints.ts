@@ -2,6 +2,7 @@
  * 길잡이 돌: 지도를 보고 가본 곳으로 바로 이동한다.
  * 첫 화면은 지역이 이어진 모습 그대로의 세계 지도, 넓은 지역을 누르면 그 지역 지도에서 돌을 고른다.
  */
+import { themeHtml } from '../runeArt';
 import { findChar, MAPS, type FixedMapId, type MapId } from '../../data/maps';
 import type { RegionId } from '../../data/items';
 import { run } from '../../state/game';
@@ -137,7 +138,7 @@ function region(id: FixedMapId) {
     `<h3>${esc(m.name)}</h3>
      <p class="note">가고 싶은 곳의 <b>🗿 돌</b>을 누르면 바로 이동.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>
      <div class="bigmap pins"><canvas></canvas>${btn.join('')}</div>
-     ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자']])}
+     ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자']])}${themeHtml(id)}
      <div class="map-back"><button data-act="back">← 세계 지도</button></div>`,
     {
       stone: (el) => travel(id, el.dataset.at!),

@@ -2,7 +2,7 @@
  * 궁극기 고르기 · 룬 규칙 (순수 함수).
  */
 import type { WeaponType } from '../data/items';
-import { LEVEL_REWARDS, RUNE_GRADE_NAMES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
+import { LEVEL_REWARDS, RUNE_GRADES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_THEME_SHARE, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, runeSwapGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
 import { ULTS, ultUnlocked, type UltId, type WeaponUltId } from '../data/ult';
 import type { EvoId } from '../data/evos';
 import type { MainId } from '../data/mains';
@@ -70,8 +70,7 @@ export function parseRune(key: string | null | undefined): { type: RuneType; gra
 export function runeName(key: string): string {
   const r = parseRune(key);
   if (!r) return '?';
-  const pre = RUNE_GRADE_NAMES[r.grade];
-  return `${pre ? pre + ' ' : ''}${RUNES[r.type].name}`;
+  return `${RUNE_GRADES[r.grade].name} ${RUNES[r.type].name}`;
 }
 
 export function runeDesc(key: string, main = false): string {
@@ -79,8 +78,11 @@ export function runeDesc(key: string, main = false): string {
   if (!r) return '';
   const d = (main && RUNES[r.type].main) || RUNES[r.type];
   const v = d.values[r.grade - 1];
-  return d.desc.replace('{v}', String(Math.round(v * 1000) / 10));
+  return d.desc.replace('{v}', String(Math.round(v * 1000) / 10)).replace('{s}', String(v));
 }
+
+/** 이 종류의 룬을 (등급과 상관없이) 가졌나 */
+export const hasRuneType = (st: Pick<TechState, 'bag' | 'runes'>, t: RuneType) => [1, 2, 3].some((g) => (st.bag[`${t}${g}`] ?? 0) > 0 || st.runes.includes(`${t}${g}`));
 
 /** 궁극기에 끼울 수 있는 룬인가 */
 export const isTechRune = (t: RuneType) => (TECH_RUNES as RuneType[]).includes(t);
@@ -127,6 +129,37 @@ export function mergeRune(bag: RuneBag, key: string, gold: number): number {
   return runeMergeGold(r.grade);
 }
 
+/**
+ * 바꾸기에 쓸 남는 룬 (없으면 null). 종류마다 하나는 남기고, 많이 겹친 것부터 쓴다.
+ * 주공격 룬은 하나만 있어도 여러 기술에 쓰므로 끼운 것이 빠지는 일은 없다.
+ */
+export function swapPlan(bag: RuneBag, to: string): Record<string, number> | null {
+  const r = parseRune(to);
+  if (!r) return null;
+  const left = RUNE_TYPES.map((t) => runeKey(t, r.grade))
+    .filter((k) => k !== to && (bag[k] ?? 0) > 1)
+    .map((k) => ({ k, n: bag[k] - 1 }));
+  if (left.reduce((s, x) => s + x.n, 0) < RUNE_SWAP_COUNT) return null;
+  const use: Record<string, number> = {};
+  for (let i = 0; i < RUNE_SWAP_COUNT; i++) {
+    const top = left.reduce((a, b) => (b.n > a.n ? b : a));
+    top.n--;
+    use[top.k] = (use[top.k] ?? 0) + 1;
+  }
+  return use;
+}
+
+/** 남는 룬 다섯 → 원하는 룬 하나. 든 골드를 돌려준다 (못 하면 0) */
+export function swapRune(bag: RuneBag, to: string, gold: number): number {
+  const use = swapPlan(bag, to);
+  if (!use) return 0;
+  const cost = runeSwapGold(parseRune(to)!.grade);
+  if (gold < cost) return 0;
+  for (const [k, n] of Object.entries(use)) bag[k] -= n;
+  bag[to] = (bag[to] ?? 0) + 1;
+  return cost;
+}
+
 /** 끼운 룬 효과 합 (열린 칸만) */
 export interface RuneFx {
   dmgPct: number;
@@ -154,11 +187,18 @@ export function runeFx(st: TechState, level: number): RuneFx {
 
 /**
  * 룬 떨어뜨리기: 보스는 반드시 1개(높은 등급 확률 ↑), 강화 몬스터 · 정예는 가끔.
- * 25레벨 아래 지역에서는 주력 기술에 쓸 수 있는 것만 나온다 (궁극기 룬 칸은 30레벨에 열리므로).
+ * 아직 쓸 수 없는 것은 나오지 않는다 (궁극기 전용은 25레벨 지역부터, 기세는 궁극기가 열릴 무렵부터).
+ * theme = 그 지역에서 잘 나오는 룬, has = 이미 가진 종류인가 (보스는 절반쯤 처음 보는 룬을 준다)
  */
-export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng): string | null {
+export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng, o: { theme?: readonly RuneType[] | null; has?: (t: RuneType) => boolean } = {}): string | null {
   if (src === 'champion' && rng() >= 0.1) return null;
-  const pool = zoneLv < 25 ? RUNE_TYPES.filter((t) => t !== 'flow' && t !== 'siphon') : RUNE_TYPES;
+  let pool = RUNE_TYPES.filter((t) => (t !== 'flow' && t !== 'siphon' ? t !== 'surge' || zoneLv >= 12 : zoneLv >= 25));
+  const narrow = (f: (t: RuneType) => boolean) => {
+    const some = pool.filter(f);
+    if (some.length) pool = some;
+  };
+  if (o.theme && rng() < RUNE_THEME_SHARE) narrow((t) => o.theme!.includes(t));
+  if (o.has && src === 'boss' && rng() < 0.5) narrow((t) => !o.has!(t));
   const type = pool[Math.floor(rng() * pool.length)];
   const g = rng();
   const grade = src === 'boss' ? (g < 0.15 + Math.max(0, zoneLv - 40) * 0.01 ? 2 : 1) : 1;

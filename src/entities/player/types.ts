@@ -25,6 +25,8 @@ export interface StrikeSpec {
   onHit?: (e: Enemy, dmg: number) => void;
   /** 반드시 치명타 */
   forceCrit?: boolean;
+  /** 저격의 룬: 멀리 있는 적에게 더 주는 피해 (최대) */
+  far?: number;
 }
 
 /** 범위 공격 (마법탄 폭발·서리 장판) */
@@ -40,6 +42,8 @@ export interface BlastSpec {
   skip?: Set<Enemy>;
   /** 주력 기술로 맞힘: 연쇄 번개는 0.3초마다 한 번만 */
   main?: boolean;
+  /** 저격의 룬: 멀리 있는 적에게 더 주는 피해 (최대) */
+  far?: number;
   onHit?: (e: Enemy, dmg: number) => void;
 }
 

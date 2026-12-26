@@ -436,8 +436,11 @@ async function runes(type, weapon, ids) {
       w.combat.wave15At = 1e12; // 숙련 15의 충격은 룬과 상관없으니 뺀다
       w.combat.dots.length = 0; // 앞 시험의 화상이 남아 있으면 맞은 것으로 센다
       for (const e of window.__d) { e.maxHp = e.hp = 1e7; }
-      let slow = 0, stun = 0;
-      const t = setInterval(() => { run.mana = 100; if (window.__d.some((e) => e.slowPct > 0 && w.time.now < e.slowUntil)) slow = 1; if (window.__d.some((e) => e.stunned)) stun = 1; }, 30);
+      let slow = 0, stun = 0, bled = false;
+      const cuts = { roll: 0, ult: 0 };
+      p.cutRoll = (ms) => { cuts.roll += ms; };
+      p.cutUlt = (ms) => { cuts.ult += ms; };
+      const t = setInterval(() => { run.mana = 100; bled ||= w.combat.dots.some((x) => x.kind === 'bleed'); if (window.__d.some((e) => e.slowPct > 0 && w.time.now < e.slowUntil)) slow = 1; if (window.__d.some((e) => e.stunned)) stun = 1; }, 30);
       window.rpg.controls.attackHeld = true;
       const until = w.time.now + ms;
       while (w.time.now < until) await new Promise((r) => setTimeout(r, 40));
@@ -445,7 +448,7 @@ async function runes(type, weapon, ids) {
       const end = w.time.now + 900;
       while (w.time.now < end) await new Promise((r) => setTimeout(r, 40));
       clearInterval(t);
-      return { d: window.__d.map((e) => Math.round(1e7 - e.hp)), slow, stun, shock: window.__d.some((e) => w.combat.shocked.get(e)), poison: Math.max(0, ...w.combat.dots.filter((x) => x.kind === 'poison').map((x) => x.stacks ?? 0)) };
+      return { d: window.__d.map((e) => Math.round(1e7 - e.hp)), bleed: w.combat.dots.some((x) => x.kind === 'bleed') || bled, cuts: [cuts.roll, cuts.ult], slow, stun, shock: window.__d.some((e) => w.combat.shocked.get(e)), poison: Math.max(0, ...w.combat.dots.filter((x) => x.kind === 'poison').map((x) => x.stacks ?? 0)) };
     };
   }, [type, weapon]);
   const volley = (id, r, ms) => page.evaluate(([id, r, ms]) => window.__volley(id, r, ms), [id, r, ms]);
@@ -458,7 +461,7 @@ async function runes(type, weapon, ids) {
   const hitCount = (r) => r.d.filter((x) => x > 0).length;
   for (const id of ids) {
     const fit = FIT[id];
-    const tints = ['ember', 'frost', 'shock', 'venom'];
+    const tints = ['ember', 'frost', 'shock', 'venom', 'bleed'];
     const rest = fit.filter((t) => !tints.includes(t));
     const base = await volley(id, []);
     const out = [];
@@ -470,6 +473,7 @@ async function runes(type, weapon, ids) {
       if (t === 'frost' && !r.slow) problems.push(`[주력 룬] ${id} 서리: 느려지지 않음`);
       if (t === 'shock' && !r.shock) problems.push(`[주력 룬] ${id} 감전 안 됨`);
       if (t === 'venom' && !(r.poison > 1)) problems.push(`[주력 룬] ${id} 독이 쌓이지 않음 ${r.poison}`);
+      if (t === 'bleed' && !r.bleed) problems.push(`[주력 룬] ${id} 핏빛: 출혈 없음`);
       if (i < 2) await shot(page, `rune-${id}-${t}`);
     }
     for (const t of ['multi', 'bounce']) {
@@ -477,6 +481,10 @@ async function runes(type, weapon, ids) {
       const r = await volley(id, [`${t}3`]);
       out.push(`${t} ${hitCount(base)}→${hitCount(r)}명`);
       if (hitCount(r) < hitCount(base) || (hitCount(base) < 4 && hitCount(r) <= hitCount(base))) problems.push(`[주력 룬] ${id} ${t}: 더 많이 맞히지 못함 ${base.d} → ${r.d}`);
+    }
+    for (const [i, t] of ['light', 'surge'].entries()) {
+      const r = await volley(id, [`${t}3`], 2600);
+      if (!(r.cuts[i] > 0) || r.cuts[1 - i]) problems.push(`[주력 룬] ${id} ${t}: 대기 줄임 ${r.cuts}`);
     }
     console.log(`  주력 룬 ${id}: ${out.join(' · ')}`);
   }

@@ -37,7 +37,7 @@ export interface Cast {
 }
 
 /** 속성 룬의 색 (흰빛 효과 그림에 물들인다) */
-export const TINT: Record<Tint, number> = { ember: 0xff9a50, frost: 0x8adcff, shock: 0xb8a0ff, venom: 0x8ee05a };
+export const TINT: Record<Tint, number> = { ember: 0xff9a50, frost: 0x8adcff, shock: 0xb8a0ff, venom: 0x8ee05a, bleed: 0xff6070 };
 export const tintOf = (c: Cast) => (c.rx.tint ? TINT[c.rx.tint] : undefined);
 /** 물들일 때는 흰빛 그림을 쓴다 */
 export const palOf = (c: Cast, pal: FxPal): FxPal => (c.rx.tint ? 'steel' : pal);
@@ -64,6 +64,7 @@ function stain(pl: Player, c: Cast, e: Enemy) {
   }
   if (!c.rx.tint) return;
   if (c.rx.tint === 'ember') pl.arena.techDot(e, 'fire', v, RUNE_FX.burnMs);
+  else if (c.rx.tint === 'bleed') pl.arena.techDot(e, 'bleed', v, RUNE_FX.burnMs);
   else if (c.rx.tint === 'shock') pl.arena.shock(e, v, RUNE_FX.shockMs);
   else if (c.rx.tint === 'venom') {
     // 다 쌓였을 때 이 기술이 초당 주는 피해의 v 배가 되게 (공격 속도 · 치명타까지)
@@ -118,6 +119,10 @@ export function landed(pl: Player, c: Cast, hits: number, x: number, y: number) 
     pl.manaHit(false, c.heavy && first);
     c.touched = true;
   }
+  if (first && c.heavy) {
+    if (c.rx.rollMs) pl.cutRoll(c.rx.rollMs);
+    if (c.rx.ultMs) pl.cutUlt(c.rx.ultMs);
+  }
   if (first && c.rx.bounce > 0 && c.id !== 'chain') bounce(pl, c, x, y);
   if (c.done) return;
   c.done = true;
@@ -134,6 +139,7 @@ export const spec = (pl: Player, c: Cast, knock: number, hits = 1, extra?: (e: E
   finisher: c.heavy,
   forceCrit: c.crit,
   main: true,
+  far: c.rx.far,
   onHit: (e: Enemy) => {
     c.hit.add(e);
     extra?.(e);

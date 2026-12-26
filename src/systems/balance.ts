@@ -13,7 +13,7 @@ import { socketCount } from './gems';
 import { BLESS_FX, type BlessingId } from '../data/blessings';
 import { BUFF_FX, BUFFS } from '../data/buffs';
 import { POWER_FX, POWERS, type PowerId } from '../data/powers';
-import { RUNE_TYPES, type RuneType } from '../data/techs';
+import { groupOf, RUNE_TYPES, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
 import { EVO_MASTERY, evoDef, evosOf } from '../data/evos';
 import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
@@ -127,8 +127,10 @@ export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
   if (fx.bounce && id !== 'chain' && targets > 1) per += fx.dmg * fx.bounce * Math.min(1, targets - n + 0.4);
   if (fx.after) per += fx.dmg * heavy * fx.after * Math.min(targets, 3);
   per *= fx.speed;
+  // 늘 가장 먼 거리에서 때리지는 못한다
+  if (fx.far) per *= 1 + fx.far * 0.8;
   if (fx.tint === 'shock') per *= 1 + fx.tintValue;
-  if (fx.tint === 'ember') per += (fx.tintValue / mps) * n;
+  if (fx.tint === 'ember' || fx.tint === 'bleed') per += (fx.tintValue / mps) * n;
   if (fx.tint === 'venom') per += per * (fx.tintValue / 0.8) * 0.8;
   return per / base;
 }
@@ -331,25 +333,31 @@ export function refRunes(id: MainId, level: number): MainRuneFx[] {
       if (picked.filter((t) => TINTS.includes(t)).length === (n > 0 ? 1 : 0)) for (const evo of evos) out.push(mainRuneFx(picked.map((t) => `${t}${grade}`), evo));
       return;
     }
-    for (let i = from; i < fit.length; i++) walk(i + 1, [...picked, fit[i]]);
+    for (let i = from; i < fit.length; i++) if (!picked.some((t) => groupOf(t) === groupOf(fit[i]))) walk(i + 1, [...picked, fit[i]]);
   };
   walk(0, []);
   return out;
 }
 
-const TINT_STATE: Record<Tint, StateId> = { ember: 'burn', frost: 'chill', shock: 'shock', venom: 'poison' };
+const TINT_STATE: Record<Tint, StateId> = { ember: 'burn', frost: 'chill', shock: 'shock', venom: 'poison', bleed: 'bleed' };
+
+/** 룬 조합 하나의 화력: 주력 · 상태 폭발 · 궁극기를 다 더해 평타 초당 배율과 같은 단위로 */
+export function comboPower(id: MainId, r: MainRuneFx, level: number, st: DerivedStats, targets: 1 | 4): number {
+  const fx = skillEffects(refSkills(level));
+  const basic = BASIC_MULT_PER_SEC[MAINS[id].weapon] * st.attackSpeed;
+  return basic * buildGain(id, r, st, targets).gain + ultPerSec(level, fx, targets) + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) * burstsPerSec(fx, ultUnlocked(level)) : 0);
+}
 
 /**
  * 주력 · 룬 · 상태 · 궁극기를 다 쓰면 평타만 칠 때의 몇 배로 때리나.
  * 룬 조합의 가운데 값, 마나까지 셈한다. 몬스터 체력을 정하는 근거.
  */
 export function modernGain(id: MainId, level: number, st: DerivedStats, targets: 1 | 4): number {
-  const fx = skillEffects(refSkills(level));
   const basic = BASIC_MULT_PER_SEC[MAINS[id].weapon] * st.attackSpeed;
   // 평타는 앞쪽 부채꼴이라 무리에게 1.5명쯤 닿는다
   const old = basic * (targets > 1 ? 1.5 : 1);
   const all = refRunes(id, level)
-    .map((r) => (basic * buildGain(id, r, st, targets).gain + ultPerSec(level, fx, targets) + (r.tint ? burstTotal([TINT_STATE[r.tint]], fx, targets) * burstsPerSec(fx, ultUnlocked(level)) : 0)) / old)
+    .map((r) => comboPower(id, r, level, st, targets) / old)
     .sort((a, b) => a - b);
   return all[all.length >> 1];
 }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MAINS, type MainId } from '../src/data/mains';
-import { RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
+import { RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
 import { evosOf } from '../src/data/evos';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
-import { buildGain, runeRatio } from '../src/systems/balance';
+import { buildGain, comboPower, runeRatio } from '../src/systems/balance';
 import {
-  equipMainRune, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
+  equipMainRune, farBonus, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
 } from '../src/systems/mainRunes';
 import { MANA } from '../src/systems/mana';
 import { computeStats } from '../src/systems/progression';
@@ -33,10 +33,10 @@ describe('주력 룬 끼우기', () => {
     expect(equipMainRune(st, 'spin', 'might1', 60)).toBe(false); // 없는 룬
   });
 
-  it('같은 종류 · 다른 속성은 그 자리를 바꾸고, 가득 차면 못 끼운다', () => {
+  it('같은 묶음은 그 자리를 바꾸고, 가득 차면 못 끼운다', () => {
     expect(withRune(['ember1', null, null], 'spin', 'frost1')).toEqual(['frost1', null, null]);
-    expect(withRune(['might1', 'haste1', null], 'spin', 'might2')).toEqual(['might2', 'haste1', null]);
-    expect(withRune(['might1', 'haste1', 'wide1'], 'spin', 'frost1')).toBeNull();
+    expect(withRune(['might1', 'after1', null], 'spin', 'haste2')).toEqual(['haste2', 'after1', null]);
+    expect(withRune(['might1', 'after1', 'wide1'], 'spin', 'frost1')).toBeNull();
   });
 
   it('모양에 안 맞는 룬은 이유와 함께 막는다', () => {
@@ -54,11 +54,24 @@ describe('주력 룬 끼우기', () => {
     const st = newTechState();
     st.runes = ['might1', null];
     expect(equipMainRune(st, 'spin', 'might1', 30)).toBe(true);
-    st.bag = { haste1: 3 };
-    equipMainRune(st, 'spin', 'haste1', 30);
-    mergeRune(st.bag, 'haste1', 9999);
-    upgradeMainRunes(st, 'haste1', 'haste2');
-    expect(mainRunes(st, 'spin', 30)).toEqual(['might1', 'haste2', null]);
+    st.bag = { after1: 3 };
+    equipMainRune(st, 'spin', 'after1', 30);
+    mergeRune(st.bag, 'after1', 9999);
+    upgradeMainRunes(st, 'after1', 'after2');
+    expect(mainRunes(st, 'spin', 30)).toEqual(['might1', 'after2', null]);
+  });
+
+  it('모든 룬은 묶음 하나에 들거나 궁극기 전용이다', () => {
+    for (const t of RUNE_TYPES) expect(RUNE_GROUP_IDS.filter((g) => RUNE_GROUPS[g].types.includes(t)).length, t).toBe(t === 'flow' || t === 'siphon' ? 0 : 1);
+  });
+
+  it('저격은 멀수록, 마력은 마나를 더 쓰고, 경쾌 · 기세는 대기를 줄인다', () => {
+    expect([10, 30, 75, 200].map((d) => farBonus(0.24, d))).toEqual([0, 0, 0.24, 0.24]);
+    expect(farBonus(0.24, 52.5)).toBeCloseTo(0.12);
+    expect(misfit('sniper', 'spin')).not.toBeNull();
+    const fx = mainRuneFx(['mana1', 'light3', 'bleed2']);
+    expect([fx.dmg, fx.cost, fx.rollMs, fx.tint, fx.tintValue]).toEqual([1.15, 1.4, 500, 'bleed', 0.34]);
+    expect(mainRuneFx(['surge1']).ultMs).toBe(150);
   });
 
   it('첫 룬은 레벨 5에 한 번', () => {
@@ -72,7 +85,9 @@ describe('주력 룬 끼우기', () => {
 
 describe('저장', () => {
   it('이상한 배치는 버리고, 옮긴 저장은 룬을 그대로 가진다', () => {
-    expect(sanitizeMainRunes({ spin: ['multi1', 'frost2', 'ember1'], nope: ['might1'], wave: 3 })).toEqual({ spin: ['ember1', null, null] });
+    expect(sanitizeMainRunes({ spin: ['multi1', 'frost2', 'ember1'], nope: ['might1'], wave: 3 })).toEqual({ spin: ['frost2', null, null] });
+    // 15판 앞의 배치: 겹친 묶음은 앞 칸만
+    expect(sanitizeMainRunes({ wave: ['might2', 'haste2', 'multi1'] })).toEqual({ wave: ['might2', 'multi1', null] });
     const s = JSON.parse(JSON.stringify(newSave())) as Record<string, unknown>;
     s.rules = 5;
     s.migrated = '';
@@ -124,9 +139,20 @@ describe('밸런스', () => {
     }
   });
 
+  it('정답 룬이 없다: 한 룬이 1위 조합에 드는 기술은 열넷 중 아홉까지', () => {
+    for (const n of [1, 4] as const) {
+      const count: Partial<Record<string, number>> = {};
+      for (const id of ids) {
+        const best = combos(id, 3).map((k) => ({ k, p: comboPower(id, mainRuneFx(k), 60, rich, n) })).reduce((a, b) => (b.p > a.p ? b : a));
+        for (const k of best.k) count[k] = (count[k] ?? 0) + 1;
+      }
+      for (const [k, c] of Object.entries(count)) expect(c, `${k} ×${n} ${JSON.stringify(count)}`).toBeLessThanOrEqual(9);
+    }
+  });
+
   it('모든 룬이 어딘가에서는 이득이다', () => {
     const lean = { ...computeStats(20, []), attackSpeed: 1 };
-    const utility: RuneType[] = ['frost', 'flow', 'siphon'];
+    const utility: RuneType[] = ['frost', 'flow', 'siphon', 'light', 'surge'];
     for (const t of RUNE_TYPES.filter((x) => !utility.includes(x))) {
       const best = Math.max(...ids.filter((id) => !misfit(t, id)).flatMap((id) => ([1, 4] as const).map((n) => buildGain(id, mainRuneFx([`${t}1`]), lean, n).gain / buildGain(id, NO_RUNES, lean, n).gain)));
       expect(best, RUNES[t].name).toBeGreaterThan(1.01);

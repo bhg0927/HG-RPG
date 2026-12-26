@@ -527,6 +527,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /** 구르기 대기를 줄인다 (경쾌의 룬) */
+  cutRoll(ms: number) {
+    this.dodgeReadyAt -= ms;
+  }
+
   /** 궁극기 대기를 줄인다. 아무리 줄여도 minMs(20초)는 기다린다 */
   cutUlt(ms: number) {
     const cut = Math.min(ms, this.ultCutLeft, run.save.ultCd);

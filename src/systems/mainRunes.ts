@@ -1,11 +1,11 @@
 /**
  * 주력 기술의 룬 규칙 (순수 함수, v0.8 S2).
  * - 기술마다 룬 배치를 따로 기억한다. 룬은 가지고만 있으면 여러 기술에 함께 끼울 수 있다 (빌드를 바꿔 보는 값을 받지 않는다).
- * - 속성 룬(불길 · 서리 · 감전 · 맹독)은 하나만, 기술 모양에 안 맞는 룬은 끼울 수 없다.
+ * - 같은 묶음(힘 · 모양 · 속성 · 도움)의 룬은 하나만, 기술 모양에 안 맞는 룬은 끼울 수 없다.
  */
 import { EVO_FX, EVO_MASTERY, evosOf, type EvoId } from '../data/evos';
 import { MAINS, type MainId } from '../data/mains';
-import { MAIN_SLOT_LEVELS, RUNES, type RuneType } from '../data/techs';
+import { groupOf, MAIN_SLOT_LEVELS, RUNE_GROUPS, RUNES, type RuneType } from '../data/techs';
 import { parseRune, type RuneBag } from './techs';
 
 export interface RuneOwner {
@@ -14,8 +14,8 @@ export interface RuneOwner {
   mainRunes: Partial<Record<MainId, (string | null)[]>>;
 }
 
-export type Tint = 'ember' | 'frost' | 'shock' | 'venom';
-export const TINTS: readonly RuneType[] = ['ember', 'frost', 'shock', 'venom'];
+export type Tint = 'ember' | 'frost' | 'shock' | 'venom' | 'bleed';
+export const TINTS: readonly RuneType[] = RUNE_GROUPS.tint.types;
 
 const FLYING: readonly MainId[] = ['wave', 'throw', 'fireball'];
 /** 룬이 맞는 기술과, 안 맞을 때의 이유. 여기 없는 주력용 룬은 모두에 맞는다 */
@@ -25,6 +25,7 @@ const FITS: Partial<Record<RuneType, { to: readonly MainId[]; why: string }>> = 
   multi: { to: FLYING, why: '날아가는 기술에만' },
   bounce: { to: [...FLYING, 'chain'], why: '날아가는 기술과 번개에만' },
   pierce: { to: ['wave', 'fireball'], why: '적에게 막히는 기술에만' },
+  sniper: { to: [...FLYING, 'chain', 'frost', 'mhydra'], why: '멀리서 쓰는 기술에만' },
   focus: { to: ['spin', 'slam', 'whirl', 'fireball', 'frost', 'mchief', 'mgolem', 'mwyrm'], why: '둘레를 때리는 기술에만' },
   after: { to: ['spin', 'lunge', 'slam', 'whirl', 'frost', 'mchief', 'mwolf', 'mgolem'], why: '근접 · 장판 기술에만' },
 };
@@ -54,18 +55,22 @@ export function mainRunes(st: RuneOwner, id: MainId, level: number): (string | n
   });
 }
 
+/** 같은 묶음의 룬이 끼워진 칸 (없으면 -1) */
+export function clashAt(cur: readonly (string | null)[], type: RuneType): number {
+  return cur.findIndex((k) => {
+    const o = parseRune(k);
+    return !!o && groupOf(o.type) === groupOf(type);
+  });
+}
+
 /**
  * 끼웠을 때의 배치 (못 끼우면 null).
- * 같은 종류 · 다른 속성 룬이 있으면 그 자리를 바꾸고, 아니면 첫 빈칸에.
+ * 같은 묶음의 룬이 있으면 그 자리를 바꾸고, 아니면 첫 빈칸에.
  */
 export function withRune(cur: (string | null)[], id: MainId, key: string): (string | null)[] | null {
   const r = parseRune(key);
   if (!r || misfit(r.type, id)) return null;
-  const clash = (k: string | null) => {
-    const o = parseRune(k);
-    return !!o && (o.type === r.type || (TINTS.includes(o.type) && TINTS.includes(r.type)));
-  };
-  let i = cur.findIndex(clash);
+  let i = clashAt(cur, r.type);
   if (i < 0) i = cur.indexOf(null);
   if (i < 0) return null;
   const out = [...cur];
@@ -109,11 +114,16 @@ export interface MainRuneFx {
   after: number;
   tint: Tint | null;
   tintValue: number;
+  /** 멀리 있는 적에게 더 주는 피해 (최대) */
+  far: number;
+  /** 묵직한 한 방을 맞히면 줄어드는 구르기 · 궁극기 대기 (ms) */
+  rollMs: number;
+  ultMs: number;
   /** 고른 진화 */
   evo: EvoId | null;
 }
 
-export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, evo: null };
+export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, far: 0, rollMs: 0, ultMs: 0, evo: null };
 
 export function runeValue(type: RuneType, grade: number): number {
   return (RUNES[type].main?.values ?? RUNES[type].values)[grade - 1];
@@ -134,7 +144,13 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
     else if (r.type === 'focus') {
       fx.dmg *= 1 + v;
       fx.range *= 0.75;
-    } else if (r.type === 'multi') {
+    } else if (r.type === 'mana') {
+      fx.dmg *= 1 + v;
+      fx.cost *= 1.4;
+    } else if (r.type === 'sniper') fx.far = v;
+    else if (r.type === 'light') fx.rollMs = v * 1000;
+    else if (r.type === 'surge') fx.ultMs = v * 1000;
+    else if (r.type === 'multi') {
       fx.count = 3;
       fx.dmg *= v;
     } else if (r.type === 'bounce') {
@@ -146,7 +162,7 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
     } else if (r.type === 'after') {
       fx.after = v;
       fx.speed *= 0.92;
-    } else if (r.type === 'ember' || r.type === 'frost' || r.type === 'shock' || r.type === 'venom') {
+    } else if (r.type === 'ember' || r.type === 'frost' || r.type === 'shock' || r.type === 'venom' || r.type === 'bleed') {
       fx.tint = r.type;
       fx.tintValue = v;
       if (r.type === 'venom') fx.dmg *= 0.8;
@@ -154,6 +170,10 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
   }
   return fx;
 }
+
+/** 저격의 룬: near 안쪽은 0, far 부터 최대 */
+export const SNIPE = { near: 30, far: 75 };
+export const farBonus = (max: number, dist: number) => max * Math.min(1, Math.max(0, (dist - SNIPE.near) / (SNIPE.far - SNIPE.near)));
 
 /** 자동 조준 거리: 몸 둘레를 때리는 기술은 범위를 따라가고, 날아가는 것은 넓힐 때만 늘어난다 */
 export function mainRange(id: MainId, fx: MainRuneFx): number {
@@ -197,7 +217,11 @@ export function sanitizeMainRunes(raw: unknown): RuneOwner['mainRunes'] {
     const list = (raw as Record<string, unknown>)[id];
     if (!Array.isArray(list)) continue;
     let set: (string | null)[] = [null, null, null];
-    for (const k of list.slice(0, 3)) if (typeof k === 'string') set = withRune(set, id, k) ?? set;
+    for (const k of list.slice(0, 3)) {
+      const r = typeof k === 'string' ? parseRune(k) : null;
+      // 같은 묶음이 둘이면 앞 칸만 남긴다 (룬은 가방에 그대로 있다)
+      if (r && clashAt(set, r.type) < 0) set = withRune(set, id, k as string) ?? set;
+    }
     if (set.some(Boolean)) out[id] = set;
   }
   return out;

@@ -9,7 +9,7 @@ import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../dat
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
 import { SET_DROP_CHANCE, SET_OF_BOSS } from '../data/sets';
-import { RUNES } from '../data/techs';
+import { RUNES, runeTheme } from '../data/techs';
 import { Companion, type CompanionHost } from '../entities/Companion';
 import { Enemy } from '../entities/Enemy';
 import { type ChiefHost } from '../entities/GoblinChief';
@@ -53,7 +53,7 @@ import { type QuestEvent, fillQuests, questProgress, questTitle } from '../syste
 import { pointsTotal } from '../systems/skills';
 import { EVO_MASTERY } from '../data/evos';
 import { mainUnlockedAt } from '../data/mains';
-import { parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
+import { hasRuneType, parseRune, rewardsBetween, rollRune, runeName } from '../systems/techs';
 import { earnedTitles } from '../systems/titles';
 import { PERSON_IDS } from '../data/people';
 import { type PortalSave } from '../systems/travel';
@@ -1124,7 +1124,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     // 기술 룬 (보스 확정, 강화 몬스터 · 정예 가끔)
     if (bossTier || enemy.champion || enemy.elite) {
-      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random);
+      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random, { theme: runeTheme(this.map.id), has: (t) => hasRuneType(run.save.techs, t) });
       if (rune) {
         run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
         this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)} 획득 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { RUNE_TYPES } from '../src/data/techs';
+import { RUNE_THEMES, RUNE_TYPES, runeTheme } from '../src/data/techs';
 import {
   canMergeRune, equipRune, masteryTechFx, mergeRune, newTechState, nextReward, parseRune, pickUlt,
-  rewardsBetween, rollRune, runeFx, runeKey, runeName, runeSlots, sanitizeTechs, unequipRune,
+  rewardsBetween, rollRune, runeFx, runeKey, runeName, runeSlots, sanitizeTechs, swapPlan, swapRune, unequipRune,
 } from '../src/systems/techs';
 import { ULTS, ULTS_OF } from '../src/data/ult';
 import { activeUlt } from '../src/systems/ult';
@@ -77,11 +77,36 @@ describe('기술 룬', () => {
     for (let i = 0; i < 2000; i++) if (rollRune(40, 'champion', rng)) n++;
     expect(n).toBeGreaterThan(140);
     expect(n).toBeLessThan(270);
-    expect(RUNE_TYPES.length).toBe(15);
+    expect(RUNE_TYPES.length).toBe(20);
     // 모양 룬은 궁극기 칸에 못 끼운다
     const st = newTechState();
     st.bag = { multi1: 1 };
     expect(equipRune(st, 0, 'multi1', 60)).toBe(false);
+  });
+  it('지역 주제 룬이 절반 넘게 나오고, 모든 룬이 어느 지역의 주제에는 든다', () => {
+    const rng = seededRng(9);
+    const theme = runeTheme('peak')!;
+    expect(theme).toBe(RUNE_THEMES.volcano);
+    expect(runeTheme('deep')).toBeNull();
+    let hit = 0;
+    for (let i = 0; i < 2000; i++) if (theme.includes(parseRune(rollRune(44, 'boss', rng, { theme }))!.type)) hit++;
+    expect(hit / 2000).toBeGreaterThan(0.66);
+    expect(hit / 2000).toBeLessThan(0.78);
+    expect(new Set(Object.values(RUNE_THEMES).flat()).size).toBe(RUNE_TYPES.length);
+    // 하나만 못 가졌으면 보스가 절반쯤 그것을 준다
+    let fresh = 0;
+    for (let i = 0; i < 1000; i++) if (parseRune(rollRune(44, 'boss', rng, { has: (t) => t !== 'bleed' }))!.type === 'bleed') fresh++;
+    expect(fresh).toBeGreaterThan(450);
+  });
+  it('바꾸기: 겹친 룬 다섯으로 원하는 룬 하나, 종류마다 하나는 남긴다', () => {
+    const bag: Record<string, number> = { might1: 4, haste1: 3, wide1: 1, thrift2: 9 };
+    expect(swapPlan(bag, 'mana1')).toEqual({ might1: 3, haste1: 2 });
+    expect(swapRune(bag, 'mana1', 199)).toBe(0);
+    expect(swapRune(bag, 'mana1', 200)).toBe(200);
+    expect(bag).toEqual({ might1: 1, haste1: 1, wide1: 1, thrift2: 9, mana1: 1 });
+    expect(swapPlan(bag, 'mana1')).toBeNull();
+    expect(swapPlan(bag, 'thrift2')).toBeNull(); // 자기 자신은 재료가 아니다
+    expect(swapPlan(bag, 'mana4')).toBeNull();
   });
   it('저장 검증: 이상한 값은 버린다', () => {
     const t = sanitizeTechs({ ult: { sword: 'mountain', axe: 'mountain', staff: 'sigwyrm' }, runes: ['might1', 'might2', 'x'], bag: { flow2: 3, bad: 5, ember1: -1 } });

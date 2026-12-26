@@ -37,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 14;
+export const RULES_VERSION = 15;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -306,6 +306,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 11) migrateRules11(d);
   if (d.rules < 13) migrateRules13(d);
   if (d.rules < 14) migrateRules14(d);
+  if (d.rules < 15) migrateRules15(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -465,6 +466,16 @@ function migrateRules14(d: SaveData) {
     '■ 머리 위 칸이 다 찬 적은 묵직한 한 방에 폭발. 버프가 켜져 있으면 훨씬 세게, 궁극기는 맞은 적을 모두 폭발.\n' +
     '■ 특성 「연계」 갈래가 「버프 · 궁극」으로 변경. 찍어 둔 특성은 그대로 새 효과로 전환, 특성 초기화 한 번 무료.\n' +
     '■ 장비 옵션 25종으로 확장, 부위마다 다른 구성 (장갑은 때리는 힘, 신발은 구르기, 투구는 버프, 반지는 궁극기). 희귀 · 전설에는 부위 전용 옵션 한 줄 추가. 가진 장비의 옵션은 그대로, 대장간에서 재련하면 새 옵션 등장. 한 줄을 잠그고 나머지만 다시 뽑기 가능.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 룬 다변화 1단계: 묶음마다 하나 (겹친 것은 sanitizeMainRunes 가 앞 칸만 남긴다) */
+function migrateRules15(d: SaveData) {
+  d.rules = 15;
+  const text =
+    '■ 룬을 힘 · 모양 · 속성 · 도움 네 묶음으로 구분. 주공격에는 묶음마다 하나씩만 장착 가능. 겹치게 끼운 룬은 앞 칸만 남기고 빠졌고, 빠진 룬은 가방에 그대로 보관.\n' +
+    '■ 새 룬 5종: 마력 · 저격 · 핏빛 · 경쾌 · 기세. 룬 등급 이름은 장비처럼 일반 · 고급 · 희귀로 변경. 위력 · 불길은 조금 강해지고 희귀 맹독은 조금 약해짐.\n' +
+    '■ 지역마다 잘 나오는 룬이 따로 있음 (지도에 표시). 같은 등급의 남는 룬 5개는 원하는 룬 하나로 교환 가능. 메뉴 → 스킬 → 룬.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

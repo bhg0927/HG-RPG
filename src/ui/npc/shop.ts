@@ -1,6 +1,7 @@
 /**
  * 상인
  */
+import { runeGem } from '../runeArt';
 import { view, esc, show, type Actions } from '../panel';
 import { POTION } from '../../config';
 import { BASE_BY_ID, RARITIES, type Item } from '../../data/items';
@@ -9,10 +10,9 @@ import { SHOP_GROUPS, shopGroups } from '../../data/shop';
 import { INVENTORY_MAX, POTION_MAX, addItem, persist, removeItem, run, sellItem } from '../../state/game';
 import { type MaterialId, MATERIALS } from '../../data/crafting';
 import { FINE_ORE, SOLD_KEEP } from '../../data/rebuild';
-import { RUNES } from '../../data/techs';
 import { dayIndex, DAY_MS } from '../../systems/daytime';
 import { gemName } from '../../systems/gems';
-import { parseRune, runeDesc, runeName } from '../../systems/techs';
+import { runeDesc, runeName } from '../../systems/techs';
 import { craftTier } from '../../systems/crafting';
 import { buyBack, buyFine, buyMaterial, type FineGood, fineOf, knownMaterials, materialPrice } from '../../systems/rebuild';
 import { bulkSellable, itemName, sellPrice } from '../../systems/items';
@@ -26,7 +26,7 @@ const fineName = (g: FineGood) => (g.kind === 'gear' ? itemName(g.item!) : g.kin
 
 function fineCard(g: FineGood, btn: string): string {
   if (g.item) return itemCard(g.item, `${esc(itemMini(g.item))}<br>${gainTag(g.item)}`, btn);
-  const art = g.kind === 'rune' ? `<span class="rune" style="--g:${RUNES[parseRune(g.key!)!.type].color}">${parseRune(g.key!)!.grade}</span>` : `<span class="gem-box r2">${lootHtml(g.kind === 'gem' ? g.key! : 'ore')}</span>`;
+  const art = g.kind === 'rune' ? runeGem(g.key!) : `<span class="gem-box r2">${lootHtml(g.kind === 'gem' ? g.key! : 'ore')}</span>`;
   const desc = g.kind === 'rune' ? runeDesc(g.key!) : g.kind === 'gem' ? '희귀 · 전설 장비의 홈에 장착' : '브람이 평소에는 팔지 않는 것';
   return `<div class="card">${art}<div class="c-main"><div class="c-title">${esc(fineName(g))}</div><p>${esc(desc)}</p></div><div class="c-side">${btn}</div></div>`;
 }

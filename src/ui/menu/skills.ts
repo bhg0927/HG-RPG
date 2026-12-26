@@ -6,7 +6,7 @@ import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
 import { MAINS, SIG_MAIN, MAINS_OF, type MainId } from '../../data/mains';
 import { activeBuff, BUFF_IDS, BUFFS, buffUnlocked, type BuffId } from '../../data/buffs';
-import { RUNES, SIG_STAGE } from '../../data/techs';
+import { SIG_STAGE } from '../../data/techs';
 import { ULT_FX, ULTS, ULTS_OF, type UltId, ultUnlocked, type WeaponUltId } from '../../data/ult';
 import { currentMain, currentMasteryLevel, currentUlt, persist, run, stats, ultNow } from '../../state/game';
 import { BASIC_PER_SEC, buildGain } from '../../systems/balance';
@@ -17,13 +17,14 @@ import { emberLeft } from '../../systems/ember';
 import { weaponTypeOf } from '../../systems/items';
 import { MAX_LEVEL } from '../../systems/progression';
 import { pointsLeft } from '../../systems/skills';
-import { nextReward, parseRune, pickUlt, runeSlots, sigOf } from '../../systems/techs';
+import { nextReward, pickUlt, runeSlots, sigOf } from '../../systems/techs';
 import { iconHtml } from '../icons';
 import { subTabs, techIcon } from '../parts';
 import { ui } from '../ui';
 import { emberPart } from './ember';
 import { renderMenu } from './index';
 import { runePart } from './runes';
+import { runeGem } from '../runeArt';
 import { treePart } from './tree';
 
 export function skillsTab(acts: Actions): string {
@@ -45,7 +46,6 @@ export function skillsTab(acts: Actions): string {
 }
 
 const sec = (ms: number) => `${Number((ms / 1000).toFixed(1))}초`;
-export const runeGem = (k: string) => `<span class="rune" style="--g:${RUNES[parseRune(k)!.type].color}">${parseRune(k)!.grade}</span>`;
 /** 배율을 오르내림으로 */
 export const pctText = (r: number) => {
   const n = Math.round((r - 1) * 100);

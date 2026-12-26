@@ -17,6 +17,7 @@ import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
 import { bless, build, currentMasteryLevel, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { farBonus } from '../../systems/mainRunes';
 import { masteryTechFx } from '../../systems/techs';
 import { computeDamage, inSector } from '../../systems/combat';
 import { BURST, burstMult, deepen, heavyBurst, MAX_DEPTH, STATES, WAVE15, type StateId } from '../../systems/states';
@@ -119,13 +120,14 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; /** 궁극기 한 타 = 보스 상한 (최대 체력 비율) */ ult?: number; /** 상태가 터진 피해 */ burst?: boolean; main?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; /** 궁극기 한 타 = 보스 상한 (최대 체력 비율) */ ult?: number; /** 상태가 터진 피해 */ burst?: boolean; main?: boolean; /** 저격의 룬 */ far?: number; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
     const pk = perks();
     const w = weaponType();
     let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * gapHere().dealt * this.w.player.dmgBuff();
+    if (o.far) m *= 1 + farBonus(o.far, Phaser.Math.Distance.Between(this.w.player.x, this.w.player.y, e.x, e.y));
     const sh = this.shocked.get(e);
     if (sh && this.w.time.now < sh.until) m *= 1 + sh.pct;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
