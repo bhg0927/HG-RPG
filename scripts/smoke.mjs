@@ -953,10 +953,30 @@ async function options() {
     await page.evaluate((i) => document.querySelector(`.tile[data-uid="${window.rpg.run.save.inventory[i].uid}"]`).click(), i);
     await shot(page, `option-compare-${i}`);
     await insides(page, `option-compare-${i}`);
-    if ((await page.locator('.sides div').count()) !== 3) problems.push('[장비 옵션] 비교 세 줄이 없음');
-    await page.evaluate(() => document.querySelector('.pop [data-act=unsel]').click());
+    if ((await page.locator('.dock .sides div').count()) !== 3) problems.push('[장비 옵션] 비교 세 줄이 없음');
+    await page.click('.dock [data-act=more]');
+    await shot(page, `option-compare-${i}-more`);
+    if ((await page.locator('.pop .cmp tr').count()) < 3) problems.push('[장비 옵션] 자세한 비교표가 없음');
+    await page.click('.pop [data-act=less]');
   }
+  // 위 칸을 누르면 그 부위만, 갈아입으면 가방의 것과 바뀐다
+  const swap = await page.evaluate(() => {
+    const s = window.rpg.run.save;
+    const go = (q) => { const e = document.querySelector(`.ui-panel ${q}`); if (!e) throw new Error(`없음: ${q}`); e.click(); };
+    const uid = s.inventory.find((i) => document.querySelector(`.tile[data-uid="${i.uid}"]`))?.uid;
+    go('[data-act=slotpick][data-slot=boots]');
+    const only = document.querySelectorAll('.ui-panel .tile').length;
+    const next = document.querySelector('.ui-panel .tile').dataset.uid;
+    go('.tile'); go('.dock [data-act=equip]');
+    const on = s.equip.boots.uid === next;
+    go('[data-act=allbag]');
+    return { uid: !!uid, only, on, all: document.querySelectorAll('.ui-panel .tile').length === s.inventory.length };
+  });
+  if (!swap.uid || swap.only !== 1 || !swap.on || !swap.all) problems.push(`[장비 옵션] 부위 고르기 · 장착 ${JSON.stringify(swap)}`);
   await page.evaluate(() => { window.rpg.ui.close(); window.rpg.ui.openMenu('stats'); });
+  // 능력치를 하나씩 눌러도 설명이 비지 않는가
+  const blank = await page.evaluate(() => [...document.querySelectorAll('.sgroup [data-act=stat]')].map((e) => e.dataset.id).filter((id) => { document.querySelector(`.sgroup [data-id=${id}]`).click(); return !document.querySelector('.dock p')?.textContent.trim(); }));
+  if (blank.length) problems.push(`[능력] 설명이 빈 능력치 ${blank}`);
   await shot(page, 'option-stats');
   await page.close();
 }

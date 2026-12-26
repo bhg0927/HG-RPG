@@ -37,9 +37,9 @@ export function itemMini(item: Item) {
 }
 
 /** 옵션 한 줄: 값 · 그 단계의 범위. 위쪽 1/5 이면 금빛 */
-export function affixHtml(a: Affix, tier: number): string {
+export function affixHtml(a: Affix, tier: number, range = true): string {
   const i = affixInfo(a, tier);
-  return `<span class="affix ${a.own ? 'own' : ''} ${i.top >= 0.8 ? 'hi' : ''}">${a.own ? '<em>전용</em>' : '◆'} ${esc(i.text)} <small>(${i.range})</small></span>`;
+  return `<span class="affix ${a.own ? 'own' : ''} ${i.top >= 0.8 ? 'hi' : ''}">${a.own ? '<em>전용</em>' : '◆'} ${esc(i.text)}${range ? ` <small>(${i.range})</small>` : ''}</span>`;
 }
 
 /** 공격 · 생존 · 편의가 얼마나 바뀌나 */
@@ -88,7 +88,8 @@ export function deltaHtml(item: Item): string {
       : '';
   const line = (label: string, a: number, b: number, pct = '', cls = '') => {
     const d = b - a;
-    return `<tr class="${cls}"><td>${label}</td><td>${a.toLocaleString('ko-KR')}${pct}</td><td><b>${b.toLocaleString('ko-KR')}${pct}</b></td><td class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? '-' : `${d > 0 ? '▲' : '▼'}${Math.abs(d).toLocaleString('ko-KR')}`}</td></tr>`;
+    const n = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+    return `<tr class="${cls}"><td>${label}</td><td>${n(a)}${pct}</td><td><b>${n(b)}${pct}</b></td><td class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? '-' : `${d > 0 ? '▲' : '▼'}${n(Math.abs(d))}`}</td></tr>`;
   };
   const rows: [Exclude<keyof DerivedStats, 'opt'>, string, number][] = [
     ['atk', '공격력', 1],
@@ -130,12 +131,20 @@ export function gemDot(key: string, cls = '') {
   return `<span class="gem ${cls}" style="--g:${gemColor(key)}"></span>`;
 }
 
+/** 아래 설명 칸의 요약: 이름 · 전투력 차이 · 능력치와 옵션 · 공격/생존/편의 */
+export function itemBrief(item: Item, equipped: boolean): string {
+  const lines = statLines(item);
+  const { cur, next } = equipped ? { cur: stats(), next: stats() } : statsWith(item);
+  return `<div class="d-row">${itemBox(item)}<div class="d-main detail-title">${itemTitle(item)}</div>${equipped ? '<span class="gain-tag">장착 중</span>' : gainTag(item)}</div>
+    <div class="brief"><span>${lines.base.map(esc).join(' · ')}</span>${item.affixes.map((a) => affixHtml(a, item.tier, false)).join('')}${item.power ? `<span class="affix hi">★ ${esc(POWER_BY_ID[item.power].name)}</span>` : ''}${socketCount(item) ? `<span class="muted">보석 홈 ${item.gems?.length ?? 0} / ${socketCount(item)}</span>` : ''}</div>${equipped ? '' : sidesHtml(cur, next)}`;
+}
+
 /** 아이템 정보 팝업 (창 위에 겹침). 바깥을 누르면 닫힌다 */
 export function itemPopup(item: Item, equipped: boolean, buttons: string): string {
   const lines = statLines(item);
   const slot = getBase(item).slot;
   const cur = run.save.equip[slot];
-  const vs = !equipped && cur ? `<div class="cmp-with">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span> · ${esc(itemMini(cur))}</div>` : '';
+  const vs = !equipped && cur ? `<div class="cmp-with">지금 장착: <span class="r${cur.rarity}">${esc(itemName(cur))}</span></div>` : '';
   const power = item.power ? `<div class="power">★ ${esc(POWER_BY_ID[item.power].name)} <span>${esc(POWER_BY_ID[item.power].desc)}</span></div>` : '';
   // 보석 홈
   const n = socketCount(item);
@@ -170,11 +179,11 @@ export function itemPopup(item: Item, equipped: boolean, buttons: string): strin
     setHtml = `<div class="setbox"><b>세트: ${esc(info.name)}</b> <small>(${equipped ? '' : '끼면 '}${info.count}/3)</small>
       ${info.lines.map((l) => `<div class="${l.on ? 'on' : 'off'}">${l.need}세트: ${esc(l.desc)}</div>`).join('')}</div>`;
   }
-  return `<div class="pop-bg" data-act="unsel"><div class="pop r${item.rarity}" data-act="noop">
+  return `<div class="pop-bg" data-act="less"><div class="pop r${item.rarity}" data-act="noop">
     <div class="pop-head">${itemBox(item)}<div class="detail-title">${itemTitle(item)}</div></div>
     <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${item.affixes.map((a) => `<div>${affixHtml(a, item.tier)}</div>`).join('')}</div>
     ${power}${sockets}${setHtml}
-    ${equipped ? '<div class="muted small">장착 중</div>' : `${deltaHtml(item)}${vs}`}
+    ${equipped ? '' : `${vs}${deltaHtml(item)}`}
     <div class="btns">${buttons}</div>
   </div></div>`;
 }

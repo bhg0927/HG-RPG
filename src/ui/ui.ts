@@ -285,6 +285,7 @@ export const ui = {
     if (isOpen() && !panel.classList.contains('keep')) return; // 대화 중엔 열지 않음
     if (tab) view.tab = tab;
     view.selected = null;
+    view.itemMore = false;
     view.confirm = null;
     renderMenu();
   },
