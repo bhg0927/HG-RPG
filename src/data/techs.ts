@@ -25,10 +25,10 @@ export const SIG_STAGE = 3;
 /** 궁극기에 끼우는 룬 (앞 셋은 주력에도) */
 export type TechRuneType = 'might' | 'wide' | 'flow' | 'ember' | 'siphon';
 /** 주력 기술에만 끼우는 룬 (모양 · 속성을 바꾼다) */
-export type ShapeRuneType = 'multi' | 'bounce' | 'pierce' | 'focus' | 'after' | 'haste' | 'thrift' | 'frost' | 'shock' | 'venom' | 'mana' | 'sniper' | 'bleed' | 'light' | 'surge';
+export type ShapeRuneType = 'multi' | 'bounce' | 'pierce' | 'focus' | 'after' | 'haste' | 'thrift' | 'frost' | 'shock' | 'venom' | 'mana' | 'sniper' | 'bleed' | 'light' | 'surge' | 'charge' | 'orbit' | 'field' | 'ward';
 export type RuneType = TechRuneType | ShapeRuneType;
 export const TECH_RUNES: TechRuneType[] = ['might', 'wide', 'flow', 'ember', 'siphon'];
-export const RUNE_TYPES: RuneType[] = [...TECH_RUNES, 'multi', 'bounce', 'pierce', 'focus', 'after', 'haste', 'thrift', 'frost', 'shock', 'venom', 'mana', 'sniper', 'bleed', 'light', 'surge'];
+export const RUNE_TYPES: RuneType[] = [...TECH_RUNES, 'multi', 'bounce', 'pierce', 'focus', 'after', 'haste', 'thrift', 'frost', 'shock', 'venom', 'mana', 'sniper', 'bleed', 'light', 'surge', 'charge', 'orbit', 'field', 'ward'];
 export const RUNE_MAX_GRADE = 3;
 /** 등급 이름 · 색은 장비와 같다 (0번 자리는 비움) */
 export const RUNE_GRADES = [null, ...RARITIES.slice(0, RUNE_MAX_GRADE)] as unknown as { name: string; color: string }[];
@@ -36,10 +36,10 @@ export const RUNE_GRADES = [null, ...RARITIES.slice(0, RUNE_MAX_GRADE)] as unkno
 /** 묶음: 주공격에는 같은 묶음의 룬을 하나만 끼운다 (칸은 셋, 묶음은 넷) */
 export type RuneGroup = 'force' | 'shape' | 'tint' | 'aid';
 export const RUNE_GROUPS: Record<RuneGroup, { name: string; hint: string; types: RuneType[] }> = {
-  force: { name: '힘', hint: '어떻게 세지나', types: ['might', 'focus', 'haste', 'mana', 'sniper'] },
-  shape: { name: '모양', hint: '어떻게 맞히나', types: ['multi', 'bounce', 'pierce', 'after'] },
+  force: { name: '힘', hint: '어떻게 세지나', types: ['might', 'focus', 'haste', 'mana', 'sniper', 'charge'] },
+  shape: { name: '모양', hint: '어떻게 맞히나', types: ['multi', 'bounce', 'pierce', 'after', 'orbit', 'field'] },
   tint: { name: '속성', hint: '무엇을 묻히나', types: ['ember', 'frost', 'shock', 'venom', 'bleed'] },
-  aid: { name: '도움', hint: '무엇이 편해지나', types: ['wide', 'thrift', 'light', 'surge'] },
+  aid: { name: '도움', hint: '무엇이 편해지나', types: ['wide', 'thrift', 'ward', 'light', 'surge'] },
 };
 export const RUNE_GROUP_IDS = Object.keys(RUNE_GROUPS) as RuneGroup[];
 /** 궁극기 전용 룬(순환 · 흡수)은 묶음이 없다 */
@@ -71,12 +71,16 @@ export const RUNES: Record<RuneType, RuneDef> = {
   thrift: { name: '절약의 룬', values: [0.18, 0.27, 0.36], desc: '마나 소모 −{v}%', color: '#5a9cff' },
   frost: { name: '서리의 룬', values: [0.2, 0.28, 0.36], desc: '얼음 속성: 맞은 적 {v}% 느려짐, 묵직한 한 방에 잠깐 빙결 (보스는 얼지 않음)', color: '#a8e8ff' },
   shock: { name: '감전의 룬', values: [0.05, 0.08, 0.12], desc: '번개 속성: 맞은 적이 3초간 받는 모든 피해 +{v}%', color: '#a08aff' },
-  venom: { name: '맹독의 룬', values: [0.3, 0.35, 0.4], desc: '독 속성: 바로 주는 피해 −20%, 대신 독이 5번까지 누적 (다 쌓이면 이 기술 피해의 {v}% 추가)', color: '#8ee05a' },
+  venom: { name: '맹독의 룬', values: [0.3, 0.35, 0.39], desc: '독 속성: 바로 주는 피해 −20%, 대신 독이 5번까지 누적 (다 쌓이면 이 기술 피해의 {v}% 추가)', color: '#8ee05a' },
   mana: { name: '마력의 룬', values: [0.15, 0.2, 0.25], desc: '피해 +{v}%, 대신 마나 소모 +40%', color: '#4a7aff' },
   sniper: { name: '저격의 룬', values: [0.12, 0.18, 0.24], desc: '적이 멀수록 피해 증가, 최대 +{v}% (바로 앞의 적에게는 0%)', color: '#c8b48a' },
   bleed: { name: '핏빛의 룬', values: [0.2, 0.34, 0.55], desc: '맞은 적 3초간 출혈 (초당 공격력 {v}%). 가득 쌓아 터뜨리면 체력 회복', color: '#e04a5a' },
   light: { name: '경쾌의 룬', values: [0.3, 0.4, 0.5], desc: '묵직한 한 방을 맞히면 구르기 대기 −{s}초', color: '#8af0d8' },
   surge: { name: '기세의 룬', values: [0.15, 0.2, 0.25], desc: '묵직한 한 방을 맞히면 궁극기 대기 −{s}초 (아무리 줄여도 20초)', color: '#ff9ae0' },
+  charge: { name: '충전의 룬', values: [0.4, 0.55, 0.7], desc: '0.9초 공격을 쉬면 다음 공격이 바로 묵직한 한 방이 되고, 그 피해 +{v}%', color: '#ffd060' },
+  orbit: { name: '위성의 룬', values: [0.07, 0.1, 0.12], desc: '구슬 셋이 몸을 돌다가 묵직한 한 방마다 가까운 적에게 날아감 (구슬마다 그 한 방의 {v}%)', color: '#c89aff' },
+  field: { name: '장판의 룬', values: [0.06, 0.08, 0.1], desc: '묵직한 한 방 자리에 2초 장판, 네 번 타격 (각 {v}%). 속성 룬의 상태도 묻힘. 장판은 둘까지', color: '#e0b45a' },
+  ward: { name: '수호의 룬', values: [0.2, 0.27, 0.35], desc: '묵직한 한 방을 맞히면 2.5초간 받는 피해 −{v}% (6초에 한 번)', color: '#8fd0ff' },
 };
 
 /** 주력 기술의 룬 칸이 열리는 레벨 */
@@ -98,10 +102,10 @@ export const runeSwapGold = (grade: number) => [0, 200, 600, 2000][grade];
 export const RUNE_THEME_SHARE = 0.6;
 export const RUNE_THEMES: Record<RegionId, RuneType[]> = {
   field: ['might', 'haste', 'thrift', 'wide', 'sniper', 'light'],
-  forest: ['bleed', 'multi', 'bounce', 'light', 'haste', 'after'],
-  mine: ['after', 'focus', 'shock', 'pierce', 'might', 'mana'],
-  swamp: ['venom', 'frost', 'siphon', 'thrift', 'bounce', 'surge'],
-  volcano: ['ember', 'mana', 'focus', 'flow', 'surge', 'wide'],
+  forest: ['bleed', 'multi', 'bounce', 'light', 'charge', 'after'],
+  mine: ['after', 'focus', 'shock', 'pierce', 'ward', 'mana'],
+  swamp: ['venom', 'frost', 'siphon', 'field', 'bounce', 'surge'],
+  volcano: ['ember', 'mana', 'focus', 'flow', 'surge', 'orbit'],
 };
 /** 보스 방은 그 지역에 딸린다 */
 const REGION_OF_ROOM: Record<string, RegionId> = { dungeon: 'field', den: 'forest', quarry: 'mine', lair: 'swamp', peak: 'volcano' };

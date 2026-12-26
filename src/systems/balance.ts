@@ -16,7 +16,7 @@ import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { groupOf, RUNE_TYPES, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
 import { EVO_MASTERY, evoDef, evosOf } from '../data/evos';
-import { mainRuneFx, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
+import { FIELD, mainRuneFx, ORBS, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
 import { manaFlow } from './mana';
 import { ULT_FX, ULT_LEVEL2, ULTS, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
@@ -126,6 +126,10 @@ export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
   let per = fx.dmg * n;
   if (fx.bounce && id !== 'chain' && targets > 1) per += fx.dmg * fx.bounce * Math.min(1, targets - n + 0.4);
   if (fx.after) per += fx.dmg * heavy * fx.after * Math.min(targets, 3);
+  if (fx.field) per += fx.dmg * heavy * fx.field * FIELD.ticks * Math.min(targets, 3) * 0.85;
+  if (fx.orbs) per += fx.dmg * heavy * fx.orbs * ORBS.count;
+  // 싸우는 동안 쉬었다 치는 것은 셋에 하나쯤
+  if (fx.charge) per *= 1 + heavy * fx.charge * 0.35;
   per *= fx.speed;
   // 늘 가장 먼 거리에서 때리지는 못한다
   if (fx.far) per *= 1 + fx.far * 0.8;

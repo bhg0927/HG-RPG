@@ -490,6 +490,86 @@ async function runes(type, weapon, ids) {
   }
   await page.close();
 }
+/** 보이는 룬 (충전 · 위성 · 장판 · 수호): 기술마다 실제로 나가는지. 보스 무기 기술도 새 룬 다 끼워 본다 */
+async function runeLooks(list) {
+  const page = await open('보이는 룬');
+  await go(page, 'field');
+  const RUNE_SETS = await page.evaluate(async () => {
+    const m = await import('/src/systems/mainRunes.ts');
+    const d = await import('/src/data/mains.ts');
+    return Object.fromEntries(Object.keys(d.MAINS).map((id) => [id, ['charge', 'orbit', 'field', 'ward'].filter((r) => !m.misfit(r, id))]));
+  });
+  await page.evaluate(() => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    if (w.open) w.open.paused = true;
+    const p = w.player;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    for (const b of Object.keys(run.save.awaken)) run.save.awaken[b].unlocked = 5;
+    const hurt = p.hurt.bind(p);
+    p.hurt = () => false;
+    const home = { x: p.x, y: p.y };
+    const spots = [[24, 0], [48, 16]];
+    window.__d = spots.map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+    window.__d.forEach((e, i) => { e.tick = () => e.body.reset(home.x + spots[i][0], home.y + spots[i][1]); });
+    let calls = [];
+    const blast = p.arena.playerBlast;
+    p.arena.playerBlast = function (x, y, r, spec, only) { const n = blast.call(this, x, y, r, spec, only); calls.push({ r, mult: spec.mult, proc: spec.proc, n }); return n; };
+    window.__look = async (id, base, type, rune) => {
+      const st = run.save.techs;
+      run.save.equip = { ...run.save.equip, weapon: { uid: 't', base, rarity: 2, tier: 8, affixes: [], plus: 0 } };
+      st.sigMain = id[0] === 'm' && id !== 'mana'; st.main[type] = id;
+      st.bag = { [`${rune}3`]: 1, venom1: 1 }; st.mainRunes[id] = [`${rune}3`, 'venom1', null];
+      run.version++;
+      window.rpg.controls.attackHeld = false;
+      await new Promise((r) => setTimeout(r, 500));
+      p.body.reset(home.x, home.y); p.facing = 0; p.mainBeat = 0; p.manaDry = false; run.mana = 100;
+      p.nextAttackAt = 0; p.runeGuardUntil = p.runeGuardReadyAt = 0; p.runeAura.backAt = 0;
+      w.combat.wave15At = 1e12;
+      for (const e of window.__d) e.maxHp = e.hp = 1e7;
+      calls = [];
+      const c0 = p.mainCasts;
+      window.rpg.controls.attackHeld = true;
+      while (p.mainCasts === c0) await new Promise((r) => setTimeout(r, 5));
+      const first = p.mainBeat;
+      const t = w.time.now;
+      let most = 0;
+      const span = rune === 'field' ? 4200 : 2300; // 장판은 네 번 다 때릴 때까지
+      while (w.time.now < t + span) { run.mana = 100; most = Math.max(most, w.children.list.filter((o) => o.type === 'Ellipse' && o.isStroked && o.depth === 1.65 && o.alpha > 0.99).length); await new Promise((r) => setTimeout(r, 30)); }
+      const orbs = p.runeAura.orbs.length;
+      window.rpg.controls.attackHeld = false;
+      while (w.time.now < t + span + 400) await new Promise((r) => setTimeout(r, 30));
+      // 화면이 버벅이면 구슬이 늦게 닿는다
+      if (rune === 'orbit') while (w.time.now < t + span + 1900 && calls.filter((c) => c.r === 99 && c.n).length < 3) await new Promise((r) => setTimeout(r, 30));
+      return { first, orbs, flew: p.runeAura.backAt > 0, orbHits: calls.filter((c) => c.r === 99 && c.n).length, ticks: calls.filter((c) => c.proc === false && c.n).length, most, guard: p.runeGuardUntil > 0 && p.runeGuardCut, dealt: window.__d.reduce((s, e) => s + 1e7 - e.hp, 0), main: window.rpg.run.save.techs.sigMain };
+    };
+    // 수호: 켜졌을 때와 아닐 때 스무 번씩 맞아 견준다
+    window.__guard = () => [0, 1e12].map((until) => {
+      let sum = 0;
+      for (let i = 0; i < 20; i++) { p.healFull(); const was = p.hp; p.invulnUntil = 0; p.runeGuardUntil = until; p.runeGuardCut = 0.35; hurt(200, p.x + 5, p.y); sum += was - p.hp; }
+      p.runeGuardUntil = 0;
+      return sum;
+    });
+  });
+  for (const [id, base, type] of list) {
+    const out = [];
+    for (const r of RUNE_SETS[id]) {
+      const x = await page.evaluate(([a, b, c, d]) => window.__look(a, b, c, d), [id, base, type, r]);
+      const bad = (m) => problems.push(`[보이는 룬] ${id} ${r}: ${m} ${JSON.stringify(x)}`);
+      if (!(x.dealt > 0)) bad('피해 없음');
+      if (r === 'charge' && x.first !== 0) bad('첫 공격이 묵직한 한 방이 아님');
+      if (r === 'orbit' && (x.orbs !== 3 || !x.flew || x.orbHits < 3)) bad('구슬이 날아가 맞지 않음');
+      if (r === 'field' && (x.ticks < 4 || x.most < 1 || x.most > 2)) bad('장판이 다름');
+      if (r === 'ward' && x.guard !== 0.35) bad('수호가 켜지지 않음');
+      out.push({ charge: '충전', orbit: `구슬 ${x.orbHits}`, field: `장판 ${x.ticks}`, ward: '수호' }[r]);
+      await shot(page, `look-${id}-${r}`);
+    }
+    console.log(`  보이는 룬 ${id}: ${out.join(' · ')}`);
+  }
+  const [plain, less] = await page.evaluate(() => window.__guard());
+  if (!(Math.abs(less / plain - 0.65) < 0.06)) problems.push(`[보이는 룬] 수호 피해 비율 ${less}/${plain}`);
+  await page.close();
+}
 /** 궁극기: 화면의 적 전부가 맞는지, 보스는 최대 체력 8%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 /** 궁극기 11종: 닿아야 할 적이 모두 맞는지, 보스 상한, 상태 터뜨리기, 대기 */
 async function ult(list) {
@@ -2154,6 +2234,9 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), buffs,
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult1: () => ult([['blades', 'seal_blade'], ['moonflash', 'seal_blade'], ['quake', 'seal_axe'], ['mountain', 'seal_axe']]), ult2: () => ult([['meteor', 'seal_staff'], ['thunder', 'seal_staff'], ['sigchief', 'chief_greatblade'], ['sigwolf', 'alpha_cleaver']]), ult3: () => ult([['siggolem', 'golem_fist'], ['sighydra', 'hydra_staff'], ['sigwyrm', 'wyrm_staff']]), runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  looks1: () => runeLooks([['spin', 'seal_blade', 'sword'], ['lunge', 'seal_blade', 'sword'], ['wave', 'seal_blade', 'sword'], ['mchief', 'chief_greatblade', 'sword']]),
+  looks2: () => runeLooks([['slam', 'seal_axe', 'axe'], ['whirl', 'seal_axe', 'axe'], ['throw', 'seal_axe', 'axe'], ['mwolf', 'alpha_cleaver', 'axe'], ['mgolem', 'golem_fist', 'axe']]),
+  looks3: () => runeLooks([['fireball', 'seal_staff', 'staff'], ['chain', 'seal_staff', 'staff'], ['frost', 'seal_staff', 'staff'], ['mhydra', 'hydra_staff', 'staff'], ['mwyrm', 'wyrm_staff', 'staff']]),
   states, evos1: () => evos(1), evos2: () => evos(2), evos3: () => evos(3), evos4: () => evos(4), evos5: () => evos(5), mains1: () => mains('sword'), mains2: () => mains('axe'), mains3: () => mains('staff'), menus, horde, openField, regionArt, powers, options, deep, music, weather,
   cinema1: () => cinema([['dungeon', 'chief'], ['den', 'bigwolf'], ['quarry', 'golem']]), cinema2: () => cinema([['lair', 'hydra'], ['peak', 'dragon']]),
   night1: async () => { await night('field'); await night('forest'); }, night2: async () => { await night('swamp'); await night('volcano'); }, exits: () => exits(MAPS.filter((m) => m !== 'deep')),

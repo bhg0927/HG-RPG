@@ -77,7 +77,7 @@ describe('기술 룬', () => {
     for (let i = 0; i < 2000; i++) if (rollRune(40, 'champion', rng)) n++;
     expect(n).toBeGreaterThan(140);
     expect(n).toBeLessThan(270);
-    expect(RUNE_TYPES.length).toBe(20);
+    expect(RUNE_TYPES.length).toBe(24);
     // 모양 룬은 궁극기 칸에 못 끼운다
     const st = newTechState();
     st.bag = { multi1: 1 };

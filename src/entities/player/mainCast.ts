@@ -11,6 +11,7 @@ import type { MainRuneFx, Tint } from '../../systems/mainRunes';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { magnet, quake } from './attack';
+import { launchOrbs, layField, raiseGuard } from './mainOrbs';
 
 export interface Cast {
   time: number;
@@ -53,7 +54,7 @@ export const tooMany = () => {
 };
 
 /** 속성 룬: 맞은 적에게 묻힌다 */
-function stain(pl: Player, c: Cast, e: Enemy) {
+export function stain(pl: Player, c: Cast, e: Enemy) {
   const v = c.rx.tintValue;
   if (!e.alive) return;
   if (c.prism) {
@@ -122,11 +123,14 @@ export function landed(pl: Player, c: Cast, hits: number, x: number, y: number) 
   if (first && c.heavy) {
     if (c.rx.rollMs) pl.cutRoll(c.rx.rollMs);
     if (c.rx.ultMs) pl.cutUlt(c.rx.ultMs);
+    if (c.rx.ward) raiseGuard(pl, c.rx.ward);
   }
   if (first && c.rx.bounce > 0 && c.id !== 'chain') bounce(pl, c, x, y);
   if (c.done) return;
   c.done = true;
   if (c.heavy && c.rx.after > 0) aftershock(pl, c, x, y);
+  if (c.heavy && c.rx.orbs > 0) launchOrbs(pl, c);
+  if (c.heavy && c.rx.field > 0) layField(pl, c, x, y);
   if (!c.heavy) return;
   if (build().powers.has('magnet')) magnet(pl, x, y);
   if (build().powers.has('quake')) quake(pl, { x, y });

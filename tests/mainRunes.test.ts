@@ -72,6 +72,9 @@ describe('주력 룬 끼우기', () => {
     const fx = mainRuneFx(['mana1', 'light3', 'bleed2']);
     expect([fx.dmg, fx.cost, fx.rollMs, fx.tint, fx.tintValue]).toEqual([1.15, 1.4, 500, 'bleed', 0.34]);
     expect(mainRuneFx(['surge1']).ultMs).toBe(150);
+    const seen = mainRuneFx(['charge2', 'field1', 'ward3']);
+    expect([seen.charge, seen.field, seen.ward, mainRuneFx(['orbit3']).orbs]).toEqual([0.55, 0.06, 0.35, 0.12]);
+    expect(misfit('field', 'spin')).not.toBeNull();
   });
 
   it('첫 룬은 레벨 5에 한 번', () => {
@@ -152,7 +155,7 @@ describe('밸런스', () => {
 
   it('모든 룬이 어딘가에서는 이득이다', () => {
     const lean = { ...computeStats(20, []), attackSpeed: 1 };
-    const utility: RuneType[] = ['frost', 'flow', 'siphon', 'light', 'surge'];
+    const utility: RuneType[] = ['frost', 'flow', 'siphon', 'light', 'surge', 'ward'];
     for (const t of RUNE_TYPES.filter((x) => !utility.includes(x))) {
       const best = Math.max(...ids.filter((id) => !misfit(t, id)).flatMap((id) => ([1, 4] as const).map((n) => buildGain(id, mainRuneFx([`${t}1`]), lean, n).gain / buildGain(id, NO_RUNES, lean, n).gain)));
       expect(best, RUNES[t].name).toBeGreaterThan(1.01);

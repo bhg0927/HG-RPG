@@ -23,6 +23,7 @@ import { computeDamage } from '../systems/combat';
 import { totalAttackSpeed } from '../systems/progression';
 import { mainRange, NO_RUNES } from '../systems/mainRunes';
 import { MANA, mainReady } from '../systems/mana';
+import { restedEnough, RuneAura } from './player/mainOrbs';
 import { masteryTechFx, runeFx } from '../systems/techs';
 
 type PlayerState = 'normal' | 'dodge' | 'knock' | 'dead';
@@ -48,6 +49,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   attackLockUntil = 0;
   lungeUntil = 0;
   lungeVec = { x: 0, y: 0 };
+  /** 수호의 룬: 이때까지 덜 맞는다 · 다시 쓸 수 있는 때 · 줄이는 비율 */
+  runeGuardUntil = 0;
+  runeGuardReadyAt = 0;
+  runeGuardCut = 0;
+  readonly runeAura: RuneAura;
   private dodgeUntil = 0;
   private dodgeReadyAt = 0;
   private dodgeDir = { x: 1, y: 0 };
@@ -124,6 +130,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.skin = LpcSkin.for(this, 'knight');
     if (this.skin) this.shadowImg.setTexture('lpc-shadow').setScale(this.skin.shadowScale * 0.5);
     this.guardRing = scene.add.circle(x, y, 11).setStrokeStyle(2, 0xffd86a, 0.95).setFillStyle(0xffd86a, 0.12).setVisible(false);
+    this.runeAura = new RuneAura(this);
+  }
+
+  /** 충전의 룬: 공격을 충분히 쉬었나 */
+  charged(time: number): boolean {
+    return restedEnough(time, this.nextAttackAt);
   }
 
   /** 전투 함성 중 주는 피해 배율 */
@@ -472,6 +484,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const ringed = this.buffOn('guard') || this.buffOn('counter');
     this.guardRing.setVisible(ringed).setPosition(this.x, this.y - 5).setDepth(this.y + 0.7);
     if (ringed) this.guardRing.setAlpha(this.buffUntil - time < 600 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
+    this.runeAura.update(time);
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
     this.aura.setPosition(this.x, this.y + 1);
@@ -763,7 +776,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const guarding = this.buffOn('guard');
     const gap = gapHere().taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (time < this.runeGuardUntil ? 1 - this.runeGuardCut : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (b.powers.has('manashield') && run.mana > 0) {
       // 체력과 마나를 같은 비율로 쓴다 (체력 10%만큼 막으면 마나 10%)
       const st = stats();
@@ -841,6 +854,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTint(0x777777).setAngle(90);
       this.sword.setVisible(false);
       this.aura.setVisible(false);
+      this.runeAura.update(time);
       this.skin?.collapse(false);
       this.arena.onPlayerDead();
     }
@@ -854,6 +868,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.aura?.destroy();
     this.shield?.destroy();
     this.guardRing?.destroy();
+    this.runeAura?.destroy();
     super.destroy(fromScene);
   }
 }

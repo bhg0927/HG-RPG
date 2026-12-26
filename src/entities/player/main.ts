@@ -22,11 +22,14 @@ import { aimStaff, recoil, soon, staffTip, swingDir, wield } from './mainLook';
 
 export function attackMain(pl: Player, time: number, id: MainId, target: Enemy | null, rx: MainRuneFx) {
   const def = MAINS[id];
+  // 충전의 룬: 쉬었다 치면 바로 묵직한 한 방
+  const full = rx.charge > 0 && pl.charged(time);
+  if (full) pl.mainBeat = def.beats.findIndex((b) => b.heavy);
   const beat = def.beats[pl.mainBeat % def.beats.length];
   if (target && id !== 'whirl') pl.facing = Math.atan2(target.y - pl.y, target.x - pl.x);
   const crit = pl.takeAmbush(time);
   const ms = beat.interval / (pl.aspd(time) * rx.speed);
-  const c: Cast = { time, beat, at: pl.mainBeat % def.beats.length, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (1 + skillFx().mainPct) * momentum(pl, time), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
+  const c: Cast = { time, beat, at: pl.mainBeat % def.beats.length, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (full ? 1 + rx.charge : 1) * (1 + skillFx().mainPct) * momentum(pl, time), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
   pl.nextAttackAt = time + ms;
   pl.attackLockUntil = time + ms * 0.65;
   pl.lastAttackAt = time;

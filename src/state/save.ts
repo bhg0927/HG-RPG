@@ -37,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 15;
+export const RULES_VERSION = 16;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -307,6 +307,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 13) migrateRules13(d);
   if (d.rules < 14) migrateRules14(d);
   if (d.rules < 15) migrateRules15(d);
+  if (d.rules < 16) migrateRules16(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.bossRank = sanitizeBossRanks(r.bossRank);
@@ -476,6 +477,13 @@ function migrateRules15(d: SaveData) {
     '■ 룬을 힘 · 모양 · 속성 · 도움 네 묶음으로 구분. 주공격에는 묶음마다 하나씩만 장착 가능. 겹치게 끼운 룬은 앞 칸만 남기고 빠졌고, 빠진 룬은 가방에 그대로 보관.\n' +
     '■ 새 룬 5종: 마력 · 저격 · 핏빛 · 경쾌 · 기세. 룬 등급 이름은 장비처럼 일반 · 고급 · 희귀로 변경. 위력 · 불길은 조금 강해지고 희귀 맹독은 조금 약해짐.\n' +
     '■ 지역마다 잘 나오는 룬이 따로 있음 (지도에 표시). 같은 등급의 남는 룬 5개는 원하는 룬 하나로 교환 가능. 메뉴 → 스킬 → 룬.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 룬 다변화 2단계: 새 룬만 는다 */
+function migrateRules16(d: SaveData) {
+  d.rules = 16;
+  const text = '■ 새 룬 4종: 충전(쉬었다 치면 강한 한 방) · 위성(몸을 도는 구슬) · 장판(맞은 자리에 남는 피해) · 수호(맞히면 피해 감소). 지역마다 잘 나오는 룬도 조금 변경.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

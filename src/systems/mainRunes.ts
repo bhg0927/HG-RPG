@@ -25,6 +25,7 @@ const FITS: Partial<Record<RuneType, { to: readonly MainId[]; why: string }>> = 
   multi: { to: FLYING, why: '날아가는 기술에만' },
   bounce: { to: [...FLYING, 'chain'], why: '날아가는 기술과 번개에만' },
   pierce: { to: ['wave', 'fireball'], why: '적에게 막히는 기술에만' },
+  field: { to: ['lunge', 'wave', 'throw', 'fireball', 'chain', 'mhydra', 'mwyrm'], why: '앞이나 먼 곳을 때리는 기술에만' },
   sniper: { to: [...FLYING, 'chain', 'frost', 'mhydra'], why: '멀리서 쓰는 기술에만' },
   focus: { to: ['spin', 'slam', 'whirl', 'fireball', 'frost', 'mchief', 'mgolem', 'mwyrm'], why: '둘레를 때리는 기술에만' },
   after: { to: ['spin', 'lunge', 'slam', 'whirl', 'frost', 'mchief', 'mwolf', 'mgolem'], why: '근접 · 장판 기술에만' },
@@ -119,11 +120,18 @@ export interface MainRuneFx {
   /** 묵직한 한 방을 맞히면 줄어드는 구르기 · 궁극기 대기 (ms) */
   rollMs: number;
   ultMs: number;
+  /** 쉬었다 치는 묵직한 한 방의 덤 */
+  charge: number;
+  /** 구슬 하나 · 장판 한 번의 피해 비율 (묵직한 한 방 기준) */
+  orbs: number;
+  field: number;
+  /** 묵직한 한 방을 맞힌 뒤 덜 받는 피해 */
+  ward: number;
   /** 고른 진화 */
   evo: EvoId | null;
 }
 
-export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, far: 0, rollMs: 0, ultMs: 0, evo: null };
+export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, far: 0, rollMs: 0, ultMs: 0, charge: 0, orbs: 0, field: 0, ward: 0, evo: null };
 
 export function runeValue(type: RuneType, grade: number): number {
   return (RUNES[type].main?.values ?? RUNES[type].values)[grade - 1];
@@ -150,6 +158,10 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
     } else if (r.type === 'sniper') fx.far = v;
     else if (r.type === 'light') fx.rollMs = v * 1000;
     else if (r.type === 'surge') fx.ultMs = v * 1000;
+    else if (r.type === 'charge') fx.charge = v;
+    else if (r.type === 'orbit') fx.orbs = v;
+    else if (r.type === 'field') fx.field = v;
+    else if (r.type === 'ward') fx.ward = v;
     else if (r.type === 'multi') {
       fx.count = 3;
       fx.dmg *= v;
@@ -170,6 +182,12 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
   }
   return fx;
 }
+
+/** 보이는 룬의 수치 (비율은 등급별 값이 정한다) */
+export const CHARGE = { restMs: 900 };
+export const ORBS = { count: 3, range: 100, speed: 260, backMs: 450 };
+export const FIELD = { ticks: 4, tickMs: 500, radius: 24, max: 2 };
+export const WARD = { ms: 2500, everyMs: 6000 };
 
 /** 저격의 룬: near 안쪽은 0, far 부터 최대 */
 export const SNIPE = { near: 30, far: 75 };
