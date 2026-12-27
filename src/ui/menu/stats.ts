@@ -69,10 +69,10 @@ const OPT_DESC: Record<OptKey, string> = {
   trapRes: '함정과 바닥 장판에서 받는 피해 감소',
   potion: '물약으로 채우는 체력 증가',
   killHp: '적을 쓰러뜨릴 때마다 체력 회복',
-  dodgeCd: '구르기를 다시 쓰기까지 걸리는 시간 감소',
+  dodgeCd: '구르기 대기시간 감소',
   buffMs: '버프 지속 시간 증가',
-  buffCd: '버프를 다시 쓰기까지 걸리는 시간 감소',
-  ultCd: '궁극기를 다시 쓰기까지 걸리는 시간 감소 (아무리 줄여도 20초)',
+  buffCd: '버프 대기시간 감소',
+  ultCd: '궁극기 대기시간 감소 (최소 20초)',
   gold: '얻는 골드 증가',
 };
 
@@ -88,9 +88,9 @@ function statGroups(): { name: string; cls: string; rows: StatRow[] }[] {
   return [
     { name: '공격', cls: 'c-atk', rows: [
       { id: 'atk', label: '공격력', value: num(st.atk), desc: `모든 피해의 바탕${fx.dmgMult > 1 ? `. 여기에 주는 피해 +${pct(fx.dmgMult - 1)} 추가` : ''}` },
-      { id: 'crit', label: '치명타', value: pct(st.crit), desc: '치명타가 터질 확률. 넘친 만큼의 절반은 치명타 피해로 전환', cap: pct(CRIT_CAP), full: st.crit >= CRIT_CAP },
+      { id: 'crit', label: '치명타', value: pct(st.crit), desc: '치명타가 터질 확률. 초과분의 절반은 치명타 피해로 전환', cap: pct(CRIT_CAP), full: st.crit >= CRIT_CAP },
       { id: 'cdmg', label: '치명타 피해', value: pct(st.critDmg), desc: '치명타가 터졌을 때의 피해 배수' },
-      { id: 'aspd', label: '공격 속도', value: pct(st.attackSpeed), desc: '평타와 주공격이 나가는 빠르기. 전투 중 효과가 붙으면 추가 상승', cap: pct(ASPD_CAP.base), full: st.attackSpeed >= ASPD_CAP.base },
+      { id: 'aspd', label: '공격 속도', value: pct(st.attackSpeed), desc: '평타와 주공격의 속도. 전투 중 효과로 추가 상승 가능', cap: pct(ASPD_CAP.base), full: st.attackSpeed >= ASPD_CAP.base },
       ...opts('mainDmg', 'stateDmg', 'bossDmg', 'ultDmg', 'rollDmg'),
     ] },
     { name: '생존', cls: 'c-life', rows: [
@@ -100,9 +100,9 @@ function statGroups(): { name: string; cls: string; rows: StatRow[] }[] {
     ] },
     { name: '마나 · 편의', cls: 'c-tech', rows: [
       { id: 'mana', label: '최대 마나', value: num(st.maxMana), desc: `주공격 기술에 쓰는 힘. 지금 마나 ${num(Math.floor(run.mana))}` },
-      { id: 'regen', label: '초당 마나 회복', value: num(st.manaRegen), desc: `가만히 있어도 차는 마나 (기본 ${MANA.regen})` },
-      ...(st.manaHit > 0 ? [{ id: 'mhit', label: '적중 시 마나', value: `+${num(st.manaHit)}`, desc: '공격을 맞힐 때 장비 옵션으로 더 되찾는 마나' }] : []),
-      ...(st.manaKill > 0 ? [{ id: 'mkill', label: '처치 시 마나', value: `+${num(st.manaKill)}`, desc: '적을 쓰러뜨릴 때 장비 옵션으로 되찾는 마나' }] : []),
+      { id: 'regen', label: '초당 마나 회복', value: num(st.manaRegen), desc: `자동으로 회복하는 마나 (기본 ${MANA.regen})` },
+      ...(st.manaHit > 0 ? [{ id: 'mhit', label: '적중 시 마나', value: `+${num(st.manaHit)}`, desc: '공격을 맞힐 때 추가로 회복하는 마나' }] : []),
+      ...(st.manaKill > 0 ? [{ id: 'mkill', label: '처치 시 마나', value: `+${num(st.manaKill)}`, desc: '적을 쓰러뜨릴 때 회복하는 마나' }] : []),
       { id: 'move', label: '이동 속도', value: pct(st.moveSpeed), desc: '걷는 빠르기' },
       ...opts('buffMs', 'buffCd', 'ultCd', 'gold'),
     ] },

@@ -34,8 +34,8 @@ export const RESOS: Record<ResoId, ResoDef> = {
   arc: { name: '연쇄 방전', pair: ['shock', 'bounce'], desc: '튄 공격이 감전된 적을 맞히면 한 번 더 튐 (피해 절반)' },
   thunder: { name: '뇌운', pair: ['shock', 'orbit'], desc: '구슬이 맞은 자리에 작은 번개가 떨어짐' },
   miasma: { name: '독무', pair: ['venom', 'multi'], desc: '중독된 적이 죽으면 독이 가까운 적 하나에게 옮음' },
-  bog: { name: '독늪', pair: ['venom', 'wide'], desc: '독이 다 쌓인 적을 때리면 둘레 적 둘에게 독이 한 칸씩 번짐' },
-  oath: { name: '피의 맹세', pair: ['bleed', 'mana'], desc: '마나가 바닥나도 체력 1.5%로 한 번 더 공격, 피해 80% (체력 30% 위일 때, 바닥날 때마다 한 번)' },
+  bog: { name: '독늪', pair: ['venom', 'wide'], desc: '독 5중첩인 적을 때리면 둘레의 적 최대 2마리에게 독 1중첩' },
+  oath: { name: '피의 맹세', pair: ['bleed', 'mana'], desc: '마나가 바닥나도 체력 1.5%로 한 번 더 공격 (피해 80%, 체력 30% 초과일 때, 바닥날 때마다 1회)' },
   leech: { name: '흡혈 방패', pair: ['bleed', 'ward'], desc: '수호가 켜진 동안 「파열」의 체력 회복 1.5배' },
 };
 export const RESO_IDS = Object.keys(RESOS) as ResoId[];
