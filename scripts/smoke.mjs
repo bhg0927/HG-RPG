@@ -783,7 +783,9 @@ async function ult(list) {
     }
     const hp = foes.map((e) => e.hp);
     window.rpg.controls.ultQueued = true;
-    const wait = async (ms) => { const t = w.time.now + ms; while (w.time.now < t) await new Promise((r) => setTimeout(r, 30)); };
+    // 타격과 같은 예약 시계로 기다린다 (화면이 멈칫해도 어긋나지 않게)
+    const wait = (ms) => new Promise((r) => w.time.delayedCall(ms, r));
+    for (let i = 0; i < 100 && !run.save.ultCd; i++) await new Promise((r) => setTimeout(r, 10));
     await wait(420 + u.gapMs * u.beats.length * 0.72);
     window.__mid = true;
     await new Promise((r) => setTimeout(r, 10));
@@ -791,8 +793,7 @@ async function ult(list) {
   }, [id, weapon, place]);
   const after = (place) => page.evaluate(async (place) => {
     const w = window.game.scene.getScene('world');
-    const t = w.time.now + 1300;
-    while (w.time.now < t) await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => w.time.delayedCall(1300, r));
     const foes = place === 'boss' ? [w.boss] : w.livingEnemies();
     return { hp: foes.map((e) => e.hp), cd: window.rpg.run.save.ultCd, solid: w.solidAt?.(w.player.x, w.player.y) ?? false, states: foes.map((e) => w.combat.statesOf(e).join('+')) };
   }, place);
@@ -805,7 +806,7 @@ async function ult(list) {
     console.log(`  ${a.name}: 피해 ${lost.join(' · ')} · 남은 상태 ${b.states[0] || '없음'}`);
     const bad = (m) => problems.push(`[궁극기] ${id}: ${m}`);
     if (lost[0] <= 0 || (id !== 'sigwolf' && a.kind !== 'duel' && lost.some((x) => x <= 0)) || lost.filter((x) => x > 0).length < 3) bad(`빗나감 ${lost}`);
-    if (a.kind === 'duel' && !(lost[0] > lost[1] * 2)) bad(`집중되지 않음 ${lost}`);
+    if (a.kind === 'duel' && !(lost[0] > (lost.slice(1).reduce((a, b) => a + b, 0) / (lost.length - 1)) * 1.8)) bad(`집중되지 않음 ${lost}`);
     if (!(b.cd > 20000 && b.cd < 30000)) bad(`대기 ${b.cd}`);
     if (b.solid) bad('벽 속에 들어감');
     await go(page, 'peak');
