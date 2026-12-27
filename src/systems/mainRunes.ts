@@ -5,13 +5,21 @@
  */
 import { EVO_FX, EVO_MASTERY, evosOf, type EvoId } from '../data/evos';
 import { MAINS, type MainId } from '../data/mains';
-import { groupOf, MAIN_SLOT_LEVELS, RUNE_GROUPS, RUNES, type RuneType } from '../data/techs';
-import { parseRune, type RuneBag } from './techs';
+import { groupOf, MAIN_SLOT_LEVELS, RUNE_GROUPS, RUNE_LEGEND, RUNES, type RuneType } from '../data/techs';
+import { LEGEND_FX, LEGENDS, RESO_IDS, RESOS, type ResoId } from '../data/runeBonds';
+import { parseRune, valueAt, type RuneBag } from './techs';
 
 export interface RuneOwner {
   bag: RuneBag;
   runes: (string | null)[];
   mainRunes: Partial<Record<MainId, (string | null)[]>>;
+  fxPick?: Partial<Record<MainId, FxPick>>;
+}
+
+/** 고른 공명 · 전설 효과 */
+export interface FxPick {
+  reso?: ResoId;
+  legend?: RuneType;
 }
 
 export type Tint = 'ember' | 'frost' | 'shock' | 'venom' | 'bleed';
@@ -84,6 +92,13 @@ export function equipMainRune(st: RuneOwner, id: MainId, key: string, level: num
   const next = withRune(mainRunes(st, id, level), id, key);
   if (!next) return false;
   st.mainRunes[id] = next;
+  // 방금 끼운 룬의 전설 효과 · 공명을 고른 것으로 친다
+  const t = parseRune(key)!.type;
+  const pick: FxPick = { ...st.fxPick?.[id] };
+  if (legendsOf(next).includes(t)) pick.legend = t;
+  const reso = resosOf(next).find((r) => RESOS[r].pair.includes(t));
+  if (reso) pick.reso = reso;
+  if (st.fxPick && (pick.legend || pick.reso)) st.fxPick[id] = pick;
   return true;
 }
 
@@ -99,13 +114,24 @@ export function upgradeMainRunes(st: RuneOwner, from: string, to: string): void 
   for (const set of Object.values(st.mainRunes)) set.forEach((k, i) => k === from && (set[i] = to));
 }
 
+/** 끼운 룬으로 켤 수 있는 공명 */
+export function resosOf(keys: readonly (string | null)[]): ResoId[] {
+  const has = new Set(keys.map((k) => parseRune(k)?.type));
+  return RESO_IDS.filter((id) => RESOS[id].pair.every((t) => has.has(t)));
+}
+
+/** 끼운 룬 가운데 전설 */
+export function legendsOf(keys: readonly (string | null)[]): RuneType[] {
+  return keys.map(parseRune).flatMap((r) => (r?.grade === RUNE_LEGEND ? [r.type] : []));
+}
+
 export interface MainRuneFx {
   /** 한 번의 피해 배율 */
   dmg: number;
   speed: number;
   cost: number;
   range: number;
-  /** 갈래 수 (1 또는 3) */
+  /** 갈래 수 (1 · 3, 전설은 5) */
   count: number;
   /** 튄 공격의 피해 비율 (0 = 안 튐) */
   bounce: number;
@@ -127,18 +153,30 @@ export interface MainRuneFx {
   field: number;
   /** 묵직한 한 방을 맞힌 뒤 덜 받는 피해 */
   ward: number;
+  /** 묵직한 한 방의 범위 배율 (전설 확장) */
+  heavyRange: number;
+  /** 듣는 전설 효과 · 공명 (하나씩) */
+  legend: RuneType | null;
+  reso: ResoId | null;
   /** 고른 진화 */
   evo: EvoId | null;
 }
 
-export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, far: 0, rollMs: 0, ultMs: 0, charge: 0, orbs: 0, field: 0, ward: 0, evo: null };
+export const NO_RUNES: MainRuneFx = { dmg: 1, speed: 1, cost: 1, range: 1, count: 1, bounce: 0, pierce: 0, after: 0, tint: null, tintValue: 0, far: 0, rollMs: 0, ultMs: 0, charge: 0, orbs: 0, field: 0, ward: 0, heavyRange: 1, legend: null, reso: null, evo: null };
 
 export function runeValue(type: RuneType, grade: number): number {
-  return (RUNES[type].main?.values ?? RUNES[type].values)[grade - 1];
+  return (RUNES[type].main?.values ?? RUNES[type].values)[valueAt(grade)];
 }
 
-export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null = null): MainRuneFx {
-  const fx: MainRuneFx = { ...NO_RUNES, evo };
+export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null = null, pick: FxPick = {}): MainRuneFx {
+  const legends = legendsOf(keys);
+  const resos = resosOf(keys);
+  const fx: MainRuneFx = {
+    ...NO_RUNES,
+    evo,
+    legend: legends.find((t) => t === pick.legend) ?? legends[0] ?? null,
+    reso: resos.find((r) => r === pick.reso) ?? resos[0] ?? null,
+  };
   for (const k of keys) {
     const r = parseRune(k);
     if (!r) continue;
@@ -180,7 +218,24 @@ export function mainRuneFx(keys: readonly (string | null)[], evo: EvoId | null =
       if (r.type === 'venom') fx.dmg *= 0.8;
     }
   }
+  if (fx.legend === 'multi') {
+    fx.count = LEGEND_FX.multi.count;
+    fx.dmg *= LEGEND_FX.multi.dmg;
+  } else if (fx.legend === 'wide') fx.heavyRange = LEGEND_FX.wide.range;
   return fx;
+}
+
+export function sanitizeFxPick(raw: unknown): Partial<Record<MainId, FxPick>> {
+  const out: Partial<Record<MainId, FxPick>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of Object.keys(MAINS) as MainId[]) {
+    const p = (raw as Record<string, { reso?: unknown; legend?: unknown } | undefined>)[id];
+    if (!p || typeof p !== 'object') continue;
+    const reso = RESO_IDS.find((r) => r === p.reso);
+    const legend = (Object.keys(LEGENDS) as RuneType[]).find((t) => t === p.legend);
+    if (reso || legend) out[id] = { ...(reso && { reso }), ...(legend && { legend }) };
+  }
+  return out;
 }
 
 /** 보이는 룬의 수치 (비율은 등급별 값이 정한다) */

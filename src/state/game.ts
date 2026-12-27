@@ -121,7 +121,7 @@ export function ultNow(id: UltId = currentUlt()): UltNumbers {
 /** 지금 주력 기술에 끼운 룬의 효과 */
 export function currentMainFx(): MainRuneFx {
   const id = currentMain();
-  return id ? mainRuneFx(mainRunes(run.save.techs, id, run.save.level), activeEvo(run.save.techs.evo, id, currentMasteryLevel())) : NO_RUNES;
+  return id ? mainRuneFx(mainRunes(run.save.techs, id, run.save.level), activeEvo(run.save.techs.evo, id, currentMasteryLevel()), run.save.techs.fxPick[id]) : NO_RUNES;
 }
 
 /** 처치 1회를 숙련도에 더한다. 숙련 레벨이 오르면 새 레벨을 돌려준다 */

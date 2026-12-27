@@ -29,7 +29,11 @@ export type ShapeRuneType = 'multi' | 'bounce' | 'pierce' | 'focus' | 'after' | 
 export type RuneType = TechRuneType | ShapeRuneType;
 export const TECH_RUNES: TechRuneType[] = ['might', 'wide', 'flow', 'ember', 'siphon'];
 export const RUNE_TYPES: RuneType[] = [...TECH_RUNES, 'multi', 'bounce', 'pierce', 'focus', 'after', 'haste', 'thrift', 'frost', 'shock', 'venom', 'mana', 'sniper', 'bleed', 'light', 'surge', 'charge', 'orbit', 'field', 'ward'];
-export const RUNE_MAX_GRADE = 3;
+export const RUNE_MAX_GRADE = 4;
+/** 전설 (수치는 희귀와 같다) */
+export const RUNE_LEGEND = 4;
+/** 각성 이 단계부터 보스가 전설 룬을 준다 */
+export const LEGEND_DROP = { stage: 3, chance: 0.03 };
 /** 등급 이름 · 색은 장비와 같다 (0번 자리는 비움) */
 export const RUNE_GRADES = [null, ...RARITIES.slice(0, RUNE_MAX_GRADE)] as unknown as { name: string; color: string }[];
 
@@ -70,7 +74,7 @@ export const RUNES: Record<RuneType, RuneDef> = {
   haste: { name: '속사의 룬', values: [0.18, 0.23, 0.28], desc: '공격 속도 +{v}%, 한 번의 피해 −12%. 마나도 그만큼 빨리 소모', color: '#fff27a' },
   thrift: { name: '절약의 룬', values: [0.18, 0.27, 0.36], desc: '마나 소모 −{v}%', color: '#5a9cff' },
   frost: { name: '서리의 룬', values: [0.2, 0.28, 0.36], desc: '얼음 속성: 맞은 적 {v}% 느려짐, 묵직한 한 방에 잠깐 빙결 (보스는 얼지 않음)', color: '#a8e8ff' },
-  shock: { name: '감전의 룬', values: [0.05, 0.08, 0.12], desc: '번개 속성: 맞은 적이 3초간 받는 모든 피해 +{v}%', color: '#a08aff' },
+  shock: { name: '감전의 룬', values: [0.05, 0.08, 0.11], desc: '번개 속성: 맞은 적이 3초간 받는 모든 피해 +{v}%', color: '#a08aff' },
   venom: { name: '맹독의 룬', values: [0.3, 0.35, 0.39], desc: '독 속성: 바로 주는 피해 −20%, 대신 독이 5번까지 누적 (다 쌓이면 이 기술 피해의 {v}% 추가)', color: '#8ee05a' },
   mana: { name: '마력의 룬', values: [0.15, 0.2, 0.25], desc: '피해 +{v}%, 대신 마나 소모 +40%', color: '#4a7aff' },
   sniper: { name: '저격의 룬', values: [0.12, 0.18, 0.24], desc: '적이 멀수록 피해 증가, 최대 +{v}% (바로 앞의 적에게는 0%)', color: '#c8b48a' },
@@ -91,7 +95,7 @@ export const RUNE_SLOT_LEVELS = [30, 50];
 
 /** 합치기 비용 (같은 룬 3개 → 다음 등급) */
 export function runeMergeGold(grade: number): number {
-  return grade === 1 ? 400 : 1500;
+  return grade === 1 ? 400 : grade === 2 ? 1500 : 5000;
 }
 
 /** 바꾸기: 같은 등급의 남는 룬 SWAP_COUNT 개 → 원하는 종류 하나 */

@@ -570,6 +570,120 @@ async function runeLooks(list) {
   if (!(Math.abs(less / plain - 0.65) < 0.06)) problems.push(`[보이는 룬] 수호 피해 비율 ${less}/${plain}`);
   await page.close();
 }
+/** 룬 공명 10종 · 전설 22종: 저마다 약속한 일이 실제로 일어나는지 */
+async function runeBonds(part) {
+  const page = await open('룬 공명 · 전설');
+  await go(page, 'field');
+  const res = await page.evaluate(async (part) => {
+    const w = window.game.scene.getScene('world');
+    const { run } = window.rpg;
+    const { MAINS } = await import('/src/data/mains.ts');
+    const p = w.player;
+    const cb = w.combat;
+    // 화면이 멈칫하면 시계만 건너뛰고 예약된 동작은 늦으므로, 시계와 흐른 시간을 둘 다 본다
+    let flowed = 0;
+    w.events.on('postupdate', (_t, d) => { flowed += Math.min(d, 50); });
+    const wait = (ms) => new Promise((r) => { const t = w.time.now + ms; const u = flowed + ms; const f = () => (w.time.now >= t && flowed >= u ? r() : setTimeout(f, 8)); f(); });
+    const { mainRuneFx } = await import('/src/systems/mainRunes.ts');
+    if (w.open) w.open.paused = true;
+    for (const e of w.livingEnemies()) { e.tick = () => {}; e.body.reset(8, 8); }
+    const home = { x: p.x, y: p.y };
+    const hurt = p.hurt.bind(p);
+    p.hurt = () => false;
+    cb.wave15At = 1e12;
+    let blasts = [];
+    const pb = p.arena.playerBlast;
+    p.arena.playerBlast = function (x, y, r, spec, only) { const n = pb.call(this, x, y, r, spec, only); blasts.push({ r, n, ...spec }); return n; };
+    let foes = [];
+    /** 적을 새로 세우고 룬을 끼운다. at = 주인공에서 떨어진 자리들 */
+    const set = async (id, keys, at) => {
+      window.rpg.controls.attackHeld = false;
+      await wait(450);
+      for (const e of foes) if (e.alive) { e.tick = () => {}; e.untargetable = true; e.hp = 0; e.alive = false; e.destroy(); }
+      cb.dots.length = 0;
+      const type = MAINS[id].weapon;
+      const st = run.save.techs;
+      run.save.equip = { weapon: { uid: 't', base: { sword: 'seal_blade', axe: 'seal_axe', staff: 'seal_staff' }[type], rarity: 0, tier: 8, affixes: [], plus: 0 } };
+      st.sigMain = false; st.main[type] = id; delete st.evo[id];
+      st.bag = Object.fromEntries(keys.map((k) => [k, 1])); st.mainRunes[id] = [...keys, null, null].slice(0, 3); st.fxPick = {};
+      run.version++;
+      p.body.reset(home.x, home.y); p.facing = 0; p.pstate = 'normal'; p.manaDry = false; p.manaFull = false; p.rollCharged = false; p.runeGuardUntil = p.runeGuardReadyAt = 0; p.healFull(); run.mana = 100;
+      foes = at.map(([dx, dy]) => { const e = window.__spawn.makeEnemy(w, 'goblin', home.x + dx, home.y + dy); e.maxHp = e.hp = 1e7; e.tick = () => e.body.reset(home.x + dx, home.y + dy); return e; });
+      await wait(60);
+      blasts = [];
+    };
+    /** 한 번만 공격. heavy = 묵직한 한 방부터 */
+    const cast = async (id, heavy, after = 700) => {
+      p.mainBeat = heavy ? MAINS[id].beats.findIndex((b) => b.heavy) : 0;
+      p.lastAttackAt = w.time.now; p.nextAttackAt = w.time.now;
+      const c = p.mainCasts;
+      window.rpg.controls.attackHeld = true;
+      const end = performance.now() + 4000;
+      while (p.mainCasts === c && performance.now() < end) await new Promise((r) => setTimeout(r, 4));
+      window.rpg.controls.attackHeld = false;
+      p.nextAttackAt = w.time.now + 1e6; // 자동 공격이 끼지 않게
+      await wait(after);
+      p.nextAttackAt = w.time.now;
+      return p.mainCasts - c;
+    };
+    const kill = (e) => { e.hp = 1; e.takeDot(5, '#fff'); };
+    const dot = (e, k) => cb.dots.find((d) => d.e === e && d.kind === k);
+    const fields = () => w.children.list.filter((o) => o.type === 'Ellipse' && o.depth === 1.65 && o.active).length;
+    const roll = async () => { p.pstate = 'normal'; p.startDodge(w.time.now); await wait(420); };
+    const T = {
+      reso: {
+        wildfire: async () => { await set('fireball', ['ember3', 'field3'], [[45, 0], [52, 12]]); await cast('fireball', true, 700); const a = fields(); kill(foes[0]); await wait(60); return [fields() - a === 1, a, fields()]; },
+        wick: async () => { await set('fireball', ['ember3', 'charge3'], [[45, 0]]); await wait(1000); p.nextAttackAt = w.time.now - 1000; p.rollCharged = true; await cast('fireball', false, 600); return [cb.depthOf(foes[0]) === 3 && !!dot(foes[0], 'fire'), cb.depthOf(foes[0])]; },
+        icicle: async () => { await set('slam', ['frost3', 'after3'], [[14, 0], [44, 6]]); const hp = foes[1].hp; await cast('slam', true, 900); return [blasts.some((b) => b.r === 34 && b.n > 0) && foes[1].hp < hp, blasts.filter((b) => b.r === 34).length]; },
+        thinice: async () => { await set('spin', ['frost3', 'light3'], [[0, 25]]); await roll(); return [foes[0].chilled]; },
+        arc: async () => { await set('fireball', ['shock3', 'bounce3', 'focus3'], [[40, 0], [80, 0], [80, 50], [40, 60]]); for (const e of foes) w.shock(e, 0.1, 9000); await cast('fireball', false, 1200); const n = blasts.filter((b) => b.r === 99 && b.n).length; return [n === 2, n]; },
+        thunder: async () => { await set('spin', ['shock3', 'orbit3'], [[18, 0]]); await cast('spin', true, 700); const n = blasts.filter((b) => b.r === 18 && b.n).length; return [n === 3, n]; },
+        miasma: async () => { await set('fireball', ['venom3', 'multi3'], [[45, 0], [45, 45]]); w.stackPoison(foes[0], 0.2, 5, 4000); kill(foes[0]); const d = dot(foes[1], 'poison'); return [!!d?.passed, !!d]; },
+        bog: async () => { await set('fireball', ['venom3', 'wide3'], [[45, 0], [45, 36]]); for (let i = 0; i < 4; i++) w.stackPoison(foes[0], 0.2, 5, 9000); cb.dots = cb.dots.filter((d) => d.e === foes[0]); await cast('fireball', false, 500); return [!!dot(foes[1], 'poison') && dot(foes[0], 'poison').stacks === 5, dot(foes[1], 'poison')?.stacks]; },
+        oath: async () => { await set('fireball', ['bleed3', 'mana3'], [[45, 0]]); run.mana = 0; const hp = p.hp; const a = await cast('fireball', false, 200); const used = hp - p.hp; run.mana = 0; p.hp = hp; await new Promise((r) => { p.mainBeat = 0; const c = p.mainCasts; window.rpg.controls.attackHeld = true; setTimeout(() => { window.rpg.controls.attackHeld = false; r(p.mainCasts - c); }, 250); }); return [a === 1 && used > 5 && p.manaDry, a, used, p.manaDry]; },
+        leech: async () => { await set('spin', ['bleed3', 'ward3'], [[18, 0]]); const heal = (guard) => { p.runeGuardUntil = guard ? w.time.now + 9999 : 0; p.hp = 100; cb.castBursts = 0; cb.detonate(foes[0], ['bleed'], false, 1, false); return p.hp - 100; }; const a = heal(false); cb.lastBurstAt = -1e9; const b = heal(true); return [b > a * 1.2, a, b]; },
+      },
+      legend1: {
+        might: async () => { await set('spin', ['might4'], [[18, 0]]); let cut = 0; const h = cb.hitEnemy; cb.hitEnemy = function (e, m, o) { cut = Math.max(cut, o.defCut ?? 0); return h.call(this, e, m, o); }; await cast('spin', false, 400); const light = cut; await cast('spin', true, 400); delete cb.hitEnemy; return [light === 0 && cut === 0.4, light, cut]; },
+        focus: async () => { await set('slam', ['focus4'], [[14, 0], [0, 0]]); const out = foes[1]; await cast('slam', true, 60); await wait(400); const rad = blasts.find((b) => b.rim)?.r; const x = home.x + 10 + rad * 1.18 + out.radius; out.tick = () => out.body.reset(x, home.y); await wait(80); const hp = out.hp; const near = foes[0].hp; await cast('slam', true, 500); const a = hp - out.hp; const b = near - foes[0].hp; return [a > 0 && a < b * 0.6, rad, a, b]; },
+        haste: async () => { await set('spin', ['haste4'], []); p.mainCasts = 0; const spent = []; for (let i = 0; i < 8; i++) { run.mana = 60; const m = p.payMain(5, mainRuneFx(['haste4'])); spent.push(m ? 60 - run.mana : -1); p.mainCasts++; } return [spent.filter((x) => x === 5).length === 7 && spent[7] === 0, ...spent]; },
+        mana: async () => { await set('slam', ['mana4'], [[14, 0]]); run.mana = 1e9; p.mana = 1e9; await cast('slam', true, 400); const big = blasts.find((b) => b.finisher)?.r; blasts = []; run.mana = 40; await cast('slam', true, 400); const plain = blasts.find((b) => b.finisher)?.r; return [Math.abs(big / plain - 1.4) < 0.01, big, plain]; },
+        charge: async () => { await set('spin', ['charge4'], []); p.rollChargeAt = 0; p.nextAttackAt = w.time.now + 1e6; const a = p.charged(w.time.now); await roll(); const b = p.charged(w.time.now); p.rollCharged = false; await roll(); return [!a && b && !p.charged(w.time.now), a, b]; },
+        sniper: async () => { await set('fireball', ['sniper4'], [[90, 0]]); await cast('fireball', true, 900); const far = foes[0].knockMult; await set('fireball', ['sniper4'], [[40, 0]]); await cast('fireball', true, 700); return [far === 2.4 && foes[0].knockMult < 1, far, foes[0].knockMult]; },
+        multi: async () => { await set('wave', ['multi4'], [[60, 0]]); let most = 0; const f = () => { most = Math.max(most, w.children.list.filter((o) => o.texture?.key?.startsWith('fx-crescent') || /crescent/.test(o.texture?.key ?? '')).filter((o) => o.depth === 9000).length); }; w.events.on('update', f); await cast('wave', false, 500); w.events.off('update', f); return [most === 5, most]; },
+        bounce: async () => { await set('fireball', ['bounce4', 'focus3'], [[40, 0], [80, 0], [80, 50], [40, 60]]); await cast('fireball', false, 1200); const b = blasts.filter((x) => x.r === 99 && x.n); return [b.length === 2 && Math.abs(b[1].mult / b[0].mult - 0.4) < 0.01, b.length]; },
+        pierce: async () => { await set('wave', ['pierce4'], [[30, 0], [50, 0], [70, 0]]); let seen = 0; const f = () => { for (const [i, e] of foes.entries()) if (e.stunned) seen |= 1 << i; }; w.events.on('update', f); await cast('wave', false, 700); w.events.off('update', f); return [seen > 0 && (seen & (seen - 1)) === 0 && !(seen & 1), seen]; },
+        after: async () => { await set('slam', ['after4'], [[14, 0]]); await cast('slam', true, 900); return [blasts.some((b) => b.knock === -0.9 && b.n > 0)]; },
+        orbit: async () => { await set('spin', ['orbit4'], []); p.orbBlockAt = 0; p.runeAura.backAt = 0; const hit = (shot) => { p.invulnUntil = 0; const h = p.hp; hurt(100, p.x + 5, p.y, shot); return h - p.hp; }; const melee = hit(false); p.pstate = 'normal'; const a = hit(true); const b = hit(true); return [melee > 0 && a === 0 && b > 0, melee, a, b]; },
+      },
+      legend2: {
+        field: async () => { await set('lunge', ['field4'], [[20, 0]]); const gain = async () => { run.mana = 10; const m = run.mana; p.refillMana(1000); return run.mana - m; }; const a = await gain(); await cast('lunge', true, 300); p.body.reset(home.x + 20, home.y); await wait(60); const b = await gain(); return [Math.abs(b / a - 1.5) < 0.02, a, b]; },
+        ember: async () => { await set('fireball', ['ember4'], [[45, 0], [45, 50]]); w.techDot(foes[0], 'fire', 0.5, 4000); kill(foes[0]); return [!!dot(foes[1], 'fire')]; },
+        frost: async () => {
+          await set('slam', ['frost4', 'focus3'], [[14, 0], [54, 0]]);
+          let ice = 0, slow = 0;
+          const f = () => { if (!ice && foes[0].stunned) ice = w.time.now; if (!slow && foes[1].chilled) slow = w.time.now; };
+          w.events.on('postupdate', f); await cast('slam', true, 1500); w.events.off('postupdate', f);
+          return [ice > 0 && slow - ice > 550, Math.round(slow - ice)];
+        },
+        shock: async () => { await set('spin', ['shock4'], [[18, 0]]); let s = false; const f = () => { s ||= foes[0].stunned; }; w.events.on('update', f); await cast('spin', false, 300); w.events.off('update', f); return [s]; },
+        venom: async () => { await set('spin', ['venom4'], [[30, 0]]); const sum = () => { let t = 0; for (let i = 0; i < 40; i++) { p.healFull(); const h = p.hp; p.invulnUntil = 0; hurt(250, p.x + 5, p.y); t += h - p.hp; } p.pstate = 'normal'; return t; }; const a = sum(); w.stackPoison(foes[0], 0.1, 5, 9000); const b = sum(); return [Math.abs(b / a - 0.9) < 0.05, a, b]; },
+        bleed: async () => { await set('spin', ['bleed4'], [[30, 0]]); w.techDot(foes[0], 'bleed', 0.1, 4000); p.hp = 100; kill(foes[0]); return [p.hp > 105, p.hp]; },
+        wide: async () => { await set('slam', ['wide4'], [[14, 0]]); await cast('slam', true, 400); const a = blasts.find((b) => b.finisher)?.r; await set('slam', ['wide3'], [[14, 0]]); await cast('slam', true, 400); const b = blasts.find((x) => x.finisher)?.r; return [Math.abs(a / b - 1.15) < 0.01, a, b]; },
+        thrift: async () => { await set('spin', ['thrift4'], [[18, 0]]); run.mana = 0; const a = await cast('spin', true, 200); return [a === 1 && !p.manaDry, a]; },
+        ward: async () => { await set('spin', ['ward4'], []); const hit = (g) => { p.pstate = 'normal'; p.invulnUntil = 0; p.runeGuardUntil = g ? w.time.now + 999 : 0; p.runeGuardCut = 0.3; hurt(100, p.x + 5, p.y); const s = p.pstate; p.pstate = 'normal'; return s; }; const a = hit(false); const b = hit(true); return [a === 'knock' && b === 'normal', a, b]; },
+        light: async () => { await set('spin', ['light4'], []); p.lightUntil = 0; await roll(); return [p.lightUntil > w.time.now]; },
+        surge: async () => { await set('spin', ['surge4'], []); run.mana = 5; p.onUlt(w.time.now); return [run.mana > 40, run.mana]; },
+      },
+    }[part];
+    const out = {};
+    for (const [k, f] of Object.entries(T)) out[k] = await f().catch((e) => [false, e.message]);
+    return out;
+  }, part);
+  for (const [k, r] of Object.entries(res)) if (!r[0]) problems.push(`[룬 ${part}] ${k}: 듣지 않음 ${JSON.stringify(r.slice(1))}`);
+  console.log(`  룬 ${part}: ${Object.values(res).filter((r) => r[0]).length}/${Object.keys(res).length}`);
+  await page.close();
+}
 /** 궁극기: 화면의 적 전부가 맞는지, 보스는 최대 체력 8%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 /** 궁극기 11종: 닿아야 할 적이 모두 맞는지, 보스 상한, 상태 터뜨리기, 대기 */
 async function ult(list) {
@@ -2234,6 +2348,7 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), buffs,
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult1: () => ult([['blades', 'seal_blade'], ['moonflash', 'seal_blade'], ['quake', 'seal_axe'], ['mountain', 'seal_axe']]), ult2: () => ult([['meteor', 'seal_staff'], ['thunder', 'seal_staff'], ['sigchief', 'chief_greatblade'], ['sigwolf', 'alpha_cleaver']]), ult3: () => ult([['siggolem', 'golem_fist'], ['sighydra', 'hydra_staff'], ['sigwyrm', 'wyrm_staff']]), runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  bonds1: () => runeBonds('reso'), bonds2: () => runeBonds('legend1'), bonds3: () => runeBonds('legend2'),
   looks1: () => runeLooks([['spin', 'seal_blade', 'sword'], ['lunge', 'seal_blade', 'sword'], ['wave', 'seal_blade', 'sword'], ['mchief', 'chief_greatblade', 'sword']]),
   looks2: () => runeLooks([['slam', 'seal_axe', 'axe'], ['whirl', 'seal_axe', 'axe'], ['throw', 'seal_axe', 'axe'], ['mwolf', 'alpha_cleaver', 'axe'], ['mgolem', 'golem_fist', 'axe']]),
   looks3: () => runeLooks([['fireball', 'seal_staff', 'staff'], ['chain', 'seal_staff', 'staff'], ['frost', 'seal_staff', 'staff'], ['mhydra', 'hydra_staff', 'staff'], ['mwyrm', 'wyrm_staff', 'staff']]),

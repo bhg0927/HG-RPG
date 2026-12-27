@@ -2,11 +2,12 @@
  * 궁극기 고르기 · 룬 규칙 (순수 함수).
  */
 import type { WeaponType } from '../data/items';
-import { LEVEL_REWARDS, RUNE_GRADES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_THEME_SHARE, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, runeSwapGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
+import { LEGENDS, RESO_IDS, type ResoId } from '../data/runeBonds';
+import { LEGEND_DROP, LEVEL_REWARDS, RUNE_LEGEND, RUNE_GRADES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_THEME_SHARE, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, runeSwapGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
 import { ULTS, ultUnlocked, type UltId, type WeaponUltId } from '../data/ult';
 import type { EvoId } from '../data/evos';
 import type { MainId } from '../data/mains';
-import { sanitizeEvos, sanitizeMainRunes } from './mainRunes';
+import { sanitizeEvos, sanitizeFxPick, sanitizeMainRunes, type FxPick } from './mainRunes';
 import { sanitizeMains } from './mana';
 import { SET_OF_BASE } from '../data/sets';
 import { clearedStage, type AwakenState } from './awaken';
@@ -27,6 +28,10 @@ export interface TechState {
   mainRunes: Partial<Record<MainId, (string | null)[]>>;
   /** 보스 무기를 들면 그 보스의 주력 기술을 쓴다 */
   sigMain: boolean;
+  /** 기술마다 고른 공명 · 전설 효과 (둘 이상 켤 수 있을 때) */
+  fxPick: Partial<Record<MainId, FxPick>>;
+  /** 켜 본 공명 */
+  resoSeen: ResoId[];
   /** 주력 기술마다 고른 진화 */
   evo: Partial<Record<MainId, EvoId>>;
   /** 레벨 5의 첫 룬을 받았는가 */
@@ -36,7 +41,7 @@ export interface TechState {
 }
 
 export function newTechState(): TechState {
-  return { main: {}, ult: {}, sigUlt: false, runes: [null, null], mainRunes: {}, sigMain: false, evo: {}, gift: false, bag: {} };
+  return { main: {}, ult: {}, sigUlt: false, runes: [null, null], mainRunes: {}, fxPick: {}, resoSeen: [], sigMain: false, evo: {}, gift: false, bag: {} };
 }
 
 /** 든 무기의 고유 기술 (보스 무기가 아니면 null) */
@@ -62,10 +67,15 @@ export function runeKey(type: RuneType, grade: number): string {
 
 export function parseRune(key: string | null | undefined): { type: RuneType; grade: number } | null {
   if (!key) return null;
-  const m = /^([a-z]+)([1-3])$/.exec(key);
+  const m = /^([a-z]+)([1-4])$/.exec(key);
   if (!m || !(RUNE_TYPES as string[]).includes(m[1])) return null;
-  return { type: m[1] as RuneType, grade: Number(m[2]) };
+  const type = m[1] as RuneType;
+  const grade = Number(m[2]);
+  return grade === RUNE_LEGEND && !LEGENDS[type] ? null : { type, grade };
 }
+
+/** 등급 값의 자리 (전설은 희귀와 같다) */
+export const valueAt = (grade: number) => Math.min(grade, 3) - 1;
 
 export function runeName(key: string): string {
   const r = parseRune(key);
@@ -77,12 +87,12 @@ export function runeDesc(key: string, main = false): string {
   const r = parseRune(key);
   if (!r) return '';
   const d = (main && RUNES[r.type].main) || RUNES[r.type];
-  const v = d.values[r.grade - 1];
+  const v = d.values[valueAt(r.grade)];
   return d.desc.replace('{v}', String(Math.round(v * 1000) / 10)).replace('{s}', String(v));
 }
 
 /** 이 종류의 룬을 (등급과 상관없이) 가졌나 */
-export const hasRuneType = (st: Pick<TechState, 'bag' | 'runes'>, t: RuneType) => [1, 2, 3].some((g) => (st.bag[`${t}${g}`] ?? 0) > 0 || st.runes.includes(`${t}${g}`));
+export const hasRuneType = (st: Pick<TechState, 'bag' | 'runes'>, t: RuneType) => [1, 2, 3, 4].some((g) => (st.bag[`${t}${g}`] ?? 0) > 0 || st.runes.includes(`${t}${g}`));
 
 /** 궁극기에 끼울 수 있는 룬인가 */
 export const isTechRune = (t: RuneType) => (TECH_RUNES as RuneType[]).includes(t);
@@ -115,7 +125,7 @@ export function unequipRune(st: TechState, slot: number): void {
 
 export function canMergeRune(bag: RuneBag, key: string, gold: number): boolean {
   const r = parseRune(key);
-  return !!r && r.grade < RUNE_MAX_GRADE && (bag[key] ?? 0) >= 3 && gold >= runeMergeGold(r.grade);
+  return !!r && r.grade < RUNE_MAX_GRADE && !!parseRune(runeKey(r.type, r.grade + 1)) && (bag[key] ?? 0) >= 3 && gold >= runeMergeGold(r.grade);
 }
 
 /** 같은 룬 3개 → 한 등급 위. 든 골드를 돌려준다 (못 하면 0) */
@@ -135,7 +145,7 @@ export function mergeRune(bag: RuneBag, key: string, gold: number): number {
  */
 export function swapPlan(bag: RuneBag, to: string): Record<string, number> | null {
   const r = parseRune(to);
-  if (!r) return null;
+  if (!r || r.grade >= RUNE_LEGEND) return null;
   const left = RUNE_TYPES.map((t) => runeKey(t, r.grade))
     .filter((k) => k !== to && (bag[k] ?? 0) > 1)
     .map((k) => ({ k, n: bag[k] - 1 }));
@@ -175,7 +185,7 @@ export function runeFx(st: TechState, level: number): RuneFx {
   for (let i = 0; i < n; i++) {
     const r = parseRune(st.runes[i]);
     if (!r) continue;
-    const v = RUNES[r.type].values[r.grade - 1];
+    const v = RUNES[r.type].values[valueAt(r.grade)];
     if (r.type === 'might') fx.dmgPct += v;
     else if (r.type === 'wide') fx.rangePct += v;
     else if (r.type === 'flow') fx.cdPct += v;
@@ -190,7 +200,7 @@ export function runeFx(st: TechState, level: number): RuneFx {
  * 아직 쓸 수 없는 것은 나오지 않는다 (궁극기 전용은 25레벨 지역부터, 기세는 궁극기가 열릴 무렵부터).
  * theme = 그 지역에서 잘 나오는 룬, has = 이미 가진 종류인가 (보스는 절반쯤 처음 보는 룬을 준다)
  */
-export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng, o: { theme?: readonly RuneType[] | null; has?: (t: RuneType) => boolean } = {}): string | null {
+export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng, o: { theme?: readonly RuneType[] | null; has?: (t: RuneType) => boolean; /** 전설이 나올 수 있는 보스인가 */ legend?: boolean } = {}): string | null {
   if (src === 'champion' && rng() >= 0.1) return null;
   let pool = RUNE_TYPES.filter((t) => (t !== 'flow' && t !== 'siphon' ? t !== 'surge' || zoneLv >= 12 : zoneLv >= 25));
   const narrow = (f: (t: RuneType) => boolean) => {
@@ -201,6 +211,7 @@ export function rollRune(zoneLv: number, src: 'boss' | 'champion', rng: Rng, o: 
   if (o.has && src === 'boss' && rng() < 0.5) narrow((t) => !o.has!(t));
   const type = pool[Math.floor(rng() * pool.length)];
   const g = rng();
+  if (o.legend && src === 'boss' && LEGENDS[type] && rng() < LEGEND_DROP.chance) return runeKey(type, RUNE_LEGEND);
   const grade = src === 'boss' ? (g < 0.15 + Math.max(0, zoneLv - 40) * 0.01 ? 2 : 1) : 1;
   return runeKey(type, grade);
 }
@@ -225,6 +236,8 @@ export function sanitizeTechs(raw: unknown): TechState {
   }
   out.main = sanitizeMains(r.main);
   out.mainRunes = sanitizeMainRunes(r.mainRunes);
+  out.fxPick = sanitizeFxPick(r.fxPick);
+  out.resoSeen = Array.isArray(r.resoSeen) ? RESO_IDS.filter((id) => (r.resoSeen as unknown[]).includes(id)) : [];
   out.sigMain = r.sigMain === true;
   out.evo = sanitizeEvos(r.evo);
   out.gift = r.gift === true;

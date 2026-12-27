@@ -5,6 +5,7 @@
 import type Phaser from 'phaser';
 import { fxOf } from '../../fx/fx';
 import { currentMainFx } from '../../state/game';
+import { RESO_FX } from '../../data/runeBonds';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { CHARGE, FIELD, ORBS, WARD } from '../../systems/mainRunes';
@@ -108,11 +109,16 @@ export function launchOrbs(pl: Player, c: Cast) {
       if (!hit) return;
       pl.arena.playerBlast(e.x, e.y, 99, extra(pl, c, c.rx.orbs), e);
       fx.play('impact', 'arcane', e.x, e.y - 4, { size: 24, tint: tintOf(c) });
+      if (c.rx.reso === 'thunder') {
+        const t = RESO_FX.thunder;
+        fx.lightning(e.x, e.y - 42, e.x, e.y - 4, 0.7, TINT.shock);
+        pl.arena.playerBlast(e.x, e.y, t.radius, { mult: c.mult * c.rx.orbs * t.mult, heavy: false, knock: 0, proc: false });
+      }
     });
   }
 }
 
-interface Patch { img: Phaser.GameObjects.Ellipse; timer: Phaser.Time.TimerEvent }
+interface Patch { img: Phaser.GameObjects.Ellipse; timer: Phaser.Time.TimerEvent; c: Cast; x: number; y: number; r: number; /** 들불로 번진 것 */ small: boolean }
 let patches: Patch[] = [];
 const wipe = (p: Patch) => {
   p.timer.remove();
@@ -121,31 +127,50 @@ const wipe = (p: Patch) => {
 };
 
 /** 장판의 룬: 묵직한 한 방 자리에 2초 동안. 동시에 둘까지라 셋째를 깔면 가장 오래된 것이 사라진다 */
-export function layField(pl: Player, c: Cast, x: number, y: number) {
+export function layField(pl: Player, c: Cast, x: number, y: number, small = false) {
   const { scene } = pl;
   // 지도를 옮기며 함께 사라진 것은 센 것에서 뺀다
   patches = patches.filter((p) => p.img.active && p.img.scene === scene);
-  while (patches.length >= FIELD.max) wipe(patches[0]);
-  const r = FIELD.radius * c.rx.range;
+  // 들불로 번진 것은 따로 둘까지
+  const same = patches.filter((p) => p.small === small);
+  if (same.length >= FIELD.max) wipe(same[0]);
+  const r = FIELD.radius * c.rx.range * (small ? RESO_FX.wildfire.size : 1);
+  const ticks = small ? RESO_FX.wildfire.ticks : FIELD.ticks;
   const color = tintOf(c) ?? PLAIN;
   const img = scene.add.ellipse(x, y, r, r * 0.6, color, 0.3).setStrokeStyle(1.5, color, 0.85).setDepth(1.65);
   scene.tweens.add({ targets: img, width: r * 2, height: r * 1.5, duration: 140, ease: 'Cubic.easeOut' });
   let n = 0;
   const patch: Patch = {
     img,
+    c,
+    x,
+    y,
+    r,
+    small,
     timer: scene.time.addEvent({
       delay: FIELD.tickMs,
-      repeat: FIELD.ticks - 1,
+      repeat: ticks - 1,
       callback: () => {
         if (pl.dead || !pl.active) return wipe(patch);
         pl.arena.playerBlast(x, y, r, { mult: c.mult * c.rx.field, heavy: false, knock: 0, proc: false, far: c.rx.far, onHit: (e) => stain(pl, c, e) });
         fxOf(scene).play('shock', 'arcane', x, y, { size: r * 2, depth: 1.7, tint: color, alpha: 0.55 });
-        if (++n >= FIELD.ticks) wipe(patch);
+        if (++n >= ticks) wipe(patch);
       },
     }),
   };
   patches.push(patch);
 }
+
+const on = (p: Patch, x: number, y: number) => p.img.active && Math.hypot(x - p.x, y - p.y) <= p.r + 5;
+
+/** 들불: 장판 위에서 적이 죽으면 작은 장판 하나 (번진 것에서 또 번지지는 않는다) */
+export function spreadField(pl: Player, x: number, y: number) {
+  const from = patches.find((p) => !p.small && p.img.scene === pl.scene && on(p, x, y));
+  if (from) layField(pl, from.c, x, y, true);
+}
+
+/** 내 장판 위에 서 있나 (전설 장판) */
+export const onField = (pl: Player) => patches.some((p) => p.img.scene === pl.scene && on(p, pl.x, pl.y));
 
 /** 수호의 룬 */
 export function raiseGuard(pl: Player, cut: number) {

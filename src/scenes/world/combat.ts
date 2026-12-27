@@ -8,6 +8,8 @@ import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
 import { ultHitDamage } from '../../data/ult';
 import { BLESS_FX } from '../../data/blessings';
 import { POWER_FX } from '../../data/powers';
+import { LEGEND_FX, RESO_FX } from '../../data/runeBonds';
+import { spreadField } from '../../entities/player/mainOrbs';
 import type { Enemy } from '../../entities/Enemy';
 import { infuseHit } from '../../entities/player/buffs';
 import type { BlastSpec, StrikeSpec, UltHit } from '../../entities/player/types';
@@ -16,8 +18,8 @@ import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { vibrate } from '../../input/controls';
 import type { WorldScene } from '../WorldScene';
-import { bless, build, currentMasteryLevel, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
-import { farBonus } from '../../systems/mainRunes';
+import { bless, build, currentMainFx, currentMasteryLevel, gapHere, perks, run, skillFx, stats, weaponType } from '../../state/game';
+import { farBonus, SNIPE } from '../../systems/mainRunes';
 import { masteryTechFx } from '../../systems/techs';
 import { computeDamage, inSector } from '../../systems/combat';
 import { BURST, burstMult, deepen, heavyBurst, MAX_DEPTH, STATES, WAVE15, type StateId } from '../../systems/states';
@@ -27,7 +29,7 @@ const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
 
 export class WorldCombat {
   /** 지속 피해 (불씨·맹독) */
-  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number }[] = [];
+  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number; /** 독무로 옮겨 온 독 (또 옮지는 않는다) */ passed?: boolean }[] = [];
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   /** 감전된 적 */
@@ -62,7 +64,13 @@ export class WorldCombat {
     for (const e of targets) {
       if (!e.alive || e.untargetable) continue;
       if (spec.skip?.has(e)) continue;
-      if (!only && Phaser.Math.Distance.Between(x, y, e.x, e.y) > radius + e.radius) continue;
+      if (!only) {
+        const d = Phaser.Math.Distance.Between(x, y, e.x, e.y) - e.radius;
+        if (d > radius) {
+          if (spec.rim && d <= radius * LEGEND_FX.focus.rim) this.rimHit(e, spec.mult, x, y);
+          continue;
+        }
+      }
       spec.skip?.add(e);
       this.hitEnemy(e, spec.mult, { ...spec, fromX: x, fromY: y });
       hits++;
@@ -74,6 +82,11 @@ export class WorldCombat {
     return hits;
   }
 
+  /** 전설 집중: 줄어든 범위의 바깥 테두리 */
+  private rimHit(e: Enemy, mult: number, fromX: number, fromY: number) {
+    this.hitEnemy(e, mult * LEGEND_FX.focus.mult, { heavy: false, knock: 0.2, proc: false, fromX, fromY });
+  }
+
   playerStrike(spec: StrikeSpec): number {
     this.critHit = false;
     const p = this.w.player;
@@ -81,7 +94,10 @@ export class WorldCombat {
     for (const obj of [...this.w.enemies.getChildren()]) {
       const e = obj as Enemy;
       if (!e.alive || e.untargetable) continue;
-      if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) continue;
+      if (!inSector(p, spec.angle, e, spec.reach, spec.halfAngle, e.radius)) {
+        if (spec.rim && inSector(p, spec.angle, e, spec.reach * LEGEND_FX.focus.rim, spec.halfAngle, e.radius)) this.rimHit(e, spec.mult, p.x, p.y);
+        continue;
+      }
       this.hitEnemy(e, spec.mult, { ...spec, fromX: p.x, fromY: p.y });
       hits++;
     }
@@ -120,14 +136,15 @@ export class WorldCombat {
   hitEnemy(
     e: Enemy,
     mult: number,
-    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; /** 궁극기 한 타 = 보스 상한 (최대 체력 비율) */ ult?: number; /** 상태가 터진 피해 */ burst?: boolean; main?: boolean; /** 저격의 룬 */ far?: number; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
+    o: { heavy: boolean; knock?: number; stunMs?: number; proc?: boolean; finisher?: boolean; forceCrit?: boolean; /** 궁극기 한 타 = 보스 상한 (최대 체력 비율) */ ult?: number; /** 상태가 터진 피해 */ burst?: boolean; main?: boolean; /** 저격의 룬 */ far?: number; defCut?: number; push?: boolean; fromX: number; fromY: number; onHit?: (e: Enemy, dmg: number) => void },
   ): number {
     const st = stats();
     const b = build();
     const pk = perks();
     const w = weaponType();
     let m = mult * (e.exposed ? e.exposeMult : 1) * b.dmgMult * gapHere().dealt * this.w.player.dmgBuff();
-    if (o.far) m *= 1 + farBonus(o.far, Phaser.Math.Distance.Between(this.w.player.x, this.w.player.y, e.x, e.y));
+    const gap = o.far ? Phaser.Math.Distance.Between(this.w.player.x, this.w.player.y, e.x, e.y) : 0;
+    if (o.far) m *= 1 + farBonus(o.far, gap);
     const sh = this.shocked.get(e);
     if (sh && this.w.time.now < sh.until) m *= 1 + sh.pct;
     if (b.powers.has('execute') && e.hp < e.maxHp * POWER_FX.execute.below) m *= POWER_FX.execute.mult;
@@ -160,10 +177,10 @@ export class WorldCombat {
     if (weak) m *= POWER_FX.weakspot.mult;
     const crit = !!o.forceCrit || weak || Math.random() < st.crit + this.w.player.moonCrit() + (o.finisher ? skillFx().finisherCrit : 0) + (full ? skillFx().fullCrit : 0);
     if (crit && pk.cap && w === 'sword') m *= SWORD_CAP_CRIT / 1.5;
-    const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def, crit, Math.random(), st.critDmg);
+    const raw = computeDamage(st.atk, m, e.exposed ? 0 : e.stats.def * (1 - (o.defCut ?? 0)), crit, Math.random(), st.critDmg);
     const dmg = o.ult ? ultHitDamage(raw, e === this.w.boss, e.maxHp, o.ult) : raw;
     if (crit) this.critHit = true;
-    e.knockMult = o.knock ?? 1;
+    e.knockMult = o.push && gap >= SNIPE.far ? LEGEND_FX.sniper.knock : (o.knock ?? 1);
     fxOf(this.w).hitPal = HIT_PAL[w];
     e.takeHit(dmg, crit, Math.atan2(e.y - o.fromY, e.x - o.fromX), o.heavy);
     fxOf(this.w).hitPal = 'steel';
@@ -256,7 +273,7 @@ export class WorldCombat {
     e.thaw();
     const nth = ++this.castBursts;
     const p = this.w.player;
-    const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal : 0) : 0) * power * stats().maxHp;
+    const heal = (nth <= BURST.healTargets ? fx.burstHeal + (states.includes('bleed') ? BURST.bleedHeal * (now < p.runeGuardUntil && currentMainFx().reso === 'leech' ? RESO_FX.leech.heal : 1) : 0) : 0) * power * stats().maxHp;
     if (heal > 0 && !p.dead) {
       const before = p.hp;
       p.hp = Math.min(stats().maxHp, p.hp + heal);
@@ -367,12 +384,53 @@ export class WorldCombat {
   }
 
   /** 쌓이는 독 (맹독의 룬) */
-  stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number): number {
     const per = stats().atk * perSec * 0.5 * gapHere().dealt;
     this.addDot(e, 'poison', per, ms);
     const d = this.dots.find((x) => x.e === e && x.kind === 'poison')!;
     d.stacks = Math.min(max, (d.stacks ?? 0) + 1);
     d.perTick = Math.max(d.perTick, per * d.stacks);
+    d.passed = false;
+    return d.stacks;
+  }
+
+  /** 잿불 심지: 묻은 상태를 세 칸까지 */
+  ripen(e: Enemy) {
+    if (e.alive && this.statesOf(e).length) this.depths.set(e, { n: MAX_DEPTH, next: this.w.time.now + BURST.deepenMs });
+  }
+
+  /** 적이 죽을 때 도는 룬: 들불 · 독무 · 전설 불길 · 전설 핏빛 */
+  runeKill(e: Enemy) {
+    const rx = currentMainFx();
+    const p = this.w.player;
+    const now = this.w.time.now;
+    const dot = (kind: 'fire' | 'poison' | 'bleed') => this.dots.find((d) => d.e === e && d.kind === kind && now <= d.until);
+    const near = (range: number, kind: 'fire' | 'poison') => this.w.enemiesNear(e.x, e.y, range).filter((n) => n !== e && !n.untargetable).find((n) => !this.dots.some((d) => d.e === n && d.kind === kind));
+    if (rx.reso === 'wildfire') spreadField(p, e.x, e.y);
+    const poison = rx.reso === 'miasma' ? dot('poison') : undefined;
+    const next = poison && !poison.passed ? near(RESO_FX.miasma.range, 'poison') : undefined;
+    if (poison && next) {
+      this.copyPoison(next, poison);
+      this.dots.find((d) => d.e === next && d.kind === 'poison')!.passed = true;
+      this.wisp(e, next, 0x8ee05a);
+    }
+    const fire = rx.legend === 'ember' ? dot('fire') : undefined;
+    const lit = fire ? near(LEGEND_FX.ember.range, 'fire') : undefined;
+    if (fire && lit) {
+      this.addDot(lit, 'fire', fire.perTick, 3000);
+      this.wisp(e, lit, 0xff9a50);
+    }
+    if (rx.legend === 'bleed' && dot('bleed') && p.hp < stats().maxHp) {
+      const before = p.hp;
+      p.hp = Math.min(stats().maxHp, p.hp + stats().maxHp * LEGEND_FX.bleed.heal);
+      this.w.onPlayerHealed(p.hp - before);
+    }
+  }
+
+  /** 죽은 적에게서 옮아 가는 빛 */
+  private wisp(from: { x: number; y: number }, to: Enemy, color: number) {
+    const g = this.w.add.image(from.x, from.y - 5, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(0.35).setDepth(9100);
+    this.w.tweens.add({ targets: g, x: to.x, y: to.y - 5, duration: 260, onComplete: () => g.destroy() });
   }
 
   addDot(e: Enemy, kind: 'fire' | 'poison' | 'bleed', perTick: number, ms: number) {

@@ -6,6 +6,7 @@ import { sfx } from '../../audio/sfx';
 import { EVO_FX } from '../../data/evos';
 import { MAIN_FX, MAINS, type MainId } from '../../data/mains';
 import { POWER_FX } from '../../data/powers';
+import { LEGEND_FX, RESO_FX } from '../../data/runeBonds';
 import { fxKey } from '../../fx/art';
 import { fxOf } from '../../fx/fx';
 import { settings } from '../../input/controls';
@@ -18,6 +19,7 @@ import { angles, fly, landed, palOf, spec, TINT, tintOf, tooMany, type Cast } fr
 import { side, blades, comeBack, drink, flurry, lava, meteor, orbit, rumble, scatter, shade, smite, spike, storm } from './mainEvo';
 import { breath, hunt, march, pulse, spit } from './mainSig';
 import { flyAxe } from './aim';
+import { pinLast } from './mainBonds';
 import { aimStaff, recoil, soon, staffTip, swingDir, wield } from './mainLook';
 
 export function attackMain(pl: Player, time: number, id: MainId, target: Enemy | null, rx: MainRuneFx) {
@@ -26,10 +28,17 @@ export function attackMain(pl: Player, time: number, id: MainId, target: Enemy |
   const full = rx.charge > 0 && pl.charged(time);
   if (full) pl.mainBeat = def.beats.findIndex((b) => b.heavy);
   const beat = def.beats[pl.mainBeat % def.beats.length];
+  if (full) pl.rollCharged = false;
+  // 묵직한 한 방의 범위: 전설 확장 · 마력
+  if (beat.heavy) {
+    const big = rx.heavyRange * (rx.legend === 'mana' && pl.manaFull ? LEGEND_FX.mana.range : 1);
+    if (big !== 1) rx = { ...rx, range: rx.range * big };
+    pl.manaFull = false;
+  }
   if (target && id !== 'whirl') pl.facing = Math.atan2(target.y - pl.y, target.x - pl.x);
   const crit = pl.takeAmbush(time);
   const ms = beat.interval / (pl.aspd(time) * rx.speed);
-  const c: Cast = { time, beat, at: pl.mainBeat % def.beats.length, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (full ? 1 + rx.charge : 1) * (1 + skillFx().mainPct) * momentum(pl, time), crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
+  const c: Cast = { time, beat, at: pl.mainBeat % def.beats.length, heavy: beat.heavy, mult: beatMult(pl, time, beat, crit) * rx.dmg * (full ? 1 + rx.charge : 1) * (1 + skillFx().mainPct) * momentum(pl, time) * (pl.oathCast ? RESO_FX.oath.mult : 1), full, crit, ms, target, id, rx, hit: new Set(), touched: false, done: false };
   pl.nextAttackAt = time + ms;
   pl.attackLockUntil = time + ms * 0.65;
   pl.lastAttackAt = time;
@@ -196,6 +205,7 @@ function wave(pl: Player, c: Cast) {
     fly(pl, img, ang, f.speed, mainRange('wave', c.rx), step, () => {
       fxs.flash(img.x, img.y, tintOf(c) ?? 0xe8f0ff, 0.4, 0.8);
       fxs.play('impact', pal, img.x, img.y, { size: r * 2, rot: ang, tint: tintOf(c) });
+      pinLast(pl, c);
       if (c.rx.evo === 'wave_return') comeBack(pl, c, img.x, img.y, r, backSkip);
     });
   }
@@ -378,7 +388,10 @@ function fireball(pl: Player, c: Cast) {
         boom(img.x, img.y + 4);
         return false;
       };
-      fly(pl, img, ang, f.speed, MAINS.fireball.range, step, () => boom(img.x, img.y + 4));
+      fly(pl, img, ang, f.speed, MAINS.fireball.range, step, () => {
+        boom(img.x, img.y + 4);
+        pinLast(pl, c);
+      });
     }
   });
 }
@@ -414,7 +427,8 @@ function chain(pl: Player, c: Cast) {
     }
     // 튕김의 룬으로 더 튄 둘은 그만큼 약하다
     const base = c.heavy ? f.heavyJumps : f.jumps;
-    const hits = pl.arena.playerBlast(x, y, 99, { ...spec(pl, c, 0.2), mult: c.mult * (done.size > base ? c.rx.bounce : 1) }, e);
+    const beyond = done.size - base;
+    const hits = pl.arena.playerBlast(x, y, 99, { ...spec(pl, c, 0.2), mult: c.mult * (beyond > 2 ? c.rx.bounce * RESO_FX.arc.mult : beyond > 0 ? c.rx.bounce : 1) }, e);
     if (done.size === 1) {
       landed(pl, c, hits, x, y);
       if (c.heavy) {
@@ -436,7 +450,7 @@ function chain(pl: Player, c: Cast) {
       });
     }
   };
-  jump(first, (c.heavy ? f.heavyJumps : f.jumps) + (c.rx.bounce > 0 ? 2 : 0));
+  jump(first, (c.heavy ? f.heavyJumps : f.jumps) + (c.rx.bounce > 0 ? 2 + (c.rx.legend === 'bounce' ? 1 : 0) + (c.rx.reso === 'arc' ? 1 : 0) : 0));
 }
 
 /** 지팡이 「서리 장판」: 발밑에서 적까지 얼음이 달려가 솟는다. 마지막은 둘레까지 솟았다가 산산조각 난다 */

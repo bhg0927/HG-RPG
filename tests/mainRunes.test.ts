@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MAINS, type MainId } from '../src/data/mains';
-import { RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
+import { RUNE_GROUP_IDS, groupOf, RUNE_GROUPS, RUNE_TYPES, RUNES, type RuneType } from '../src/data/techs';
+import { LEGENDS, RESO_IDS, RESOS } from '../src/data/runeBonds';
 import { evosOf } from '../src/data/evos';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { buildGain, comboPower, runeRatio } from '../src/systems/balance';
 import {
-  equipMainRune, farBonus, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
+  equipMainRune, farBonus, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, type RuneOwner, resosOf, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
 } from '../src/systems/mainRunes';
 import { MANA } from '../src/systems/mana';
 import { computeStats } from '../src/systems/progression';
-import { mergeRune, newTechState } from '../src/systems/techs';
+import { mergeRune, newTechState, parseRune } from '../src/systems/techs';
 
 const ids = Object.keys(MAINS) as MainId[];
 const fits = (id: MainId) => RUNE_TYPES.filter((t) => !misfit(t, id));
@@ -86,6 +87,42 @@ describe('주력 룬 끼우기', () => {
   });
 });
 
+describe('공명 · 전설', () => {
+  it('짝을 다 끼우면 공명이 켜지고, 둘이면 고른 것 하나만', () => {
+    expect(resosOf(['ember1', 'field2', null])).toEqual(['wildfire']);
+    expect(resosOf(['ember1', null, null])).toEqual([]);
+    const both = ['ember1', 'field1', 'charge1'];
+    expect(mainRuneFx(both).reso).toBe('wildfire');
+    expect(mainRuneFx(both, null, { reso: 'wick' }).reso).toBe('wick');
+    expect(mainRuneFx(['ember1', 'field1', null], null, { reso: 'wick' }).reso).toBe('wildfire');
+  });
+
+  it('공명의 짝은 서로 다른 묶음이고, 끼울 수 있는 기술이 있다', () => {
+    for (const r of RESO_IDS) {
+      const [a, b] = RESOS[r].pair;
+      expect(groupOf(a), r).not.toBe(groupOf(b));
+      expect(ids.some((id) => !misfit(a, id) && !misfit(b, id)), r).toBe(true);
+    }
+  });
+
+  it('전설은 희귀와 수치가 같고, 효과는 하나만 듣는다', () => {
+    for (const t of RUNE_TYPES.filter((x) => LEGENDS[x] && x !== 'multi')) {
+      const { legend, heavyRange, ...rest } = mainRuneFx([`${t}4`]);
+      expect(legend).toBe(t);
+      expect(heavyRange).toBe(t === 'wide' ? 1.15 : 1);
+      expect(rest, t).toEqual((({ legend: _l, heavyRange: _h, ...x }) => x)(mainRuneFx([`${t}3`])));
+    }
+    expect(mainRuneFx(['might4', 'wide4']).legend).toBe('might');
+    expect(mainRuneFx(['might4', 'wide4'], null, { legend: 'wide' })).toMatchObject({ legend: 'wide', heavyRange: 1.15 });
+    expect(mainRuneFx(['multi4']).count).toBe(5);
+    // 방금 끼운 전설이 고른 것이 된다
+    const st = { bag: { might4: 1, wide4: 1 }, runes: [null, null], mainRunes: {}, fxPick: {} } as RuneOwner;
+    equipMainRune(st, 'spin', 'might4', 60);
+    equipMainRune(st, 'spin', 'wide4', 60);
+    expect(st.fxPick!.spin!.legend).toBe('wide');
+  });
+});
+
 describe('저장', () => {
   it('이상한 배치는 버리고, 옮긴 저장은 룬을 그대로 가진다', () => {
     expect(sanitizeMainRunes({ spin: ['multi1', 'frost2', 'ember1'], nope: ['might1'], wave: 3 })).toEqual({ spin: ['frost2', null, null] });
@@ -139,6 +176,24 @@ describe('밸런스', () => {
     for (const w of ['sword', 'axe', 'staff'] as const) for (const n of [1, 4] as const) {
       const best = ids.filter((id) => MAINS[id].weapon === w).map((id) => Math.max(...combos(id, 3).flatMap((k) => evoIds(id).map((e) => buildGain(id, mainRuneFx(k, e), rich, n).gain))));
       expect(Math.max(...best) / Math.min(...best), `${w} ×${n}`).toBeLessThan(1.8);
+    }
+  });
+
+  it('공명은 +8%, 전설까지 합쳐 +15%, 룬 없을 때의 2.2배를 넘지 않는다', () => {
+    const lean = { ...computeStats(60, []), attackSpeed: 1.2, manaRegen: MANA.regen, manaHit: 1 };
+    for (const st of [rich, lean]) for (const n of [1, 4] as const) for (const id of ids) {
+      const none = buildGain(id, NO_RUNES, st, n).gain;
+      for (const k of combos(id, 3)) {
+        const fx = mainRuneFx(k);
+        const plain = buildGain(id, { ...fx, reso: null }, st, n).gain;
+        const name = `${id} ${k} ×${n}`;
+        if (fx.reso) expect(buildGain(id, fx, st, n).gain / plain, name).toBeLessThan(1.08);
+        k.forEach((r, i) => {
+          if (!LEGENDS[parseRune(r)!.type]) return;
+          const g = buildGain(id, mainRuneFx(k.map((x, j) => (j === i ? x.replace('3', '4') : x))), st, n).gain;
+          if (g / plain >= 1.15 || g / none >= 2.2) expect.fail(`${name} ${r} 전설 ${(g / plain).toFixed(3)} ${(g / none).toFixed(2)}`);
+        });
+      }
     }
   });
 

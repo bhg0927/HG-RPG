@@ -16,8 +16,9 @@ import { POWER_FX, POWERS, type PowerId } from '../data/powers';
 import { groupOf, RUNE_TYPES, type RuneType } from '../data/techs';
 import { MAINS, type MainId } from '../data/mains';
 import { EVO_MASTERY, evoDef, evosOf } from '../data/evos';
+import { LEGEND_FX, RESO_FX, type ResoId } from '../data/runeBonds';
 import { FIELD, mainRuneFx, ORBS, mainSlots, misfit, TINTS, type MainRuneFx, type Tint } from './mainRunes';
-import { manaFlow } from './mana';
+import { manaFlow, resumeMana } from './mana';
 import { ULT_FX, ULT_LEVEL2, ULTS, ultUnlocked } from '../data/ult';
 import type { SkillId, SkillRanks } from '../data/skills';
 import { SKILL_BY_ID } from '../data/skills';
@@ -119,7 +120,7 @@ export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
   const d = MAINS[id];
   const mps = mainRatio(id) * BASIC_MULT_PER_SEC[d.weapon];
   // 닿는 적 수: 범위 · 갈래 · 관통으로 늘되 무리 크기를 넘지 않는다
-  const reach = (n: number) => Math.min(targets, 1 + (n - 1) * fx.range ** 1.3 + (fx.count > 1 ? 1.2 : 0) + (fx.pierce ? 0.8 : 0) + (fx.bounce && id === 'chain' ? 1.5 * fx.bounce : 0));
+  const reach = (n: number) => Math.min(targets, 1 + (n - 1) * fx.range ** 1.3 + (fx.count > 3 ? 1.6 : fx.count > 1 ? 1.2 : 0) + (fx.pierce ? 0.8 : 0) + (fx.bounce && id === 'chain' ? 1.5 * fx.bounce : 0));
   const base = Math.min(targets, d.cleave);
   const n = reach(base);
   const heavy = d.beats.filter((b) => b.heavy).reduce((s, b) => s + b.mult, 0) / d.beats.reduce((s, b) => s + b.mult, 0);
@@ -136,13 +137,58 @@ export function runeRatio(id: MainId, fx: MainRuneFx, targets: 1 | 4): number {
   if (fx.tint === 'shock') per *= 1 + fx.tintValue;
   if (fx.tint === 'ember' || fx.tint === 'bleed') per += (fx.tintValue / mps) * n;
   if (fx.tint === 'venom') per += per * (fx.tintValue / 0.8) * 0.8;
-  return per / base;
+  const x = extraShare(id, fx, targets);
+  return (per * (1 + x.reso + x.legend)) / base;
+}
+
+/**
+ * 공명 · 전설 효과가 더하는 피해의 몫 (어림값). 마나에 듣는 것은 buildGain 이, 갈래 수는 reach 가 셈한다.
+ * 피해가 아닌 것(느려짐 · 회복 · 막기)은 0
+ */
+export function extraShare(id: MainId, fx: MainRuneFx, targets: 1 | 4): { reso: number; legend: number } {
+  const d = MAINS[id];
+  const heavy = d.beats.filter((b) => b.heavy).reduce((s, b) => s + b.mult, 0) / d.beats.reduce((s, b) => s + b.mult, 0);
+  const pack = targets > 1 ? 1 : 0;
+  // 닿는 적이 늘어나는 몫: 이미 다 맞으면 0
+  const n = Math.min(targets, 1 + (Math.min(targets, d.cleave) - 1) * fx.range ** 1.3);
+  const wider = (k: number) => (Math.min(targets, 1 + (n - 1) * k ** 1.3) - n) / n;
+  const reso: Partial<Record<ResoId, number>> = {
+    wildfire: pack * heavy * fx.field * RESO_FX.wildfire.ticks * 0.8,
+    // 터뜨리는 피해가 앞당겨지는 몫
+    wick: heavy * 0.06,
+    icicle: pack * heavy * RESO_FX.icicle.mult * 0.5,
+    arc: pack * fx.bounce * RESO_FX.arc.mult * 0.15,
+    thunder: heavy * fx.orbs * ORBS.count * RESO_FX.thunder.mult * (pack ? 1.5 : 1),
+    miasma: pack * 0.04,
+    bog: pack * 0.05,
+  };
+  const legend: Partial<Record<RuneType, number>> = {
+    // 방어력 40쯤인 적 기준
+    might: heavy * 0.12,
+    focus: pack * wider(LEGEND_FX.focus.rim) * LEGEND_FX.focus.mult,
+    mana: pack * heavy * wider(LEGEND_FX.mana.range) * 0.2,
+    charge: heavy * fx.charge * 0.1,
+    bounce: pack * fx.bounce * LEGEND_FX.bounce.mult * 0.2,
+    after: pack * 0.03,
+    ember: pack * 0.03,
+    wide: heavy * wider(LEGEND_FX.wide.range),
+  };
+  return { reso: (fx.reso && reso[fx.reso]) ?? 0, legend: (fx.legend && legend[fx.legend]) ?? 0 };
 }
 
 /** 마나 · 룬까지 셈한 실제 배수: 평타만 칠 때(한 적)의 몇 배인가 */
 export function buildGain(id: MainId, fx: MainRuneFx, st: DerivedStats, targets: 1 | 4): { uptime: number; gain: number } {
   const w = MAINS[id].weapon;
-  const { uptime } = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], fx);
+  const cost = fx.legend === 'haste' ? fx.cost * (1 - 1 / LEGEND_FX.haste.every) : fx.cost;
+  const flow = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[w], { speed: fx.speed, cost });
+  let { uptime } = flow;
+  // 마나가 바닥난 뒤 이어서 나가는 횟수 (피의 맹세 · 전설 절약)
+  const more = (fx.reso === 'oath' ? RESO_FX.oath.casts * RESO_FX.oath.mult : 0) + (fx.legend === 'thrift' ? (MAINS[id].beats.length - 1) / 2 : 0);
+  if (more > 0 && uptime < 1) {
+    const resume = resumeMana(MAINS[id].cost * cost, st.maxMana);
+    const on = resume / (flow.drain - flow.mainGain) + (more * MAINS[id].cost * cost) / flow.drain;
+    uptime = on / (on + resume / flow.basicGain);
+  }
   const main = mainRatio(id) * Math.min(targets, MAINS[id].cleave) * runeRatio(id, fx, targets);
   const evo = fx.evo ? evoDef(fx.evo).gain[targets > 1 ? 1 : 0] : 1;
   return { uptime, gain: uptime * main * evo + (1 - uptime) * (targets > 1 ? 1.5 : 1) };

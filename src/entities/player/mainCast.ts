@@ -11,6 +11,8 @@ import type { MainRuneFx, Tint } from '../../systems/mainRunes';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 import { magnet, quake } from './attack';
+import { LEGEND_FX, RESO_FX } from '../../data/runeBonds';
+import { bogSpread, icicles, jolt, thawBurst } from './mainBonds';
 import { launchOrbs, layField, raiseGuard } from './mainOrbs';
 
 export interface Cast {
@@ -35,6 +37,8 @@ export interface Cast {
   done: boolean;
   /** 무지개 고리: 이번에 묻힐 상태 */
   prism?: 'burn' | 'chill' | 'shock';
+  /** 충전한 한 방인가 */
+  full?: boolean;
 }
 
 /** 속성 룬의 색 (흰빛 효과 그림에 물들인다) */
@@ -66,26 +70,32 @@ export function stain(pl: Player, c: Cast, e: Enemy) {
   if (!c.rx.tint) return;
   if (c.rx.tint === 'ember') pl.arena.techDot(e, 'fire', v, RUNE_FX.burnMs);
   else if (c.rx.tint === 'bleed') pl.arena.techDot(e, 'bleed', v, RUNE_FX.burnMs);
-  else if (c.rx.tint === 'shock') pl.arena.shock(e, v, RUNE_FX.shockMs);
+  else if (c.rx.tint === 'shock') {
+    pl.arena.shock(e, v, RUNE_FX.shockMs);
+    if (c.rx.legend === 'shock') jolt(pl, e);
+  }
   else if (c.rx.tint === 'venom') {
     // 다 쌓였을 때 이 기술이 초당 주는 피해의 v 배가 되게 (공격 속도 · 치명타까지)
     const d = MAINS[c.id];
     const total = d.beats.reduce((s, b) => s + b.mult, 0);
     const time = (d.beats.reduce((s, b) => s + b.interval, 0) * (c.ms / c.beat.interval)) / 1000;
     const st = stats();
-    pl.arena.stackPoison(e, ((total / time) * c.rx.dmg * v * (1 + st.crit * (st.critDmg - 1))) / RUNE_FX.venomStacks, RUNE_FX.venomStacks, RUNE_FX.venomMs);
+    const per = ((total / time) * c.rx.dmg * v * (1 + st.crit * (st.critDmg - 1))) / RUNE_FX.venomStacks;
+    const give = (t: Enemy) => pl.arena.stackPoison(t, per, RUNE_FX.venomStacks, RUNE_FX.venomMs);
+    if (give(e) >= RUNE_FX.venomStacks && c.rx.reso === 'bog') bogSpread(pl, e, give);
   } else {
     e.slow(v, RUNE_FX.slowMs);
     if (c.heavy && c.time - (frozenAt.get(e) ?? -1e9) > RUNE_FX.freezeEvery) {
       frozenAt.set(e, c.time);
       e.stun(RUNE_FX.freezeMs);
+      if (c.rx.legend === 'frost') thawBurst(pl, e, RUNE_FX.freezeMs);
       fxOf(pl.scene).play('ice', 'ice', e.x, e.y - 5, { size: 26, depth: e.y + 3 });
     }
   }
 }
 
-/** 튕김의 룬: 맞힌 자리에서 아직 안 맞은 가까운 적에게 */
-function bounce(pl: Player, c: Cast, x: number, y: number) {
+/** 튕김의 룬: 맞힌 자리에서 아직 안 맞은 가까운 적에게. 전설 · 연쇄 방전은 한 번씩 더 */
+function bounce(pl: Player, c: Cast, x: number, y: number, k = c.rx.bounce, nth = 1) {
   const next = pl.arena.enemiesNear(x, y, RUNE_FX.bounceRange).find((e) => !c.hit.has(e) && !e.untargetable);
   if (!next) return;
   const scene = pl.scene;
@@ -98,7 +108,12 @@ function bounce(pl: Player, c: Cast, x: number, y: number) {
     duration: 60 + Math.hypot(next.x - x, next.y - y) * 2,
     onComplete: () => {
       img.destroy();
-      if (!pl.dead && pl.active && next.alive) pl.arena.playerBlast(next.x, next.y, 99, { ...spec(pl, c, 0.3), mult: c.mult * c.rx.bounce, finisher: false, heavy: false }, next);
+      if (pl.dead || !pl.active || !next.alive) return;
+      const shocked = c.rx.reso === 'arc' && pl.arena.statesOf(next).includes('shock');
+      pl.arena.playerBlast(next.x, next.y, 99, { ...spec(pl, c, 0.3), mult: c.mult * k, finisher: false, heavy: false }, next);
+      const legend = c.rx.legend === 'bounce';
+      if (legend && nth === 1) bounce(pl, c, next.x, next.y, k * LEGEND_FX.bounce.mult, 2);
+      else if (shocked && nth === (legend ? 2 : 1)) bounce(pl, c, next.x, next.y, k * RESO_FX.arc.mult, 3);
     },
   });
 }
@@ -108,8 +123,11 @@ function aftershock(pl: Player, c: Cast, x: number, y: number) {
   pl.scene.time.delayedCall(RUNE_FX.afterMs, () => {
     if (pl.dead || !pl.active) return;
     const r = RUNE_FX.afterRadius * c.rx.range;
-    pl.arena.playerBlast(x, y, r, { mult: c.mult * c.rx.after, heavy: false, knock: 0.3, proc: false, onHit: (e) => stain(pl, c, e) });
+    const now = pl.scene.time.now;
+    const frozen = c.rx.reso === 'icicle' ? pl.arena.enemiesNear(x, y, r + 8).filter((e) => e.stunned && now - (frozenAt.get(e) ?? -1e9) < RUNE_FX.freezeMs + 100) : [];
+    pl.arena.playerBlast(x, y, r, { mult: c.mult * c.rx.after, heavy: false, knock: c.rx.legend === 'after' ? LEGEND_FX.after.knock : 0.3, proc: false, onHit: (e) => stain(pl, c, e) });
     fxOf(pl.scene).groundHit(x, y, r, 'earth', { crack: 'earth' });
+    if (frozen.length) icicles(pl, c, frozen);
   });
 }
 
@@ -144,15 +162,19 @@ export const spec = (pl: Player, c: Cast, knock: number, hits = 1, extra?: (e: E
   forceCrit: c.crit,
   main: true,
   far: c.rx.far,
+  rim: c.rx.legend === 'focus',
+  defCut: c.heavy && c.rx.legend === 'might' ? LEGEND_FX.might.defCut : 0,
+  push: c.heavy && c.rx.legend === 'sniper',
   onHit: (e: Enemy) => {
     c.hit.add(e);
     extra?.(e);
     stain(pl, c, e);
+    if (c.full && c.rx.reso === 'wick') pl.arena.ripen(e);
   },
 });
 
 /** 갈래마다 나아갈 각도 */
-export const angles = (c: Cast, a: number) => (c.rx.count > 1 ? [a, a - RUNE_FX.multiAngle, a + RUNE_FX.multiAngle] : [a]);
+export const angles = (c: Cast, a: number) => [0, -1, 1, -2, 2].slice(0, c.rx.count).map((i) => a + i * RUNE_FX.multiAngle);
 
 /** 날아가는 것: step 이 true 를 돌려주거나 벽 · 사거리 끝에 닿으면 end */
 export function fly(pl: Player, img: Phaser.GameObjects.Sprite, ang: number | (() => number), speed: number, range: number, step: () => boolean, end: () => void) {

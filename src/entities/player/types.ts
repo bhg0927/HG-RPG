@@ -2,6 +2,7 @@
  * 플레이어와 지도 장면이 주고받는 형식.
  */
 import type { ComboId } from '../../data/mercs';
+import type { StateId } from '../../systems/states';
 import type { Enemy } from '../Enemy';
 
 export interface StrikeSpec {
@@ -27,6 +28,10 @@ export interface StrikeSpec {
   forceCrit?: boolean;
   /** 저격의 룬: 멀리 있는 적에게 더 주는 피해 (최대) */
   far?: number;
+  /** 전설 집중 · 위력 · 저격: 테두리 피해 · 방어력 무시 · 멀리서 밀어냄 */
+  rim?: boolean;
+  defCut?: number;
+  push?: boolean;
 }
 
 /** 범위 공격 (마법탄 폭발·서리 장판) */
@@ -44,6 +49,10 @@ export interface BlastSpec {
   main?: boolean;
   /** 저격의 룬: 멀리 있는 적에게 더 주는 피해 (최대) */
   far?: number;
+  /** 전설 집중 · 위력 · 저격: 테두리 피해 · 방어력 무시 · 멀리서 밀어냄 */
+  rim?: boolean;
+  defCut?: number;
+  push?: boolean;
   onHit?: (e: Enemy, dmg: number) => void;
 }
 
@@ -75,8 +84,12 @@ export interface ArenaApi {
   enemiesNear(x: number, y: number, range: number): Enemy[];
   /** 지속 피해: 초당 공격력 × perSec */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
-  /** 쌓이는 독: 한 번 쌓일 때마다 초당 공격력 × perSec */
-  stackPoison(e: Enemy, perSec: number, max: number, ms: number): void;
+  /** 쌓이는 독: 한 번 쌓일 때마다 초당 공격력 × perSec. 쌓인 수를 돌려준다 */
+  stackPoison(e: Enemy, perSec: number, max: number, ms: number): number;
+  /** 지금 묻어 있는 상태 */
+  statesOf(e: Enemy): StateId[];
+  /** 묻은 상태를 세 칸까지 채운다 */
+  ripen(e: Enemy): void;
   /** 감전: 받는 모든 피해가 늘어난다 */
   shock(e: Enemy, pct: number, ms: number): void;
   /** 지금 켜진 용병 조합 */

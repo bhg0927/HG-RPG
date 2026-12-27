@@ -9,7 +9,7 @@ import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../dat
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
 import { SET_DROP_CHANCE, SET_OF_BOSS } from '../data/sets';
-import { RUNES, runeTheme } from '../data/techs';
+import { RUNES, runeTheme, LEGEND_DROP } from '../data/techs';
 import { Companion, type CompanionHost } from '../entities/Companion';
 import { Enemy } from '../entities/Enemy';
 import { type ChiefHost } from '../entities/GoblinChief';
@@ -926,7 +926,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
-    this.combat.stackPoison(e, perSec, max, ms);
+    return this.combat.stackPoison(e, perSec, max, ms);
+  }
+
+  statesOf(e: Enemy) {
+    return this.combat.statesOf(e);
+  }
+
+  ripen(e: Enemy) {
+    this.combat.ripen(e);
   }
 
   shock(e: Enemy, pct: number, ms: number) {
@@ -1124,7 +1132,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     // 기술 룬 (보스 확정, 강화 몬스터 · 정예 가끔)
     if (bossTier || enemy.champion || enemy.elite) {
-      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random, { theme: runeTheme(this.map.id), has: (t) => hasRuneType(run.save.techs, t) });
+      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random, { theme: runeTheme(this.map.id), has: (t) => hasRuneType(run.save.techs, t), legend: awakenLv >= LEGEND_DROP.stage });
       if (rune) {
         run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
         this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)} 획득 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
@@ -1215,6 +1223,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   private killEffects(enemy: Enemy) {
     const b = build();
     this.player.onKill(this.time.now, enemy === this.boss || isGiant(enemy.kind));
+    if (!this.player.dead) this.combat.runeKill(enemy);
     if ((b.powers.has('corpseblast') || b.blast) && !this.player.dead) this.combat.corpseBlast(enemy.x, enemy.y, b.powers.has('corpseblast') && b.blast);
     const heal = skillFx().healOnKillPct;
     if (heal > 0 && !this.player.dead && run.hp < stats().maxHp) {

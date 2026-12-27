@@ -4,11 +4,12 @@
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
 import { MAINS, type MainId } from '../../data/mains';
-import { MAIN_SLOT_LEVELS, RUNE_GRADES, RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_TYPES, RUNES, runeSwapGold, TECH_RUNES, type RuneType } from '../../data/techs';
+import { MAIN_SLOT_LEVELS, RUNE_GRADES, RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_LEGEND, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_TYPES, RUNES, runeSwapGold, TECH_RUNES, type RuneType } from '../../data/techs';
+import { LEGENDS, RESO_IDS, RESOS, type ResoId } from '../../data/runeBonds';
 import { ULTS } from '../../data/ult';
 import { currentMain, currentMasteryLevel, currentUlt, persist, run, stats } from '../../state/game';
 import { BASIC_MULT_PER_SEC, buildGain, critAvg } from '../../systems/balance';
-import { activeEvo, clashAt, equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, mainRunes, misfit, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
+import { activeEvo, clashAt, equipMainRune, GIFT_RUNES, giftReady, mainRuneFx, legendsOf, mainRunes, misfit, resosOf, unequipMainRune, upgradeMainRunes, withRune } from '../../systems/mainRunes';
 import { weaponTypeOf } from '../../systems/items';
 import { canMergeRune, equipRune, isTechRune, mergeRune, parseRune, runeDesc, runeMergeGold, runeName, runeSlots, swapPlan, swapRune, unequipRune } from '../../systems/techs';
 import { goldHtml, techIcon } from '../parts';
@@ -20,7 +21,7 @@ import { mainIcon, pctText } from './skills';
 /** 룬 배치로 주는 피해: 한 적 · 무리 (마나 유지까지 셈한 어림값) */
 function buildPower(id: MainId, keys: (string | null)[]) {
   const st = stats();
-  const fx = mainRuneFx(keys, activeEvo(run.save.techs.evo, id, currentMasteryLevel()));
+  const fx = mainRuneFx(keys, activeEvo(run.save.techs.evo, id, currentMasteryLevel()), run.save.techs.fxPick[id]);
   const unit = st.atk * critAvg(st) * st.attackSpeed * BASIC_MULT_PER_SEC[MAINS[id].weapon];
   const one = buildGain(id, fx, st, 1);
   return { one: unit * one.gain, pack: unit * buildGain(id, fx, st, 4).gain, uptime: one.uptime };
@@ -108,6 +109,14 @@ export function runePart(acts: Actions): string {
     renderMenu();
   };
 
+  acts.runefx = (el) => {
+    if (!main) return;
+    const { reso, legend } = el.dataset;
+    st.fxPick[main] = { ...st.fxPick[main], ...(reso && { reso: reso as ResoId }), ...(legend && { legend: legend as RuneType }) };
+    persist();
+    renderMenu();
+  };
+
   acts.runeswap = (el) => {
     const to = el.dataset.k!;
     const cost = swapRune(st.bag, to, s.gold);
@@ -137,6 +146,33 @@ export function runePart(acts: Actions): string {
     const up = (a: number, b: number) => (mine.some(Boolean) ? pctText(a / b) : '');
     sum = `<div class="facts"><div><small>한 적 초당 피해</small><b>${n0(now.one)}</b>${up(now.one, plain.one)}</div><div><small>무리 초당 피해</small><b>${n0(now.pack)}</b>${up(now.pack, plain.pack)}</div><div><small>마나 유지</small><b>${Math.round(now.uptime * 100)}%</b></div></div>`;
   }
+  // 켜진 공명 · 전설 효과 (둘 이상이면 눌러서 고른다)
+  const live = forMain && main ? mainRuneFx(mine, null, st.fxPick[main]) : null;
+  const resos = live ? resosOf(mine) : [];
+  const legends = live ? legendsOf(mine) : [];
+  const fresh = resos.filter((r) => !st.resoSeen.includes(r));
+  if (fresh.length) {
+    st.resoSeen.push(...fresh);
+    persist();
+    sfx('legend');
+    ui.toast(`✦ 룬 공명 「${RESOS[fresh[0]].name}」 발견`, 'item', RUNES[RESOS[fresh[0]].pair[0]].color);
+  }
+  const fxRow = (kind: 'reso' | 'legend', id: string, on: boolean, many: boolean, color: string, name: string, desc: string) =>
+    `<button class="${on ? 'on' : ''}" style="--c:${color}" ${many ? `data-act="runefx" data-${kind}="${id}"` : 'disabled'}><b>${kind === 'reso' ? '공명' : '전설'} 「${esc(name)}」${many ? `<em>${on ? '켜짐' : '눌러서 바꾸기'}</em>` : ''}</b><span>${esc(desc)}</span></button>`;
+  const bonds = live && (resos.length || legends.length)
+    ? `<div class="bonds">${resos.map((r) => fxRow('reso', r, live.reso === r, resos.length > 1, RUNES[RESOS[r].pair[0]].color, RESOS[r].name, RESOS[r].desc)).join('')}${legends.map((t) => fxRow('legend', t, live.legend === t, legends.length > 1, RUNE_GRADES[4].color, shortRune(t), LEGENDS[t]!)).join('')}</div>`
+    : '';
+  const resoList = forMain && main
+    ? `<h4 class="sect">룬 공명 <small>두 룬을 함께 끼우면 덤 · 발견 ${st.resoSeen.length}/${RESO_IDS.length}</small></h4><div class="resos">${[...RESO_IDS]
+        .sort((a, b) => Number(RESOS[a].pair.some((t) => misfit(t, main))) - Number(RESOS[b].pair.some((t) => misfit(t, main))))
+        .map((r) => {
+          const d = RESOS[r];
+          const seen = st.resoSeen.includes(r);
+          const no = d.pair.some((t) => misfit(t, main));
+          return `<div class="${live?.reso === r ? 'on' : ''} ${no ? 'no' : ''}">${d.pair.map((t) => runeGem(`${t}1`)).join('')}<p><b>${seen ? esc(d.name) : '???'}</b> <small>${d.pair.map((t) => esc(shortRune(t))).join(' + ')}${no ? ' · 이 기술에는 불가' : ''}</small><br>${seen ? esc(d.desc) : '함께 끼우면 밝혀짐'}</p></div>`;
+        })
+        .join('')}</div>`
+    : '';
   const gift = giftReady(st, s.level)
     ? `<h4 class="sect">첫 룬 선물 <small>단 하나만 선택</small></h4><div class="list">${gifts.map((t) => `<div class="card">${runeGem(`${t}1`)}<div class="c-main"><div class="c-title">${colored(`${t}1`)}</div><p>${esc(runeDesc(`${t}1`, true))}</p></div><div class="c-side"><button class="primary" data-act="runegift" data-t="${t}">받기</button></div></div>`).join('')}</div>`
     : '';
@@ -185,16 +221,19 @@ export function runePart(acts: Actions): string {
         line = `<p>${old >= 0 ? `「${esc(shortRune(parseRune(mine[old])!.type))}」 대신 끼우면` : '끼우면'} 한 적 ${pctText(p.one / now.one)} 무리 ${pctText(p.pack / now.pack)}</p>`;
       }
     }
-    const merge = r.grade < RUNE_MAX_GRADE && n > 1 ? `<button data-act="runemerge" data-k="${pick}" ${canMergeRune(st.bag, pick, s.gold) ? '' : 'disabled'}>3개 합치기 <small>${goldHtml(runeMergeGold(r.grade))}</small></button>` : '';
+    if (forMain && !no && r.grade === RUNE_LEGEND) line = `<p class="legend-t">전설: ${esc(LEGENDS[r.type]!)}</p>${line}`;
+    const pals = forMain && !no ? RESO_IDS.filter((x) => RESOS[x].pair.includes(r.type)).map((x) => RESOS[x].pair.find((t) => t !== r.type)!).filter((t) => main && !misfit(t, main)) : [];
+    if (pals.length) line += `<p><small>공명 짝</small>${pals.map((t) => esc(shortRune(t))).join(' · ')}</p>`;
+    const merge = r.grade < RUNE_MAX_GRADE && parseRune(`${r.type}${r.grade + 1}`) && n > 1 ? `<button data-act="runemerge" data-k="${pick}" ${canMergeRune(st.bag, pick, s.gold) ? '' : 'disabled'}>3개 합치기 <small>${goldHtml(runeMergeGold(r.grade))}</small></button>` : '';
     const plan = swapPlan(st.bag, pick);
     const swap = plan ? `<button data-act="runeswap" data-k="${pick}" ${s.gold >= runeSwapGold(r.grade) ? '' : 'disabled'}>바꿔 받기 <small>${goldHtml(runeSwapGold(r.grade))}</small></button>` : '';
     if (plan) line += `<p><small>바꿀 때 쓰는 룬</small>${Object.entries(plan).map(([k, c]) => `${esc(shortRune(parseRune(k)!.type))} ${c}`).join(', ')}</p>`;
-    else if (!own) line += `<p class="muted">겹치는 ${RUNE_GRADES[r.grade].name} 룬 ${RUNE_SWAP_COUNT}개로도 교환 가능 (종류마다 하나는 남김)</p>`;
+    else if (!own && r.grade < RUNE_LEGEND) line += `<p class="muted">겹치는 ${RUNE_GRADES[r.grade].name} 룬 ${RUNE_SWAP_COUNT}개로도 교환 가능 (종류마다 하나는 남김)</p>`;
     dock = `<div class="d-row">${runeGem(pick)}<div class="d-main"><div class="d-head">${colored(pick)}<small>${n > 0 ? `${n}개` : own ? '궁극기에 끼움' : '없음'}</small></div><p>${esc(runeDesc(pick, forMain && !no))}</p>${line}</div></div>${main1 || merge || swap ? `<div class="d-btns">${main1}${merge}${swap}</div>` : ''}`;
   }
   return `<div class="targets">${target('main', mainIcon(main), '주공격', main ? MAINS[main].name : '평타')}${target('ult', techIcon(ULTS[currentUlt()].icon, 'fire'), '궁극기', '모든 궁극기')}</div>
     <div class="ui-scroll" data-for="${view.runeFor}">${gift}
-      ${forMain && !main ? '<p class="note">평타에는 룬 장착 불가. 「기술」에서 주공격 기술 먼저 선택.</p>' : `<div class="rslots">${slotsHtml}</div>${sum}`}
-      ${bag}${rest}</div>
+      ${forMain && !main ? '<p class="note">평타에는 룬 장착 불가. 「기술」에서 주공격 기술 먼저 선택.</p>' : `<div class="rslots">${slotsHtml}</div>${bonds}${sum}`}
+      ${bag}${rest}${resoList}</div>
     <div class="dock">${dock}</div>`;
 }

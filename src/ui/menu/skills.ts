@@ -89,7 +89,7 @@ function techPart(acts: Actions): string {
       const m = MAINS[id];
       const boss = sig && id === SIG_MAIN[sig.tech] ? sig : null;
       const open = boss ? boss.open : mainUnlocked(id, mLv);
-      const fx = mainRuneFx(mainRunes(s.techs, id, s.level), activeEvo(s.techs.evo, id, mLv));
+      const fx = mainRuneFx(mainRunes(s.techs, id, s.level), activeEvo(s.techs.evo, id, mLv), s.techs.fxPick[id]);
       const f = manaFlow(id, st, st.attackSpeed, BASIC_PER_SEC[wt], fx);
       const facts = `<div class="facts"><div><small>한 적</small><b>${pctText(buildGain(id, fx, st, 1).gain)}</b></div><div><small>무리</small><b>${pctText(buildGain(id, fx, st, 4).gain)}</b></div><div><small>마나 유지</small><b>${Math.round(Math.min(1, f.uptime) * 100)}%</b></div></div><p class="note">피해는 평타만 쓸 때와 견준 어림값. 마나가 떨어진 동안에는 평타 발동.</p>`;
       return { id, icon: mainIcon(id, open ? '' : 'dim'), name: `${boss ? '★ ' : ''}${m.name}`, tag: `마나 ${Number((m.cost * fx.cost).toFixed(1))}${m.beats.length > 3 ? ' (한 번)' : ''}`, desc: m.desc, on: id === main, lock: open ? '' : boss ? `${boss.who} 각성 ${SIG_STAGE}단계에 열림` : `무기 숙련 ${m.mastery}에 열림`, extra: open ? facts : '', evo: open ? evoHtml(id) : '' };

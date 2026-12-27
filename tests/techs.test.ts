@@ -33,9 +33,29 @@ describe('기술 룬', () => {
   it('이름 · 파싱', () => {
     expect(parseRune('might2')).toEqual({ type: 'might', grade: 2 });
     expect(parseRune('nope1')).toBeNull();
-    expect(parseRune('might4')).toBeNull();
+    expect(parseRune('might5')).toBeNull();
     expect(runeName('flow3')).toContain('순환');
   });
+  it('전설: 희귀 셋을 합치거나 높은 각성의 보스에게서만', () => {
+    expect(parseRune('might4')).toEqual({ type: 'might', grade: 4 });
+    expect(parseRune('flow4')).toBeNull();
+    expect(runeName('might4')).toBe('전설 위력의 룬');
+    const bag = { might3: 3, flow3: 3, frost4: 9, ember4: 9 } as Record<string, number>;
+    expect(mergeRune(bag, 'flow3', 99999)).toBe(0);
+    expect(mergeRune(bag, 'might3', 99999)).toBe(5000);
+    expect(bag.might4).toBe(1);
+    expect(mergeRune({ might4: 3 }, 'might4', 99999)).toBe(0);
+    expect(swapPlan(bag, 'might4')).toBeNull();
+    let seed = 5;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const count = (legend: boolean) => Array.from({ length: 4000 }, () => rollRune(63, 'boss', rng, { legend })).filter((k) => k!.endsWith('4')).length;
+    expect(count(false)).toBe(0);
+    expect(count(true)).toBeGreaterThan(70);
+    expect(count(true)).toBeLessThan(160);
+    // 궁극기 칸에서는 희귀와 같다
+    expect(runeFx({ ...newTechState(), runes: ['might4', null] }, 60)).toEqual(runeFx({ ...newTechState(), runes: ['might3', null] }, 60));
+  });
+
   it('칸은 30 · 50레벨에 열린다', () => {
     expect(runeSlots(29)).toBe(0);
     expect(runeSlots(30)).toBe(1);
@@ -60,7 +80,7 @@ describe('기술 룬', () => {
     expect(canMergeRune(bag, 'wide1', 10)).toBe(false);
     expect(mergeRune(bag, 'wide1', 9999)).toBeGreaterThan(0);
     expect(bag).toEqual({ wide1: 1, wide2: 1 });
-    expect(canMergeRune({ wide3: 3 }, 'wide3', 1e9)).toBe(false);
+    expect(canMergeRune({ wide4: 3 }, 'wide4', 1e9)).toBe(false);
   });
   it('효과는 열린 칸의 룬만', () => {
     const st = newTechState();

@@ -303,7 +303,7 @@ export class Hydra extends Enemy {
           if (hit || player.dead) return;
           if (Phaser.Math.Distance.Between(blob.x, blob.y, player.x, player.y - 4) <= HYDRA.spit.radius) {
             hit = true;
-            player.hurt(atk * 0.8, blob.x, blob.y);
+            player.hurt(atk * 0.8, blob.x, blob.y, true);
             shot?.destroy();
             blob.destroy();
           }

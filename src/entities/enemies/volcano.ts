@@ -21,7 +21,7 @@ export function fireball(scene: Phaser.Scene, x: number, y: number, ang: number,
       if (hit || player.dead) return;
       if (Phaser.Math.Distance.Between(ball.x, ball.y, player.x, player.y - 4) <= hitR) {
         hit = true;
-        player.hurt(atk, ball.x, ball.y);
+        player.hurt(atk, ball.x, ball.y, true);
         ball.destroy();
       }
     },

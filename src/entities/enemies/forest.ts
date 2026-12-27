@@ -196,7 +196,7 @@ export class Slinger extends Enemy {
         g.destroy();
         rock.destroy();
         shadow.destroy();
-        if (!player.dead && Phaser.Math.Distance.Between(tx, ty, player.x, player.y) <= r + 3) player.hurt(atk, tx, ty - 4);
+        if (!player.dead && Phaser.Math.Distance.Between(tx, ty, player.x, player.y) <= r + 3) player.hurt(atk, tx, ty - 4, true);
         for (let i = 0; i < 5; i++) {
           const pc = scene.add.image(tx, ty, 'px').setTint(0x9a948a).setDepth(ty + 1);
           const a = (Math.PI * 2 * i) / 5;
