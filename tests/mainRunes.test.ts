@@ -4,7 +4,7 @@ import { RUNE_GROUP_IDS, groupOf, RUNE_GROUPS, RUNE_TYPES, RUNES, type RuneType 
 import { LEGENDS, RESO_IDS, RESOS } from '../src/data/runeBonds';
 import { evosOf } from '../src/data/evos';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
-import { buildGain, comboPower, runeRatio } from '../src/systems/balance';
+import { buildGain, comboPower, runeRatio, refStats, type RefPlayer } from '../src/systems/balance';
 import {
   equipMainRune, farBonus, GIFT_RUNES, giftReady, mainRange, mainRuneFx, mainRunes, mainSlots, misfit, NO_RUNES, type RuneOwner, resosOf, sanitizeMainRunes, unequipMainRune, upgradeMainRunes, withRune,
 } from '../src/systems/mainRunes';
@@ -205,6 +205,16 @@ describe('밸런스', () => {
         for (const k of best.k) count[k] = (count[k] ?? 0) + 1;
       }
       for (const [k, c] of Object.entries(count)) expect(c, `${k} ×${n} ${JSON.stringify(count)}`).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it('마나가 넉넉하지 않은 보통 장비에서도 절약이 정답은 아니다', () => {
+    for (const [level, gearTier, rarity, grade] of [[30, 6, 2, 2], [60, 8, 3, 3]]) {
+      const st = refStats({ level, gearTier, rarity, plus: 2, masteryLv: Math.floor(level / 3), codexAtkPct: 0, gem: 0 } as RefPlayer);
+      for (const n of [1, 4] as const) {
+        const top = ids.map((id) => combos(id, 3).map((k) => k.map((r) => r.replace('3', String(grade)))).map((k) => ({ k, p: comboPower(id, mainRuneFx(k), level, st, n) })).reduce((a, b) => (b.p > a.p ? b : a)).k);
+        expect(top.filter((k) => k.some((r) => r.startsWith('thrift'))).length, `Lv${level} ×${n}`).toBeLessThanOrEqual(7);
+      }
     }
   });
 

@@ -3,7 +3,8 @@ import { ASPD_CAP, PLAYER } from '../src/config';
 import { ULT_FX, ULTS, ultHitDamage, ultUnlocked } from '../src/data/ult';
 import { newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { skillEffects } from '../src/systems/skills';
-import { masteryTechFx, newTechState, runeFx } from '../src/systems/techs';
+import { mainRuneFx } from '../src/systems/mainRunes';
+import { equipRune, masteryTechFx, newTechState, runeFx } from '../src/systems/techs';
 import { ultNumbers } from '../src/systems/ult';
 import { totalAttackSpeed } from '../src/systems/progression';
 
@@ -48,6 +49,17 @@ describe('궁극기', () => {
     const o = { fx: skillEffects({}), rune: runeFx({ ...newTechState(), runes: ['wide3', null] }, 60), mastery: masteryTechFx('sword', 0), techPct: 0 };
     expect(ultNumbers('blades', o).dmg).toBeCloseTo(1.175);
     expect(ultNumbers('moonflash', o)).toMatchObject({ dmg: 1, range: 1.35 });
+  });
+  it('서리 · 감전 · 맹독 · 수호는 궁극기에서 값이 다르다', () => {
+    const fx = (k: string) => runeFx({ ...newTechState(), runes: [k, null] }, 60);
+    expect(fx('frost3').freezeMs).toBe(2000);
+    expect(fx('shock3').shock).toBe(0.12);
+    expect(fx('venom2').venomPerSec).toBe(0.45);
+    expect(fx('ward1').ward).toBe(0.15);
+    expect(mainRuneFx(['shock3']).tintValue).toBe(0.11);
+    const st = { ...newTechState(), bag: { frost1: 1, haste1: 1 } };
+    expect(equipRune(st, 0, 'frost1', 30)).toBe(true);
+    expect(equipRune(st, 1, 'haste1', 60)).toBe(false);
   });
   it('대기시간은 저장되고, 이상한 값은 바로잡는다', () => {
     expect(normalizeSave({ ...newSave(), ultCd: 12000 })!.ultCd).toBe(12000);

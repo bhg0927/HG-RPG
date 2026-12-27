@@ -29,7 +29,7 @@ const HIT_PAL = { sword: 'steel', axe: 'earth', staff: 'arcane' } as const;
 
 export class WorldCombat {
   /** 지속 피해 (불씨·맹독) */
-  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number; /** 독무로 옮겨 온 독 (또 옮지는 않는다) */ passed?: boolean }[] = [];
+  dots: { e: Enemy; kind: 'fire' | 'poison' | 'bleed'; until: number; next: number; perTick: number; stacks?: number; /** 독무로 옮겨 온 독 (또 옮지는 않는다) */ passed?: boolean; /** 끝날 때 옮아 갈 독 (궁극기 맹독 룬, 한 번만) */ pass?: { perTick: number; ms: number; range: number } }[] = [];
   /** 불꽃 발자국 */
   fires: { x: number; y: number; until: number; next: number; img: Phaser.GameObjects.Image }[] = [];
   /** 감전된 적 */
@@ -268,6 +268,7 @@ export class WorldCombat {
     const depth = this.depthOf(e);
     const poison = this.dots.find((d) => d.e === e && d.kind === 'poison');
     this.dots = this.dots.filter((d) => d.e !== e);
+    if (poison) this.passOn(poison);
     this.shocked.delete(e);
     this.depths.delete(e);
     e.thaw();
@@ -383,6 +384,23 @@ export class WorldCombat {
     this.addDot(e, kind, stats().atk * perSec * 0.5 * gapHere().dealt, ms);
   }
 
+  passPoison(e: Enemy, perSec: number, ms: number, range: number) {
+    this.techDot(e, 'poison', perSec, ms);
+    const d = this.dots.find((x) => x.e === e && x.kind === 'poison')!;
+    d.pass = { perTick: stats().atk * perSec * 0.5 * gapHere().dealt, ms, range };
+  }
+
+  /** 끝난 독이 가까운 적 하나에게 옮아 간다 */
+  private passOn(d: { e: Enemy; pass?: { perTick: number; ms: number; range: number } }) {
+    const p = d.pass;
+    if (!p) return;
+    d.pass = undefined;
+    const next = this.w.enemiesNear(d.e.x, d.e.y, p.range).find((n) => n !== d.e && !n.untargetable && !this.dots.some((x) => x.e === n && x.kind === 'poison'));
+    if (!next) return;
+    this.addDot(next, 'poison', p.perTick, p.ms);
+    this.wisp(d.e, next, 0x8ee05a);
+  }
+
   /** 쌓이는 독 (맹독의 룬) */
   stackPoison(e: Enemy, perSec: number, max: number, ms: number): number {
     const per = stats().atk * perSec * 0.5 * gapHere().dealt;
@@ -451,6 +469,7 @@ export class WorldCombat {
       const d = this.dots[i];
       if (!d.e.alive || time > d.until) {
         this.dots.splice(i, 1);
+        this.passOn(d);
         continue;
       }
       if (time < d.next) continue;

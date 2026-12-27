@@ -3,7 +3,7 @@
  */
 import type { WeaponType } from '../data/items';
 import { LEGENDS, RESO_IDS, type ResoId } from '../data/runeBonds';
-import { LEGEND_DROP, LEVEL_REWARDS, RUNE_LEGEND, RUNE_GRADES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_THEME_SHARE, RUNE_TYPES, RUNES, TECH_RUNES, runeMergeGold, runeSwapGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
+import { LEGEND_DROP, LEVEL_REWARDS, RUNE_LEGEND, RUNE_GRADES, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_THEME_SHARE, RUNE_TYPES, RUNES, TECH_RUNES, ULT_RUNE, runeMergeGold, runeSwapGold, SIG_OF_SET, SIG_STAGE, type RuneType, type SigTechId } from '../data/techs';
 import { ULTS, ultUnlocked, type UltId, type WeaponUltId } from '../data/ult';
 import type { EvoId } from '../data/evos';
 import type { MainId } from '../data/mains';
@@ -177,10 +177,18 @@ export interface RuneFx {
   cdPct: number;
   burnPerSec: number;
   siphonPct: number;
+  /** 마지막 타격 뒤에 거는 것: 빙결(ms) · 감전 · 중독(초당) · 수호 */
+  freezeMs: number;
+  shock: number;
+  venomPerSec: number;
+  ward: number;
+  /** 전설 순환: 쓰러뜨릴 때마다 줄어드는 대기 · 전설 흡수: 마나도 회복 */
+  killCdMs: number;
+  siphonMana: boolean;
 }
 
 export function runeFx(st: TechState, level: number): RuneFx {
-  const fx: RuneFx = { dmgPct: 0, rangePct: 0, cdPct: 0, burnPerSec: 0, siphonPct: 0 };
+  const fx: RuneFx = { dmgPct: 0, rangePct: 0, cdPct: 0, burnPerSec: 0, siphonPct: 0, freezeMs: 0, shock: 0, venomPerSec: 0, ward: 0, killCdMs: 0, siphonMana: false };
   const n = runeSlots(level);
   for (let i = 0; i < n; i++) {
     const r = parseRune(st.runes[i]);
@@ -191,6 +199,12 @@ export function runeFx(st: TechState, level: number): RuneFx {
     else if (r.type === 'flow') fx.cdPct += v;
     else if (r.type === 'ember') fx.burnPerSec = Math.max(fx.burnPerSec, v);
     else if (r.type === 'siphon') fx.siphonPct += v;
+    else if (r.type === 'frost') fx.freezeMs = v * 1000;
+    else if (r.type === 'shock') fx.shock = v;
+    else if (r.type === 'venom') fx.venomPerSec = v;
+    else if (r.type === 'ward') fx.ward = v;
+    if (r.grade === RUNE_LEGEND && r.type === 'flow') fx.killCdMs = ULT_RUNE.flowKillMs;
+    if (r.grade === RUNE_LEGEND && r.type === 'siphon') fx.siphonMana = true;
   }
   return fx;
 }

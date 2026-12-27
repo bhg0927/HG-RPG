@@ -84,6 +84,8 @@ export interface ArenaApi {
   enemiesNear(x: number, y: number, range: number): Enemy[];
   /** 지속 피해: 초당 공격력 × perSec */
   techDot(e: Enemy, kind: 'fire' | 'bleed' | 'poison', perSec: number, ms: number): void;
+  /** 끝나거나 적이 죽으면 가까운 적 하나에게 옮는 독 */
+  passPoison(e: Enemy, perSec: number, ms: number, range: number): void;
   /** 쌓이는 독: 한 번 쌓일 때마다 초당 공격력 × perSec. 쌓인 수를 돌려준다 */
   stackPoison(e: Enemy, perSec: number, max: number, ms: number): number;
   /** 지금 묻어 있는 상태 */

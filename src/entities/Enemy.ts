@@ -86,6 +86,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   home: { x: number; y: number };
   /** 맞으면 밀려나며 행동이 끊기는가 (보스는 false) */
   protected staggerable = true;
+  /** 기절 · 빙결이 걸리나 (보스는 안 걸림) */
+  get stunnable() {
+    return this.staggerable;
+  }
   protected showHpBar = true;
   /** 어슬렁거리다 집으로 돌아가는 거리 */
   protected wanderRange = 36;

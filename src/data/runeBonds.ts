@@ -65,7 +65,7 @@ export const LEGEND_FX = {
   surge: { mana: 0.5 },
 };
 
-/** 전설 룬: 수치는 희귀와 같고 이 효과가 붙는다. 궁극기 전용(순환 · 흡수)은 아직 전설이 없다 */
+/** 전설 룬: 수치는 희귀와 같고 이 효과가 붙는다. 순환 · 흡수는 궁극기에서, 나머지는 주공격에서만 듣는다 */
 export const LEGENDS: Partial<Record<RuneType, string>> = {
   might: '묵직한 한 방이 적 방어력 40%를 무시',
   focus: '줄어든 범위의 바깥 테두리에도 피해 20%',
@@ -89,4 +89,6 @@ export const LEGENDS: Partial<Record<RuneType, string>> = {
   ward: '수호가 켜진 동안 맞아도 밀려나지 않고 공격이 끊기지 않음',
   light: '구른 뒤 1초간 이동 속도 +25%',
   surge: '궁극기를 쓰면 마나 절반 회복',
+  flow: '궁극기로 적을 쓰러뜨릴 때마다 대기 −1초 (최소 20초)',
+  siphon: '체력을 회복할 때 마나도 같은 비율로 회복',
 };

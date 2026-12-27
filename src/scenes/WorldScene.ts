@@ -925,6 +925,10 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     return this.combat.playerStrike(spec);
   }
 
+  passPoison(e: Enemy, perSec: number, ms: number, range: number) {
+    this.combat.passPoison(e, perSec, ms, range);
+  }
+
   stackPoison(e: Enemy, perSec: number, max: number, ms: number) {
     return this.combat.stackPoison(e, perSec, max, ms);
   }

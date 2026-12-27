@@ -49,7 +49,7 @@ export class RuneAura {
       else o.clearTint();
     });
     // 수호
-    const left = pl.runeGuardUntil - time;
+    const left = Math.max(pl.runeGuardUntil, pl.ultGuardUntil) - time;
     this.ring.setVisible(on && left > 0);
     if (left > 0) this.ring.setPosition(pl.x, pl.y - 5).setDepth(pl.y + 0.8).setAlpha(left < 500 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
     // 충전: 다 차는 순간 번쩍, 그 뒤로 은은하게

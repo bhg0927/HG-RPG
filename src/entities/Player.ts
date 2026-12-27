@@ -55,6 +55,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   runeGuardUntil = 0;
   runeGuardReadyAt = 0;
   runeGuardCut = 0;
+  /** 궁극기의 수호 룬 */
+  ultGuardUntil = 0;
+  ultGuardCut = 0;
   /** 전설 룬: 마나가 가득 찬 채 시작함 · 구르기로 충전됨 · 다시 충전되는 때 · 빨라진 동안 · 구슬이 다시 막는 때 */
   manaFull = false;
   rollCharged = false;
@@ -638,8 +641,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const before = this.hp;
       this.hp = Math.min(stats().maxHp, this.hp + stats().maxHp * rf.siphonPct);
       if (this.hp > before) this.arena.onPlayerHealed(this.hp - before);
+      if (rf.siphonMana) this.mana += stats().maxMana * rf.siphonPct;
     }
-    const kc = masteryTechFx(weaponType(), currentMasteryLevel()).killCdMs;
+    const kc = masteryTechFx(weaponType(), currentMasteryLevel()).killCdMs + rf.killCdMs;
     if (kc > 0 && !e.alive) this.cutUlt(kc);
   };
 
@@ -816,7 +820,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     const guarding = this.buffOn('guard');
     const gap = gapHere().taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (time < this.runeGuardUntil ? 1 - this.runeGuardCut : 1) * (rx.legend === 'venom' && this.arena.enemiesNear(this.x, this.y, LEGEND_FX.venom.range).some((e) => this.arena.statesOf(e).includes('poison')) ? LEGEND_FX.venom.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (1 - Math.max(time < this.runeGuardUntil ? this.runeGuardCut : 0, time < this.ultGuardUntil ? this.ultGuardCut : 0)) * (rx.legend === 'venom' && this.arena.enemiesNear(this.x, this.y, LEGEND_FX.venom.range).some((e) => this.arena.statesOf(e).includes('poison')) ? LEGEND_FX.venom.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (b.powers.has('manashield') && run.mana > 0) {
       // 체력과 마나를 같은 비율로 쓴다 (체력 10%만큼 막으면 마나 10%)
       const st = stats();

@@ -10,7 +10,10 @@ import { fxOf } from '../../fx/fx';
 import { build, currentUlt, run, skillFx, ultNow } from '../../state/game';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
+import { ULT_RUNE } from '../../data/techs';
+import { runeFx } from '../../systems/techs';
 import { lockFor } from './aim';
+import { TINT } from './mainCast';
 
 interface Beat {
   pl: Player;
@@ -226,12 +229,41 @@ export function useUlt(pl: Player, time: number): boolean {
     if (act.stain === 'shock') pl.arena.shock(e, ULT_FX.dot.shock, ULT_FX.dot.ms);
     else pl.arena.techDot(e, act.stain, ULT_FX.dot.perSec, ULT_FX.dot.ms);
   };
+  const touched = new Set<Enemy>();
+  /** 끝난 뒤 맞은 적 모두에게: 서리 · 감전 · 맹독의 룬 (제 타격이 덕을 보지 않게 마지막 한 방 뒤에) */
+  const settle = () => {
+    const rf = runeFx(run.save.techs, run.save.level);
+    const fx = fxOf(scene);
+    let drawn = 0;
+    for (const e of touched) {
+      if (!e.alive || !e.active) continue;
+      const show = drawn++ < (fx.low ? 4 : 10);
+      if (rf.freezeMs > 0) {
+        if (e.stunnable) e.stun(rf.freezeMs);
+        else e.slow(ULT_RUNE.frost.bossSlow, ULT_RUNE.frost.bossMs);
+        if (show) fx.play('ice', 'ice', e.x, e.y - 5, { size: 30, depth: e.y + 3 });
+      }
+      if (rf.shock > 0) {
+        pl.arena.shock(e, rf.shock, ULT_RUNE.shockMs);
+        if (show) fx.lightning(e.x, e.y - 46, e.x, e.y - 4, 0.8, TINT.shock);
+      }
+      if (rf.venomPerSec > 0) {
+        pl.arena.passPoison(e, rf.venomPerSec, ULT_RUNE.venom.ms, ULT_RUNE.venom.range);
+        if (show) fx.play('blast', 'poison', e.x, e.y - 8, { size: 34 });
+      }
+    }
+    if (rf.ward > 0) {
+      pl.ultGuardCut = rf.ward;
+      pl.ultGuardUntil = scene.time.now + ULT_RUNE.wardMs;
+      fx.play('shock', 'ice', pl.x, pl.y, { size: 56, depth: 1.8, tint: 0x8fd0ff });
+    }
+  };
   const beat = (i: number, share: number) => {
     if (pl.dead || !pl.active) return;
     const last = i === u.beats.length - 1;
     if (u.kind === 'duel' && !(prey?.alive && prey.active && !prey.untargetable)) prey = strongest(pl, reach);
     const list = pick(u, pl, i, reach, facing, prey);
-    const o = { last, cap: n.cap * share, stunMs: last ? u.stunMs : undefined, knock: pull ? -0.9 : u.kind === 'duel' && !last ? 0 : undefined, onHit: (e: Enemy) => { if (last || id === 'sigwolf') stain(e); pl.ultHit(e); } };
+    const o = { last, cap: n.cap * share, stunMs: last ? u.stunMs : undefined, knock: pull ? -0.9 : u.kind === 'duel' && !last ? 0 : undefined, onHit: (e: Enemy) => { touched.add(e); if (last || id === 'sigwolf') stain(e); pl.ultHit(e); } };
     pl.arena.playerUlt(list, u.mult * n.dmg * share, o);
     if (u.splash && list[0]) {
       const c = list[0];
@@ -240,6 +272,7 @@ export function useUlt(pl: Player, time: number): boolean {
       if (near.length) pl.arena.playerUlt(near, u.mult * n.dmg * share * u.splash.share, { ...o, cap: o.cap * u.splash.share });
     }
     act.show({ pl, i, last, list, reach, facing });
+    if (last) settle();
   };
   u.beats.forEach((share, i) => scene.time.delayedCall(ULT_FX.windupMs + i * u.gapMs, () => beat(i, share)));
   if (build().powers.has('echo')) scene.time.delayedCall(total + POWER_FX.echo.delayMs, () => beat(u.beats.length - 1, POWER_FX.echo.mult));

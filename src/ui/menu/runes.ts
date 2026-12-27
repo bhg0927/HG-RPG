@@ -4,7 +4,7 @@
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
 import { MAINS, type MainId } from '../../data/mains';
-import { MAIN_SLOT_LEVELS, RUNE_GRADES, RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_LEGEND, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_TYPES, RUNES, runeSwapGold, TECH_RUNES, type RuneType } from '../../data/techs';
+import { groupOf, MAIN_SLOT_LEVELS, RUNE_GRADES, RUNE_GROUP_IDS, RUNE_GROUPS, RUNE_LEGEND, RUNE_MAX_GRADE, RUNE_SLOT_LEVELS, RUNE_SWAP_COUNT, RUNE_TYPES, RUNES, runeSwapGold, TECH_RUNES, type RuneType } from '../../data/techs';
 import { LEGENDS, RESO_IDS, RESOS, type ResoId } from '../../data/runeBonds';
 import { ULTS } from '../../data/ult';
 import { currentMain, currentMasteryLevel, currentUlt, persist, run, stats } from '../../state/game';
@@ -221,7 +221,7 @@ export function runePart(acts: Actions): string {
         line = `<p>${old >= 0 ? `「${esc(shortRune(parseRune(mine[old])!.type))}」 대신 끼우면` : '끼우면'} 한 적 ${pctText(p.one / now.one)} 무리 ${pctText(p.pack / now.pack)}</p>`;
       }
     }
-    if (forMain && !no && r.grade === RUNE_LEGEND) line = `<p class="legend-t">전설: ${esc(LEGENDS[r.type]!)}</p>${line}`;
+    if (!no && r.grade === RUNE_LEGEND) line = (forMain || !groupOf(r.type) ? `<p class="legend-t">전설: ${esc(LEGENDS[r.type]!)}</p>` : '<p class="muted">전설 효과는 주공격에서만. 궁극기에서는 희귀와 같음</p>') + line;
     const pals = forMain && !no ? RESO_IDS.filter((x) => RESOS[x].pair.includes(r.type)).map((x) => RESOS[x].pair.find((t) => t !== r.type)!).filter((t) => main && !misfit(t, main)) : [];
     if (pals.length) line += `<p><small>공명 짝</small>${pals.map((t) => esc(shortRune(t))).join(' · ')}</p>`;
     const merge = r.grade < RUNE_MAX_GRADE && parseRune(`${r.type}${r.grade + 1}`) && n > 1 ? `<button data-act="runemerge" data-k="${pick}" ${canMergeRune(st.bag, pick, s.gold) ? '' : 'disabled'}>3개 합치기 <small>${goldHtml(runeMergeGold(r.grade))}</small></button>` : '';

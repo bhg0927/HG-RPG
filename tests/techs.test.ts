@@ -38,10 +38,10 @@ describe('기술 룬', () => {
   });
   it('전설: 희귀 셋을 합치거나 높은 각성의 보스에게서만', () => {
     expect(parseRune('might4')).toEqual({ type: 'might', grade: 4 });
-    expect(parseRune('flow4')).toBeNull();
+    expect(parseRune('flow4')).toEqual({ type: 'flow', grade: 4 });
     expect(runeName('might4')).toBe('전설 위력의 룬');
     const bag = { might3: 3, flow3: 3, frost4: 9, ember4: 9 } as Record<string, number>;
-    expect(mergeRune(bag, 'flow3', 99999)).toBe(0);
+    expect(mergeRune(bag, 'flow3', 99999)).toBe(5000);
     expect(mergeRune(bag, 'might3', 99999)).toBe(5000);
     expect(bag.might4).toBe(1);
     expect(mergeRune({ might4: 3 }, 'might4', 99999)).toBe(0);
@@ -52,7 +52,8 @@ describe('기술 룬', () => {
     expect(count(false)).toBe(0);
     expect(count(true)).toBeGreaterThan(70);
     expect(count(true)).toBeLessThan(160);
-    // 궁극기 칸에서는 희귀와 같다
+    // 궁극기 칸에서는 희귀와 같다 (순환 · 흡수만 덤)
+    expect(runeFx({ ...newTechState(), runes: ['flow4', 'siphon4'] }, 60)).toMatchObject({ cdPct: 0.2, siphonPct: 0.06, killCdMs: 1000, siphonMana: true });
     expect(runeFx({ ...newTechState(), runes: ['might4', null] }, 60)).toEqual(runeFx({ ...newTechState(), runes: ['might3', null] }, 60));
   });
 

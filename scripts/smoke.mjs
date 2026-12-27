@@ -684,6 +684,74 @@ async function runeBonds(part) {
   console.log(`  룬 ${part}: ${Object.values(res).filter((r) => r[0]).length}/${Object.keys(res).length}`);
   await page.close();
 }
+/** 궁극기 룬: 새 넷과 전설 순환 · 흡수가 실제로 듣는지 */
+async function ultRunes() {
+  const page = await open('궁극기 룬');
+  const res = {};
+  const run1 = (key, place) => page.evaluate(async ([key, place]) => {
+    const w = window.game.scene.getScene('world');
+    const { run, ui, controls } = window.rpg;
+    const p = w.player;
+    ui.close();
+    let flowed = 0;
+    const tick = (_t, d) => { flowed += Math.min(d, 50); };
+    w.events.on('postupdate', tick);
+    const wait = (ms) => new Promise((r) => { const t = w.time.now + ms; const u = flowed + ms; const f = () => (w.time.now >= t && flowed >= u ? r() : setTimeout(f, 8)); f(); });
+    if (w.open) w.open.paused = true;
+    run.save.equip = { weapon: { uid: 't', base: 'seal_blade', rarity: 0, tier: 8, affixes: [], plus: 0 } };
+    run.save.techs.sigUlt = false; run.save.techs.ult.sword = 'blades'; run.save.techs.main = {}; run.save.techs.runes = [key, null];
+    run.save.level = 60; run.save.ultCd = 0; run.version++;
+    let foes = [w.boss];
+    if (place === 'pack') {
+      for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
+      w.combat.dots.length = 0;
+      foes = [[34, 0], [60, 10]].map(([dx, dy]) => window.__spawn.makeEnemy(w, 'goblin', p.x + dx, p.y + dy));
+      foes.forEach((e) => { const at = { x: e.x, y: e.y }; e.maxHp = e.hp = 1e9; e.tick = () => e.body.reset(at.x, at.y); });
+    }
+    if (key === 'flow4') foes[0].hp = 1;
+    p.nextAttackAt = 1e12; p.healFull(); p.hp = 100; p.mana = 5;
+    const hurt = p.hurt; p.hurt = () => false;
+    // 흐른 시간이 아니라 실제로 건 값을 센다 (여러 창을 함께 돌리면 시계가 밀린다)
+    const froze = foes.map(() => 0);
+    foes.forEach((e, i) => { const f0 = e.stun; e.stun = function (ms) { froze[i] = Math.max(froze[i], ms); return f0.call(this, ms); }; });
+    let cut = 0;
+    const c0 = p.cutUlt; p.cutUlt = function (ms) { cut += ms; return c0.call(this, ms); };
+    controls.ultQueued = true;
+    for (let i = 0; i < 100 && !run.save.ultCd; i++) await new Promise((r) => setTimeout(r, 20));
+    const cd0 = run.save.ultCd;
+    const mana0 = run.mana;
+    let early = false;
+    const f = () => { if (!p.ultGuardUntil && cd0 - run.save.ultCd < 1000 && w.combat.shocked.get(foes[0])) early = true; };
+    w.events.on('postupdate', f);
+    await wait(1450);
+    w.events.off('postupdate', f); w.events.off('postupdate', tick);
+    const e = foes[0];
+    const dot = (x) => w.combat.dots.find((d) => d.e === x && d.kind === 'poison');
+    let out;
+    const T = {
+      frost3: () => (place === 'boss' ? [!e.stunned && e.chilled, e.stunned, e.chilled] : [foes.every((x) => x.stunned) && froze.every((x) => x === 2000), ...froze]),
+      shock3: () => [w.combat.shocked.get(e)?.pct === 0.12, w.combat.shocked.get(e)?.pct],
+      venom3: () => { const a = !!dot(e)?.pass; w.combat.dots = w.combat.dots.filter((d) => d.e === e); e.hp = 1; e.takeDot(5, '#fff'); w.combat.updateDots(w.time.now); return [a && !!dot(foes[1]) && !dot(foes[1]).pass, a, !!dot(foes[1])]; },
+      ward3: () => { p.hurt = hurt; const sum = (g) => { let t = 0; for (let i = 0; i < 60; i++) { p.healFull(); const h = p.hp; p.invulnUntil = 0; const u = p.ultGuardUntil; if (!g) p.ultGuardUntil = 0; p.hurt(250, p.x + 5, p.y); p.ultGuardUntil = u; t += h - p.hp; } p.pstate = 'normal'; return t; }; const a = sum(false); const b = sum(true); const left = p.ultGuardUntil - w.time.now; return [Math.abs(b / a - 0.75) < 0.04 && left > 3500 && left <= 5000, b / a, left]; },
+      flow4: () => [!e.alive && cut === 1000 && cd0 - run.save.ultCd > 2300, cut, cd0 - run.save.ultCd],
+      siphon4: () => [p.hp > 100 && run.mana - mana0 > 12, p.hp, run.mana - mana0],
+    };
+    out = T[key]();
+    p.cutUlt = c0;
+    return early ? [false, '끝나기 전에 걸림'] : out;
+  }, [key, place]);
+  for (const k of ['frost3', 'shock3', 'venom3', 'ward3', 'flow4', 'siphon4']) {
+    await go(page, 'field');
+    res[k] = await run1(k, 'pack');
+    if (k === 'frost3' || k === 'venom3') await shot(page, `ultrune-${k}`);
+  }
+  await go(page, 'peak');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.tick = () => {}; w.player.body.reset(w.boss.x, w.boss.y + 40); });
+  res.bossFrost = await run1('frost3', 'boss');
+  for (const [k, r] of Object.entries(res)) if (!r[0]) problems.push(`[궁극기 룬] ${k}: 듣지 않음 ${JSON.stringify(r.slice(1))}`);
+  console.log(`  궁극기 룬: ${Object.values(res).filter((r) => r[0]).length}/${Object.keys(res).length}`);
+  await page.close();
+}
 /** 궁극기: 화면의 적 전부가 맞는지, 보스는 최대 체력 8%까지만 깎이는지, 지도를 옮겨도 대기시간이 이어지는지 */
 /** 궁극기 11종: 닿아야 할 적이 모두 맞는지, 보스 상한, 상태 터뜨리기, 대기 */
 async function ult(list) {
@@ -2348,6 +2416,7 @@ const jobs = {
   maps1: () => maps(MAPS.slice(0, 6)), maps2: () => maps(MAPS.slice(6)), buffs,
   forest: () => openRegion('forest', 'mine'), mine: () => openRegion('mine', 'swamp'), swamp: () => openRegion('swamp', 'volcano'), volcano: () => openRegion('volcano', 'forest'),
   giantGear, giant: () => giant('field'), giant2: async () => { await giant('forest'); await giant('mine'); }, giant3: async () => { await giant('swamp'); await giant('volcano'); }, ult1: () => ult([['blades', 'seal_blade'], ['moonflash', 'seal_blade'], ['quake', 'seal_axe'], ['mountain', 'seal_axe']]), ult2: () => ult([['meteor', 'seal_staff'], ['thunder', 'seal_staff'], ['sigchief', 'chief_greatblade'], ['sigwolf', 'alpha_cleaver']]), ult3: () => ult([['siggolem', 'golem_fist'], ['sighydra', 'hydra_staff'], ['sigwyrm', 'wyrm_staff']]), runes1: () => runes('sword', 'seal_blade', ['spin', 'lunge', 'wave']), runes2: () => runes('axe', 'seal_axe', ['slam', 'whirl', 'throw']), runes3: () => runes('staff', 'seal_staff', ['fireball', 'chain', 'frost']),
+  ultrunes: () => ultRunes(),
   bonds1: () => runeBonds('reso'), bonds2: () => runeBonds('legend1'), bonds3: () => runeBonds('legend2'),
   looks1: () => runeLooks([['spin', 'seal_blade', 'sword'], ['lunge', 'seal_blade', 'sword'], ['wave', 'seal_blade', 'sword'], ['mchief', 'chief_greatblade', 'sword']]),
   looks2: () => runeLooks([['slam', 'seal_axe', 'axe'], ['whirl', 'seal_axe', 'axe'], ['throw', 'seal_axe', 'axe'], ['mwolf', 'alpha_cleaver', 'axe'], ['mgolem', 'golem_fist', 'axe']]),
