@@ -13,7 +13,7 @@ describe('스킬 화면', () => {
     expect(at('sharp', 9)).toBe('공격력 +27%');
     expect(at('spin_fast', 3)).toBe('버프 대기 -3초, 궁극기 대기 -1.5초');
     expect(at('deepcut', 2)).toBe('묵직한 한 방에 3초 출혈 (초당 공격력 16%)');
-    expect(at('harvest', 3)).toBe('상태를 터뜨린 적마다 최대 체력의 2.1% 회복 (셋까지)');
+    expect(at('harvest', 3)).toBe('상태를 터뜨린 적마다 최대 체력의 2.1% 회복 (최대 3마리)');
   });
   it('기술 · 버프 · 궁극기의 그림이 모두 있다', () => {
     const code = textures + pixelIcons;

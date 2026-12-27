@@ -46,7 +46,7 @@ export const BLESSINGS: BlessingDef[] = [
   { id: 'meteor', name: '별 떨어뜨리기', desc: `${F.meteor.everyMs / 1000}초마다 가까운 적에게 별 낙하 (공격력 ${p(F.meteor.mult)})`, art: 'cinder_amulet' },
   { id: 'rebirth', name: '부활의 불씨', desc: `쓰러질 때 체력 ${p(F.rebirth.hp)}로 부활 (이번 도전에 한 번)`, art: 'wyrm_heart' },
   { id: 'harvest', name: '생명 수확', desc: `적을 쓰러뜨릴 때마다 체력 ${p(F.harvest.hp)} 회복`, art: 'hydra_eye' },
-  { id: 'heat', name: '사냥의 열기', desc: `적을 쓰러뜨릴 때마다 피해 +${p(F.heat.per)} (${F.heat.max}번까지 쌓이고 ${F.heat.ms / 1000}초 뒤 사라짐)`, art: 'ember_ring' },
+  { id: 'heat', name: '사냥의 열기', desc: `적을 쓰러뜨릴 때마다 피해 +${p(F.heat.per)} (최대 ${F.heat.max}중첩, ${F.heat.ms / 1000}초 유지)`, art: 'ember_ring' },
   { id: 'opening', name: '첫 일격', desc: `체력이 ${p(F.opening.above)} 넘게 남은 적에게 피해 +${p(F.opening.dmg)}`, art: 'fang_necklace' },
   { id: 'ward', name: '수호 결계', desc: `층마다 처음 ${F.ward.hits}번의 피해 차단`, art: 'seal_charm' },
   { id: 'crusher', name: '분쇄', desc: `연속 공격의 묵직한 막타 피해 +${p(F.crusher.dmg)}`, art: 'golem_fist' },

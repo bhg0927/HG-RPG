@@ -67,7 +67,7 @@ export const MAINS: Record<MainId, MainDef> = {
   },
   throw: { id: 'throw', weapon: 'axe', name: '투척 도끼', desc: '도끼를 던져 갈 때 한 번, 돌아올 때 한 번 타격', icon: 'ico-throw', cost: 10, mastery: 6, range: 86, hits: 2, cleave: 2.4, beats: three(2, 3, 560, 760) },
   fireball: { id: 'fireball', weapon: 'staff', name: '화염구', desc: '불덩이가 터지며 주변까지 태움. 맞은 적은 3초간 화상', icon: 'ico-fireball', cost: 10, mastery: 1, range: 112, hits: 1, cleave: 2.4, beats: three(1.7, 2.6, 600, 820) },
-  chain: { id: 'chain', weapon: 'staff', name: '번개 사슬', desc: '번개가 적 셋 사이를 튐. 세 번째는 다섯까지', icon: 'ico-chain', cost: 9, mastery: 3, range: 110, hits: 1, cleave: 3.3, beats: three(1.4, 2.1, 500, 740) },
+  chain: { id: 'chain', weapon: 'staff', name: '번개 사슬', desc: '번개가 적 사이를 튐 (최대 3마리, 세 번째 공격은 5마리)', icon: 'ico-chain', cost: 9, mastery: 3, range: 110, hits: 1, cleave: 3.3, beats: three(1.4, 2.1, 500, 740) },
   frost: { id: 'frost', weapon: 'staff', name: '서리 장판', desc: '적 발밑에 작은 얼음 장판을 연달아 설치. 위에 선 적은 느려짐', icon: 'ico-frost', cost: 11, mastery: 6, range: 108, hits: 3, cleave: 3, beats: three(1.95, 2.6, 700, 900) },
   mchief: { id: 'mchief', weapon: 'sword', name: '왕의 행진', desc: '발을 구를 때마다 충격파가 앞으로 세 걸음', icon: 'ico-sigchief', cost: 8, mastery: 0, range: 58, hits: 1, cleave: 2.9, beats: three(2.15, 3.45, 440, 640) },
   mwolf: {
