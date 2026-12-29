@@ -22,6 +22,7 @@ import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
 import { LairCute, SwampCute } from './lpcSwampCute';
+import { makeCuteFire, PeakCute, VolcanoCute } from './lpcVolcanoCute';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -284,6 +285,7 @@ export function makeLpcTextures(scene: Phaser.Scene) {
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
   makeDeepTextures((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   makeVolcanoTextures((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
+  makeCuteFire((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   goldSlimeSheet(scene);
   treasureGoblinSheet(scene);
 }
@@ -443,6 +445,10 @@ const SKINS = {
   'cute-witch': { tex: 'cute-witch', cols: 6, foot: 74, mid: 56, head: 30, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 10 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 10 } },
   'cute-hydra': { tex: 'cute-hydra', cols: 14, foot: 176, mid: 132, head: 70, shadow: 3, walk: { row: 0, from: 0, n: 6, fps: 8 }, idle: { row: 0, from: 0, n: 6, fps: 5 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 6 } },
   'cute-mirehydra': { tex: 'cute-mirehydra', cols: 14, foot: 176, mid: 132, head: 70, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
+  'cute-spirit': { tex: 'cute-spirit', cols: 8, foot: 68, mid: 40, head: 34, shadow: 0.8, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 10 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
+  'cute-drake': { tex: 'cute-drake', cols: 8, foot: 108, mid: 78, head: 40, shadow: 1.3, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 9 }, attack: { row: 4, from: 1, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
+  'cute-dragon': { tex: 'cute-dragon', cols: 8, foot: 236, mid: 173, head: 82, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
+  'cute-lavagiant': { tex: 'cute-lavagiant', cols: 7, foot: 260, mid: 184, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   'cute-bat': { tex: 'cute-bat', cols: 6, foot: 76, mid: 46, head: 26, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 13 }, idle: { row: 0, from: 0, n: 4, fps: 11 }, attack: { row: 0, from: 4, n: 2, fps: 0 }, die: { row: 4, from: 0, n: 1, fps: 3 } },
   'cute-skeleton': { tex: 'cute-skeleton', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-kobold': { tex: 'cute-kobold', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 14 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
@@ -835,14 +841,15 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? (isCute(map) ? SwampCute : OpenSwamp) : isCute(map) ? OpenCute : OpenWorld;
+      const Look = isMine(map) ? OpenMine : isVolcano(map) ? (isCute(map) ? VolcanoCute : OpenVolcano) : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? (isCute(map) ? SwampCute : OpenSwamp) : isCute(map) ? OpenCute : OpenWorld;
       this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }
     freeOpenGround(scene);
-    if ((map.id === 'den' || map.id === 'lair') && isCute(map)) {
-      // 늑대 굴 · 히드라의 둥지: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
-      this.open = new (map.id === 'den' ? DenCute : LairCute)(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
+    const Nest = isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
+    if (Nest) {
+      // 늑대 굴 · 히드라의 둥지 · 용의 둥지: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
+      this.open = new Nest(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
       this.open.sync((this.W * TILE) / 2, (this.H * TILE) / 2, true);
       return;
     }

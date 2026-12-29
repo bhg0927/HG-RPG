@@ -1,5 +1,5 @@
 /**
- * Cute Fantasy 그림 꾸러미 (초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지).
+ * Cute Fantasy 그림 꾸러미 (초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지).
  *
  * 재배포가 금지된 그림이라 이 저장소에는 없다. 비공개 저장소의 pack/ 을 src/art/cute/ 에 두고 빌드한다 (docs/ART.md).
  * 파일이 없으면 cuteReady 가 거짓이 되어 예전 그림(LPC)으로 돌아간다.
@@ -15,8 +15,8 @@ export const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 /** 사람 · 몬스터 그림의 한 칸 크기 */
 const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, bat: 88, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
 /** 지역에 들어갈 때만 올리는 큰 그림 (regionArt.ts) */
-export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, bigwolf: 184, skeleton: 80, kobold: 80, golem: 144, toad: 96, witch: 96, hydra: 192, mirehydra: 192 };
-const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair'];
+export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, bigwolf: 184, skeleton: 80, kobold: 80, golem: 144, toad: 96, witch: 96, hydra: 192, mirehydra: 192, spirit: 80, drake: 120, dragon: 248, lavagiant: 272 };
+const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'];
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */
@@ -48,6 +48,11 @@ export function chooseArt(scene: Phaser.Scene) {
 /** 이 지도를 새 그림으로 그리나 */
 export function isCute(map: Pick<MapDef, 'id'> | undefined): boolean {
   return on && !!map && CUTE_MAPS.includes(map.id);
+}
+
+/** 분화구 · 불덩이처럼 코드로 그려 둔 불 그림의 이름 (lpcVolcano.ts · lpcVolcanoCute.ts) */
+export function fireTex(scene: Phaser.Scene, name: string): string {
+  return `${isCute((scene as unknown as { map?: MapDef }).map) ? 'cute' : 'lpc'}-${name}`;
 }
 
 const dark = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b;

@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { TILE, TRAP, VENT } from '../../config';
 import { findChar, GATES, SOLID, tileAt } from '../../data/maps';
 import { settings } from '../../input/controls';
+import { fireTex } from '../cute';
 import { DARKNESS } from '../fx';
 import { LpcWorld, lpcReady } from '../lpc';
 import { seededRng } from '../../systems/loot';
@@ -104,7 +105,7 @@ export function buildMap(world: WorldScene): { x: number; y: number } {
       if (tc !== 'x' && tc !== '*') continue;
       const vent = tc === '*';
       const cyc = vent ? VENT.cycleMs : TRAP.cycleMs;
-      const img = world.add.image(tx * TILE, ty * TILE, `${world.lpc ? 'lpc-' : ''}${vent ? 'vent' : 'spike'}-down`).setOrigin(0, 0).setDepth(1.2);
+      const img = world.add.image(tx * TILE, ty * TILE, vent && world.lpc ? fireTex(world, 'vent-down') : `${world.lpc ? 'lpc-' : ''}${vent ? 'vent' : 'spike'}-down`).setOrigin(0, 0).setDepth(1.2);
       if (world.lpc) img.setScale(0.5);
       world.traps.push({ img, vent, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, phase: ((tx * 5 + ty * 3) % 4) * (cyc / 4), hitCycle: -1 });
     }

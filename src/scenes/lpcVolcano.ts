@@ -238,7 +238,40 @@ export function causeway(g: CanvasRenderingContext2D, at: At, area: Area, Y: (y:
   }
 }
 
-export function volcanoExits(g: CanvasRenderingContext2D, map: MapDef, Y: (y: number) => number) {
+/** 용의 둥지로 들어가는 굴: 안쪽이 벌겋게 달아 있다. (cx, by) 는 문턱 가운데 */
+function caveMouth(g: CanvasRenderingContext2D, cx: number, by: number) {
+  for (let i = 0; i < 92; i++) {
+    const half = Math.round(40 * Math.sqrt(1 - ((i - 20) / 74) ** 2) + Math.sin(i * 0.5) * 2);
+    if (i < 86) {
+      g.fillStyle = '#150a0e';
+      g.fillRect(cx - half, by - i, half * 2, 1);
+    }
+    const inn = half - 9;
+    if (i < 74 && inn > 0) {
+      const t = i / 74;
+      g.fillStyle = `rgb(${Math.round(226 - t * 190)},${Math.round(92 - t * 78)},${Math.round(34 - t * 20)})`;
+      g.fillRect(cx - inn, by - i, inn * 2, 1);
+    }
+  }
+  // 이빨처럼 솟은 바위
+  for (const [ox, h, up] of [[-26, 20, 1], [-13, 13, 1], [13, 14, 1], [26, 21, 1], [-24, 15, 0], [24, 15, 0]]) {
+    for (let i = 0; i < h; i++) {
+      const half = Math.round((1 - i / h) * 5);
+      const ty = up ? by - 70 + Math.abs(ox) * 0.45 + i : by - i;
+      g.fillStyle = '#1b1015';
+      g.fillRect(cx + ox - half, Math.round(ty), half * 2 + 1, 1);
+      g.fillStyle = '#6b5a63';
+      if (half > 1) g.fillRect(cx + ox - half + 1, Math.round(ty), half, 1);
+    }
+  }
+  const beam = g.createRadialGradient(cx, by, 0, cx, by, 130);
+  beam.addColorStop(0, 'rgba(255,120,40,.4)');
+  beam.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = beam;
+  g.fillRect(cx - 130, by, 260, 130);
+}
+
+export function volcanoExits(g: CanvasRenderingContext2D, map: MapDef, Y: (y: number) => number, mouth = caveMouth) {
   for (let y = 0; y < map.rows.length; y++) {
     const first = [...map.rows[y]].findIndex((c) => !!map.exits[c]);
     if (first < 0) continue;
@@ -246,38 +279,7 @@ export function volcanoExits(g: CanvasRenderingContext2D, map: MapDef, Y: (y: nu
     const x = first * PX;
     const w = n * PX;
     if (y < 3) {
-      // 용의 둥지로 들어가는 굴: 안쪽이 벌겋게 달아 있다
-      const cx = x + w / 2;
-      const by = Y(y + 1);
-      for (let i = 0; i < 92; i++) {
-        const half = Math.round(40 * Math.sqrt(1 - ((i - 20) / 74) ** 2) + Math.sin(i * 0.5) * 2);
-        if (i < 86) {
-          g.fillStyle = '#150a0e';
-          g.fillRect(cx - half, by - i, half * 2, 1);
-        }
-        const inn = half - 9;
-        if (i < 74 && inn > 0) {
-          const t = i / 74;
-          g.fillStyle = `rgb(${Math.round(226 - t * 190)},${Math.round(92 - t * 78)},${Math.round(34 - t * 20)})`;
-          g.fillRect(cx - inn, by - i, inn * 2, 1);
-        }
-      }
-      // 이빨처럼 솟은 바위
-      for (const [ox, h, up] of [[-26, 20, 1], [-13, 13, 1], [13, 14, 1], [26, 21, 1], [-24, 15, 0], [24, 15, 0]]) {
-        for (let i = 0; i < h; i++) {
-          const half = Math.round((1 - i / h) * 5);
-          const ty = up ? by - 70 + Math.abs(ox) * 0.45 + i : by - i;
-          g.fillStyle = '#1b1015';
-          g.fillRect(cx + ox - half, Math.round(ty), half * 2 + 1, 1);
-          g.fillStyle = '#6b5a63';
-          if (half > 1) g.fillRect(cx + ox - half + 1, Math.round(ty), half, 1);
-        }
-      }
-      const beam = g.createRadialGradient(cx, by, 0, cx, by, 130);
-      beam.addColorStop(0, 'rgba(255,120,40,.4)');
-      beam.addColorStop(1, 'rgba(255,120,40,0)');
-      g.fillStyle = beam;
-      g.fillRect(cx - 130, by, 260, 130);
+      mouth(g, x + w / 2, Y(y + 1));
     } else {
       const grad = g.createLinearGradient(0, Y(y), 0, Y(y + 2));
       grad.addColorStop(0, 'rgba(235,205,190,.16)');

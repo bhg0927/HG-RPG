@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { POISON, TILE, TRAP, VENT } from '../../config';
 import { tileAt } from '../../data/maps';
+import { fireTex } from '../cute';
 import type { WorldScene } from '../WorldScene';
 import { tierScale } from './spawns';
 
@@ -36,7 +37,7 @@ export function updateTraps(world: WorldScene, time: number) {
   const p = world.player;
   for (const t of world.traps) {
     const cfg = t.vent ? VENT : TRAP;
-    const art = `${world.lpc ? 'lpc-' : ''}${t.vent ? 'vent' : 'spike'}`;
+    const art = t.vent && world.lpc ? fireTex(world, 'vent') : `${world.lpc ? 'lpc-' : ''}${t.vent ? 'vent' : 'spike'}`;
     const down = `${art}-down`;
     const upKey = `${art}-up`;
     const up0 = cfg.cycleMs - cfg.upMs;

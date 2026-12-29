@@ -301,10 +301,23 @@ export class OpenMine extends OpenRock {
   }
 }
 
+export interface LavaKit {
+  crack: typeof crack;
+  pebbles: typeof pebbles;
+  crust: typeof crust;
+  causeway: typeof causeway;
+  exits: typeof volcanoExits;
+  bones: (g: CanvasRenderingContext2D, x: number, y: number, rnd: () => number) => void;
+  sheet: () => CanvasImageSource;
+  pillar: string;
+}
+
 /** 넓은 잿불 화산: 잿빛 바위, 용암, 돌다리, 흑요석 기둥 */
 export class OpenVolcano extends OpenRock {
-  private readonly soot = stamp(96, [[0, 'rgba(12,6,10,.34)'], [1, 'rgba(12,6,10,0)']]);
+  protected readonly soot: HTMLCanvasElement = stamp(96, [[0, 'rgba(12,6,10,.34)'], [1, 'rgba(12,6,10,0)']]);
   private readonly pale = stamp(96, [[0, 'rgba(190,150,140,.16)'], [1, 'rgba(190,150,140,0)']]);
+  /** 바닥에 얹는 그림들. 새 그림은 이것만 바꿔 끼운다 */
+  protected readonly kit: LavaKit = { crack, pebbles, crust, causeway, exits: volcanoExits, bones: (g, x, y) => putMine(g, this.scene, 'bones', x, y), sheet: () => this.art.src('lava'), pillar: 'lpc-obelisk' };
   private readonly heat = stamp(92, [[0, 'rgba(255,84,20,.075)'], [1, 'rgba(255,84,20,0)']]);
 
   private isExit(x: number, y: number) {
@@ -312,7 +325,7 @@ export class OpenVolcano extends OpenRock {
   }
   protected override solid(x: number, y: number): boolean {
     const c = this.cell(x, y);
-    if (c === undefined) return !(y >= this.H && this.isExit(x, this.H - 2));
+    if (c === undefined || y >= this.H) return !(y >= this.H && this.isExit(x, this.H - 2)); // 지도 아래쪽 바깥은 바위
     if (y === this.H - 1 && this.isExit(x, y - 1)) return false; // 아래 출구 앞은 지도 끝까지 트인다
     return c === 'X' || (y < 3 && this.isExit(x, y));
   }
@@ -328,7 +341,7 @@ export class OpenVolcano extends OpenRock {
     ashen(g, img.width, img.height, false);
     return c;
   }
-  private lava = (x: number, y: number) => {
+  protected lava = (x: number, y: number) => {
     const c = this.cell(x, y);
     return c === '&' || c === '=';
   };
@@ -371,15 +384,15 @@ export class OpenVolcano extends OpenRock {
           const rnd = this.rng(x, y, 31);
           const r = rnd();
           const near = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(x + a, y + b) === '&'));
-          if (r < (near ? 0.11 : 0.016)) crack(g, x * PX + rnd() * 24, py(y) + 6 + rnd() * 20, rnd);
-          else if (r < 0.4) pebbles(g, x * PX, py(y), rnd);
-          else if (r > 0.993) putMine(g, this.scene, 'bones', x * PX, py(y));
+          if (r < (near ? 0.11 : 0.016)) this.kit.crack(g, x * PX + rnd() * 24, py(y) + 6 + rnd() * 20, rnd);
+          else if (r < 0.4) this.kit.pebbles(g, x * PX, py(y), rnd);
+          else if (r > 0.993) this.kit.bones(g, x * PX, py(y), rnd);
         }
       }
     });
     yield;
     this.shades(g, each, false, '8,3,6', 0.6);
-    const sheet = this.art.src('lava');
+    const sheet = this.kit.sheet();
     each(0, (x, y, dx, dy) => {
       if (!this.lava(x, y)) return;
       if (this.wide(x, y)) this.art.autoTile(g, sheet, this.wide, x, y, dx, dy);
@@ -387,8 +400,8 @@ export class OpenVolcano extends OpenRock {
     });
     yield;
     abs(() => {
-      crust(g, at, area, py, (x, y) => this.rng(x, y, 32));
-      causeway(g, at, area, py, (x, y) => this.rng(x, y, 33));
+      this.kit.crust(g, at, area, py, (x, y) => this.rng(x, y, 32));
+      this.kit.causeway(g, at, area, py, (x, y) => this.rng(x, y, 33));
     });
     yield;
     g.save();
@@ -399,7 +412,7 @@ export class OpenVolcano extends OpenRock {
     g.restore();
     // 바위 윗면은 맨 나중에 덮는다 (빛과 그을음이 벽 밖으로 번지지 않게)
     this.roofs(g, each);
-    if (this.nearExit(X, Y)) abs(() => volcanoExits(g, this.map, py));
+    if (this.nearExit(X, Y)) abs(() => this.kit.exits(g, this.map, py));
   }
 
   protected override stand(chunk: Chunk, add: Keep) {
@@ -415,10 +428,10 @@ export class OpenVolcano extends OpenRock {
         const by = (y + 1) * TILE;
         const rnd = this.rng(x, y, 34);
         if (c === 'P') {
-          const img = add(scene.add.image(cx, by, `lpc-obelisk${(x + y) % 2}`).setOrigin(0.5, 0.96).setScale(K).setDepth(by));
+          const img = add(scene.add.image(cx, by, `${this.kit.pillar}${(x + y) % 2}`).setOrigin(0.5, 0.96).setScale(K).setDepth(by));
           chunk.trees.push({ img, cx, half: 11, tall: img.displayHeight });
           if (!settings.lowFx) glow(cx, by - 3, 1.1, 0.24, x + y);
-        } else if (c === 'R') add(scene.add.image(cx, by, ATLAS, `rock${Math.floor(rnd() * 6)}`).setOrigin(0.5, 0.96).setScale(K * 1.25).setDepth(by).setTint(0x9a8890));
+        } else if (c === 'R') add(scene.add.image(cx, by, mineTex(scene), `rock${Math.floor(rnd() * 6)}`).setOrigin(0.5, 0.96).setScale(K * 1.25).setDepth(by).setTint(0x9a8890));
         else if (c === '&' && !settings.lowFx) {
           const edge = this.shore(x, y);
           if (edge && (x * 7 + y * 5) % 11 === 0) glow(cx, by - 8, 2.3, 0.2, x * 1.3 + y);

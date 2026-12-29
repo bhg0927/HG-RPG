@@ -1,6 +1,6 @@
 # 비공개 그림 (Cute Fantasy)
 
-변경 초원 · 변경 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
+변경 초원 · 변경 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
 안내문(read_me)의 조건: 비상업 이용 가능, 수정 가능, **재배포 금지(수정본도)**, 그래서 그림은 공개 저장소에 두지 않는다.
 
 | 무엇 | 어디 |
@@ -30,6 +30,7 @@
 - `src/scenes/lpcDungeonCute.ts`: 초소 지하의 바닥 · 벽 (무료판에 없어 코드로 직접 그린다)
 - `src/scenes/lpcOpenForestCute.ts`: 검은 숲의 나무 · 버섯 · 밤빛, 늑대 굴
 - `src/scenes/lpcSwampCute.ts`: 안개 늪과 히드라의 둥지 (바닥 조각을 늪 색으로 물들이고 널빤지 다리 · 독 웅덩이는 직접 그림)
+- `src/scenes/lpcVolcanoCute.ts`: 잿불 화산과 용의 둥지 (용암 · 돌다리 · 흑요석 · 불 · 금화 더미를 모두 코드로 그림)
 - `src/scenes/lpcMineCute.ts`: 광산의 바닥 · 벽(직접 그림)과 다듬은 소품
 - `cute.ts` 의 `CUTE_REGION`: 그 지역에 들어갈 때만 올리는 큰 몬스터 그림 (`regionArt.ts`)
 - `cute.ts` 의 `softSheet`: 새 그림이 없는 몬스터의 예전 그림을 다듬는다

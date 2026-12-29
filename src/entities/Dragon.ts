@@ -2,6 +2,7 @@ import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { DRAGON, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
+import { fireTex } from '../scenes/cute';
 import { Enemy } from './Enemy';
 import { breathFx, flameFx } from './enemies/volcano';
 import type { ChiefHost } from './GoblinChief';
@@ -235,7 +236,9 @@ export class Dragon extends Enemy {
   private mouthFire(ang: number) {
     const mx = Math.cos(ang) * 30;
     const my = Math.sin(ang) * 14 - 18;
-    flameFx(this.scene, this.x + mx, this.y + my, ang, DRAGON.breath.reach - 22, DRAGON.breath.halfAngle * 0.8, 12);
+    // 새 그림은 머리가 더 높다
+    const from = this.skin?.texture.key.startsWith('cute-') ? { x: this.x + Math.cos(ang) * 36, y: this.y - 44 + Math.sin(ang) * 6 } : undefined;
+    flameFx(this.scene, this.x + mx, this.y + my, ang, DRAGON.breath.reach - 22, DRAGON.breath.halfAngle * 0.8, 12, from);
   }
 
   private enter(s: St, time: number, ms: number) {
@@ -298,7 +301,7 @@ export class Dragon extends Enemy {
         },
         onComplete: () => {
           g.destroy();
-          const m = (this.skin ? scene.add.image(x - 30, y - 110, 'lpc-meteor').setScale(0.6).setOrigin(0.77, 0.5) : scene.add.image(x - 30, y - 110, 'meteor')).setDepth(y + 4).setRotation(Math.atan2(110, 30));
+          const m = (this.skin ? scene.add.image(x - 30, y - 110, fireTex(scene, 'meteor')).setScale(0.6).setOrigin(0.77, 0.5) : scene.add.image(x - 30, y - 110, 'meteor')).setDepth(y + 4).setRotation(Math.atan2(110, 30));
           scene.tweens.add({
             targets: m,
             x,
