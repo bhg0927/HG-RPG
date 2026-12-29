@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ANSWERS, CHAPTERS, CLUES, ECHOES, ME, type Line } from '../src/data/chapters';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
-import { BUILDING_IDS } from '../src/data/rebuild';
 import { chapterLines, clueAt, clueNotes, cluesFound, findClue, newStory, nextEcho, passedChapters, pendingChapter, sanitizeStory, unanswered } from '../src/systems/story';
 
 const ALL = [...CLUES, ...ECHOES].map((c) => c.id);
@@ -28,7 +27,7 @@ describe('글', () => {
     for (const a of Object.values(ANSWERS)) check([a.line], 'answer');
   });
   it('단서를 찾으면 장마다 한 줄이 더 나오고, 없어도 큰 줄기는 같다', () => {
-    for (const c of CHAPTERS.filter((x) => x.id !== 'c7')) {
+    for (const c of CHAPTERS) {
       const base = chapterLines(c, []);
       const more = chapterLines(c, ALL);
       expect(more.length).toBe(base.length + 1);
@@ -93,9 +92,7 @@ describe('진행', () => {
     findClue(s.story, 'echo2');
     expect(nextEcho(s)).toBeNull();
     expect(cluesFound(s.story)).toBe(0);
-    for (const id of BUILDING_IDS) s.town.built[id] = 3;
-    expect(pendingChapter(s)!.id).toBe('c7');
-    s.story.seen.push('c7');
+    expect(pendingChapter(s)).toBeNull();
     expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.story).toEqual(s.story);
     expect(sanitizeStory({ clues: ['echo1'] }, {}).clues).toEqual([]);
   });

@@ -19,7 +19,7 @@ import { EV, type FloatKind } from '../events';
 import { Fx, newFx } from '../fx/fx';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { DARKNESS, Darkness, type LightSpot } from './fx';
-import { chooseArt } from './cute';
+import { chooseArt, isCute } from './cute';
 import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
@@ -32,11 +32,10 @@ import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { emberLeft } from '../systems/ember';
 import { type GemSource, rollGem } from '../systems/gems';
 import { DOORS, DUMMY_AT, TOWN_PROPS } from '../data/town';
-import { BUILDING_BY_ID, type BuildingId, MEAL_BY_ID, type MealId } from '../data/rebuild';
+import { MEAL_BY_ID, type MealId } from '../data/services';
 import { arenaOf, type Practice, practiceMap } from '../systems/practice';
-import { anyReady, mealUntil, openStage, restMeal, wholeTown } from '../systems/rebuild';
+import { mealUntil, restMeal } from '../systems/services';
 import { Dummy } from '../entities/Dummy';
-import { buildingPic } from './lpcTown';
 import { pendingChapter } from '../systems/story';
 import { firstText, STORY } from '../data/story';
 import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
@@ -84,7 +83,6 @@ export interface WorldStart {
   /** 귀환 문으로 돌아올 때 설 자리 */
   pos?: { x: number; y: number };
   /** 요새에서 건물을 지은 뒤 같은 자리에 다시 그리는 것 (귀환 문을 지우지 않는다) */
-  rebuilt?: { id: BuildingId; stage: number };
   /** 훈련장의 우두머리 연습 */
   practice?: Practice;
 }
@@ -236,7 +234,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   init(data: Partial<WorldStart>) {
-    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos, rebuilt: data?.rebuilt, practice: data?.practice };
+    this.startInfo = { map: data?.map ?? 'town', arrive: data?.arrive ?? 'a', intro: data?.intro, depth: data?.depth, pos: data?.pos, practice: data?.practice };
     const id = this.startInfo.map;
     this.practice = data?.practice ?? null;
     this.map = this.practice ? practiceMap(this.practice.id) : id === 'deep' ? makeDeepMap(this.startInfo.depth ?? 1) : MAPS[id];
@@ -397,7 +395,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.visited.push(this.map.id);
       if (run.save.visited.length > 1) this.time.delayedCall(1600, () => ui.toast(`🗿 길잡이 돌에 새 지역 추가: ${this.map.name}`, 'good'));
     }
-    if (pos && run.save.portal && !this.startInfo.rebuilt && !this.practice) run.save.portal = null;
+    if (pos && run.save.portal && !this.practice) run.save.portal = null;
     if (this.map.id === 'town') {
       // 굴에서 껐거나 푸른 문으로 나왔어도 하던 층으로 돌아갈 수 있게
       const dr = run.save.deep;
@@ -518,24 +516,13 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.fog?.setTint(color).setAlpha(FOG.alpha * (1 - 0.6 * dark));
   }
 
-  /** 요새: 건물 앞에서 말 걸기 · 허수아비 · 지은 뒤 다시 그리기 */
+  /** 요새: 건물 앞에서 말 걸기 · 허수아비 */
   private setupTown() {
-    for (const id of ['inn', 'hall', 'tower'] as const) this.addNpc(id, DOORS[id].x, DOORS[id].y);
-    ui.hooks.buildingPic = (id, stage) => buildingPic(this, id, stage);
+    for (const id of ['inn', 'hall', 'tower'] as const) this.addNpc(id, DOORS[id].x - (id !== 'tower' && isCute(this.map) ? 13 : 0), DOORS[id].y); // 새 그림은 문이 조금 왼쪽에
     ui.hooks.practice = (id, lv) => this.startPractice({ id, lv });
-    ui.hooks.rebuilt = (id, stage) => {
-      if (this.leaving) return;
-      this.leaving = true;
-      const { x, y } = this.player;
-      const cam = this.cameras.main;
-      cam.fadeOut(260, 0, 0, 0);
-      cam.once('camerafadeoutcomplete', () => this.scene.restart({ map: 'town', arrive: 'a', pos: { x, y }, rebuilt: { id, stage } }));
-    };
-    if (run.save.town.built.yard >= 1) {
-      const dummy = new Dummy(this, (DUMMY_AT.x + 0.5) * TILE, (DUMMY_AT.y + 0.6) * TILE, (n) => ui.toast(`허수아비 10초 측정: 초당 피해 ${n.toLocaleString('ko-KR')} (방어력 0 · 레벨 차 없음)`, 'good'));
-      this.enemies.add(dummy);
-      dummy.anchor();
-    }
+    const dummy = new Dummy(this, (DUMMY_AT.x + 0.5) * TILE, (DUMMY_AT.y + 0.6) * TILE, (n) => ui.toast(`허수아비 10초 측정: 초당 피해 ${n.toLocaleString('ko-KR')} (방어력 0 · 레벨 차 없음)`, 'good'));
+    this.enemies.add(dummy);
+    dummy.anchor();
   }
 
   /** 연습을 시작한다 · 같은 상대와 다시 한다 */
@@ -574,54 +561,15 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     });
   }
 
-  /** 요새에 들어왔을 때: 방금 지은 건물 · 새로 열린 재건 단계 */
+  /** 요새에 들어왔을 때: 아직 못 본 이야기 */
   private townNews() {
-    const built = this.startInfo.rebuilt;
-    if (built) {
-      const b = BUILDING_BY_ID[built.id];
-      this.time.delayedCall(350, () => {
-        this.bigMoment(0xffd27a);
-        ui.banner(`${b.name} ${built.stage}단계 완성!`, b.gains[built.stage - 1], '#ffd27a');
-      });
-      // 마지막 한 채를 지으면 그 자리에서 기념 장면
-      const party = wholeTown(run.save.town) ? pendingChapter(run.save) : null;
-      if (party) this.time.delayedCall(3600, () => {
-        if (this.leaving || ui.isOpen()) return; // 못 보면 다음에 들어올 때
-        resetControls();
-        ui.chapter(party, () => {});
-      });
-      return;
-    }
     if (run.save.migrated) return;
     const scene = pendingChapter(run.save);
-    if (!scene && openStage(run.save.flags) <= run.save.town.told) return;
+    if (!scene) return;
     this.time.delayedCall(900, () => {
       if (this.leaving || ui.isOpen()) return; // 다음에 들어올 때 다시
       resetControls();
-      if (scene) ui.chapter(scene, () => this.rebuildNews());
-      else this.rebuildNews();
-    });
-  }
-
-  /** 새 재건 단계가 열렸으면 촌장이 한 번 알린다 */
-  private rebuildNews() {
-    const t = run.save.town;
-    const open = openStage(run.save.flags);
-    if (open <= t.told) return;
-    t.told = open;
-    persist();
-    ui.dialog({
-      speaker: '촌장 에드릭',
-      text:
-        open === 1
-          ? '족장이 사라지니 숨통이 트이는구먼. 이참에 무너진 요새를 다시 세워 보세.\n\n골드와 재료를 가져오면 건물을 하나씩 고칠 수 있네. 급한 일은 아니니 여유가 될 때 하게.'
-          : open === 2
-            ? '골렘까지 쓰러뜨리다니! 광산 길이 열려 좋은 돌과 나무가 들어온다네.\n\n이제 건물을 2단계까지 올릴 수 있네.'
-            : '드래곤이 잠들었으니 이제 요새를 제대로 완성할 때일세.\n\n용비늘로 건물을 3단계까지 올릴 수 있네. 훈련장에서는 자네가 잡은 우두머리들과 연습도 할 수 있을 게야.',
-      choices: [
-        { label: '재건 보기', primary: true, action: () => ui.rebuild() },
-        { label: '나중에', action: () => ui.toast('촌장과 대화하면 언제든 다시 보기 가능') },
-      ],
+      ui.chapter(scene, () => {});
     });
   }
 
@@ -682,11 +630,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       .setResolution(6)
       .setDepth(9000);
     if (id !== 'board' && id !== 'waypoint') this.tweens.add({ targets: sprite, scaleY: 1.04, yoyo: true, repeat: -1, duration: 900 + Math.random() * 300, ease: 'Sine.easeInOut' });
-    if (id === 'elder' && anyReady(run.save)) {
-      // 지을 수 있는 건물이 있다
-      const mark = this.add.text(x, y - 32, '!', { fontFamily: 'system-ui, sans-serif', fontSize: '10px', color: '#ffe08a', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9001);
-      this.tweens.add({ targets: mark, y: mark.y - 3, yoyo: true, repeat: -1, duration: 500 });
-    }
     if (id === 'board') {
       // 보상을 받을 의뢰가 있으면 위에 ! 표시
       const mark = this.add.text(x, y - (fresh ? 38 : 22), '!', { fontFamily: 'system-ui, sans-serif', fontSize: '10px', color: '#ffe08a', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9001);

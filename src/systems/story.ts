@@ -3,7 +3,6 @@
  */
 import { type Answer, type Chapter, type ChapterId, CHAPTERS, type Clue, type ClueId, CLUES, type Echo, ECHOES, type Line } from '../data/chapters';
 import { MAPS } from '../data/maps';
-import { type TownState, wholeTown } from './rebuild';
 
 export interface StoryState {
   seen: ChapterId[];
@@ -15,8 +14,8 @@ type Flags = Record<string, boolean>;
 export const newStory = (): StoryState => ({ seen: [], clues: [], forgave: '' });
 
 /** 지금 요새에서 보여 줄 장면: 아직 안 본 것 가운데 가장 앞 */
-export const pendingChapter = (s: { flags: Flags; story: StoryState; town: TownState }): Chapter | null =>
-  CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id) && (!c.when || (c.when === 'echo' ? s.story.clues.includes('echo1') : wholeTown(s.town)))) ?? null;
+export const pendingChapter = (s: { flags: Flags; story: StoryState }): Chapter | null =>
+  CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id) && (!c.when || s.story.clues.includes('echo1'))) ?? null;
 
 /** 균열에서 다음에 들릴 목소리 (모두 들었으면 null) */
 export const nextEcho = (s: { flags: Flags; story: StoryState }): Echo | null => (s.flags.dragonDefeated && ECHOES.find((e) => !s.story.clues.includes(e.id))) || null;

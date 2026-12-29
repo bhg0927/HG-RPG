@@ -4,7 +4,7 @@ import { SOLID, tileAt, type MapDef } from '../data/maps';
 import type { Variant } from '../data/variants';
 import { settings } from '../input/controls';
 import { ICON_PX, ICON_SHEETS } from '../ui/icons';
-import type { TownLook } from '../systems/rebuild';
+import type { TownLook } from '../systems/services';
 import { seededRng } from '../systems/loot';
 import { DUNGEON_KEYS, DungeonDecor, preloadDungeon } from './lpcDungeon';
 import { FOREST_KEYS, ForestDecor, isForest, preloadForest } from './lpcForest';
@@ -19,7 +19,7 @@ import { OpenCute } from './lpcOpenCute';
 import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
-import { drawTownWalls, witherGround, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
+import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
  * 새 그림 (LPC, 32×32). 지도에 art: 'lpc' 가 있으면 쓴다.
@@ -806,8 +806,8 @@ export class LpcWorld {
     return list.flatMap((m) => (m.p.glow ? [{ x: m.img.x, y: m.img.y - 8, color: m.p.glow }] : []));
   }
 
-  /** look: 요새의 재건 모습 (요새만) */
-  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly look: TownLook | null = null) {
+  /** look: 요새의 모습 (요새만) */
+  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, look: TownLook | null = null) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
@@ -833,7 +833,7 @@ export class LpcWorld {
       return;
     }
     if (map.id === 'town' && isCute(map)) {
-      cuteTownGround(scene, map, PAD, 2 - look!.ground, (x, y) => this.at(x, y), autoTile);
+      cuteTownGround(scene, map, PAD, (x, y) => this.at(x, y), autoTile);
       cuteTownPlants(scene, map, PAD, (x, y) => this.at(x, y), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       this.town = new TownDecor(scene, map, look!, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }), true);
       this.ambience();
@@ -843,8 +843,6 @@ export class LpcWorld {
     else if (isSwamp(map)) this.forest = this.swamp = new SwampDecor(scene, map, (x, y) => this.at(x, y));
     this.ground();
     this.props();
-    // 메마른 땅에서는 나무도 덜 푸르게
-    if (look && look.ground < 2) for (const t of this.trees) t.img.setTint(look.ground ? 0xe2dcc8 : 0xb4a890);
     if (map.id === 'town') this.town = new TownDecor(scene, map, look!, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }));
     this.ambience();
   }
@@ -919,10 +917,7 @@ export class LpcWorld {
       for (const s of [-1, 1]) if ('.,'.includes(this.at(x + s, y)) && rnd() < 0.38) dirt.add(`${x + s},${y}`);
     }
 
-    const worn = this.look ? 2 - this.look.ground : 0;
-    const key = `lpc-ground-${map.id}${this.look ? `-${this.look.ground}` : ''}`;
-    // 요새는 땅의 단계마다 다르다. 지난 단계의 그림은 버린다
-    if (this.look) for (const k of scene.textures.getTextureKeys()) if (k.startsWith('lpc-ground-town-') && k !== key) scene.textures.remove(k);
+    const key = `lpc-ground-${map.id}`;
     // 모양이 늘 같으므로 한 번 만든 그림을 다시 쓴다 (다시 들어올 때 빨라짐)
     if (!scene.textures.exists(key)) canvasTex(scene, key, W * PX, rows * PX, (g) => {
       const grass = src(scene, 'grass');
@@ -981,10 +976,7 @@ export class LpcWorld {
       else this.flowers(g, rnd, isDirt);
       this.drawCliffs(g);
       this.forest?.night(g, PAD.top, rows * PX, rnd);
-      if (map.id === 'town') {
-        if (worn) witherGround(g, W * PX, rows * PX, worn);
-        drawTownWalls(g, scene, map, PAD.top, worn);
-      }
+      if (map.id === 'town') drawTownWalls(g, scene, map, PAD.top);
     });
     scene.add.image(0, -PAD.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
   }

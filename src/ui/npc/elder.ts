@@ -10,7 +10,6 @@ import { MAX_LEVEL } from '../../systems/progression';
 import { ui } from '../ui';
 import { show, esc } from '../panel';
 import { face } from '../parts';
-import { renderRebuild } from './rebuild';
 import { ANSWERS, CHAPTERS } from '../../data/chapters';
 import { pendingChapter, unanswered } from '../../systems/story';
 import { playChapter, playLines } from './story';
@@ -33,17 +32,17 @@ function helpText(): string {
     '【강해지기】\n' +
     '■ 가방 → 스킬: 스킬 포인트(★ 표시), 주력 기술(공격 버튼에 등록, 무기 숙련 1 · 3 · 6에 하나씩) · 버프 고르기, 주력 기술의 진화(무기 숙련 12), 주력 룬(레벨 5 · 15 · 30) · 궁극기 룬(레벨 30 · 50)\n' +
     '■ 의뢰 게시판(요새 북쪽): 짧은 목표를 끝내고 보상 수령. 사냥터엔 가끔 몬스터 무리와 보물 고블린 출현\n' +
-    '■ 요새 재건(촌장): 골드와 재료로 건물 여섯을 다시 세우면 편한 기능 추가. 짓지 않아도 끝까지 진행 가능\n' +
+    '■ 요새의 건물: 여관(골드로 바로 쉬기 · 식사), 파수탑(거인 · 사냥꾼 · 날씨), 기사단 회관(지난 이야기 · 칭호), 허수아비(내 피해 재기)\n' +
     '■ 상인: 우두머리를 쓰러뜨릴 때마다 새 장비 입고\n' +
-    '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기\n' +
-    `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과` +
+    '■ 대장간: 강화 · 제작 · 재련 · 보석 합치기 · 장비 분해 · 재료 교환\n' +
+    `■ 용병대장(거대 늑대 처치 뒤): 용병 고용. 훈련 ${MERC_SKILL_TRAIN}단계에 고유 기술, 레벨 ${MERC_PARTY2_LEVEL}부터 두 명 동행, 남는 장신구를 맡길 수 있고 무기와 맞으면 조합 효과. 잡아 본 우두머리와 손실 없는 연습도 가능` +
     (run.save.flags.dragonDefeated
       ? '\n\n【엔딩 뒤】\n' +
         '■ 각성: 드래곤 급으로 강해지는 우두머리 다섯. 단계는 촌장에게서 선택\n' +
         `■ 각성 ${SIG_STAGE}단계를 잡으면 그 보스 무기의 궁극기와 주력 기술 해금, 「봉인 수호자」 세트 조각 획득\n` +
         `■ 시련의 굴 ${RIFT_FROM}층부터 ${RIFT_EVERY}층마다 보스가 지키는 「봉인의 균열」\n` +
         `■ 레벨 ${MAX_LEVEL} 뒤의 경험치는 「잔불 각인」으로\n` +
-        '■ 재건 3단계: 건물마다 마지막 기능 개방. 훈련장에서는 잡아 본 우두머리와 손실 없는 연습\n' +
+        '■ 상인의 「귀한 것」: 하루에 하나씩 입고. 대장간은 강화에 실패해도 골드 절반 환급\n' +
         '■ 칭호: 가방 → 능력에서 달기'
       : '')
   );
@@ -71,7 +70,6 @@ export function talkElder() {
     text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.${st.seen.includes('c6') ? ' 그 안에서 단장이 아직 버티고 계시네. 우두머리를 쓰러뜨리는 것이 곧 그분을 돕는 일일세.' : ' 닫히는 균열에서 사람 목소리를 들었다는 이도 있네.'}` : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
-      { label: '요새 재건', action: () => renderRebuild() },
       ...(unanswered(st) ? [{ label: '숨겨 온 이야기를 듣는다', action: () => playChapter(CHAPTERS[4], () => {}) }] : []),
       ...(st.forgave === 'no' ? [{ label: '이제 용서한다고 말한다', action: forgive }] : []),
       ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => renderAwaken() }] : []),

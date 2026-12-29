@@ -1,6 +1,6 @@
-import { DUMMY_MS } from '../data/rebuild';
+import { DUMMY_MS } from '../data/services';
 import type { EnemyStats } from '../config';
-import { DamageMeter } from '../systems/rebuild';
+import { DamageMeter } from '../systems/services';
 import { Enemy, type EnemyHost } from './Enemy';
 
 const STATS: EnemyStats = { name: '허수아비', hp: 1e9, atk: 0, def: 0, speed: 0, radius: 8, knockbackTaken: 0 } as EnemyStats;

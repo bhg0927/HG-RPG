@@ -14,7 +14,7 @@ import { INVENTORY_MAX, POTION_MAX, addItem, build, persist, run, weaponType } f
 import { addMaterials } from '../../systems/crafting';
 import { gemColor, gemName } from '../../systems/gems';
 import { itemName } from '../../systems/items';
-import { mealDrop } from '../../systems/rebuild';
+import { mealDrop } from '../../systems/services';
 import { type Drop, PITY_MAX, makeItem, rollDrop } from '../../systems/loot';
 import { REGIONAL, type RegionalSource, regionalFound, regionTag, rollRegional } from '../../systems/regional';
 import { LOOT_ORDER, itemFrame } from '../../ui/icons';

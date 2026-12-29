@@ -9,12 +9,12 @@ import { MAPS } from '../../data/maps';
 import { SHOP_GROUPS, shopGroups } from '../../data/shop';
 import { INVENTORY_MAX, POTION_MAX, addItem, persist, removeItem, run, sellItem } from '../../state/game';
 import { type MaterialId, MATERIALS } from '../../data/crafting';
-import { FINE_ORE, SOLD_KEEP } from '../../data/rebuild';
+import { FINE_ORE, SOLD_KEEP } from '../../data/services';
 import { dayIndex, DAY_MS } from '../../systems/daytime';
 import { gemName } from '../../systems/gems';
 import { runeDesc, runeName } from '../../systems/techs';
 import { craftTier } from '../../systems/crafting';
-import { buyBack, buyFine, buyMaterial, type FineGood, fineOf, knownMaterials, materialPrice } from '../../systems/rebuild';
+import { buyBack, buyFine, buyMaterial, type FineGood, fineOf, knownMaterials, materialPrice } from '../../systems/services';
 import { bulkSellable, itemName, sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { itemMini, gainTag, itemCard, powerGain } from '../items';
@@ -33,10 +33,10 @@ function fineCard(g: FineGood, btn: string): string {
 
 export function renderShop() {
   const s = run.save;
-  const stage = s.town.built.shop;
-  if ((view.shopTab === 'back' && stage < 1) || (view.shopTab === 'mat' && stage < 2) || (view.shopTab === 'fine' && stage < 3)) view.shopTab = 'buy';
+  const ended = s.flags.dragonDefeated; // 귀한 것은 엔딩 뒤에
+  if (view.shopTab === 'fine' && !ended) view.shopTab = 'buy';
   const tabs = `<button class="tab ${view.shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
-    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button>${stage >= 1 ? `<button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button>` : ''}${stage >= 2 ? `<button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>` : ''}${stage >= 3 ? `<button class="tab ${view.shopTab === 'fine' ? 'on' : ''}" data-act="tab" data-tab="fine">귀한 것</button>` : ''}`;
+    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button><button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button><button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>${ended ? `<button class="tab ${view.shopTab === 'fine' ? 'on' : ''}" data-act="tab" data-tab="fine">귀한 것</button>` : ''}`;
   const acts: Actions = {
     tab: (el) => {
       view.shopTab = el.dataset.tab as typeof view.shopTab;

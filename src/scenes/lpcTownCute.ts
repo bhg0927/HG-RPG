@@ -4,7 +4,7 @@ import { TILE } from '../config';
 import { type MapDef, SOLID } from '../data/maps';
 import { seededRng } from '../systems/loot';
 import { soften } from './cute';
-import { drawTownWalls, witherGround } from './lpcTown';
+import { drawTownWalls } from './lpcTown';
 
 const PX = 32;
 const K = TILE / PX;
@@ -21,14 +21,14 @@ const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 const isDirt = (map: MapDef, at: At) => (x: number, y: number) => {
   const c = at(x, y);
   if (y === 12 && x >= 17 && x <= 19) return true; // 오른쪽 작은 집 앞까지 잇는다
+  if ((y === 5 && (x === 5 || x === 17)) || (y === 11 && x === 2)) return true; // 새 집의 문 앞
   return c === ':' || !!map.exits[c] || ('a!'.includes(c) && [at(x - 1, y), at(x + 1, y), at(x, y - 1)].includes(':'));
 };
 
-export function cuteTownGround(scene: Phaser.Scene, map: MapDef, pad: Pad, worn: number, at: At, autoTile: Auto) {
-  const key = `lpc-ground-town-cute${worn}`;
+export function cuteTownGround(scene: Phaser.Scene, map: MapDef, pad: Pad, at: At, autoTile: Auto) {
+  const key = 'lpc-ground-town-cute';
   const W = map.rows[0].length;
   const rows = map.rows.length + pad.top + pad.bottom;
-  for (const k of scene.textures.getTextureKeys()) if (k.startsWith('lpc-ground-town-') && k !== key) scene.textures.remove(k);
   if (!scene.textures.exists(key)) {
     const tiles = scene.textures.get('cute-tiles').getSourceImage() as HTMLImageElement;
     const [c, g] = canvas(W * PX, rows * PX);
@@ -49,9 +49,8 @@ export function cuteTownGround(scene: Phaser.Scene, map: MapDef, pad: Pad, worn:
         else autoTile(g, path, dirt, x, y, dx, dy);
       }
     }
-    if (worn) witherGround(g, c.width, c.height, worn);
     const [w, wg] = canvas(c.width, c.height);
-    drawTownWalls(wg, scene, map, pad.top, worn);
+    drawTownWalls(wg, scene, map, pad.top);
     g.drawImage(w, 0, 0); // 그늘처럼 옅은 부분은 그대로
     g.drawImage(soften(w, 0, 0, w.width, w.height, false, 0.9, 1.16), 0, 0);
     scene.textures.addCanvas(key, c);

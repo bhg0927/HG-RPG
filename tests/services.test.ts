@@ -3,7 +3,7 @@ import { DROPS } from '../src/config';
 import { MATERIAL_IDS, MATERIALS, RECIPES } from '../src/data/crafting';
 import { GIANT_DEFS } from '../src/data/giants';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
-import { BUILDING_IDS, BUILDINGS, MATERIAL_PRICE, MEALS, REBUILD_COST, SALVAGE_MAT, SOLD_KEEP, STAGE_GOLD } from '../src/data/rebuild';
+import { MATERIAL_PRICE, SALVAGE_MAT, SOLD_KEEP } from '../src/data/services';
 import { firstText, SCENES, STORY } from '../src/data/story';
 import { DOORS } from '../src/data/town';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION, type SaveData } from '../src/state/save';
@@ -14,9 +14,8 @@ import { rewardScale } from '../src/systems/levels';
 import { makeItem, seededRng } from '../src/systems/loot';
 import { trainCost } from '../src/systems/mercs';
 import {
-  anyReady, buildState, buyBack, buyFine, buyMaterial, eatMeal, failRefund, fineOf, mealUntil, restMeal, construct, DamageMeter, knownMaterials, materialPrice, mealDrop, mealPrice, newTown, openStage,
-  rememberSold, restPrice, salvage, sanitizeTown, swapMaterials, townLook, trainBones,
-} from '../src/systems/rebuild';
+  buyBack, buyFine, buyMaterial, DamageMeter, eatMeal, failRefund, fineOf, knownMaterials, materialPrice, mealDrop, mealPrice, mealUntil, newTown, rebuildRefund, rememberSold, restMeal, restPrice, salvage, sanitizeTown, swapMaterials, trainBones,
+} from '../src/systems/services';
 
 const rich = (flags: Partial<SaveData['flags']> = {}): SaveData => {
   const s = newSave();
@@ -27,66 +26,7 @@ const rich = (flags: Partial<SaveData['flags']> = {}): SaveData => {
 };
 const drop = (over = {}) => ({ exp: 0, gold: 0, items: [], potions: 0, materials: {}, ...over });
 
-describe('짓기', () => {
-  it('족장을 잡아야 1단계, 골렘을 잡아야 2단계, 드래곤을 잡아야 3단계', () => {
-    const s = rich();
-    expect(buildState(s, 'smith')).toBe('locked');
-    expect(construct(s, 'smith')).toBeNull();
-    s.flags.chiefDefeated = true;
-    expect(construct(s, 'smith')).toBe(1);
-    expect(buildState(s, 'smith')).toBe('locked');
-    s.flags.golemDefeated = true;
-    expect(construct(s, 'smith')).toBe(2);
-    expect(buildState(s, 'smith')).toBe('locked');
-    s.flags.dragonDefeated = true;
-    expect(construct(s, 'smith')).toBe(3);
-    expect(buildState(s, 'smith')).toBe('done');
-    expect(construct(s, 'smith')).toBeNull();
-  });
-  it('값만큼만 빠지고, 모자라면 아무것도 바뀌지 않는다', () => {
-    const s = rich({ chiefDefeated: true });
-    construct(s, 'inn');
-    expect(s.gold).toBe(1e6 - 100);
-    expect(s.materials).toMatchObject({ fang: 494, pelt: 494, bone: 500 });
-    s.materials.pelt = 0;
-    const before = structuredClone(s);
-    expect(construct(s, 'hall')).toBeNull();
-    expect(s).toEqual(before);
-    expect(anyReady(s)).toBe(true);
-    s.gold = 99;
-    expect(anyReady(s)).toBe(false);
-  });
-  it('값은 설계안대로: 여섯 채 600 · 5,400 · 36,000 골드, 재료는 그 구간의 것', () => {
-    expect([STAGE_GOLD[1] * 6, STAGE_GOLD[2] * 6, STAGE_GOLD[3] * 6]).toEqual([600, 5400, 36000]);
-    for (const id of BUILDING_IDS) {
-      expect(Object.keys(REBUILD_COST[id][0]).every((m) => ['fang', 'pelt'].includes(m))).toBe(true);
-      expect(Object.keys(REBUILD_COST[id][1]).every((m) => ['bone', 'venom'].includes(m))).toBe(true);
-      expect(Object.keys(REBUILD_COST[id][2])).toEqual(['scale']);
-    }
-  });
-  it('보스를 잡고 돌아오면 앞 지역 재료만으로 지을 수 있는 건물이 둘 이상', () => {
-    expect(BUILDING_IDS.filter((id) => !REBUILD_COST[id][0].pelt).length).toBeGreaterThanOrEqual(2);
-    expect(BUILDING_IDS.filter((id) => !REBUILD_COST[id][1].venom).length).toBeGreaterThanOrEqual(2);
-  });
-  it('좋아지는 점에 능력치가 없다', () => {
-    for (const b of BUILDINGS) expect(b.gains.join()).not.toMatch(/공격력|체력 \+|방어력|치명타/);
-    for (const m of MEALS) expect(['potion', 'material', 'gold']).toContain(m.kind);
-  });
-});
-
 describe('요새 모습', () => {
-  it('처음은 폐허, 지을수록 밝아지고 모두 2단계면 푸른 깃발', () => {
-    const t = newTown();
-    expect(townLook(t, false)).toMatchObject({ ground: 0, lamps: 0, cottages: 0, flags: false });
-    BUILDING_IDS.slice(0, 3).forEach((id) => (t.built[id] = 1));
-    expect(townLook(t, true)).toMatchObject({ ground: 1, lamps: 3 });
-    BUILDING_IDS.forEach((id) => (t.built[id] = 1));
-    expect(townLook(t, true)).toMatchObject({ ground: 2, lamps: 6, cottages: 0, flags: false });
-    BUILDING_IDS.forEach((id) => (t.built[id] = 2));
-    expect(townLook(t, true)).toMatchObject({ ground: 2, cottages: 2, flags: true, crown: false });
-    BUILDING_IDS.forEach((id) => (t.built[id] = 3));
-    expect(townLook(t, true)).toMatchObject({ ground: 2, lamps: 6, cottages: 2, flags: true, crown: true });
-  });
   it('파수탑이 길을 막지 않고, 건물 앞까지 걸어갈 수 있다', () => {
     const m = MAPS.town;
     const start = m.rows.flatMap((r, y) => (r.includes('a') ? [[r.indexOf('a'), y]] : []))[0];
@@ -211,15 +151,11 @@ describe('여관', () => {
 });
 
 describe('훈련장', () => {
-  it('용병 훈련 뼛조각은 2단계에서 절반 (올림)', () => {
-    const t = newTown();
-    const total = () => Array.from({ length: 10 }, (_, lv) => trainBones(trainCost(lv).materials.bone!, t)).reduce((a, b) => a + b, 0);
-    const full = total();
-    t.built.yard = 1;
-    expect(total()).toBe(full);
-    t.built.yard = 2;
-    expect(total()).toBeLessThan(full * 0.65);
-    expect(trainBones(1, t)).toBe(1);
+  it('용병 훈련 뼛조각은 절반 (올림)', () => {
+    const cost = Array.from({ length: 10 }, (_, lv) => trainCost(lv).materials.bone!);
+    const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+    expect(sum(cost.map(trainBones))).toBeLessThan(sum(cost) * 0.65);
+    expect(trainBones(1)).toBe(1);
   });
   it('허수아비: 첫 타부터 10초를 센다', () => {
     const m = new DamageMeter(10000);
@@ -235,7 +171,7 @@ describe('훈련장', () => {
 });
 
 describe('저장', () => {
-  it('새 게임은 폐허에서 시작하고 안내문이 없다', () => {
+  it('새 게임에는 안내문이 없다', () => {
     const s = normalizeSave(JSON.parse(JSON.stringify(newSave())))!;
     expect(s.town).toEqual(newTown());
     expect(s.migrated).toBe('');
@@ -246,21 +182,29 @@ describe('저장', () => {
     s.inventory = [{ uid: 'i1', base: 'iron_sword', rarity: 2, tier: 3, affixes: [], plus: 4 }];
     return s;
   };
-  it('하던 저장: 장비 · 레벨 · 재료는 그대로, 잡은 보스만큼 단계가 열린다', () => {
-    for (const [flags, open] of [[{}, 0], [{ chiefDefeated: true }, 1], [{ chiefDefeated: true, wolfDefeated: true, golemDefeated: true }, 2], [{ chiefDefeated: true, wolfDefeated: true, golemDefeated: true, hydraDefeated: true, dragonDefeated: true }, 3]] as const) {
-      const raw = old(flags);
-      const s = normalizeSave(raw)!;
-      expect(s.rules).toBe(RULES_VERSION);
-      expect([s.level, s.gold, s.materials]).toEqual([30, 777, { bone: 5 }]);
-      expect(s.inventory).toEqual(raw.inventory);
-      expect(s.equip).toEqual(raw.equip);
-      expect(s.town.built).toEqual(newTown().built);
-      expect(openStage(s.flags)).toBe(open);
-      expect(s.town.told).toBe(open);
-      expect(s.migrated).toContain('요새');
-      expect(s.migrated).toContain(['족장을 잡으면 1단계', '1단계를 바로', '2단계까지 바로', '3단계까지 바로'][open]);
-      expect(normalizeSave(JSON.parse(JSON.stringify({ ...s, migrated: '' })))!.migrated).toBe('');
-    }
+  it('재건이 있던 때의 저장: 쓴 골드와 재료를 한 번만 모두 돌려준다', () => {
+    const raw = { ...old({ chiefDefeated: true, golemDefeated: true, dragonDefeated: true }), rules: 18 };
+    raw.story = { seen: ['c1', 'c7'], clues: [], forgave: '' };
+    raw.town = { built: { smith: 3, shop: 1, inn: 0, yard: 9, hall: 'x' }, meal: 'pie', mealMore: true, fine: 4, sold: [], told: 3 };
+    const s = normalizeSave(raw)!;
+    expect(s.rules).toBe(RULES_VERSION);
+    expect(s.gold).toBe(777 + 7000 + 100);
+    expect(s.materials).toEqual({ bone: 5 + 16, fang: 18, scale: 12 });
+    expect(s.town).toEqual({ meal: 'pie', mealMore: true, fine: 4, sold: [] });
+    expect(s.inventory).toEqual(raw.inventory);
+    expect(s.story.seen).toEqual(['c1']);
+    expect(s.migrated).toContain('7,100 G');
+    const again = normalizeSave(JSON.parse(JSON.stringify(s)))!;
+    expect([again.gold, again.materials]).toEqual([s.gold, s.materials]);
+    const full = { smith: 3, shop: 3, inn: 3, yard: 3, tower: 3, hall: 3 };
+    expect(rebuildRefund({ built: full })).toEqual({ gold: 42000, materials: { fang: 42, pelt: 28, bone: 64, venom: 90, scale: 80 } });
+  });
+  it('재건을 하지 않은 저장: 바뀐 것만 알리고 값은 그대로', () => {
+    const s = normalizeSave(old({ chiefDefeated: true }))!;
+    expect([s.level, s.gold, s.materials]).toEqual([30, 777, { bone: 5 }]);
+    expect(s.migrated).toContain('재건 폐지');
+    expect(s.migrated).not.toContain('환급: ');
+    for (const x of [undefined, null, 'x', { built: 3 }]) expect(rebuildRefund(x).gold).toBe(0);
   });
   it('가장 오래된 저장의 안내문도 잘리지 않는다', () => {
     const raw = old({ chiefDefeated: true });
@@ -271,13 +215,13 @@ describe('저장', () => {
   });
   it('저장 코드로 옮겨도 그대로, 이상한 값은 고친다', () => {
     const s = rich({ chiefDefeated: true, golemDefeated: true });
-    s.town.built.inn = 2;
     s.town.meal = 'pie';
     rememberSold(s.town, makeItem(5, seededRng(9)));
     expect(importCode(exportCode(s))!.town).toEqual(s.town);
     const item = () => null;
-    expect(sanitizeTown({ built: { smith: 9, shop: 2, inn: '1' }, meal: 'toString', sold: [1, {}], told: 5 }, { chiefDefeated: true, golemDefeated: false, dragonDefeated: false }, item)).toEqual({ ...newTown(), built: { ...newTown().built, shop: 1 } });
-    expect(sanitizeTown('x', s.flags, item)).toEqual(newTown());
+    expect(sanitizeTown({ built: { smith: 9 }, meal: 'toString', sold: [1, {}], told: 5 }, item)).toEqual(newTown());
+    expect(sanitizeTown({ fine: 1.5, mealMore: true }, item)).toEqual(newTown());
+    expect(sanitizeTown('x', item)).toEqual(newTown());
   });
   it('늘어나는 저장 크기는 5KB 안쪽', () => {
     const t = newTown();
@@ -287,26 +231,11 @@ describe('저장', () => {
   });
 });
 
-describe('3단계', () => {
+describe('엔딩 뒤 · 날씨', () => {
   const end = () => rich({ chiefDefeated: true, golemDefeated: true, dragonDefeated: true });
-  it('T1 때의 저장: 지은 것은 그대로, 3단계 안내가 한 번 남는다', () => {
-    const raw = JSON.parse(JSON.stringify(end()));
-    raw.town = { built: { smith: 2, shop: 2, inn: 2, yard: 2, tower: 2, hall: 2 }, meal: 'pie', sold: [], told: 2 };
-    const s = normalizeSave(raw)!;
-    expect(s.town).toEqual({ ...raw.town, mealMore: false, fine: -1 });
-    expect(openStage(s.flags)).toBeGreaterThan(s.town.told);
-    s.town.mealMore = true;
-    s.town.fine = 12;
-    s.town.built.inn = 3;
-    expect(importCode(exportCode(s))!.town).toEqual(s.town);
-    expect(sanitizeTown({ fine: 1.5, mealMore: true }, s.flags, () => null)).toEqual(newTown());
-  });
   it('강화 실패 환급: 옮기기 값도 같은 셈으로 내려가고, 직접 올리는 것보다 비싸지지 않는다', () => {
-    const t = newTown();
-    t.built.smith = 2;
-    expect(failRefund(t)).toBe(0);
-    t.built.smith = 3;
-    expect(failRefund(t)).toBe(0.5);
+    expect(failRefund({ dragonDefeated: false })).toBe(0);
+    expect(failRefund({ dragonDefeated: true })).toBe(0.5);
     const it8 = makeItem(8, seededRng(3), { rarity: 3 });
     const from = { ...it8, uid: 'b', plus: 9 };
     expect(enhanceWorth(it8, 0, 9, 0.5)).toBeLessThan(enhanceWorth(it8, 0, 9));
@@ -328,8 +257,7 @@ describe('3단계', () => {
     }
     expect(kinds.size).toBe(4);
     const s = end();
-    expect(buyFine(s, 5)).toBeNull(); // 아직 못 지음
-    s.town.built.shop = 3;
+    expect(buyFine(rich(), 5)).toBeNull(); // 엔딩 전
     const g = fineOf(5);
     expect(buyFine({ ...s, gold: g.price - 1 }, 5)).toBeNull();
     expect(buyFine(s, 5)?.kind).toBe(g.kind);
@@ -337,13 +265,9 @@ describe('3단계', () => {
     expect(buyFine(s, 5)).toBeNull();
     expect(buyFine(s, 6)).not.toBeNull();
   });
-  it('식사: 3단계면 한 번 쉬어도 남고 두 번째에 끝난다', () => {
+  it('식사: 한 번 쉬어도 남고 두 번째에 끝난다', () => {
     const t = newTown();
-    t.built.inn = 2;
     eatMeal(t, 'pie');
-    restMeal(t, '');
-    expect(t.meal).toBe('');
-    t.built.inn = 3;
     restMeal(t, 'honey');
     expect(mealUntil(t)).toContain('두 번');
     restMeal(t, '');

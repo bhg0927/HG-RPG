@@ -1,13 +1,12 @@
 /**
  * 재료가 얼마나 모이는지 재기: npm run materials
- * 지역에 실제로 놓인 몬스터를 골라 잡으며 다음 지역 레벨까지 올릴 때 모이는 골드 · 재료를 잰다 (재건 값을 정하는 근거).
+ * 지역에 실제로 놓인 몬스터를 골라 잡으며 다음 지역 레벨까지 올릴 때 모이는 골드 · 재료를 잰다.
  * 보스는 한 번씩만 넣고, 상자 · 의뢰 · 거인 · 밤 보너스는 뺐다 → 실제로는 이보다 더 모인다.
  */
 import { DROPS, type DropKind } from '../src/config';
 import { MATERIAL_IDS, MATERIALS, type MaterialId } from '../src/data/crafting';
 import type { OpenSpawn } from '../src/data/openKit';
 import { MAPS, type FixedMapId } from '../src/data/maps';
-import { REBUILD_COST, STAGES } from '../src/data/rebuild';
 import { VARIANTS } from '../src/data/variants';
 import { levelGap, openScale, rewardScale, ZONE_LEVEL } from '../src/systems/levels';
 import { rollDrop, seededRng } from '../src/systems/loot';
@@ -76,13 +75,4 @@ const spans = [
 const cols: MaterialId[] = ['jelly', 'fang', 'pelt', 'bone', 'venom', 'scale', 'ore'];
 const out = [`평균 (운 나쁜 열에 하나), ${RUNS}번`, '', `| 구간 | 잡은 수 | ${cols.map((m) => MATERIALS[m].name).join(' | ')} |`, `|---|---|${cols.map(() => '---').join('|')}|`];
 for (const l of [...legs.map((x) => ({ name: `${MAPS[x.leg.map].name} Lv${x.from}→${x.leg.to}`, runs: x.runs })), ...spans]) out.push(`| ${l.name} | ${show(l.runs, 'kills')} | ${cols.map((m) => show(l.runs, m)).join(' | ')} |`);
-out.push('', '| 재건 여섯 채에 드는 재료 | 드는 개수 | 그 구간에 모이는 평균 | 비율 | 운이 나쁠 때 비율 |', '|---|---|---|---|---|');
-for (const st of STAGES) {
-  const need: Bag = {};
-  for (const c of Object.values(REBUILD_COST)) for (const [m, n] of Object.entries(c[st - 1] ?? {})) need[m] = (need[m] ?? 0) + (n ?? 0);
-  for (const [m, n] of Object.entries(need)) {
-    const v = spans[st - 1].runs.map((r) => r[m] ?? 0);
-    out.push(`| ${st}단계 ${MATERIALS[m as MaterialId].name} | ${n} | ${Math.round(avg(v))} | ${Math.round((n / avg(v)) * 100)}% | ${Math.round((n / low(v)) * 100)}% |`);
-  }
-}
 console.log(out.join('\n'));

@@ -98,14 +98,14 @@ export const ECHOES: Echo[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'c7';
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
   after: BossFlag;
-  /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 여섯 채를 모두 3단계로 지은 뒤 */
-  when?: 'echo' | 'whole';
+  /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 */
+  when?: 'echo';
   /** 아직 못 본 장에 회관이 보여 줄 말 */
   hint?: string;
   /** 회관 목록의 얼굴 */
@@ -174,16 +174,6 @@ export const CHAPTERS: Chapter[] = [
       { clue: 'echo2', who: ME, text: '막내에게 전해 달라고 했습니다. 내려보낸 것을 한 번도 후회하지 않았다고요.' },
       { who: E, text: '우두머리들은 모두 파편을 품었던 것들일세. 용이 잠결에 뒤척이면, 그 꿈을 따라 다시 일어나는 게야.' },
       { who: E, text: '꿈은 진 싸움을 기억해 더 세져서 돌아오지. 그래도 자네가 쓰러뜨릴 때마다 단장의 짐이 가벼워진다네.' },
-    ],
-  },
-  {
-    id: 'c7', name: '뒷이야기 · 다시 선 요새', after: 'dragonDefeated', when: 'whole', face: 'smith', hint: '요새의 건물 여섯 채를 모두 3단계로 지어 보세요',
-    lines: [
-      { text: '성문에 금빛 깃발이 오릅니다. 요새 사람들이 하나둘 마당으로 모여듭니다.' },
-      { who: '대장장이 고른', text: '못 하나까지 새로 박았네. 이 화덕은 내 손자 대까지 갈 거야.' },
-      { who: '상인 브람', text: '지나가던 상단이 여기서 묵겠다더군. 이제 아무도 무너진 요새라고 부르지 않는다네.' },
-      { who: '용병대장 하르크', text: '깃발 아래 서겠다는 젊은이가 줄을 섰네. 견습 기사 하나뿐이던 요새에 말이야.' },
-      { who: E, text: '40년 전에 떠난 이들도 이 깃발을 보았으면 좋았을 걸세. 고맙네, 기사여.' },
     ],
   },
 ];

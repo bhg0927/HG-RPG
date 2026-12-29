@@ -6,7 +6,7 @@ import type { RegionId } from '../data/items';
 import { ULT_FX, ULT_LEVEL2, ULTS } from '../data/ult';
 import { SET_OF_BASE } from '../data/sets';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, SLOT_LABEL, MAX_PLUS, AFFIXES, type Affix, OWN_RARITY, SLOT_AFFIXES, SLOTS, type Item, type Slot, type StatKey } from '../data/items';
-import { MATERIAL_IDS, type Materials } from '../data/crafting';
+import { MATERIAL_IDS, type MaterialId, MATERIALS, type Materials } from '../data/crafting';
 import type { SkillRanks } from '../data/skills';
 import type { Mastery } from '../systems/growth';
 import { fitParty, newMercState, sanitizeMercs, type MercState } from '../systems/mercs';
@@ -27,7 +27,7 @@ import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quest
 import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeBuff, type BuffId } from '../data/buffs';
-import { newTown, openStage, sanitizeTown, type TownState } from '../systems/rebuild';
+import { newTown, rebuildRefund, sanitizeTown, type TownState } from '../systems/services';
 import { newPeople, type PeopleState, sanitizePeople } from '../systems/people';
 import { newStory, passedChapters, sanitizeStory, type StoryState } from '../systems/story';
 
@@ -37,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 18;
+export const RULES_VERSION = 19;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -128,7 +128,7 @@ export interface SaveData {
   giants: Partial<Record<RegionId, number>>;
   /** 거인의 심장석 */
   hearts: number;
-  /** 요새 재건: 건물 단계 · 식사 · 최근에 판 장비 */
+  /** 요새: 식사 · 최근에 판 장비 */
   town: TownState;
   /** 본 이야기 · 찾은 단서 · 촌장에게 한 대답 */
   story: StoryState;
@@ -299,10 +299,9 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 7) migrateRules7(d);
   if (d.rules < 8) migrateRules8(d);
   if (d.rules < 9) migrateRules9(d);
-  d.town = sanitizeTown(r.town, d.flags, sanitizeItem);
+  d.town = sanitizeTown(r.town, sanitizeItem);
   d.story = sanitizeStory(r.story, d.flags);
   d.people = sanitizePeople(r.people);
-  if (d.rules < 10) migrateRules10(d);
   if (d.rules < 11) migrateRules11(d);
   if (d.rules < 13) migrateRules13(d);
   if (d.rules < 14) migrateRules14(d);
@@ -328,6 +327,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     const n = num(mats[m], 0, 0, 999);
     if (n > 0) d.materials[m] = n;
   }
+  if (d.rules < 19) migrateRules19(d, r.town); // 재료를 읽은 뒤에 돌려준다
   d.deepest = num(r.deepest, 0, 0, 999);
   d.deep = sanitizeDeepRun(r.deep, d.deepest);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
@@ -434,19 +434,6 @@ function migrateRules5(d: SaveData) {
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 
-/** 요새 재건: 장비 · 레벨은 그대로, 이미 잡은 보스만큼 재건 단계가 열려 있다 (건물은 직접 짓는다) */
-function migrateRules10(d: SaveData) {
-  d.rules = 10;
-  const open = openStage(d.flags);
-  d.town.told = open; // 아래 글이 촌장의 안내를 대신한다
-  const text =
-    '■ 허름한 모습으로 바뀐 요새. 골드와 재료로 건물 여섯을 다시 세우면 요새의 모습이 살아나고 편한 기능이 하나씩 추가.\n' +
-    '■ 상점 · 대장간 · 용병 · 모닥불은 짓지 않아도 전과 똑같이 이용 가능. 장비와 레벨도 그대로.\n' +
-    (open >= 2 ? `■ 이미 잡은 우두머리에 맞춰 ${open}단계까지 바로 건설 가능.` : open === 1 ? '■ 족장을 이미 잡아서 1단계를 바로 건설 가능. 2단계는 골렘을 잡으면 해금.' : '■ 고블린 족장을 잡으면 1단계 건설 가능.') +
-    ' 촌장 에드릭과 대화 → 「요새 재건」 선택.';
-  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
-}
-
 /** 구해 오는 사람들: 하던 저장도 처음부터 (놓친 것 없음). 12판은 초원의 두 사람만 있었다 */
 function migrateRules13(d: SaveData) {
   const text =
@@ -500,6 +487,19 @@ function migrateRules17(d: SaveData) {
 function migrateRules18(d: SaveData) {
   d.rules = 18;
   const text = '■ 궁극기 룬 4종 추가: 서리 · 감전 · 맹독 · 수호의 룬을 궁극기에도 끼우기 가능. 주공격과는 효과가 다름.\n■ 순환 · 흡수의 룬도 전설 합치기 가능.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 요새 재건을 없앴다: 요새는 늘 온전하고, 건물에 쓴 골드와 재료는 모두 돌려준다 */
+function migrateRules19(d: SaveData, town: unknown) {
+  d.rules = 19;
+  const back = rebuildRefund(town);
+  d.gold += back.gold;
+  const mats = Object.entries(back.materials) as [MaterialId, number][];
+  for (const [m, n] of mats) d.materials[m] = Math.min(999, (d.materials[m] ?? 0) + n);
+  const text =
+    '■ 요새 재건 폐지. 요새는 처음부터 온전한 모습이고, 분해 · 재료 교환 · 되사기 · 여관 · 허수아비 · 파수탑 · 기사단 회관은 바로 이용 가능. 상점의 「귀한 것」과 강화 실패 시 골드 절반 환급은 드래곤을 잡은 뒤부터.' +
+    (back.gold ? `\n■ 재건에 쓴 골드와 재료 전부 환급: ${back.gold.toLocaleString('ko-KR')} G · ${mats.map(([m, n]) => `${MATERIALS[m].name} ${n}`).join(' · ')}` : '');
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

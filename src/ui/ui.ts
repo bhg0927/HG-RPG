@@ -7,10 +7,9 @@ import './theme.css';
 import './ui.css';
 import './menus.css';
 import type { MapId, NpcId } from '../data/maps';
-import type { BuildingId, MealId, Stage } from '../data/rebuild';
+import type { MealId } from '../data/services';
 import { renderHall, renderInn, renderTower } from './npc/buildings';
 import { broughtHome, lookErrand, talkPerson } from './npc/people';
-import { renderRebuild } from './npc/rebuild';
 import { PEOPLE, PERSON_BY_ID, type PersonId } from '../data/people';
 import { lookClue, playChapter } from './npc/story';
 import type { Chapter, ClueId } from '../data/chapters';
@@ -18,10 +17,10 @@ import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
 import type { BossId } from '../systems/awaken';
 import { codexBonus } from '../systems/codex';
-import { nextCost, openStage } from '../systems/rebuild';
 import { STORY } from '../data/story';
 import { renderMenu } from './menu/index';
 import { renderPractice } from './npc/practice';
+import { practiceList } from '../systems/practice';
 import { renderBoard } from './npc/board';
 import { renderCaptain } from './npc/captain';
 import { talkElder } from './npc/elder';
@@ -49,9 +48,6 @@ interface Choice {
 export const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', ...Object.fromEntries(PEOPLE.map((p) => [p.name, p.id])) };
 const isPerson = (id: NpcId): id is PersonId => id in PERSON_BY_ID;
 
-/** 아직 더 지을 단계가 있으면 재건 화면으로 가는 선택지 */
-const rebuildChoice = (id: BuildingId, label: string): Choice[] => (nextCost(run.save.town, id) && openStage(run.save.flags) > run.save.town.built[id] ? [{ label, action: () => renderRebuild(id) }] : []);
-
 export const ui = {
   /** 창이 열리고 닫힐 때 (main.ts 에서 게임을 멈추고 다시 움직이는 데 쓴다) */
   onModalChange: (_open: boolean) => {},
@@ -67,8 +63,6 @@ export const ui = {
     restBlock: (): string | null => null,
     /** 쉬기. 먹은 식사와 여관에 낼 값 */
     rest: (_meal: MealId | '' = '', _price = 0) => {},
-    /** 건물을 지은 뒤 요새 모습을 다시 그린다 · 건물 그림 (WorldScene 이 채운다) */
-    rebuilt: (_id: BuildingId, _stage: number) => {},
     /** 훈련장에서 우두머리와 연습 시작 (WorldScene 이 채운다) */
     practice: (_id: BossId, _lv: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */
@@ -78,7 +72,6 @@ export const ui = {
     /** 요새의 사람 · 밭 · 사냥개를 다시 놓는다 · 쓰다듬기 */
     folkHome: () => {},
     petDog: () => {},
-    buildingPic: (_id: BuildingId, _stage: Stage): string => '',
   },
 
   isOpen() {
@@ -182,8 +175,7 @@ export const ui = {
         text: '늑대 우두머리를 잡았다는 그 견습 기사로군. 내 사람들이 일거리를 찾고 있네.\n\n돈만 내면 사냥터까지 따라가 주지. 뼛조각을 가져오면 훈련도 시켜 주고. 맞아도 죽지는 않는 질긴 놈들이니 걱정 말게.',
         choices: [
           { label: '용병 보기', action: () => renderCaptain(), primary: true },
-          ...(run.save.town.built.yard >= 3 ? [{ label: '우두머리와 연습', action: () => renderPractice() }] : []),
-          ...rebuildChoice('yard', '훈련장 고치기'),
+          ...(practiceList(run.save).length ? [{ label: '우두머리와 연습', action: () => renderPractice() }] : []),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -199,7 +191,6 @@ export const ui = {
               renderShop();
             },
           },
-          ...rebuildChoice('shop', '노점 고치기'),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -221,7 +212,6 @@ export const ui = {
               renderSmith();
             },
           },
-          ...rebuildChoice('smith', '대장간 고치기'),
           { label: '그만두기', action: () => {} },
         ],
       });
@@ -264,11 +254,6 @@ export const ui = {
   /** 이야기 한 장 */
   chapter(c: Chapter, onDone: () => void) {
     playChapter(c, onDone);
-  },
-
-  /** 요새 재건 화면 */
-  rebuild(focus?: BuildingId) {
-    renderRebuild(focus);
   },
 
   /** 시련의 굴 입구: 이어하기 · 시작 층 고르기 */

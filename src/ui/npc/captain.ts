@@ -7,7 +7,7 @@ import { MERCS, MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC
 import { INVENTORY_MAX, persist, run, stats, weaponType } from '../../state/game';
 import { getBase, itemName } from '../../systems/items';
 import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../../systems/mercs';
-import { trainBones } from '../../systems/rebuild';
+import { trainBones } from '../../systems/services';
 import { ui } from '../ui';
 import { itemBox, itemCard } from '../items';
 import { goldHtml, face, meter, npcHead } from '../parts';
@@ -34,7 +34,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const inParty = m.party.includes(id);
     const maxed = lv >= MERC_TRAIN_MAX;
     const cost = trainCost(lv);
-    const need = trainBones(cost.materials.bone ?? 0, s.town);
+    const need = trainBones(cost.materials.bone ?? 0);
     const bones = s.materials.bone ?? 0;
     const can = !maxed && s.gold >= cost.gold && bones >= need;
     const g = m.gear[id];
@@ -79,7 +79,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
       const lv = m.train[id] ?? 0;
       if (lv >= MERC_TRAIN_MAX) return;
       const cost = trainCost(lv);
-      const need = trainBones(cost.materials.bone ?? 0, s.town);
+      const need = trainBones(cost.materials.bone ?? 0);
       if (s.gold < cost.gold || (s.materials.bone ?? 0) < need) return;
       s.gold -= cost.gold;
       s.materials.bone = (s.materials.bone ?? 0) - need;
@@ -102,7 +102,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
   const partyText = s.level >= MERC_PARTY2_LEVEL ? `용병 <b>두 명</b>까지 동행 가능 (두 명이면 한 명의 피해는 절반).` : `용병은 한 명만 동행 가능 (레벨 ${MERC_PARTY2_LEVEL}부터 두 명).`;
   show(
     `${npcHead('captain', '용병대장 하르크', `동행 ${m.party.length} / ${max}명`)}
-     <p class="note">${partyText} 용병은 피격 없음, 피해는 내 공격력에 비례. 맡긴 장신구 공격력의 3배를 용병 피해에 합산.${s.town.built.yard >= 2 ? ' <b>훈련장 2단계: 훈련에 드는 뼛조각 절반.</b>' : ''}</p>
+     <p class="note">${partyText} 용병은 피격 없음, 피해는 내 공격력에 비례. 맡긴 장신구 공격력의 3배를 용병 피해에 합산.</p>
      <div class="ui-scroll list">${rows}
        <h4 class="sect">조합 효과 <small>지금 동행과 무기 기준</small></h4><div class="combos">${combos}</div>
      </div>`,

@@ -22,7 +22,7 @@ import { addEmberExp, emberBreaks } from '../systems/ember';
 import { type BlessFx, blessFx, NO_BLESS } from '../systems/deepRun';
 import { levelGap } from '../systems/levels';
 import { skillEffects, type SkillEffects } from '../systems/skills';
-import { rememberSold } from '../systems/rebuild';
+import { rememberSold } from '../systems/services';
 import { returnGems } from '../systems/gems';
 import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 

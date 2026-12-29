@@ -35,7 +35,7 @@ export function settingsTab(acts: Actions): string {
     ${switchRow('auto', settings.autoAttack, '자동 공격', '가까운 적을 알아서 공격')}
     ${switchRow('lowfx', settings.lowFx, '효과 줄이기', '입자와 화면 흔들림 감소. 폰이 버벅일 때')}
     ${CAN_VIBRATE ? switchRow('vib', settings.vibrate, '진동') : '<div class="opt off"><span>진동<small>이 기기의 브라우저는 미지원 (아이폰은 모두 미지원)</small></span></div>'}
-    ${HAS_CUTE ? switchRow('newart', settings.newArt, '새 그림 (초원)', '끄면 예전 그림. 초원에 다시 들어갈 때 적용') : ''}
+    ${HAS_CUTE ? switchRow('newart', settings.newArt, '새 그림 (초원 · 요새)', '끄면 예전 그림. 지역에 다시 들어갈 때 적용') : ''}
     ${choice('night', '밤 밝기', ['어둡게', '보통', '밝게'], settings.nightLight)}
     <h4 class="sect">소리</h4>
     ${choice('bgm', '배경음악', VOLUME, music.level)}
