@@ -21,6 +21,7 @@ import { DungeonCute } from './lpcDungeonCute';
 import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
+import { LairCute, SwampCute } from './lpcSwampCute';
 import { drawTownWalls, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
 
 /**
@@ -438,6 +439,9 @@ const SKINS = {
   'cute-wolf': { tex: 'cute-wolf', cols: 5, foot: 76, mid: 62, head: 23, shadow: 1.35, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 12 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
   'cute-bigwolf': { tex: 'cute-bigwolf', cols: 5, foot: 172, mid: 142, head: 46, shadow: 2.4, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 7 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
   'cute-golem': { tex: 'cute-golem', cols: 7, foot: 132, mid: 96, head: 46, shadow: 2.4, walk: { row: 0, from: 1, n: 6, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 6 } },
+  'cute-toad': { tex: 'cute-toad', cols: 6, foot: 84, mid: 66, head: 20, shadow: 1.2, walk: { row: 0, from: 0, n: 6, fps: 9 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 1, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 12 } },
+  'cute-witch': { tex: 'cute-witch', cols: 6, foot: 74, mid: 56, head: 30, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 10 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 10 } },
+  'cute-hydra': { tex: 'cute-hydra', cols: 14, foot: 176, mid: 132, head: 70, shadow: 3, walk: { row: 0, from: 0, n: 6, fps: 8 }, idle: { row: 0, from: 0, n: 6, fps: 5 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 6 } },
   'cute-bat': { tex: 'cute-bat', cols: 6, foot: 76, mid: 46, head: 26, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 13 }, idle: { row: 0, from: 0, n: 4, fps: 11 }, attack: { row: 0, from: 4, n: 2, fps: 0 }, die: { row: 4, from: 0, n: 1, fps: 3 } },
   'cute-skeleton': { tex: 'cute-skeleton', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-kobold': { tex: 'cute-kobold', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 14 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
@@ -830,14 +834,14 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? OpenSwamp : isCute(map) ? OpenCute : OpenWorld;
+      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? (isCute(map) ? SwampCute : OpenSwamp) : isCute(map) ? OpenCute : OpenWorld;
       this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }
     freeOpenGround(scene);
-    if (map.id === 'den' && isCute(map)) {
-      // 늑대 굴: 검은 숲과 같은 방식으로 그리되 좁으니 한 번에 다 만든다
-      this.open = new DenCute(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
+    if ((map.id === 'den' || map.id === 'lair') && isCute(map)) {
+      // 늑대 굴 · 히드라의 둥지: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
+      this.open = new (map.id === 'den' ? DenCute : LairCute)(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
       this.open.sync((this.W * TILE) / 2, (this.H * TILE) / 2, true);
       return;
     }

@@ -12,8 +12,13 @@ export class OpenCute extends OpenWorld {
   protected path!: HTMLCanvasElement;
   protected river!: HTMLCanvasElement;
 
+  /** 바닥 조각. 지역에 맞게 물들여 쓸 수 있다 */
+  protected tileSheet(): CanvasImageSource {
+    return this.scene.textures.get('cute-tiles').getSourceImage() as HTMLImageElement;
+  }
+
   setup(): this {
-    this.tiles = this.scene.textures.get('cute-tiles').getSourceImage() as HTMLImageElement;
+    this.tiles = this.tileSheet();
     const part = (x: number) => {
       const c = document.createElement('canvas');
       c.width = 96;
