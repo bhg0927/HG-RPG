@@ -13,9 +13,11 @@ import { drawPoison, isSwamp, SwampDecor, swampMud, swampWater } from './lpcSwam
 import { DeepDecor, isDeep, makeDeepTextures } from './lpcDeep';
 import { isVolcano, makeVolcanoTextures, VolcanoDecor } from './lpcVolcano';
 import { DYED, preloadRegionFiles } from './regionArt';
-import { isCute, preloadCute } from './cute';
+import { isCute, preloadCute, softSheet } from './cute';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { OpenCute } from './lpcOpenCute';
+import { OpenForestCute } from './lpcOpenForestCute';
+import { DungeonCute } from './lpcDungeonCute';
 import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
@@ -431,6 +433,7 @@ const SKINS = {
   // 새 그림 (Cute Fantasy). 이름은 'cute-' + 예전 이름
   'cute-knight': { tex: 'cute-hero', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 12 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 8 } },
   'cute-goblin': { tex: 'cute-goblin', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
+  'cute-slinger': { tex: 'cute-slinger', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-treasuregob': { tex: 'cute-treasuregob', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 15 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-slime': { tex: 'cute-slime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 8 }, idle: { row: 0, from: 0, n: 4, fps: 5 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
   'cute-goldslime': { tex: 'cute-goldslime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 9 }, idle: { row: 0, from: 0, n: 4, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
@@ -447,7 +450,8 @@ function lookName(scene: Phaser.Scene, name: string): string {
 /** 이 지도에서 그 몬스터가 쓰는 그림 (변종 색을 미리 만들 때) */
 export function sheetOf(scene: Phaser.Scene, kind: string): string {
   const name = lookName(scene, kind);
-  return name in SKINS ? SKINS[name as keyof typeof SKINS].tex : `lpc-${kind}`;
+  const tex = name in SKINS ? SKINS[name as keyof typeof SKINS].tex : `lpc-${kind}`;
+  return isCute((scene as unknown as { map?: MapDef }).map) && !name.startsWith('cute-') ? softSheet(scene, tex) : tex;
 }
 
 export function dirOf(angle: number): Dir {
@@ -553,7 +557,15 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (map?.art !== 'lpc' || !(texture in SKINS) || !lpcReady(host.scene)) return null;
     const name = lookName(host.scene, texture) as keyof typeof SKINS;
     if (!host.scene.textures.exists(SKINS[name].tex)) return null; // 이 그림만 못 받았으면 예전 그림으로
-    return new LpcSkin(host, name);
+    const skin = new LpcSkin(host, name);
+    if (isCute(map) && !name.startsWith('cute-')) skin.soft();
+    return skin;
+  }
+
+  /** 새 그림 지역에 나온 예전 그림: 다듬은 것으로 */
+  private soft() {
+    this.def = { ...this.def, tex: softSheet(this.scene, this.def.tex) };
+    this.setTexture(this.def.tex, 0);
   }
 
   get headRoom() {
@@ -811,7 +823,7 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? OpenForest : isSwamp(map) ? OpenSwamp : isCute(map) ? OpenCute : OpenWorld;
+      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? OpenSwamp : isCute(map) ? OpenCute : OpenWorld;
       this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }
@@ -829,7 +841,7 @@ export class LpcWorld {
       return;
     }
     if (map.floor === 'w') {
-      this.dungeon = new DungeonDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      this.dungeon = new (isCute(map) ? DungeonCute : DungeonDecor)(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;
     }
     if (map.id === 'town' && isCute(map)) {

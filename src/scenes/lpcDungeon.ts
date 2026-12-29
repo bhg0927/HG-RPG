@@ -10,11 +10,11 @@ import { seededRng } from '../systems/loot';
  * X 벽 · w 바닥 · P 기둥 · Y 소품을 보고 벽 앞면, 이끼, 횃불, 뼈 등을 알아서 놓는다.
  * 그림 조각은 public/assets/lpc/dungeon.png 와 town.png(벽돌 · 횃불 · 깃발 · 나무통).
  */
-const PX = 32;
-const K = TILE / PX;
+export const PX = 32;
+export const K = TILE / PX;
 const ATLAS = 'lpc-dungeon';
 const TOWN = 'lpc-town';
-const VOID = '#120f19';
+export const VOID = '#120f19';
 
 export function preloadDungeon(scene: Phaser.Scene) {
   scene.load.atlas(ATLAS, 'assets/lpc/dungeon.png', 'assets/lpc/dungeon.json');
@@ -23,57 +23,70 @@ export function preloadDungeon(scene: Phaser.Scene) {
 export const DUNGEON_KEYS = [ATLAS];
 
 export class DungeonDecor {
-  private readonly moving: { img: Phaser.GameObjects.Image; tex: string; frames: number; fps: number; seed: number; glow: Phaser.GameObjects.Image | null }[] = [];
+  protected readonly moving: { img: Phaser.GameObjects.Image; atlas: string; tex: string; frames: number; fps: number; seed: number; glow: Phaser.GameObjects.Image | null; frame?: string }[] = [];
   /** 횃불 자리 (그림 px): 바닥 그림에 빛 웅덩이를 남긴다 */
-  private readonly lights: { x: number; y: number; r: number }[] = [];
-  private readonly W: number;
-  private readonly H: number;
+  protected readonly lights: { x: number; y: number; r: number }[] = [];
+  protected readonly W: number;
+  protected readonly H: number;
 
   constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly map: MapDef,
-    private readonly pad: { top: number; bottom: number },
+    protected readonly scene: Phaser.Scene,
+    protected readonly map: MapDef,
+    protected readonly pad: { top: number; bottom: number },
     canvas: (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => void,
-    private readonly fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void,
+    protected readonly fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void,
   ) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     this.walls();
     this.objects();
-    const key = `lpc-ground-${map.id}`;
+    const key = `lpc-ground-${map.id}${this.kind}`;
     if (!scene.textures.exists(key)) canvas(key, this.W * PX, (this.H + pad.top + pad.bottom) * PX, (g) => this.ground(g));
     scene.add.image(0, -pad.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
   }
 
-  private at = (x: number, y: number) => tileAt(this.map, x, y);
-  private solid = (x: number, y: number) => {
+  /** 구운 바닥 이름에 붙는 말 */
+  protected get kind() {
+    return '';
+  }
+  /** 그림 하나를 입힌다 */
+  protected dress(img: Phaser.GameObjects.Image, atlas: string, tex: string) {
+    return img.setTexture(atlas, tex);
+  }
+  /** 낮은 벽의 앞면 */
+  protected lowWall(x: number, bottom: number) {
+    this.scene.add.image(x * TILE, bottom - 24, TOWN, 'wall').setOrigin(0, 0).setCrop(0, 0, 32, 48).setScale(K).setDepth(bottom);
+  }
+
+  protected at = (x: number, y: number) => tileAt(this.map, x, y);
+  protected solid = (x: number, y: number) => {
     const c = this.map.rows[y]?.[x];
     return c === undefined || c === 'X';
   };
-  private exit = (x: number, y: number) => !!this.map.exits[this.at(x, y)];
+  protected exit = (x: number, y: number) => !!this.map.exits[this.at(x, y)];
   /** 아래가 트여서 앞면이 보이는 벽 */
-  private face = (x: number, y: number) => this.at(x, y) === 'X' && y + 1 < this.H && !this.solid(x, y + 1);
+  protected face = (x: number, y: number) => this.at(x, y) === 'X' && y + 1 < this.H && !this.solid(x, y + 1);
 
-  private put(g: CanvasRenderingContext2D, atlas: string, name: string, x: number, y: number, h?: number) {
+  protected put(g: CanvasRenderingContext2D, atlas: string, name: string, x: number, y: number, h?: number) {
     const f = this.scene.textures.getFrame(atlas, name);
     const ch = h ?? f.cutHeight;
     g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, ch, Math.round(x), Math.round(y), f.cutWidth, ch);
   }
 
-  private add(atlas: string, tex: string, cx: number, bottom: number, depth = bottom) {
-    return this.scene.add.image(cx, bottom, atlas, tex).setOrigin(0.5, 1).setScale(K).setDepth(depth);
+  protected add(atlas: string, tex: string, cx: number, bottom: number, depth = bottom) {
+    return this.dress(this.scene.add.image(cx, bottom, atlas, tex), atlas, tex).setOrigin(0.5, 1).setScale(K).setDepth(depth);
   }
 
-  private animate(img: Phaser.GameObjects.Image, tex: string, frames: number, fps: number, seed: number, glow?: { x: number; y: number; color: number }) {
+  protected animate(img: Phaser.GameObjects.Image, tex: string, frames: number, fps: number, seed: number, glow?: { x: number; y: number; color: number }) {
     const g =
       glow && !settings.lowFx
         ? this.scene.add.image(glow.x, glow.y, 'glow').setTint(glow.color).setBlendMode(Phaser.BlendModes.ADD).setScale(1.7).setAlpha(0.3).setDepth(img.depth + 1)
         : null;
-    this.moving.push({ img, tex, frames, fps, seed, glow: g });
+    this.moving.push({ img, atlas: this.scene.textures.get(ATLAS).has(`${tex}0`) ? ATLAS : TOWN, tex, frames, fps, seed, glow: g });
   }
 
   /** 벽 앞면: 위가 막힌 벽은 높게, 방 사이 벽은 낮게(뒤에 서면 발만 가려진다). 횃불 · 깃발 · 사슬도 건다 */
-  private walls() {
+  protected walls() {
     const rnd = seededRng(this.W * 53 + this.H * 7);
     const mid = this.W / 2;
     for (let y = 0; y < this.H; y++) {
@@ -82,7 +95,7 @@ export class DungeonDecor {
         const bottom = (y + 1) * TILE;
         const tall = this.solid(x, y - 1);
         const cx = x * TILE + TILE / 2;
-        if (!tall) this.scene.add.image(x * TILE, bottom - 24, TOWN, 'wall').setOrigin(0, 0).setCrop(0, 0, 32, 48).setScale(K).setDepth(bottom);
+        if (!tall) this.lowWall(x, bottom);
         const top = tall ? 0.7 : bottom + 0.1;
         // 문 · 출구에서 떨어진 정도로 자리를 정하면 좌우가 가지런하다
         const off = Math.abs(x + 0.5 - mid);
@@ -104,7 +117,7 @@ export class DungeonDecor {
     }
   }
 
-  private objects() {
+  protected objects() {
     for (let y = 0; y < this.H; y++) {
       for (let x = 0; x < this.W; x++) {
         if (this.at(x, y) !== 'P') continue;
@@ -117,7 +130,7 @@ export class DungeonDecor {
     for (const p of DUNGEON_PROPS) this.prop(p);
   }
 
-  private prop(p: TownProp) {
+  protected prop(p: TownProp) {
     const cx = (p.x + (p.w ?? 1) / 2) * TILE;
     const bottom = (p.y + 1) * TILE;
     const atlas = this.scene.textures.get(ATLAS).has(p.frames ? `${p.tex}0` : p.tex) ? ATLAS : TOWN;
@@ -131,7 +144,7 @@ export class DungeonDecor {
   // 바닥 그림 한 장
   // ---------------------------------------------------------------------------
 
-  private ground(g: CanvasRenderingContext2D) {
+  protected ground(g: CanvasRenderingContext2D) {
     const { W, H, pad } = this;
     const rnd = seededRng(W * 211 + H * 13 + this.map.id.length);
     const Y = (y: number) => (y + pad.top) * PX;
@@ -222,7 +235,7 @@ export class DungeonDecor {
   }
 
   /** 족장의 방: 낡은 붉은 양탄자 */
-  private rug(g: CanvasRenderingContext2D, Y: (y: number) => number) {
+  protected rug(g: CanvasRenderingContext2D, Y: (y: number) => number) {
     for (let y = 0; y < this.H; y++) {
       const x = this.map.rows[y].indexOf('C');
       if (x < 0) continue;
@@ -253,7 +266,7 @@ export class DungeonDecor {
   }
 
   /** 이끼 · 얼룩 · 뼈 (밟을 수 있는 자국) */
-  private litter(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
+  protected litter(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
     for (let y = 0; y < this.H; y++) {
       for (let x = 0; x < this.W; x++) {
         if (this.solid(x, y) || this.exit(x, y) || 'PY123'.includes(this.at(x, y))) continue;
@@ -274,7 +287,7 @@ export class DungeonDecor {
   }
 
   /** 위로 나가는 돌계단과 바깥 햇빛 */
-  private stairs(g: CanvasRenderingContext2D, Y: (y: number) => number) {
+  protected stairs(g: CanvasRenderingContext2D, Y: (y: number) => number) {
     const row = [...this.map.rows[0]];
     const first = row.findIndex((c) => !!this.map.exits[c]);
     if (first < 0) return;
@@ -316,7 +329,7 @@ export class DungeonDecor {
   update(time: number) {
     for (const m of this.moving) {
       const f = `${m.tex}${Math.floor((time * m.fps) / 1000 + m.seed) % m.frames}`;
-      if (m.img.frame.name !== f) m.img.setFrame(f);
+      if (m.frame !== f) this.dress(m.img, m.atlas, (m.frame = f));
       m.glow?.setAlpha(0.27 + 0.06 * Math.sin(time * 0.007 + m.seed) + 0.03 * Math.sin(time * 0.021 + m.seed));
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Cute Fantasy 그림 꾸러미 (지금은 변경 초원만).
+ * Cute Fantasy 그림 꾸러미 (초원 · 요새 · 초소 지하 · 검은 숲).
  *
  * 재배포가 금지된 그림이라 이 저장소에는 없다. 비공개 저장소의 pack/ 을 src/art/cute/ 에 두고 빌드한다 (docs/ART.md).
  * 파일이 없으면 cuteReady 가 거짓이 되어 예전 그림(LPC)으로 돌아간다.
@@ -13,7 +13,7 @@ const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, 
 const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 
 /** 사람 · 몬스터 그림의 한 칸 크기 */
-const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
+const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */
@@ -35,7 +35,7 @@ export function chooseArt(scene: Phaser.Scene) {
 
 /** 이 지도를 새 그림으로 그리나 */
 export function isCute(map: Pick<MapDef, 'id'> | undefined): boolean {
-  return on && (map?.id === 'field' || map?.id === 'town');
+  return on && !!map && ['field', 'town', 'dungeon', 'forest'].includes(map.id);
 }
 
 const dark = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b;
@@ -94,5 +94,21 @@ export function softTexture(scene: Phaser.Scene, tex: string, frame?: string): s
     const f = scene.textures.get(tex).get(frame);
     scene.textures.addCanvas(key, soften(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight));
   }
+  return key;
+}
+
+/** 예전 몬스터 그림 한 벌을 통째로 다듬는다. 칸 크기와 자리는 그대로 */
+export function softSheet(scene: Phaser.Scene, tex: string): string {
+  const key = `cute-old-${tex}-sheet`;
+  if (scene.textures.exists(key) || !scene.textures.exists(tex)) return scene.textures.exists(key) ? key : tex;
+  const from = scene.textures.get(tex);
+  const img = from.getSourceImage() as HTMLImageElement;
+  const soft = soften(img, 0, 0, img.width, img.height);
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  c.getContext('2d')!.drawImage(soft, -2, -2); // 둘레선 자리로 커진 만큼 되돌린다
+  const f = from.get(0);
+  scene.textures.addSpriteSheet(key, c as unknown as HTMLImageElement, { frameWidth: f.width, frameHeight: f.height });
   return key;
 }

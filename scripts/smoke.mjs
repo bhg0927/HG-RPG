@@ -1041,7 +1041,7 @@ async function regionArt() {
         await new Promise((res) => setTimeout(res, 900));
         let mem = 0;
         for (const t of Object.values(window.game.textures.list)) for (const s of t.source) mem += (s.width * s.height * 4) / 1048576;
-        const old = [...w.enemies.getChildren()].filter((e) => e.alive && !e.skin).map((e) => e.kind);
+        const old = [...w.enemies.getChildren()].filter((e) => e.alive && !e.skin && e.texture.key !== 'px').map((e) => e.kind); // px: 허수아비의 투명한 판정
         for (const c of w.companions) if (!c.skin) old.push(c.id);
         return { mem, old, n: w.enemies.getLength(), mercs: w.companions.length };
       });

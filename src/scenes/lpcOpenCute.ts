@@ -8,9 +8,9 @@ const FLOWERS = ['daisy0', 'daisy1', 'daisy2', 'flower0', 'flower1', 'flower2', 
 
 /** 새 그림(Cute Fantasy)으로 그린 변경 초원 */
 export class OpenCute extends OpenWorld {
-  private tiles!: CanvasImageSource;
-  private path!: HTMLCanvasElement;
-  private river!: HTMLCanvasElement;
+  protected tiles!: CanvasImageSource;
+  protected path!: HTMLCanvasElement;
+  protected river!: HTMLCanvasElement;
 
   setup(): this {
     this.tiles = this.scene.textures.get('cute-tiles').getSourceImage() as HTMLImageElement;
