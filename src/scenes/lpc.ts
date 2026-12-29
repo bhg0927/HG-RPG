@@ -13,7 +13,9 @@ import { drawPoison, isSwamp, SwampDecor, swampMud, swampWater } from './lpcSwam
 import { DeepDecor, isDeep, makeDeepTextures } from './lpcDeep';
 import { isVolcano, makeVolcanoTextures, VolcanoDecor } from './lpcVolcano';
 import { DYED, preloadRegionFiles } from './regionArt';
+import { isCute, preloadCute } from './cute';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
+import { OpenCute } from './lpcOpenCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
 import { drawTownWalls, witherGround, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
@@ -38,6 +40,7 @@ export function preloadLpc(scene: Phaser.Scene) {
   scene.load.spritesheet('lpc-knight-bare', url('knight-bare'), { frameWidth: 128, frameHeight: 128 });
   scene.load.spritesheet('lpc-goblin', url('goblin'), { frameWidth: 64, frameHeight: 64 });
   scene.load.spritesheet('lpc-slime', url('slime'), { frameWidth: 64, frameHeight: 64 });
+  preloadCute(scene);
   preloadTown(scene);
   preloadDungeon(scene);
   preloadForest(scene);
@@ -424,7 +427,27 @@ const SKINS = {
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
   goldslime: { tex: 'lpc-slime-gold', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 9 }, idle: { row: 0, from: 0, n: 3, fps: 5 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
+  // 새 그림 (Cute Fantasy). 이름은 'cute-' + 예전 이름
+  'cute-knight': { tex: 'cute-hero', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 12 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 8 } },
+  'cute-goblin': { tex: 'cute-goblin', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
+  'cute-treasuregob': { tex: 'cute-treasuregob', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 15 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
+  'cute-slime': { tex: 'cute-slime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 8 }, idle: { row: 0, from: 0, n: 4, fps: 5 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
+  'cute-goldslime': { tex: 'cute-goldslime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 9 }, idle: { row: 0, from: 0, n: 4, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
+  'cute-chicken': { tex: 'cute-chicken', cols: 2, foot: 44, mid: 32, head: 13, shadow: 0.65, walk: { row: 0, from: 0, n: 2, fps: 9 }, idle: { row: 4, from: 0, n: 2, fps: 3 }, attack: { row: 0, from: 0, n: 2, fps: 0 } },
+  'cute-pig': { tex: 'cute-pig', cols: 2, foot: 44, mid: 32, head: 14, shadow: 1.05, walk: { row: 0, from: 0, n: 2, fps: 8 }, idle: { row: 4, from: 0, n: 2, fps: 2.5 }, attack: { row: 0, from: 0, n: 2, fps: 0 } },
 } as const satisfies Record<string, SkinDef>;
+
+/** 새 그림에서 이 겉모습의 이름 (없으면 예전 이름 그대로) */
+function lookName(scene: Phaser.Scene, name: string): string {
+  const map = (scene as unknown as { map?: MapDef }).map;
+  return isCute(map) && `cute-${name}` in SKINS ? `cute-${name}` : name;
+}
+
+/** 이 지도에서 그 몬스터가 쓰는 그림 (변종 색을 미리 만들 때) */
+export function sheetOf(scene: Phaser.Scene, kind: string): string {
+  const name = lookName(scene, kind);
+  return name in SKINS ? SKINS[name as keyof typeof SKINS].tex : `lpc-${kind}`;
+}
 
 export function dirOf(angle: number): Dir {
   const c = Math.cos(angle);
@@ -484,7 +507,7 @@ export function dyeSheet(scene: Phaser.Scene, tex: string, name: string, v: Pick
  * 그래서 이동·공격 코드는 그대로 두고 겉모습만 바꿀 수 있다.
  */
 export class LpcSkin extends Phaser.GameObjects.Sprite {
-  private readonly def: SkinDef;
+  private def: SkinDef;
   private dir: Dir = 2;
   private atkFrom = 0;
   private atkMs = 0;
@@ -527,8 +550,9 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
   static for(host: Phaser.GameObjects.Sprite, texture: string): LpcSkin | null {
     const map = (host.scene as unknown as { map?: MapDef }).map;
     if (map?.art !== 'lpc' || !(texture in SKINS) || !lpcReady(host.scene)) return null;
-    if (!host.scene.textures.exists(SKINS[texture as keyof typeof SKINS].tex)) return null; // 이 그림만 못 받았으면 예전 그림으로
-    return new LpcSkin(host, texture as keyof typeof SKINS);
+    const name = lookName(host.scene, texture) as keyof typeof SKINS;
+    if (!host.scene.textures.exists(SKINS[name].tex)) return null; // 이 그림만 못 받았으면 예전 그림으로
+    return new LpcSkin(host, name);
   }
 
   get headRoom() {
@@ -608,6 +632,20 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
 
   useTexture(tex: string) {
     if (this.texture.key !== tex) this.setTexture(tex, this.frame.name);
+  }
+
+  /** 다른 몬스터의 모습으로 (새 그림에만 있는 닭 · 돼지) */
+  dress(look: string) {
+    const name = `cute-${look}`;
+    if (!(name in SKINS)) return;
+    this.def = SKINS[name as keyof typeof SKINS];
+    this.setTexture(this.def.tex, 0);
+  }
+
+  /** 주인공: 칼을 든 그림 · 빈손 그림 */
+  wield(sword: boolean) {
+    const base = this.def.tex.startsWith('cute-') ? ['cute-hero', 'cute-hero-bare'] : ['lpc-knight-sword', 'lpc-knight-bare'];
+    this.useTexture(base[sword ? 0 : 1]);
   }
 
   /** 다른 색으로 바꾼 그림을 입는다 (변종) */
@@ -772,7 +810,7 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? OpenForest : isSwamp(map) ? OpenSwamp : OpenWorld;
+      const Look = isMine(map) ? OpenMine : isVolcano(map) ? OpenVolcano : isForest(map) ? OpenForest : isSwamp(map) ? OpenSwamp : isCute(map) ? OpenCute : OpenWorld;
       this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }

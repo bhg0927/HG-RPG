@@ -63,13 +63,6 @@ export class OpenForest extends OpenWorld {
     g.restore();
   }
 
-  protected inCliff(x: number, y: number) {
-    return this.cliffs.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
-  }
-  protected nearCliff(x: number, y: number) {
-    return this.cliffs.some((c) => x >= c.x0 - 1 && x <= c.x1 + 1 && y >= c.y0 && y <= c.y1 + 4);
-  }
-
   protected override stand(chunk: Chunk, add: Keep) {
     const { scene, decor, H } = this;
     const isTree = (x: number, y: number) => this.at(x, y) === 'T';

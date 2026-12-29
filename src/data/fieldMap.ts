@@ -70,9 +70,10 @@ export function buildField(): { rows: string[]; open: OpenInfo } {
   for (let x = 16; x < 24; x++) if (x !== 19 && x !== 20) prop('town', 'fence', x, 105);
   for (const [x, y] of [[18, 101], [19, 101], [20, 101], [18, 103], [19, 103], [20, 103], [21, 101], [21, 103]] as Pt[]) set(x, y, ',');
   chest('farm', 17, 96);
-  foe(20, 99, 'slime');
-  foe(24, 99, 'slime', { variant: 'split' });
-  foe(22, 102, 'slime');
+  foe(20, 99, 'slime', { variant: 'chicken' });
+  foe(24, 99, 'slime', { variant: 'bigchicken' });
+  foe(25, 101, 'slime', { variant: 'chicken' });
+  foe(22, 102, 'slime', { variant: 'pig' });
 
   // 옛 전쟁터
   // 이끼 거인의 터(반지름 7칸, data/giants.ts)라 가운데는 비워 두고 막히는 것은 가장자리에
@@ -235,7 +236,7 @@ export function buildField(): { rows: string[]; open: OpenInfo } {
   // ---- 들판의 몬스터 무리 ----
   const areaAt = (tx: number, ty: number) => (ty > riverY(Math.min(N - 1, Math.max(0, Math.round(tx)))) ? SOUTH : NORTH);
   // 첫걸음: 요새 문 바로 앞에 슬라임 몇 마리
-  for (const [x, y] of [[59, 118], [68, 117], [62, 113], [67, 111]] as Pt[]) if (reach(x, y)) foe(x, y, 'slime');
+  for (const [x, y] of [[59, 118], [68, 117], [62, 113], [67, 111]] as Pt[]) if (reach(x, y)) foe(x, y, 'slime', x === 59 ? { variant: 'chicken' } : x === 62 ? { variant: 'pig' } : {});
   b.herds([63, 124], (c) => c !== '=', (x, y, roll) => {
     const north = areaAt(x, y) === NORTH;
     const kind = north ? (roll < 0.72 ? 'goblin' : 'slime') : roll < 0.86 ? 'slime' : 'goblin';
@@ -243,7 +244,7 @@ export function buildField(): { rows: string[]; open: OpenInfo } {
       n: 2 + (rnd() < 0.45 ? 1 : 0),
       pick: (i, v) => {
         const variant: VariantId | undefined =
-          kind === 'slime' ? (v < 0.16 ? 'poison' : v < 0.28 ? 'split' : undefined) : v < 0.24 ? 'lancer' : north && i === 0 && v > 0.84 ? 'horn' : undefined;
+          kind === 'slime' ? (v < 0.16 ? 'poison' : v < 0.28 ? 'split' : v < 0.5 ? 'chicken' : v < 0.7 ? 'pig' : undefined) : v < 0.24 ? 'lancer' : north && i === 0 && v > 0.84 ? 'horn' : undefined;
         return { kind, variant };
       },
     };

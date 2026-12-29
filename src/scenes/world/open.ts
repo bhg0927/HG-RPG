@@ -19,7 +19,8 @@ import { levelGap } from '../../systems/levels';
 import { expToNext } from '../../systems/progression';
 import { fxOf } from '../../fx/fx';
 import { ui } from '../../ui/ui';
-import { dyeSheet } from '../lpc';
+import { isCute } from '../cute';
+import { dyeSheet, sheetOf } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
 import type { WorldScene } from '../WorldScene';
 import { placeClues } from './clues';
@@ -72,7 +73,7 @@ export class OpenField {
     this.posts = o.spawns.map((def) => ({ def, x: def.x * TILE + TILE / 2, y: def.y * TILE + TILE * 0.7, enemy: null, readyAt: 0 }));
     const cast = castOf(m);
     world.mapKinds = Object.values(FOE_CHARS).filter((k) => cast.has(k));
-    if (world.lpc) for (const id of variantsOf(m)) dyeSheet(world, `lpc-${VARIANTS[id].base}`, dyeOf(id), VARIANTS[id]);
+    if (world.lpc) for (const id of variantsOf(m)) if (!VARIANTS[id].look) dyeSheet(world, sheetOf(world, VARIANTS[id].base), dyeOf(id), VARIANTS[id]);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
     for (const s of o.stones) {
@@ -142,7 +143,7 @@ export class OpenField {
     const x = def.x * TILE + TILE / 2;
     const bottom = (def.y + 1) * TILE;
     const open = !chestReady(this.log, def.id);
-    const img = (world.lpc ? world.add.image(x, bottom, 'lpc-forest', open ? 'chest-open' : 'chest').setScale(0.55) : world.add.image(x, bottom, open ? 'chest-open' : 'chest')).setOrigin(0.5, 1).setDepth(bottom);
+    const img = (world.lpc ? world.add.image(x, bottom, isCute(world.map) ? 'cute-props' : 'lpc-forest', open ? 'chest-open' : 'chest').setScale(isCute(world.map) ? 0.5 : 0.55) : world.add.image(x, bottom, open ? 'chest-open' : 'chest')).setOrigin(0.5, 1).setDepth(bottom);
     c?.objs.push(img);
     const z = addSolid(world, def.x * TILE + 2, def.y * TILE + 6, TILE - 4, TILE - 6);
     zones?.push(z);

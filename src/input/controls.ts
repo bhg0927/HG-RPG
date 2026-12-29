@@ -48,6 +48,8 @@ export const settings = {
   vibrate: true,
   /** 효과 줄이기 (오래된 폰용: 입자·흔들림·공기 효과를 줄인다) */
   lowFx: false,
+  /** 새 그림 (들어 있는 빌드에서만. 지금은 초원) */
+  newArt: true,
   /** 밤 밝기 0 어둡게 · 1 보통 · 2 밝게 */
   nightLight: 1,
 };

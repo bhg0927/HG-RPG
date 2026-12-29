@@ -19,8 +19,29 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_ART_KEY: ${{ secrets.ART_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
+      # 재배포가 금지된 그림은 비공개 저장소에서 가져온다 (docs/ART.md). 열쇠가 없거나 실패하면 예전 그림으로 빌드한다
+      - name: 비공개 그림 받기
+        if: env.HAS_ART_KEY == 'true'
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: bhg0927/hg-rpg-art
+          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          path: .art
+          persist-credentials: false
+      - name: 그림 합치기
+        run: |
+          if [ -f .art/pack/props.json ]; then
+            mkdir -p src/art/cute && cp .art/pack/* src/art/cute/
+            echo "새 그림으로 빌드"
+          else
+            echo "::warning::비공개 그림을 받지 못해 예전 그림으로 빌드합니다 (docs/ART.md)"
+          fi
+          rm -rf .art
       - uses: actions/setup-node@v7
         with:
           node-version: 22

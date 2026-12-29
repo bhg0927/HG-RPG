@@ -108,7 +108,7 @@ export class OpenWorld {
   onLoad: (c: Chunk) => void = () => {};
   onDrop: (c: Chunk) => void = () => {};
 
-  constructor(protected readonly scene: Phaser.Scene, protected readonly map: MapDef, protected readonly art: OpenArt, protected readonly cliffs: Cliff[]) {
+  constructor(protected readonly scene: Phaser.Scene, protected readonly map: MapDef, protected art: OpenArt, protected readonly cliffs: Cliff[]) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     const size = (this.W + 4) * (this.H + 24);
@@ -167,6 +167,13 @@ export class OpenWorld {
   }
   protected isDirt = (x: number, y: number) => this.dirt[this.idx(x, y)] === 1;
   protected isWater = (x: number, y: number) => this.water[this.idx(x, y)] === 1;
+  protected readonly size = CHUNK;
+  protected inCliff(x: number, y: number) {
+    return this.cliffs.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
+  }
+  protected nearCliff(x: number, y: number) {
+    return this.cliffs.some((c) => x >= c.x0 - 1 && x <= c.x1 + 1 && y >= c.y0 && y <= c.y1 + 4);
+  }
   protected rng(x: number, y: number, salt: number) {
     return seededRng((Math.imul(x + 911, 73856093) ^ Math.imul(y + 577, 19349663) ^ Math.imul(salt, 83492791)) >>> 0);
   }
@@ -174,6 +181,11 @@ export class OpenWorld {
   /** 길이 아닌데도 흙인 칸 (늪의 진흙) */
   protected mud(_x: number, _y: number) {
     return false;
+  }
+
+  /** 길가의 풀 칸이 흙으로 해어졌나 */
+  protected frayed(x: number, y: number) {
+    return '.,'.includes(this.at(x, y)) && (this.at(x - 1, y) === ':' || this.at(x + 1, y) === ':') && this.rng(x, y, 1)() < 0.38;
   }
 
   private fillMasks() {
@@ -185,7 +197,7 @@ export class OpenWorld {
         const atCave = y > 0 && !'OQ'.includes(c) && 'OQ'.includes(this.at(x, y - 1));
         if (c === ':' || near || atCave || (map.exits[c] && !'OQ'.includes(c))) this.dirt[this.idx(x, y)] = 1;
         else if (this.mud(x, y)) this.dirt[this.idx(x, y)] = 1;
-        else if ('.,'.includes(c) && (this.at(x - 1, y) === ':' || this.at(x + 1, y) === ':') && this.rng(x, y, 1)() < 0.38) this.dirt[this.idx(x, y)] = 1;
+        else if (this.frayed(x, y)) this.dirt[this.idx(x, y)] = 1;
         if (c === '~' || c === '=') this.water[this.idx(x, y)] = 1;
       }
     }
@@ -449,7 +461,7 @@ export class OpenWorld {
   }
 
   /** 못에 뜬 연잎 (강에는 두지 않는다) */
-  private lilies(g: CanvasRenderingContext2D, X: number, Y: number, ox: number, oy: number) {
+  protected lilies(g: CanvasRenderingContext2D, X: number, Y: number, ox: number, oy: number) {
     for (const p of this.map.open?.places ?? []) {
       if (p.id !== 'pond' && p.id !== 'king') continue;
       for (let y = Math.max(Y - 1, p.y - p.r); y <= Math.min(Y + CHUNK, p.y + p.r); y++) {
@@ -463,7 +475,7 @@ export class OpenWorld {
     }
   }
 
-  private drawCliffs(g: CanvasRenderingContext2D, ox: number, oy: number) {
+  protected drawCliffs(g: CanvasRenderingContext2D, ox: number, oy: number) {
     const m = this.art.src('mountains');
     const put = (c: number, r: number, x: number, y: number, h = PX) => g.drawImage(m, c * PX, r * PX, PX, h, x * PX - ox, y * PX - oy, PX, h);
     for (const cl of this.cliffs) {
@@ -499,8 +511,6 @@ export class OpenWorld {
   protected stand(chunk: Chunk, add: Keep) {
     const { scene, H } = this;
     const isTree = (x: number, y: number) => this.at(x, y) === 'T';
-    const inCliff = (x: number, y: number) => this.cliffs.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
-    const nearCliff = (x: number, y: number) => this.cliffs.some((c) => x >= c.x0 - 1 && x <= c.x1 + 1 && y >= c.y0 && y <= c.y1 + 4);
     for (let y = chunk.cy * CHUNK; y < (chunk.cy + 1) * CHUNK; y++) {
       for (let x = chunk.cx * CHUNK; x < (chunk.cx + 1) * CHUNK; x++) {
         const c = this.at(x, y);
@@ -508,7 +518,7 @@ export class OpenWorld {
         const cx = x * TILE + TILE / 2;
         const by = y * TILE + TILE;
         const rnd = this.rng(x, y, 6);
-        if (c === 'T' && !nearCliff(x, y)) {
+        if (c === 'T' && !this.nearCliff(x, y)) {
           const lone = !isTree(x - 1, y) && !isTree(x + 1, y) && !isTree(x, y - 1) && !isTree(x, y + 1);
           if (!lone && (x + y) % 2 !== 0) continue;
           // 지도 맨 아래는 낮은 덤불로: 출구를 가리지 않게
@@ -530,8 +540,8 @@ export class OpenWorld {
           chunk.trees.push({ img: t, cx: t.x, half: 24, tall: 58 });
         } else if (y < 0 || y >= H) {
           continue;
-        } else if (c === 'R' && !inCliff(x, y)) {
-          add(scene.add.image(cx, by, nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by));
+        } else if (c === 'R' && !this.inCliff(x, y)) {
+          add(scene.add.image(cx, by, this.nearCliff(x, y) ? 'lpc-boulder' : 'lpc-rock').setOrigin(0.5, 0.94).setScale(K * 1.12).setDepth(by));
         } else if (c === 'B') {
           add(scene.add.image(cx, by, 'lpc-bush').setOrigin(0.5, 0.86).setScale(K).setDepth(by));
         } else if (c === '~' && !settings.lowFx && rnd() < 0.45) {
@@ -545,6 +555,11 @@ export class OpenWorld {
     }
   }
 
+  /** 소품 그림의 이름 */
+  protected propLook(atlas: string, frame: string): { tex: string; frame: string | undefined } {
+    return { tex: `lpc-${atlas}`, frame };
+  }
+
   /** 지도에 손으로 놓은 소품 */
   protected placed(chunk: Chunk, add: Keep) {
     const { scene } = this;
@@ -552,7 +567,8 @@ export class OpenWorld {
       const cx = (p.x + p.w / 2) * TILE;
       const bottom = (p.y + 1) * TILE;
       const flat = this.at(p.x, p.y) !== 'Y';
-      const img = add(scene.add.image(cx, bottom + 1, `lpc-${p.atlas}`, p.frames ? `${p.tex}0` : p.tex).setOrigin(0.5, 1).setScale(K).setDepth(flat ? 0.6 : bottom));
+      const look = this.propLook(p.atlas, p.frames ? `${p.tex}0` : p.tex);
+      const img = add(scene.add.image(cx, bottom + 1, look.tex, look.frame).setOrigin(0.5, 1).setScale(K).setDepth(flat ? 0.6 : bottom));
       if (p.tall) chunk.trees.push({ img, cx, half: img.displayWidth / 2, tall: img.displayHeight });
       if (!p.frames) continue;
       const glow = p.glow && !settings.lowFx ? add(scene.add.image(cx, bottom - 8, 'glow').setTint(p.glow).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3).setDepth(bottom + 1)) : null;
@@ -582,7 +598,8 @@ export class OpenWorld {
     for (const c of this.chunks.values()) {
       for (const m of c.moving) {
         const f = `${m.p.tex}${Math.floor((time * (m.p.fps ?? 6)) / 1000 + m.p.x) % m.p.frames!}`;
-        if (m.img.frame.name !== f) m.img.setFrame(f);
+        const look = this.propLook(m.p.atlas, f);
+        if (look.frame === undefined ? m.img.texture.key !== look.tex : m.img.frame.name !== f) m.img.setTexture(look.tex, look.frame);
         m.glow?.setAlpha(0.27 + 0.07 * Math.sin(time * 0.006 + m.p.x));
       }
       for (const t of c.trees) {

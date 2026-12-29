@@ -113,7 +113,7 @@ export interface SaveData {
   /** 궁극기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; nightLight: number };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; newArt: boolean; nightLight: number };
   /** 넓은 지도의 탐험 기록 */
   explore: ExploreLog;
   /** 등장 연출을 길게 본 보스 */
@@ -175,7 +175,7 @@ export function newSave(): SaveData {
     buff: 'cry',
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, newArt: true, nightLight: 1 },
     explore: {},
     met: [],
     clock: 0,
@@ -345,7 +345,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), newArt: bool(st.newArt, true), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
   d.met = Array.isArray(r.met) ? [...BOSS_IDS, ...GIANT_DEFS.map((g) => g.kind)].filter((b) => (r.met as unknown[]).includes(b)) : [];
   d.clock = num(r.clock, 0, 0, 1e12);

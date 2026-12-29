@@ -14,5 +14,9 @@
 - 월드: `src/scenes/world/` (전투 · 출구 · 함정 · 전리품 · 맵 · 등장)
 - 게임 규칙: `src/systems/`, 수치 · 목록: `src/data/`
 
+## 공개하면 안 되는 그림
+- 새 그림(Cute Fantasy)은 재배포 금지라 비공개 저장소 `bhg0927/hg-rpg-art` 에만 둔다. **이 저장소에 커밋하지 않는다** (`src/art/cute/` 는 .gitignore).
+- 받는 법 · 고치는 법 · 배포 연결은 `docs/ART.md`. 파일이 없으면 예전 그림(LPC)으로 돌아가므로 테스트와 빌드는 그대로 된다.
+
 ## 확인
 푸시 전에 `npm test` 와 `npm run build` 를 통과시킨다.

@@ -19,6 +19,7 @@ import { EV, type FloatKind } from '../events';
 import { Fx, newFx } from '../fx/fx';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { DARKNESS, Darkness, type LightSpot } from './fx';
+import { chooseArt } from './cute';
 import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
@@ -253,6 +254,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   create() {
+    chooseArt(this);
     // 장면을 다시 시작해도 같은 객체를 쓰므로 모두 초기화
     this.gates = new Map();
     this.roomAlive = [];

@@ -23,6 +23,7 @@ import { type VariantId, VARIANTS } from '../../data/variants';
 import { bossStats, openScale, zoneScale } from '../../systems/levels';
 import { ui } from '../../ui/ui';
 import { HunterTrick } from './hunter';
+import { isCute } from '../cute';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
@@ -152,6 +153,8 @@ export function scaled(world: WorldScene, base: EnemyStats, at?: { x: number; y:
 
 /** 보통 몬스터. canChampion 이면 낮은 확률로 강화 몬스터가 된다 */
 export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }, variant?: VariantId): Enemy {
+  // 새 그림에만 있는 모습(닭 · 돼지)은 예전 그림에서는 보통 몬스터로
+  if (variant && VARIANTS[variant].look && !isCute(world.map)) variant = undefined;
   const body = world.map.depth ? DEEP_BODY[kind] : undefined;
   const base = FOE_STATS[kind];
   // 시련의 굴: 어느 지역 몬스터든 층에 맞는 몸집으로

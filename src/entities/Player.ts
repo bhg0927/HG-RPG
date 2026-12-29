@@ -525,7 +525,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.skin) {
       // 검은 그림에 들어 있으므로 따로 띄우던 검은 숨긴다 (도끼·지팡이는 그대로)
       const sword = weaponType() === 'sword';
-      this.skin.useTexture(sword ? 'lpc-knight-sword' : 'lpc-knight-bare');
+      this.skin.wield(sword);
       this.sword.setAlpha(sword ? 0 : 1);
       // 통통 튀는 걸음은 예전 그림용 (새 그림은 걷는 동작이 따로 있다)
       this.setScale(1, 1).setOrigin(0.5, 0.75);

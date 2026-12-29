@@ -1,0 +1,98 @@
+/**
+ * Cute Fantasy 그림 꾸러미 (지금은 변경 초원만).
+ *
+ * 재배포가 금지된 그림이라 이 저장소에는 없다. 비공개 저장소의 pack/ 을 src/art/cute/ 에 두고 빌드한다 (docs/ART.md).
+ * 파일이 없으면 cuteReady 가 거짓이 되어 예전 그림(LPC)으로 돌아간다.
+ */
+import type Phaser from 'phaser';
+import type { MapDef } from '../data/maps';
+import { settings } from '../input/controls';
+
+const PNG = import.meta.glob<string>('../art/cute/*.png', { eager: true, query: '?url', import: 'default' });
+const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, import: 'default' });
+const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
+
+/** 사람 · 몬스터 그림의 한 칸 크기 */
+const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96 };
+const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
+
+/** 이 빌드에 그림이 들어 있나 */
+export const HAS_CUTE = NAMES.every((n) => urlOf(n)) && Object.keys(ATLAS).length > 0;
+
+export function preloadCute(scene: Phaser.Scene) {
+  if (!HAS_CUTE) return;
+  for (const [n, size] of Object.entries(SHEETS)) scene.load.spritesheet(`cute-${n}`, urlOf(n), { frameWidth: size, frameHeight: size });
+  scene.load.image('cute-tiles', urlOf('tiles'));
+  scene.load.atlas('cute-props', urlOf('props'), Object.values(ATLAS)[0]);
+}
+
+let on = false;
+
+/** 지도에 들어갈 때 한 번 정한다. 도중에 설정을 바꿔도 새 그림과 예전 그림이 섞이지 않게 */
+export function chooseArt(scene: Phaser.Scene) {
+  on = HAS_CUTE && settings.newArt && NAMES.every((n) => scene.textures.exists(`cute-${n}`));
+}
+
+/** 이 지도를 새 그림으로 그리나 */
+export function isCute(map: Pick<MapDef, 'id'> | undefined): boolean {
+  return on && map?.id === 'field';
+}
+
+const dark = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b;
+
+/**
+ * 예전 그림을 새 그림 곁에 두어도 튀지 않게: 도트를 두 배로 굵게, 색은 밝고 진하게, 둘레에 짙은 선.
+ * 크기는 그대로다. line 이면 둘레선이 들어갈 자리만큼 사방 2픽셀씩 커진다.
+ */
+export function soften(img: CanvasImageSource, sx: number, sy: number, w: number, h: number, line = true, vivid = 1.15, light = 1.14): HTMLCanvasElement {
+  const pad = line ? 1 : 0;
+  const W = Math.ceil(w / 2) + pad * 2;
+  const H = Math.ceil(h / 2) + pad * 2;
+  const small = document.createElement('canvas');
+  small.width = W;
+  small.height = H;
+  const g = small.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingEnabled = true;
+  g.drawImage(img, sx, sy, w, h, pad, pad, w / 2, h / 2);
+  const px = g.getImageData(0, 0, W, H);
+  const d = px.data;
+  const step = (v: number) => Math.max(0, Math.min(255, Math.round(v / 20) * 20));
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 110) {
+      d[i + 3] = 0;
+      continue;
+    }
+    const l = dark(d[i], d[i + 1], d[i + 2]);
+    for (let k = 0; k < 3; k++) d[i + k] = step((l + (d[i + k] - l) * vivid) * light);
+    d[i + 3] = 255;
+  }
+  if (line) {
+    const on = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] === 255;
+    const edge: number[] = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) edge.push((y * W + x) * 4);
+    for (const i of edge) {
+      d[i] = 14;
+      d[i + 1] = 7;
+      d[i + 2] = 27;
+      d[i + 3] = 254;
+    }
+  }
+  g.putImageData(px, 0, 0);
+  const out = document.createElement('canvas');
+  out.width = W * 2;
+  out.height = H * 2;
+  const o = out.getContext('2d')!;
+  o.imageSmoothingEnabled = false;
+  o.drawImage(small, 0, 0, W * 2, H * 2);
+  return out;
+}
+
+/** 다듬은 그림을 한 번만 만들어 두고 그 이름을 돌려준다 */
+export function softTexture(scene: Phaser.Scene, tex: string, frame?: string): string {
+  const key = `cute-old-${tex}-${frame ?? ''}`;
+  if (!scene.textures.exists(key)) {
+    const f = scene.textures.getFrame(tex, frame);
+    scene.textures.addCanvas(key, soften(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight));
+  }
+  return key;
+}

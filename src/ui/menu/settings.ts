@@ -7,6 +7,7 @@ import { audio, setIgnoreSilent, setSfxLevel, sfx, wakeAudio } from '../../audio
 import { TRACKS } from '../../data/music';
 import { settings } from '../../input/controls';
 import { eraseSave, persist, run, startNewGame, useSave } from '../../state/game';
+import { HAS_CUTE } from '../../scenes/cute';
 import { exportCode, importCode } from '../../state/save';
 import { subTabs, switchRow } from '../parts';
 import { renderMenu } from './index';
@@ -34,6 +35,7 @@ export function settingsTab(acts: Actions): string {
     ${switchRow('auto', settings.autoAttack, '자동 공격', '가까운 적을 알아서 공격')}
     ${switchRow('lowfx', settings.lowFx, '효과 줄이기', '입자와 화면 흔들림 감소. 폰이 버벅일 때')}
     ${CAN_VIBRATE ? switchRow('vib', settings.vibrate, '진동') : '<div class="opt off"><span>진동<small>이 기기의 브라우저는 미지원 (아이폰은 모두 미지원)</small></span></div>'}
+    ${HAS_CUTE ? switchRow('newart', settings.newArt, '새 그림 (초원)', '끄면 예전 그림. 초원에 다시 들어갈 때 적용') : ''}
     ${choice('night', '밤 밝기', ['어둡게', '보통', '밝게'], settings.nightLight)}
     <h4 class="sect">소리</h4>
     ${choice('bgm', '배경음악', VOLUME, music.level)}
@@ -54,7 +56,7 @@ export function settingsTab(acts: Actions): string {
   const info = `<h4 class="sect">PC 키보드 조작</h4>
     ${KEYS.map(([k, v]) => `<div class="line"><span>${v}</span><b>${k}</b></div>`).join('')}
     <h4 class="sect">출처</h4>
-      <details><summary>그림 출처</summary><p>Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
+      <details><summary>그림 출처</summary><p>${HAS_CUTE ? '변경 초원 · 주인공 · 슬라임 · 닭 · 돼지 — Cute Fantasy RPG, <a href="https://kenmi-art.itch.io/cute-fantasy-rpg" target="_blank" rel="noopener">Kenmi</a> (무료판, 비상업 이용. 일부 수정)<br>\n    ' : ''}Kenney — Tiny Dungeon · Tiny Town (CC0)<br>
     장비 · 재료 · 보석 아이콘 — 7Soul1 (CC0)<br>
     Liberated Pixel Cup (LPC) — Lanea Zimmerman (Sharm), Stephen Challener (Redshrike), William.Thompsonj, Charles Sanchez (CharlesGabriel), bluecarrot16, Johannes Sjölund (wulax), Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), JaidynReiman, ElizaWy, Benjamin K. Smith (BenCreating), Reemax (Tuomo Untinen), Casper Nilsson, Daniel Armstrong (HughSpectrum), Xenodora, Hyptosis, Guido Bos, Daniel Eddeland (daneeklu), DarkwallLKE, Nila122, Sander Frenken (castelonia), Jetrel, Zabin, Surt, Buch, Johann Charlot, Gaurav Munjal, Ivan Voirol (Silver IV), Yar, Paulina Riva (PauR), ansimuz, Leonard Pabin, Chris Phillips, Barbara Rivera, Pierre Vigier (pvigier), Joe White, Luke Mehl, Manuel Riecke (MrBeast), Napsio (Vitruvian Studio), TheraHedwig, Evert, MuffinElZangano, Durrani, Dr. Jamgo, Ahmad3366, kheftel, Puffolotti, Buko Studios, bagzie 외<br>
     라이선스: OGA-BY 3.0 · CC-BY 3.0 · CC-BY-SA 3.0. <a href="assets/lpc/CREDITS.md" target="_blank" rel="noopener">그림별 작가·라이선스·원본 주소</a></p></details>
@@ -95,6 +97,11 @@ export function settingsTab(acts: Actions): string {
   };
   acts.lowfx = () => {
     settings.lowFx = !settings.lowFx;
+    persist();
+    renderMenu();
+  };
+  acts.newart = () => {
+    settings.newArt = !settings.newArt;
     persist();
     renderMenu();
   };

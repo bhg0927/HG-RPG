@@ -5,7 +5,7 @@
 import type { NormalKind } from './foes';
 
 export type VariantId =
-  | 'poison' | 'split' | 'mini' | 'king' | 'lancer' | 'horn' // 초원
+  | 'poison' | 'split' | 'mini' | 'king' | 'lancer' | 'horn' | 'chicken' | 'pig' | 'bigchicken' // 초원
   | 'blood' | 'howler' | 'bomber' | 'silver' // 검은 숲
   | 'sapper' | 'knight' | 'foreman' | 'boneking' // 광산
   | 'bloat' | 'leaper' | 'caller' | 'toadking' // 늪
@@ -20,6 +20,8 @@ export interface Variant {
   color: [number, number, number];
   /** 초록만이 아니라 온몸을 물들인다 (이때 채도는 배율이 아니라 그대로의 값) */
   whole?: boolean;
+  /** 새 그림에서 입는 모습. 새 그림을 안 쓰면 이 변종 대신 보통 몬스터가 나온다 */
+  look?: string;
   /** 옛 그림에 입힐 색 */
   tint: number | null;
   scale: number;
@@ -59,6 +61,9 @@ export const VARIANTS: Record<VariantId, Variant> = {
   king: { base: 'slime', name: '왕슬라임', color: [338, 1, 1.3], tint: 0xffb0c8, scale: 2.5, hp: 14, atk: 1.7, speed: 0.95, reward: 3, king: true, split: [4, 'split'], title: '#ffb0c8', hint: '못의 주인, 왕슬라임! 넓은 내려찍기, 붉은 원 밖으로 구르기' },
   lancer: { base: 'goblin', name: '고블린 돌격병', color: [6, 1, 0.95], tint: 0xff9c78, scale: 1.05, hp: 1.2, atk: 1.1, speed: 1.05, reward: 1.4, hint: '붉은 돌격병: 멀리서 곧장 돌진. 붉은 줄에서 옆으로 회피' },
   horn: { base: 'goblin', name: '고블린 나팔수', color: [46, 1.1, 1.1], tint: 0xffe06a, scale: 1, hp: 0.9, atk: 0.8, speed: 0.9, reward: 1.5, hint: '노란 나팔수: 둘레의 고블린 소집. 최우선 처치' },
+  chicken: { base: 'slime', name: '들닭', color: [50, 1, 1], look: 'chicken', tint: null, scale: 1.25, hp: 0.8, atk: 0.8, speed: 1.15, reward: 0.9 },
+  pig: { base: 'slime', name: '들돼지', color: [350, 1, 1], look: 'pig', tint: null, scale: 1.15, hp: 1.25, atk: 1, speed: 0.95, reward: 1.15 },
+  bigchicken: { base: 'slime', name: '대장 닭', color: [50, 1, 1], look: 'chicken', tint: null, scale: 2.4, hp: 5, atk: 1.3, speed: 1, reward: 3, title: '#ffd27a', hint: '농장의 말썽꾼, 대장 닭! 높이 뛰어 덮치는 붉은 원 밖으로 구르기' },
 
   blood: { base: 'wolf', name: '핏빛 늑대', color: [2, 0.55, 0.9], whole: true, tint: 0xff8a7a, scale: 1.05, hp: 1.2, atk: 1.1, speed: 1, reward: 1.4, frenzy: 1.5, hint: '핏빛 늑대: 체력이 절반 아래로 떨어지면 훨씬 빨라짐. 한 번에 몰아치기' },
   howler: { base: 'wolf', name: '울음 늑대', color: [44, 0.6, 1.15], whole: true, tint: 0xffe08a, scale: 1, hp: 0.9, atk: 0.85, speed: 0.95, reward: 1.5, rally: true, hint: '금빛 울음 늑대: 숲의 늑대 소집. 최우선 처치' },

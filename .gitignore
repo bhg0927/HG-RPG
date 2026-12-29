@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.log
 .DS_Store
+# 공개하면 안 되는 그림 (비공개 저장소에서 받아 온다: docs/ART.md)
+src/art/cute/
+.art/

@@ -35,8 +35,11 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
   if (!map.open) recent = [map.id, ...recent.filter((id) => id !== map.id)].slice(0, KEEP_GROUNDS);
   for (const k of textures.getTextureKeys()) if (k.startsWith(GROUND) && !recent.includes(k.slice(GROUND.length).split('-')[0])) textures.remove(k);
   // 변종 색 그림은 이 지역 것만 (요새에 들렀다 돌아올 때를 위해 요새에서는 그대로 둔다)
-  const dyed = new Set([...variantsOf(map)].map((id) => `${DYED}lpc-${VARIANTS[id].base}-${dyeOf(id)}`));
+  const dyed = new Set([...variantsOf(map)].flatMap((id) => ['lpc', 'cute'].map((art) => `${DYED}${art}-${VARIANTS[id].base}-${dyeOf(id)}`)));
   if (!map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED) && !dyed.has(k)) textures.remove(k);
+
+  // 새 그림 곁에 두려고 다듬은 예전 그림 (초원에서만 쓴다)
+  if (!map.safe && map.id !== 'field') for (const k of textures.getTextureKeys()) if (k.startsWith('cute-old-')) textures.remove(k);
 
   const urls: string[] = [];
   for (const n of need) {
