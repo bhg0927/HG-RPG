@@ -13,7 +13,7 @@ const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, 
 const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 
 /** 사람 · 몬스터 그림의 한 칸 크기 */
-const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
+const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, chief: 192, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */

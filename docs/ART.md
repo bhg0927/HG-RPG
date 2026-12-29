@@ -1,6 +1,6 @@
 # 비공개 그림 (Cute Fantasy)
 
-변경 초원과 변경 요새의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
+변경 초원 · 변경 요새 · 초소 지하 · 검은 숲의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
 안내문(read_me)의 조건: 비상업 이용 가능, 수정 가능, **재배포 금지(수정본도)**, 그래서 그림은 공개 저장소에 두지 않는다.
 
 | 무엇 | 어디 |
@@ -27,6 +27,9 @@
 ## 코드
 - `src/scenes/cute.ts`: 불러오기, 쓸지 정하기(`isCute`), 예전 그림 다듬기(`soften`)
 - `src/scenes/lpcOpenCute.ts`: 초원의 바닥 · 나무 · 소품
+- `src/scenes/lpcDungeonCute.ts`: 초소 지하의 바닥 · 벽 (무료판에 없어 코드로 직접 그린다)
+- `src/scenes/lpcOpenForestCute.ts`: 검은 숲의 나무 · 버섯 · 밤빛
+- `cute.ts` 의 `softSheet`: 새 그림이 없는 몬스터(늑대)의 예전 그림을 다듬는다
 - `src/scenes/lpcTownCute.ts`: 요새의 바닥 · 나무 (집 · 소품 · 주민은 `lpcTown.ts` 의 `TownDecor`)
 - `src/scenes/lpc.ts` 의 `SKINS`: `cute-` 로 시작하는 사람 · 몬스터
 - `src/data/variants.ts` 의 `look`: 새 그림에만 있는 모습 (들닭 · 들돼지 · 대장 닭)
