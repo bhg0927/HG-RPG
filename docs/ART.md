@@ -17,11 +17,12 @@
 3. 그림을 고치려면 `tools/build.py` 를 고치고 `python3 tools/build.py` (Pillow 필요) 뒤 다시 복사한다.
 
 ## 배포
-`.github/workflows/deploy.yml` 이 읽기 전용 배포 키로 비공개 저장소의 `pack/` 을 가져와 합친다. 만료는 없다.
-- 공개키: 비공개 저장소 Settings → Deploy keys (쓰기 권한 끔)
-- 개인키: 이 저장소 Settings → Secrets and variables → Actions 의 `ART_DEPLOY_KEY`
+`.github/workflows/deploy.yml` 이 읽기 전용 토큰으로 비공개 저장소의 `pack/` 을 가져와 합친다.
+- 토큰: GitHub Settings → Developer settings → Fine-grained tokens. 저장소는 `hg-rpg-art` 하나, 권한은 Contents: Read-only
+- 두는 곳: 이 저장소 Settings → Secrets and variables → Actions 의 `ART_TOKEN`
+- 토큰이 만료되면 새로 만들어 같은 이름으로 바꿔 넣는다
 
-열쇠가 없거나 받기에 실패하면 경고만 남기고 예전 그림으로 배포한다.
+토큰이 없거나 받기에 실패하면 경고만 남기고 예전 그림으로 배포한다.
 
 ## 코드
 - `src/scenes/cute.ts`: 불러오기, 쓸지 정하기(`isCute`), 예전 그림 다듬기(`soften`)

@@ -20,17 +20,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_ART_KEY: ${{ secrets.ART_DEPLOY_KEY != '' }}
+      HAS_ART_TOKEN: ${{ secrets.ART_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
-      # 재배포가 금지된 그림은 비공개 저장소에서 가져온다 (docs/ART.md). 열쇠가 없거나 실패하면 예전 그림으로 빌드한다
+      # 재배포가 금지된 그림은 비공개 저장소에서 가져온다 (docs/ART.md). 토큰이 없거나 실패하면 예전 그림으로 빌드한다
       - name: 비공개 그림 받기
-        if: env.HAS_ART_KEY == 'true'
+        if: env.HAS_ART_TOKEN == 'true'
         continue-on-error: true
         uses: actions/checkout@v7
         with:
           repository: bhg0927/hg-rpg-art
-          ssh-key: ${{ secrets.ART_DEPLOY_KEY }}
+          token: ${{ secrets.ART_TOKEN }}
           path: .art
           persist-credentials: false
       - name: 그림 합치기
