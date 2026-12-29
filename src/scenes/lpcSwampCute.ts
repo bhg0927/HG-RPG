@@ -38,6 +38,11 @@ export class SwampCute extends OpenForestCute {
     return c;
   }
 
+  /** 마녀의 오두막은 요새의 집과 다르게 */
+  protected override propLook(atlas: string, frame: string) {
+    return super.propLook(atlas, frame === 'house-d' && this.scene.textures.get('cute-props').has('house-witch') ? 'house-witch' : frame);
+  }
+
   protected override mud(x: number, y: number) {
     return this.mire.mud(x, y);
   }

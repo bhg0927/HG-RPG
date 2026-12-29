@@ -86,11 +86,12 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
 /** 지도를 떠나지 않은 채 그림 하나를 더 올린다 (거인). 못 받아도 done 은 불린다 */
 export function loadSheet(scene: Phaser.Scene, n: string, done: () => void) {
   const { textures, load, cache } = scene;
-  if (textures.exists(texKey(n))) return done();
-  const [frameWidth, frameHeight] = REGION_SHEETS[n];
-  const file = cache.binary.get(fileKey(n)) as ArrayBuffer | undefined;
-  const from = file ? URL.createObjectURL(new Blob([file], { type: 'image/png' })) : url(n);
-  load.spritesheet(texKey(n), from, { frameWidth, frameHeight }, { timeout: 8000 } as Phaser.Types.Loader.XHRSettingsObject);
+  const map = (scene as unknown as { map: MapDef }).map;
+  const s = n in CUTE_REGION && willBeCute(scene, map) ? newSheet(n) : oldSheet(n);
+  if (textures.exists(s.key)) return done();
+  const file = cache.binary.get(s.file) as ArrayBuffer | undefined;
+  const from = file ? URL.createObjectURL(new Blob([file], { type: 'image/png' })) : s.url;
+  load.spritesheet(s.key, from, { frameWidth: s.size[0], frameHeight: s.size[1] }, { timeout: 8000 } as Phaser.Types.Loader.XHRSettingsObject);
   load.once('complete', () => {
     if (file) URL.revokeObjectURL(from);
     done();
@@ -99,7 +100,7 @@ export function loadSheet(scene: Phaser.Scene, n: string, done: () => void) {
 }
 
 export function dropSheet(scene: Phaser.Scene, n: string) {
-  if (scene.textures.exists(texKey(n))) scene.textures.remove(texKey(n));
+  for (const k of [texKey(n), `cute-${n}`]) if (scene.textures.exists(k)) scene.textures.remove(k);
 }
 
 /** 색을 바꿔 만든 그림의 이름 앞머리 */
