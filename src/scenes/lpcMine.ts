@@ -220,7 +220,8 @@ export class MineDecor {
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) for (let i = 0; i < this.tall(x, y); i++) this.faces.add(`${x},${y - i}`);
     this.walls();
     this.objects();
-    const key = `lpc-ground-${map.id}`;
+    const cute = mineTex(scene) !== ATLAS;
+    const key = `lpc-ground-${map.id}${cute ? '-cute' : ''}`;
     if (!scene.textures.exists(key)) canvas(key, this.W * PX, (this.H + pad.top + pad.bottom) * PX, (g) => this.ground(g));
     scene.add.image(0, -pad.top * TILE, key).setOrigin(0, 0).setScale(K).setDepth(0);
   }
@@ -399,7 +400,7 @@ export class MineDecor {
       c.fillStyle = grad;
       c.fillRect(l.x - r, cy - r, r * 2, r * 2);
     };
-    q.fillStyle = 'rgba(14,6,18,.52)';
+    q.fillStyle = mineTex(this.scene) === ATLAS ? 'rgba(14,6,18,.52)' : 'rgba(24,12,40,.4)';
     q.fillRect(0, 0, w, h);
     q.globalCompositeOperation = 'destination-out';
     for (const l of this.lights) pool(q, l, l.r, [[0, 'rgba(0,0,0,.95)'], [0.5, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']]);

@@ -1,3 +1,4 @@
+import { mineTex } from '../scenes/lpcMineCute';
 import Phaser from 'phaser';
 import { GOLEM, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
@@ -42,7 +43,8 @@ export class Golem extends Enemy {
 
   /** 심장석의 높이 */
   private get coreY() {
-    return this.skin ? 17 : 8;
+    if (!this.skin) return 8;
+    return this.skin.texture.key.includes('cute-') ? 13 : 17; // 새 그림은 웅크리면 가슴이 더 낮다
   }
 
   private get pace() {
@@ -212,7 +214,7 @@ export class Golem extends Enemy {
         },
         onComplete: () => {
           g.destroy();
-          const rock = this.skin ? scene.add.image(x, y - 90, 'lpc-mine', `rock${i % 6}`).setScale(0.6).setDepth(y + 4) : scene.add.image(x, y - 90, 'boulder').setDepth(y + 4);
+          const rock = this.skin ? scene.add.image(x, y - 90, mineTex(scene), `rock${i % 6}`).setScale(0.6).setDepth(y + 4) : scene.add.image(x, y - 90, 'boulder').setDepth(y + 4);
           scene.tweens.add({
             targets: rock,
             y,

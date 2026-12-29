@@ -1,6 +1,6 @@
 # 비공개 그림 (Cute Fantasy)
 
-변경 초원 · 변경 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
+변경 초원 · 변경 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장의 새 그림은 Kenmi 의 [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) 무료판이다.
 안내문(read_me)의 조건: 비상업 이용 가능, 수정 가능, **재배포 금지(수정본도)**, 그래서 그림은 공개 저장소에 두지 않는다.
 
 | 무엇 | 어디 |

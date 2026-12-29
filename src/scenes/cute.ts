@@ -1,5 +1,5 @@
 /**
- * Cute Fantasy 그림 꾸러미 (초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산).
+ * Cute Fantasy 그림 꾸러미 (초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 광산 · 무쇠 채굴장).
  *
  * 재배포가 금지된 그림이라 이 저장소에는 없다. 비공개 저장소의 pack/ 을 src/art/cute/ 에 두고 빌드한다 (docs/ART.md).
  * 파일이 없으면 cuteReady 가 거짓이 되어 예전 그림(LPC)으로 돌아간다.
@@ -13,10 +13,10 @@ const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, 
 export const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 
 /** 사람 · 몬스터 그림의 한 칸 크기 */
-const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
+const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, bat: 88, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
 /** 지역에 들어갈 때만 올리는 큰 그림 (regionArt.ts) */
-export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, bigwolf: 184, skeleton: 80, kobold: 80 };
-const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine'];
+export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, bigwolf: 184, skeleton: 80, kobold: 80, golem: 144 };
+const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine', 'quarry'];
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */
