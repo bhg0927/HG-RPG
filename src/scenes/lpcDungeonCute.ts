@@ -34,6 +34,26 @@ function bricks(g: CanvasRenderingContext2D, x: number, y: number, h: number, se
   dot(g, INK, x, y + h - 1, 16, 1);
 }
 
+/** 바닥에 흩어진 뼈와 해골 */
+export function drawBones(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const [a, b] = ['#e8e4d8', '#a9a4b8'];
+  if (r < 0.5) {
+    dot(g, INK, x + 2, y + 5, 11, 4);
+    dot(g, a, x + 3, y + 6, 9, 1);
+    dot(g, b, x + 3, y + 7, 9, 1);
+    for (const e of [2, 11]) dot(g, a, x + e, y + 5, 2, 1), dot(g, b, x + e, y + 8, 2, 1);
+  } else {
+    dot(g, INK, x + 5, y + 3, 7, 9);
+    dot(g, INK, x + 4, y + 4, 9, 5);
+    dot(g, a, x + 6, y + 4, 5, 5);
+    dot(g, a, x + 5, y + 5, 7, 3);
+    dot(g, b, x + 6, y + 9, 5, 2);
+    dot(g, INK, x + 6, y + 6, 2, 2);
+    dot(g, INK, x + 9, y + 6, 2, 2);
+    for (const e of [7, 9]) dot(g, INK, x + e, y + 10, 1, 1);
+  }
+}
+
 export class DungeonCute extends DungeonDecor {
   protected override get kind() {
     return '-cute';
@@ -80,7 +100,7 @@ export class DungeonCute extends DungeonDecor {
         dot(g, '#a9a4c8', px + 4, py + 7, 4, 2);
         dot(g, '#a9a4c8', px + 10, py + 10, 2, 1);
       }
-      if (r > 0.965 && !this.exit(x, y) && !'PY'.includes(this.at(x, y))) this.bones(g, px, py, rnd());
+      if (r > 0.965 && !this.exit(x, y) && !'PY'.includes(this.at(x, y))) drawBones(g, px, py, rnd());
       if ((this.solid(x - 1, y) || this.solid(x + 1, y)) && rnd() < 0.3) {
         const mx = this.solid(x - 1, y) ? px : px + 10;
         for (let i = 0; i < 9; i++) dot(g, ['#1e6f50', '#33984b', '#5ac54f'][i % 3], mx + Math.floor(rnd() * 5), py + 2 + Math.floor(rnd() * 11), 2, 1);
@@ -144,26 +164,6 @@ export class DungeonCute extends DungeonDecor {
     spot(q, 1, [[0, 'rgba(0,0,0,.95)'], [0.5, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']]);
     g.drawImage(c, 0, 0);
     spot(g, 0.85, [[0, 'rgba(255,160,70,.26)'], [1, 'rgba(255,160,70,0)']]);
-  }
-
-  /** 바닥에 흩어진 뼈와 해골 */
-  private bones(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
-    const [a, b] = ['#e8e4d8', '#a9a4b8'];
-    if (r < 0.5) {
-      dot(g, INK, x + 2, y + 5, 11, 4);
-      dot(g, a, x + 3, y + 6, 9, 1);
-      dot(g, b, x + 3, y + 7, 9, 1);
-      for (const e of [2, 11]) dot(g, a, x + e, y + 5, 2, 1), dot(g, b, x + e, y + 8, 2, 1);
-    } else {
-      dot(g, INK, x + 5, y + 3, 7, 9);
-      dot(g, INK, x + 4, y + 4, 9, 5);
-      dot(g, a, x + 6, y + 4, 5, 5);
-      dot(g, a, x + 5, y + 5, 7, 3);
-      dot(g, b, x + 6, y + 9, 5, 2);
-      dot(g, INK, x + 6, y + 6, 2, 2);
-      dot(g, INK, x + 9, y + 6, 2, 2);
-      for (const e of [7, 9]) dot(g, INK, x + e, y + 10, 1, 1);
-    }
   }
 
   /** 족장의 방: 붉은 양탄자 */

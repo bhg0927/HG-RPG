@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt } from '../data/maps';
 import { settings } from '../input/controls';
+import { softTexture } from './cute';
 import { litter, mineExits, putMine, rails, vein } from './lpcMine';
+import { mineTex } from './lpcMineCute';
 import { canvas, type Chunk, CHUNK, CPX, type Each, K, type Keep, OpenWorld, PX, stamp } from './lpcOpen';
 import { ashen, causeway, crack, crust, pebbles, volcanoExits } from './lpcVolcano';
 
@@ -34,7 +36,7 @@ abstract class OpenRock extends OpenWorld {
   /** 불빛 자리 따위를 미리 셈한다 */
   protected begin() {}
   protected rockSheet(): CanvasImageSource {
-    return this.scene.textures.getFrame(ATLAS, 'roof').source.image as HTMLImageElement;
+    return this.scene.textures.getFrame(mineTex(this.scene), 'roof').source.image as HTMLImageElement;
   }
 
   protected cell(x: number, y: number): string | undefined {
@@ -48,15 +50,15 @@ abstract class OpenRock extends OpenWorld {
   private roof = (x: number, y: number) => x < 0 || x >= this.W || (this.solid(x, y) && !(y >= 0 && y < this.H && this.faced[y * this.W + x]));
 
   protected tile(g: CanvasRenderingContext2D, name: string, dx: number, dy: number, sy = 0, h?: number) {
-    const f = this.scene.textures.getFrame(ATLAS, name);
+    const f = this.scene.textures.getFrame(mineTex(this.scene), name);
     const ch = h ?? f.cutHeight - sy;
     g.drawImage(this.sheet, f.cutX, f.cutY + sy, f.cutWidth, ch, dx, dy, f.cutWidth, ch);
   }
 
   /** 바위 윗면: 검은 속 + 둘레의 밝은 턱 */
   protected roofs(g: CanvasRenderingContext2D, each: Each) {
-    const f = this.scene.textures.getFrame(ATLAS, 'roof');
-    const inner = this.scene.textures.getFrame(ATLAS, 'inner');
+    const f = this.scene.textures.getFrame(mineTex(this.scene), 'roof');
+    const inner = this.scene.textures.getFrame(mineTex(this.scene), 'inner');
     const Q = PX / 2;
     const { roof } = this;
     each(0, (x, y, dx, dy) => {
@@ -229,7 +231,7 @@ export class OpenMine extends OpenRock {
     const near = this.lights.map((l) => ({ ...l, x: l.x - X * PX, y: l.y - Y * PX })).filter((l) => l.x > -l.r && l.y > -l.r && l.x < CPX + l.r && l.y < CPX + l.r);
     const q = this.dark.g;
     q.globalCompositeOperation = 'copy';
-    q.fillStyle = 'rgba(14,6,18,.52)';
+    q.fillStyle = mineTex(this.scene) === ATLAS ? 'rgba(14,6,18,.52)' : 'rgba(24,12,40,.4)';
     q.fillRect(0, 0, CPX, CPX);
     q.globalCompositeOperation = 'destination-out';
     for (const l of near) q.drawImage(this.hole, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
@@ -244,7 +246,7 @@ export class OpenMine extends OpenRock {
     return settings.lowFx ? null : add(this.scene.add.image(x, y, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(scale).setAlpha(0.3).setDepth(depth));
   }
   private lamp(add: Keep, cx: number, bottom: number, depth: number) {
-    const img = add(this.scene.add.image(cx, bottom, ATLAS, 'lamp0').setOrigin(0.5, 1).setScale(K).setDepth(depth));
+    const img = add(this.scene.add.image(cx, bottom, mineTex(this.scene), 'lamp0').setOrigin(0.5, 1).setScale(K).setDepth(depth));
     const l = { img, glow: this.glow(add, cx, bottom - 6, 0xffa040, 1.7, depth + 0.1), seed: cx * 0.7 + bottom };
     this.lamps.add(l);
     img.once('destroy', () => this.lamps.delete(l));
@@ -263,7 +265,7 @@ export class OpenMine extends OpenRock {
         this.lamp(add, cx, bottom, 0.8);
         continue;
       }
-      add(scene.add.image(cx, bottom, ATLAS, w.tex).setOrigin(0.5, 1).setScale(K).setDepth(0.8));
+      add(scene.add.image(cx, bottom, mineTex(scene), w.tex).setOrigin(0.5, 1).setScale(K).setDepth(0.8));
       if (w.gem) this.gem(chunk, add, cx, bottom, 0.8, w.tex === 'crystal2');
     }
     for (let y = chunk.cy * CHUNK; y < (chunk.cy + 1) * CHUNK; y++) {
@@ -271,7 +273,7 @@ export class OpenMine extends OpenRock {
         if (this.cell(x, y) !== 'P') continue;
         const cx = x * TILE + TILE / 2;
         const bottom = (y + 1) * TILE;
-        const img = add(scene.add.image(cx, bottom, ATLAS, 'post').setOrigin(0.5, 1).setScale(K).setDepth(bottom));
+        const img = add(scene.add.image(cx, bottom, mineTex(scene), 'post').setOrigin(0.5, 1).setScale(K).setDepth(bottom));
         chunk.trees.push({ img, cx, half: 9, tall: img.displayHeight });
         this.lamp(add, cx, bottom - 20, bottom + 0.2);
       }
@@ -280,6 +282,13 @@ export class OpenMine extends OpenRock {
       if (Math.floor(p.x / CHUNK) !== chunk.cx || Math.floor(p.y / CHUNK) !== chunk.cy) continue;
       if (p.tex.startsWith('crystal') || p.tex === 'box2') this.gem(chunk, add, (p.x + p.w / 2) * TILE, (p.y + 1) * TILE, (p.y + 1) * TILE, p.tex === 'crystal2');
     }
+  }
+
+  /** 손으로 놓은 소품도 같은 그림에서 */
+  protected override propLook(atlas: string, frame: string) {
+    const tex = mineTex(this.scene);
+    if (tex === ATLAS) return super.propLook(atlas, frame);
+    return atlas === 'mine' ? { tex, frame } : { tex: softTexture(this.scene, `lpc-${atlas}`, frame), frame: undefined };
   }
 
   protected override lively(time: number) {

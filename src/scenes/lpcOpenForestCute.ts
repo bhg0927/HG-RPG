@@ -4,6 +4,7 @@ import { TILE } from '../config';
 import { SOLID } from '../data/maps';
 import { settings } from '../input/controls';
 import { softTexture } from './cute';
+import { drawBones } from './lpcDungeonCute';
 import { type Chunk, CPX, type Each, K, type Keep, PX, stamp } from './lpcOpen';
 import { OpenCute } from './lpcOpenCute';
 
@@ -101,5 +102,25 @@ export class OpenForestCute extends OpenCute {
       if (img.texture?.key !== 'glow') img.setTint(0xb4c6e0);
       return o;
     });
+  }
+}
+
+/** 늑대 굴: 숲속 빈터. 가운데에 달빛이 고이고 뼈가 흩어져 있다 */
+export class DenCute extends OpenForestCute {
+  private readonly pool = stamp(128, [[0, 'rgba(200,230,255,0.26)'], [0.6, 'rgba(200,230,255,0.12)'], [1, 'rgba(200,230,255,0)']]);
+
+  protected override *draw(g: CanvasRenderingContext2D, X: number, Y: number, each: Each): Generator<void> {
+    yield* super.draw(g, X, Y, each);
+    const free = (x: number, y: number) => x >= 0 && y >= 0 && x < this.W && y < this.H && !SOLID.has(this.at(x, y));
+    g.globalAlpha = 0.85;
+    each(0, (x, y, dx, dy) => {
+      const r = this.rng(x, y, 31);
+      // 바위와 나무에 가리지 않는 칸에만
+      if (!free(x, y) || !free(x, y + 1) || !free(x, y + 2) || this.isDirt(x, y) || r() > 0.06) return;
+      drawBones(g, dx / 2, dy / 2, r());
+    });
+    g.globalAlpha = 1;
+    const [cx, cy] = [(this.W / 2 - X) * PX, (8.5 - Y) * PX];
+    g.drawImage(this.pool, cx - 300, cy - 210, 600, 420);
   }
 }

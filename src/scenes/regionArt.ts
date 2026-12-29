@@ -10,6 +10,7 @@ import { REGION_SHEETS, sheetsFor, variantsOf } from '../data/foes';
 import type { MapDef } from '../data/maps';
 import type { MercId } from '../data/mercs';
 import { VARIANTS } from '../data/variants';
+import { alwaysCute, CUTE_REGION, HAS_CUTE, urlOf, willBeCute } from './cute';
 
 const url = (n: string) => `assets/lpc/${n}.png`;
 const texKey = (n: string) => `lpc-${n}`;
@@ -18,18 +19,34 @@ const fileKey = (n: string) => `file-${n}`;
 const KEEP_GROUNDS = 3;
 const GROUND = 'lpc-ground-';
 let recent: string[] = [];
+/** 다듬은 그림이 남아 있는 지역 */
+let softFor = '';
 
 /** 켤 때: 파일만 받아 둔다 */
 export function preloadRegionFiles(scene: Phaser.Scene) {
   for (const n of Object.keys(REGION_SHEETS)) scene.load.binary(fileKey(n), url(n));
+  if (HAS_CUTE) for (const n of Object.keys(CUTE_REGION)) scene.load.binary(fileKey(`cute-${n}`), urlOf(n));
 }
+
+/** 올리고 내릴 그림 하나 */
+interface Sheet {
+  key: string;
+  file: string;
+  url: string;
+  size: readonly [number, number];
+}
+const oldSheet = (n: string): Sheet => ({ key: texKey(n), file: fileKey(n), url: url(n), size: REGION_SHEETS[n] });
+const newSheet = (n: string): Sheet => ({ key: `cute-${n}`, file: fileKey(`cute-${n}`), url: urlOf(n), size: [CUTE_REGION[n], CUTE_REGION[n]] });
 
 /** 지도에 들어가기 전(장면의 preload): 안 쓰는 그림을 내리고, 쓸 그림을 올린다 */
 export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[]) {
   const { textures, load, cache } = scene;
   if (map.art !== 'lpc') return;
-  const need = new Set(sheetsFor(map, party));
-  for (const n of Object.keys(REGION_SHEETS)) if (!need.has(n) && textures.exists(texKey(n))) textures.remove(texKey(n));
+  // 새 그림이 있는 몬스터는 새 그림만 올린다 (예전 그림은 올리지 않아 메모리를 아낀다)
+  const cute = willBeCute(scene, map);
+  const need = [...new Set(sheetsFor(map, party))].filter((n) => !(cute && alwaysCute(n))).map((n) => (cute && n in CUTE_REGION ? newSheet(n) : oldSheet(n)));
+  const keep = new Set(need.map((s) => s.key));
+  for (const s of [...Object.keys(REGION_SHEETS).map(oldSheet), ...Object.keys(CUTE_REGION).map(newSheet)]) if (!keep.has(s.key) && textures.exists(s.key)) textures.remove(s.key);
 
   // 구운 바닥은 최근 몇 곳만
   if (!map.open) recent = [map.id, ...recent.filter((id) => id !== map.id)].slice(0, KEEP_GROUNDS);
@@ -38,20 +55,22 @@ export function prepareRegion(scene: Phaser.Scene, map: MapDef, party: MercId[])
   const dyed = new Set([...variantsOf(map)].flatMap((id) => ['lpc', 'cute'].map((art) => `${DYED}${art}-${VARIANTS[id].base}-${dyeOf(id)}`)));
   if (!map.safe) for (const k of textures.getTextureKeys()) if (k.startsWith(DYED) && !dyed.has(k)) textures.remove(k);
 
-  // 새 그림 곁에 두려고 다듬은 예전 그림
-  if (!map.safe && !['field', 'dungeon', 'forest'].includes(map.id)) for (const k of textures.getTextureKeys()) if (k.startsWith('cute-old-')) textures.remove(k);
+  // 새 그림 곁에 두려고 다듬은 예전 그림: 다른 지역으로 가면 지운다 (요새에 들렀다 돌아올 때는 남긴다)
+  if (!map.safe && softFor !== map.id) {
+    softFor = map.id;
+    for (const k of textures.getTextureKeys()) if (k.startsWith('cute-old-')) textures.remove(k);
+  }
 
   const urls: string[] = [];
-  for (const n of need) {
-    if (textures.exists(texKey(n))) continue;
-    const [frameWidth, frameHeight] = REGION_SHEETS[n];
-    const file = cache.binary.get(fileKey(n)) as ArrayBuffer | undefined;
-    const from = file ? URL.createObjectURL(new Blob([file], { type: 'image/png' })) : url(n);
+  for (const { key, file: fk, url: address, size: [frameWidth, frameHeight] } of need) {
+    if (textures.exists(key)) continue;
+    const file = cache.binary.get(fk) as ArrayBuffer | undefined;
+    const from = file ? URL.createObjectURL(new Blob([file], { type: 'image/png' })) : address;
     if (file) urls.push(from);
     // 켤 때 못 받은 파일은 다시 받아 본다. 오래 걸리면 그만두고 예전 그림으로 (LpcSkin.for)
-    load.spritesheet(texKey(n), from, { frameWidth, frameHeight }, { timeout: 8000 } as Phaser.Types.Loader.XHRSettingsObject);
+    load.spritesheet(key, from, { frameWidth, frameHeight }, { timeout: 8000 } as Phaser.Types.Loader.XHRSettingsObject);
   }
-  if (!need.size) return;
+  if (!need.length) return;
   // 오래 걸릴 때만 알린다
   const note = document.createElement('div');
   note.className = 'loading-note';

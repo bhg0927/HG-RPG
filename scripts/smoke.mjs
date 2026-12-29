@@ -1058,7 +1058,7 @@ async function regionArt() {
   // 켤 때 파일을 못 받았고 다시 받기도 안 되면: 멈추지 않고 예전 그림으로
   const p2 = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   p2.on('pageerror', (e) => problems.push(`[그림 없음] ${e.message}`));
-  await p2.route('**/lpc/wolf.png', (r) => r.abort());
+  await p2.route(/\/wolf\.png$/, (r) => r.abort());
   await p2.goto(URL_);
   await p2.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 15000 });
   await go(p2, 'forest');

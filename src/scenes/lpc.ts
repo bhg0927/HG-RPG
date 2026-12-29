@@ -16,7 +16,7 @@ import { DYED, preloadRegionFiles } from './regionArt';
 import { isCute, preloadCute, softSheet } from './cute';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { OpenCute } from './lpcOpenCute';
-import { OpenForestCute } from './lpcOpenForestCute';
+import { DenCute, OpenForestCute } from './lpcOpenForestCute';
 import { DungeonCute } from './lpcDungeonCute';
 import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
@@ -435,6 +435,10 @@ const SKINS = {
   'cute-goblin': { tex: 'cute-goblin', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-slinger': { tex: 'cute-slinger', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-chief': { tex: 'cute-chief', cols: 6, foot: 140, mid: 108, head: 42, shadow: 1.7, walk: { row: 0, from: 0, n: 6, fps: 9 }, idle: { row: 4, from: 0, n: 6, fps: 5 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 6 } },
+  'cute-wolf': { tex: 'cute-wolf', cols: 5, foot: 76, mid: 62, head: 23, shadow: 1.35, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 12 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
+  'cute-bigwolf': { tex: 'cute-bigwolf', cols: 5, foot: 148, mid: 122, head: 40, shadow: 2.1, walk: { row: 0, from: 0, n: 5, fps: 9 }, run: { row: 4, from: 0, n: 5, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 5, fps: 7 }, dieByDir: true, howl: { row: 16, from: 0, n: 5, fps: 0 } },
+  'cute-skeleton': { tex: 'cute-skeleton', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
+  'cute-kobold': { tex: 'cute-kobold', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 14 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-treasuregob': { tex: 'cute-treasuregob', cols: 6, foot: 46, mid: 30, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 15 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-slime': { tex: 'cute-slime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 8 }, idle: { row: 0, from: 0, n: 4, fps: 5 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
   'cute-goldslime': { tex: 'cute-goldslime', cols: 8, foot: 84, mid: 68, head: 16, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 9 }, idle: { row: 0, from: 0, n: 4, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 8, fps: 14 } },
@@ -829,6 +833,12 @@ export class LpcWorld {
       return;
     }
     freeOpenGround(scene);
+    if (map.id === 'den' && isCute(map)) {
+      // 늑대 굴: 검은 숲과 같은 방식으로 그리되 좁으니 한 번에 다 만든다
+      this.open = new DenCute(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
+      this.open.sync((this.W * TILE) / 2, (this.H * TILE) / 2, true);
+      return;
+    }
     if (isMine(map)) {
       this.mine = new MineDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;

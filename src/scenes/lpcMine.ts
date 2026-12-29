@@ -4,6 +4,7 @@ import { tileAt, type MapDef } from '../data/maps';
 import { MINE_PROPS, type TownProp } from '../data/town';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
+import { mineTex } from './lpcMineCute';
 
 /**
  * 바위 동굴의 새 그림 (버려진 광산 · 무쇠 채굴장).
@@ -35,8 +36,8 @@ export function isMine(map: MapDef) {
 
 /** 바위 윗면: 검은 속 + 둘레의 밝은 턱 (roof = 윗면이 있는 칸) */
 export function drawRoof(g: CanvasRenderingContext2D, scene: Phaser.Scene, W: number, H: number, pad: { top: number; bottom: number }, roof: (x: number, y: number) => boolean) {
-  const f = scene.textures.getFrame(ATLAS, 'roof');
-  const inner = scene.textures.getFrame(ATLAS, 'inner');
+  const f = scene.textures.getFrame(mineTex(scene), 'roof');
+  const inner = scene.textures.getFrame(mineTex(scene), 'inner');
   const img = f.source.image as HTMLImageElement;
   const Q = PX / 2;
   for (let y = -pad.top; y < H + pad.bottom; y++) {
@@ -192,7 +193,7 @@ export function mineExits(g: CanvasRenderingContext2D, scene: Phaser.Scene, map:
 
 /** 광산 조각 하나를 바닥 그림에 */
 export function putMine(g: CanvasRenderingContext2D, scene: Phaser.Scene, name: string, x: number, y: number, sy = 0, h?: number) {
-  const f = scene.textures.getFrame(ATLAS, name);
+  const f = scene.textures.getFrame(mineTex(scene), name);
   const ch = h ?? f.cutHeight - sy;
   g.drawImage(f.source.image as HTMLImageElement, f.cutX, f.cutY + sy, f.cutWidth, ch, Math.round(x), Math.round(y), f.cutWidth, ch);
 }
@@ -242,7 +243,7 @@ export class MineDecor {
   }
 
   private add(tex: string, cx: number, bottom: number, depth = bottom) {
-    return this.scene.add.image(cx, bottom, ATLAS, tex).setOrigin(0.5, 1).setScale(K).setDepth(depth);
+    return this.scene.add.image(cx, bottom, mineTex(this.scene), tex).setOrigin(0.5, 1).setScale(K).setDepth(depth);
   }
 
   private glow(x: number, y: number, color: number, scale: number, depth: number) {
