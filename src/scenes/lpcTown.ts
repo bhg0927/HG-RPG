@@ -6,6 +6,7 @@ import type { BuildingId, Stage } from '../data/rebuild';
 import { settings } from '../input/controls';
 import { seededRng } from '../systems/loot';
 import type { TownLook } from '../systems/rebuild';
+import { softTexture } from './cute';
 
 /**
  * 변경 요새의 새 그림: 성벽 · 집 · 소품 · 주민.
@@ -427,11 +428,43 @@ export class TownDecor {
   private stone: Phaser.GameObjects.Image | null = null;
 
   /** fade: 플레이어를 가리면 비쳐야 하는 그림을 넘겨받는 곳 */
-  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly look: TownLook, fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void) {
-    this.houses(fade);
+  constructor(private readonly scene: Phaser.Scene, private readonly map: MapDef, private readonly look: TownLook, fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void, private readonly cute = false) {
+    if (cute) this.cuteHouses(fade);
+    else this.houses(fade);
     this.fences();
     for (const p of TOWN_PROPS) this.prop(p, fade);
     this.gateDressing();
+  }
+
+  /** 새 그림: 있는 것은 새 그림으로, 없는 것은 예전 그림을 다듬어서 */
+  private dress(img: Phaser.GameObjects.Image) {
+    if (!this.cute || !img.texture.key.startsWith('lpc-')) return img;
+    const f = img.frame.name;
+    if (f.startsWith('lamp')) return img.setTexture('cute-props', 'lamp');
+    if (f.startsWith('fence')) return img.setTexture('cute-props', 'fence-w');
+    return img.setTexture(softTexture(this.scene, img.texture.key, f === '__BASE' ? undefined : f));
+  }
+
+  private cuteHouses(fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void) {
+    const m = this.map;
+    for (let y = 0; y < m.rows.length; y++) {
+      for (let x = 0; x < m.rows[0].length; x++) {
+        if (tileAt(m, x, y) !== 'H' || tileAt(m, x - 1, y) === 'H' || tileAt(m, x, y + 1) === 'H') continue;
+        let w = 1;
+        while (tileAt(m, x + w, y) === 'H') w++;
+        const side = x < m.rows[0].length / 2 ? 0 : 1;
+        const bottom = (y + 1) * TILE;
+        // 새 집은 네 칸 폭. 작은 집(세 칸)은 성벽 쪽으로 붙인다
+        const cx = (x + w / 2) * TILE + (w === 4 ? 0 : side ? 7 : -7);
+        const img = this.scene.add.image(cx, bottom + 1, 'cute-props', w === 4 ? ['house-hall', 'house-inn'][side] : `house-small${side}`).setOrigin(0.5, 1).setScale(K).setDepth(bottom - 1);
+        fade(img, 38, 104);
+        const pot = (dx: number, n: number) => this.scene.add.image(cx + dx, bottom + 3, 'cute-props', `pot${n}`).setOrigin(0.5, 1).setScale(K).setDepth(bottom + 0.5);
+        pot(-27, side * 2);
+        pot(0, side * 2 + 1);
+        if (w === 4) this.shine(cx + 16, bottom - 17, bottom, 0xffc870, 0.8);
+        this.smoke(cx + 17, bottom - 92, bottom);
+      }
+    }
   }
 
   private add(tex: string, cx: number, bottom: number) {
@@ -470,7 +503,7 @@ export class TownDecor {
       for (let x = 0; x < m.rows[0].length; x++) {
         const c = tileAt(m, x, y);
         const bottom = (y + 1) * TILE;
-        if (c === 'F') this.add(tileAt(m, x + 1, y) === '.' ? 'fence-r' : tileAt(m, x - 1, y) === '.' ? 'fence-l' : 'fence', x * TILE + TILE / 2, bottom).setTint(this.dull);
+        if (c === 'F') this.dress(this.add(tileAt(m, x + 1, y) === '.' ? 'fence-r' : tileAt(m, x - 1, y) === '.' ? 'fence-l' : 'fence', x * TILE + TILE / 2, bottom)).setTint(this.dull);
         if (c === 'W' && tileAt(m, x - 1, y) !== 'W') {
           const well = this.add('well', (x + 1) * TILE, bottom + 2).setDepth(bottom);
           if (!this.look.ground) {
@@ -478,6 +511,7 @@ export class TownDecor {
             const cut = jag(72, 5, 44, 60, 6);
             well.setTexture(remade(this.scene, 'well', 'ruin', (px, py, p) => (py < cut[px] ? (p[3] = 0) : fade(p, 0.4, 0.8))));
           }
+          this.dress(well);
         }
       }
     }
@@ -531,7 +565,7 @@ export class TownDecor {
 
   /** 3단계 건물 양옆의 금빛 깃발 */
   private goldFlags(cx: number, bottom: number, half: number) {
-    for (const d of [-half, half]) this.scene.add.image(cx + d, bottom, flagTex(this.scene)).setOrigin(0.16, 1).setScale(K).setDepth(bottom + 0.2);
+    for (const d of [-half, half]) this.scene.add.image(cx + d, bottom, this.cute ? softTexture(this.scene, flagTex(this.scene)) : flagTex(this.scene)).setOrigin(0.16, 1).setScale(K).setDepth(bottom + 0.2);
   }
 
   /** 굴뚝 연기 */
@@ -548,7 +582,9 @@ export class TownDecor {
     const cx = (p.x + w / 2) * TILE;
     const bottom = (p.y + 1) * TILE;
     const img = this.add(p.tex === 'tower' ? 'barrel' : p.frames ? `${p.tex}0` : p.tex, cx, bottom);
-    const alive = p.of ? this.restyle(img, p) : p.lit === undefined || this.look.lamps >= p.lit;
+    const alive0 = p.of ? this.restyle(img, p) : p.lit === undefined || this.look.lamps >= p.lit;
+    const alive = alive0;
+    this.dress(img);
     if (p.lit !== undefined && !alive) img.setTint(0x6e6c6a);
     else if (!p.of && !p.glow) img.setTint(this.dull);
     if (img.displayHeight > 44) fade(img, img.displayWidth / 2, img.displayHeight);
@@ -578,6 +614,7 @@ export class TownDecor {
     for (const [x, tex] of banners) {
       const img = this.add(tex, x * TILE, TILE * 0.62).setDepth(0.6);
       if (crown && tex === 'banner') img.setTexture(goldBanner(this.scene)); // 다 지으면 붉은 깃발이 금빛으로
+      this.dress(img);
     }
     for (const x of [first - 0.8, last + 1.8]) this.prop({ x: x - 0.5, y: -0.7, tex: 'torch', frames: 3, fps: 8, glow: 0xffa040, glowY: 10 }, () => {});
   }
@@ -586,7 +623,7 @@ export class TownDecor {
   person(id: NpcId, x: number, y: number): boolean {
     this.scene.add.image(x, y + 2, 'lpc-shadow').setScale(K * 0.95).setDepth(1);
     if (id === 'waypoint') {
-      this.add('waystone', x, y + 5).setDepth(y);
+      this.dress(this.add('waystone', x, y + 5)).setDepth(y);
       // 돌 위에 떠 있는 푸른 빛
       this.stone = this.scene.add.image(x, y - 27, 'glow').setTint(0x58b8ff).setBlendMode(Phaser.BlendModes.ADD).setScale(0.5).setDepth(y + 1);
       const gem = this.scene.add.rectangle(x, y - 28, 4, 4, 0xbfe8ff).setStrokeStyle(1, 0x2a78d8).setAngle(45).setDepth(y + 1);
@@ -594,12 +631,12 @@ export class TownDecor {
       return true;
     }
     if (id === 'board') {
-      this.scene.add.image(x, y + 5, boardTex(this.scene)).setOrigin(0.5, 1).setScale(K).setDepth(y);
+      this.dress(this.scene.add.image(x, y + 5, boardTex(this.scene))).setOrigin(0.5, 1).setScale(K).setDepth(y);
       return true;
     }
     const row = NPC_ROW[id];
     if (row === undefined) return false;
-    const img = this.scene.add.image(x, y + 3, NPCS, row * 8 + 4).setOrigin(0.5, 62 / 64).setScale(K).setDepth(y);
+    const img = this.scene.add.image(x, y + 3, this.cute ? 'cute-npc' : NPCS, row * 8 + 4).setOrigin(0.5, 62 / 64).setScale(K).setDepth(y);
     this.people.push({ img, row, seed: row * 370 });
     return true;
   }
@@ -608,7 +645,12 @@ export class TownDecor {
     for (const m of this.moving) {
       const n = Math.floor((time * (m.p.fps ?? 6)) / 1000 + m.seed) % m.p.frames!;
       const f = `${m.p.tex}${n}`;
-      if (m.img.frame.name !== f) m.img.setFrame(f);
+      if (this.cute) {
+        if (m.p.tex !== 'lamp') {
+          const key = softTexture(this.scene, ATLAS, f);
+          if (m.img.texture.key !== key) m.img.setTexture(key);
+        }
+      } else if (m.img.frame.name !== f) m.img.setFrame(f);
       m.glow?.setAlpha(0.26 + 0.07 * Math.sin(time * 0.006 + m.seed) + 0.03 * Math.sin(time * 0.019 + m.seed));
     }
     for (const q of this.people) {

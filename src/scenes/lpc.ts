@@ -16,6 +16,7 @@ import { DYED, preloadRegionFiles } from './regionArt';
 import { isCute, preloadCute } from './cute';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { OpenCute } from './lpcOpenCute';
+import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
 import { OpenForest, OpenSwamp } from './lpcOpenWoods';
 import { drawTownWalls, witherGround, preloadTown, TOWN_KEYS, TownDecor } from './lpcTown';
@@ -829,6 +830,13 @@ export class LpcWorld {
     }
     if (map.floor === 'w') {
       this.dungeon = new DungeonDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      return;
+    }
+    if (map.id === 'town' && isCute(map)) {
+      cuteTownGround(scene, map, PAD, 2 - look!.ground, (x, y) => this.at(x, y), autoTile);
+      cuteTownPlants(scene, map, PAD, (x, y) => this.at(x, y), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      this.town = new TownDecor(scene, map, look!, (img, half, tall) => this.trees.push({ img, cx: img.getCenter().x, half, tall }), true);
+      this.ambience();
       return;
     }
     if (isForest(map)) this.forest = new ForestDecor(scene, map, (x, y) => this.at(x, y));

@@ -13,7 +13,7 @@ const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, 
 const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 
 /** 사람 · 몬스터 그림의 한 칸 크기 */
-const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96 };
+const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, treasuregob: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64 };
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */
@@ -35,7 +35,7 @@ export function chooseArt(scene: Phaser.Scene) {
 
 /** 이 지도를 새 그림으로 그리나 */
 export function isCute(map: Pick<MapDef, 'id'> | undefined): boolean {
-  return on && map?.id === 'field';
+  return on && (map?.id === 'field' || map?.id === 'town');
 }
 
 const dark = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b;
@@ -91,7 +91,7 @@ export function soften(img: CanvasImageSource, sx: number, sy: number, w: number
 export function softTexture(scene: Phaser.Scene, tex: string, frame?: string): string {
   const key = `cute-old-${tex}-${frame ?? ''}`;
   if (!scene.textures.exists(key)) {
-    const f = scene.textures.getFrame(tex, frame);
+    const f = scene.textures.get(tex).get(frame);
     scene.textures.addCanvas(key, soften(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight));
   }
   return key;

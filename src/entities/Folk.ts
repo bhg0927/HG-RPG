@@ -2,7 +2,9 @@
  * 구해 온 사람과 사냥개. 물리 몸이 없어 부딪히지도 맞지도 않는다. 걸을 곳은 부르는 쪽이 정한다.
  */
 import Phaser from 'phaser';
+import type { MapDef } from '../data/maps';
 import type { PersonId } from '../data/people';
+import { isCute } from '../scenes/cute';
 
 export type FolkLook = PersonId | 'dog';
 
@@ -52,6 +54,7 @@ export class Folk {
 
   constructor(private readonly scene: Phaser.Scene, id: FolkLook, x: number, y: number, name: string) {
     this.look = LOOKS[id];
+    if (this.look.tex === 'lpc-npc' && isCute((scene as unknown as { map?: MapDef }).map)) this.look = { ...this.look, tex: 'cute-npc' };
     this.fresh = scene.textures.exists(this.look.tex);
     this.shadow = scene.add.image(x, y + 2, scene.textures.exists('lpc-shadow') ? 'lpc-shadow' : 'shadow').setScale(id === 'dog' ? 0.4 : 0.48).setDepth(1);
     // 그림을 못 받았으면 예전 주민 모습으로
