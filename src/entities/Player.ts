@@ -570,7 +570,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (build().powers.has('icestep')) {
       const f = POWER_FX.icestep;
-      this.arena.playerBlast(this.x, this.y, f.radius, { mult: f.mult, heavy: false, knock: 0.3, proc: false, skip: this.iceHits });
+      for (const e of this.arena.enemiesNear(this.x, this.y, f.radius + 20)) {
+        if (this.iceHits.has(e) || e.untargetable || Phaser.Math.Distance.Between(this.x, this.y, e.x, e.y) > f.radius + e.radius) continue;
+        this.iceHits.add(e);
+        e.stun(f.stunMs);
+        if (e.stunned) fxOf(this.scene).flash(e.x, e.y - 4, 0xc8f2ff, 0.6, 0.8);
+      }
     }
     if (build().powers.has('frostwake')) {
       const f = POWER_FX.frostwake;
