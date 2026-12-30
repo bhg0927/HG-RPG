@@ -5,7 +5,7 @@ import { TILE } from '../config';
 import { findChar, MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
 
 /** 길잡이 돌에 나오는 지역 (이야기 순서) */
-export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch'];
+export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne'];
 
 /** 시련의 굴은 1층과 5층마다 바로 갈 수 있다 */
 export const DEEP_WAYPOINT_STEP = 5;
@@ -44,6 +44,7 @@ export function visitedFromFlags(f: Record<string, boolean>): FixedMapId[] {
   add('peak', f.dragonDefeated);
   add('antler', f.stagDefeated);
   add('watch', f.viceDefeated);
+  add('throne', f.namelessDefeated);
   return out;
 }
 
@@ -98,6 +99,7 @@ const BOSS_OF_FLAG: Record<NonNullable<ExitDef['requires']>, string> = {
   hydraDefeated: '늪의 히드라',
   dragonDefeated: '흑요 드래곤',
   stagDefeated: '서리뿔 큰사슴',
+  viceDefeated: '얼어붙은 부단장',
 };
 
 /** 막힌 출구가 어떻게 막혀 있나 */
@@ -114,6 +116,8 @@ export function blockedLook(to: MapId): string {
               ? '오래전에 무너진 산길'
               : to === 'lake'
                 ? '큰사슴이 지키는 북쪽 길'
+                : to === 'throne'
+                  ? '부단장이 막고 선 북쪽 길'
               : '길을 막은 무너진 돌무더기';
 }
 

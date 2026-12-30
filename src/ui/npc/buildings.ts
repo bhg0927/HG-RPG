@@ -15,7 +15,9 @@ import { restPrice } from '../../systems/services';
 import { face, goldHtml } from '../parts';
 import { type Actions, esc, show } from '../panel';
 import { ui } from '../ui';
-import { playChapter, readClue } from './story';
+import { NAMES } from '../../data/names';
+import { nameSoFar } from '../../systems/names';
+import { playChapter, playLines, readClue } from './story';
 
 const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60000));
 const head = (name: string, line: string) => `<div class="rb-head"><div class="npc-who"><b>${name}</b><small>${line}</small></div><div class="purse">${goldHtml(run.save.gold)}</div></div>`;
@@ -107,6 +109,7 @@ export function renderHall() {
       if (c) playChapter(c, renderHall);
     },
     clue: (el) => readClue(el.dataset.id as ClueId, renderHall),
+    stone: (el) => playLines('이름 조각', NAMES.find((n) => n.id === el.dataset.id)!.lines, renderHall),
   };
   const scene = (sc: Scene) =>
     sc.seen(s.flags)
@@ -117,9 +120,13 @@ export function renderHall() {
       ? `<div class="card">${face(c.face)}<div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(CHAPTER_NOTE)}</p></div><div class="c-side"><button data-act="chapter" data-id="${c.id}">다시 보기</button></div></div>`
       : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>${esc(c.hint ?? '아직 보지 못한 이야기')}</p></div></div>`;
   // 우두머리를 쓰러뜨린 장면 바로 뒤에 그다음 요새 장면
-  let body = SCENES.map((sc, i) => scene(sc) + (i ? chapter(CHAPTERS[i - 1]) : '')).join('');
+  let body = SCENES.map((sc, i) => scene(sc) + (i && CHAPTERS[i - 1] && !CHAPTERS[i - 1].when ? chapter(CHAPTERS[i - 1]) : '')).join('');
   // 뒷이야기는 엔딩을 본 뒤에만 자리가 보인다
   if (s.flags.dragonDefeated) body += `<h4 class="sect">뒷이야기</h4>${CHAPTERS.filter((c) => c.when).map(chapter).join('')}`;
+  const { names } = s.winter;
+  if (names.length) body += `<h4 class="sect">겨울의 이름 <small>${esc(nameSoFar(names))}</small></h4>${NAMES.filter((n) => names.includes(n.id))
+    .map((n) => `<div class="card"><div class="c-main"><div class="c-title">「${n.letter}」 ${esc(n.move)}</div><p>${esc(n.weak)}</p></div><div class="c-side"><button data-act="stone" data-id="${n.id}">읽기</button></div></div>`)
+    .join('')}`;
   const found = CLUES.filter((c) => s.story.clues.includes(c.id));
   body += `<h4 class="sect">옛 기사단의 단서 <small>${found.length} / ${CLUES.length}</small></h4>${found
     .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(MAPS[c.map].name)} · ${esc(MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name)}</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)

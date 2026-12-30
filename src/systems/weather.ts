@@ -18,6 +18,7 @@ const SKY: Partial<Record<MapId, [Weather, number][]>> = {
   volcano: [['clear', 0.62], ['ash', 0.24], ['cinder', 0.14]],
   antler: [['snow', 1]],
   watch: [['snow', 1]],
+  throne: [['snow', 1]],
   lake: [['snow', 1]],
   pass: [['snow', 1]], // 눈보라는 화톳불이 꺼진 구역에만 (scenes/world/winter.ts)
 };

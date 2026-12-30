@@ -27,7 +27,7 @@ import { buildPass } from './passMap';
 import { buildVolcano } from './volcanoMap';
 import type { OpenInfo } from './openKit';
 import type { PersonId } from './people';
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'antler' | 'lake' | 'watch' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'antler' | 'lake' | 'watch' | 'throne' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -37,7 +37,7 @@ export interface ExitDef {
   /** 시련의 굴 층 */
   depth?: number;
   /** 열리는 조건 (보스 처치 플래그) */
-  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated' | 'stagDefeated';
+  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated' | 'stagDefeated' | 'viceDefeated';
 }
 
 export interface MapDef {
@@ -451,12 +451,12 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     art: 'lpc',
     bg: 0x8fa4c0,
     body: true,
-    exits: { v: { to: 'lake', arrive: 'c' } },
+    exits: { v: { to: 'lake', arrive: 'c' }, '^': { to: 'throne', arrive: 'a', requires: 'viceDefeated' } },
     rows: [
-      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
-      'IIIRRRRRRRRRRRRRRRRRRRRRRRRIII',
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
+      'IIIRRRRRRRRRRR^^RRRRRRRRRRRIII',
       'IIR........................RII',
-      'IIR........................RII',
+      'IIR...........c............RII',
       'IR..R....................R..RI',
       'IR..........................RI',
       'IR..........................RI',
@@ -480,6 +480,47 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
     ],
   },
+  throne: {
+    id: 'throne',
+    name: '겨울의 왕좌',
+    floor: '.',
+    tier: 9,
+    level: '보스 · 권장 Lv 80',
+    art: 'lpc',
+    bg: 0x7d90b4,
+    body: true,
+    exits: { v: { to: 'watch', arrive: 'c' } },
+    // 화로 넷은 보스가 놓는다 (entities/Nameless.ts)
+    rows: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIIII..I..............I..IIIIII',
+      'IIII........................IIII',
+      'IIII...I................I...IIII',
+      'III..........................III',
+      'III..........................III',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II.............?..............II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'III..........................III',
+      'III..........................III',
+      'IIII...I................I...IIII',
+      'IIII........................IIII',
+      'IIIIII.........a..........IIIIII',
+      'IIIIIIIII..............IIIIIIIII',
+      'IIIIIIIIIIIIIIIvvIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+    ],
+  },
 };
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&', 'I']);
@@ -488,7 +529,7 @@ export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7', '8', 
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
 export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'beacon' | 'errand' | 'dog' | PersonId;
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', 'l', ';', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', 'l', ';', '?', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {

@@ -21,6 +21,7 @@ import { playLines } from '../../ui/npc/story';
 import { ui } from '../../ui/ui';
 import { tidy } from '../cute';
 import type { WorldScene } from '../WorldScene';
+import { flicker, placeHearth, setHeat } from './hearth';
 import { spawnDrop, trackPity } from './loot';
 import { makeEnemy, tierScale } from './spawns';
 
@@ -77,34 +78,6 @@ const TRIAL_HINT: Record<FireTrial, string> = {
 };
 const has = (b: Beacon, t: FireTrial) => !!b.def.trials?.includes(t);
 
-/** 돌로 두른 화톳불 자리 (코드로 그림) */
-function hearth(scene: Phaser.Scene): string {
-  const key = 'beacon-hearth';
-  if (scene.textures.exists(key)) return key;
-  const t = scene.textures.createCanvas(key, 56, 40)!;
-  const g = t.context;
-  const r = (c: string, x: number, y: number, w: number, h: number) => ((g.fillStyle = c), g.fillRect(x * 2, y * 2, w * 2, h * 2));
-  // 재 · 엇갈린 장작 · 둥글게 두른 돌
-  for (const [y, x, w] of [[6, 7, 14], [7, 5, 18], [8, 4, 20], [9, 4, 20], [10, 4, 20], [11, 5, 18], [12, 7, 14]]) r('#3a3440', x, y, w, 1);
-  for (const [y, x, w] of [[8, 8, 12], [9, 7, 14], [10, 8, 12]]) r('#6a6474', x, y, w, 1);
-  for (let k = 0; k < 9; k++) {
-    for (const [x, c] of [[9 + k, '#8a5c3c'], [17 - k, '#74492e']] as const) {
-      const y = 4 + Math.round(k * 0.7);
-      r('#2a1c18', x - 1, y - 1, 4, 4);
-      r(c, x, y, 2, 2);
-    }
-  }
-  const stones = [[8, 4], [12, 3], [16, 4], [4, 6], [20, 6], [2, 9], [22, 9], [4, 12], [20, 12], [8, 14], [12, 15], [16, 14]];
-  for (const [n, [x, y]] of stones.entries()) {
-    if (n < 3) continue; // 뒤쪽 돌은 장작에 가린다
-    r('#262030', x - 1, y - 1, 6, 5);
-    r('#8890a4', x, y, 4, 3);
-    r(n % 2 ? '#eef4fb' : '#bcc5d6', x, y, 4, 1);
-  }
-  t.refresh();
-  return key;
-}
-
 /** 가운데만 맑고 둘레가 하얗게 흐린 그림 */
 function whiteout(scene: Phaser.Scene): string {
   const key = 'whiteout';
@@ -142,9 +115,7 @@ export class WinterField {
     this.beacons = world.map.open!.fires!.map((def) => {
       const x = def.x * TILE + TILE / 2;
       const by = (def.y + 1) * TILE;
-      world.add.image(x, by + 2, hearth(world)).setOrigin(0.5, 1).setScale(0.5).setDepth(by - 1);
-      const flame = tidy(world.add.image(x, by - 2, 'lpc-town', 'fire0')).setOrigin(0.5, 1).setScale(0.62).setDepth(by);
-      const glow = settings.lowFx ? null : world.add.image(x, by - 10, 'glow').setTint(0xffa050).setBlendMode(Phaser.BlendModes.ADD).setDepth(by + 1).setScale(2.2);
+      const { flame, glow } = placeHearth(world, x, by);
       const name = world.add.text(x, by - 30, '', { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9000);
       world.npcs.push({ id: 'beacon', sprite: world.add.sprite(x, by + 4, 'px').setVisible(false) });
       const b: Beacon = { def, x, y: by - 4, lit: lit.includes(def.id), flame, glow, name };
@@ -165,8 +136,7 @@ export class WinterField {
   }
 
   private show(b: Beacon, heat = b.lit ? 1 : 0) {
-    b.flame.setVisible(heat > 0).setScale(0.62 * (0.45 + 0.55 * heat));
-    b.glow?.setVisible(heat > 0);
+    setHeat(b, heat);
     b.name.setText(b.lit ? b.def.name : `꺼진 ${b.def.name}`).setColor(b.lit ? '#ffe9b0' : '#c8d8ee');
   }
 
@@ -419,12 +389,7 @@ export class WinterField {
     this.storm = to > this.storm ? Math.min(to, this.storm + (CLEAR * dt) / 1000) : Math.max(to, this.storm - (CLEAR * dt) / 1000);
     // 지키는 불이 커질수록 앞이 트인다
     this.veil.setPosition(p.x, p.y - 4).setAlpha(this.storm * (1 - 0.6 * (this.vigil?.heat ?? 0)) * (0.94 + 0.06 * Math.sin(time * 0.0013)));
-    for (const b of this.beacons) {
-      if (!b.flame.visible) continue;
-      const n = Math.floor(time / 110) % 5;
-      if (b.flame.getData('n') !== n) tidy(b.flame.setData('n', n).setTexture('lpc-town', `fire${n}`));
-      b.glow?.setAlpha(0.42 + 0.1 * Math.sin(time * 0.006 + b.x));
-    }
+    for (const b of this.beacons) flicker(b, time);
     if (this.id === 'lake' && !ui.isOpen()) this.ice(time, dt);
     const v = this.vigil;
     if (!v || ui.isOpen()) return;

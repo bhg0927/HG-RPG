@@ -38,11 +38,12 @@ export const MAP_TRACK: Record<MapId, TrackId> = {
   antler: 'depths',
   lake: 'swamp',
   watch: 'depths',
+  throne: 'depths',
 };
 
 /** 지금 나와야 할 곡. boss = 싸우고 있는 보스 (없으면 null) */
 export function trackFor(map: MapId, boss: EnemyKind | null): TrackId {
   if (!boss) return MAP_TRACK[map];
-  if (boss === 'dragon') return 'dragon';
+  if (boss === 'dragon' || boss === 'nameless') return 'dragon';
   return boss === 'golem' || boss === 'hydra' || boss === 'stag' || boss === 'vice' || isGiant(boss) ? 'boss2' : 'boss';
 }

@@ -292,6 +292,7 @@
 | bear · bear-face | tapatilorenzo (2022) | 위 「큰사슴의 벌판」과 같은 묶음 · 같은 조건 | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) 의 `bear, black` | 푸른 겨울 털빛으로 바꿈 |
 | fox · fox-face | tapatilorenzo (2022) | 위와 같음 | 같은 묶음의 `fox, woods` | 푸른 털빛과 둘레선. 걷는 동작으로 덮치기를 만듦 |
 | vice · vice-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-sword.png` | 갑옷 · 망토 · 살빛을 바꾸고 얼음을 덧그림 |
+| nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 |
 | merc-lancer · lancer-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-bare.png` | 옷 색을 바꾸고 창과 두건을 새로 그림 |
 
 썰매꾼 · 약초꾼 · 종지기 · 심부름꾼은 이 문서에 이미 적힌 사람 그림의 옷 색을 게임이 실행 중에 바꾼 것입니다. 파일은 늘지 않았습니다.

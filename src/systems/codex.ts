@@ -43,6 +43,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'dragon', name: '흑요 드래곤', where: '용의 둥지', boss: true },
   { kind: 'stag', name: '서리뿔 큰사슴', where: '큰사슴의 벌판', boss: true },
   { kind: 'vice', name: '얼어붙은 부단장', where: '북쪽 망루', boss: true },
+  { kind: 'nameless', name: '이름 없는 겨울', where: '겨울의 왕좌', boss: true },
   ...GIANT_DEFS.map((d) => ({ kind: d.kind, name: d.name, where: d.where, boss: true })),
 ];
 const KINDS = new Set(CODEX_MONSTERS.map((m) => m.kind));

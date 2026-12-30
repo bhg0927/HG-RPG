@@ -3,7 +3,7 @@
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
-import { BAT, BEAR, BIGWOLF, CHAMPION, CHIEF, DEEP_BODY, DRAGON, DRAKE, ELITE, ENEMY_AI, type EnemyStats, FOX, GOBLIN, GOLD_SLIME, GOLEM, HYDRA, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, STAG, TILE, TOAD, TREASURE_GOB, VICE, WITCH, WOLF } from '../../config';
+import { BAT, BEAR, CHAMPION, DEEP_BODY, DRAKE, ELITE, ENEMY_AI, type EnemyStats, FOX, GOBLIN, GOLD_SLIME, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, TILE, TOAD, TREASURE_GOB, WITCH, WOLF } from '../../config';
 import { GATES, NPC_CHARS, SOLID, roomIndex } from '../../data/maps';
 import { BigWolf } from '../../entities/BigWolf';
 import { Dragon } from '../../entities/Dragon';
@@ -18,9 +18,10 @@ import { GoblinChief } from '../../entities/GoblinChief';
 import { Golem } from '../../entities/Golem';
 import { Hydra } from '../../entities/Hydra';
 import { Stag } from '../../entities/Stag';
+import { Nameless } from '../../entities/Nameless';
 import { Vice } from '../../entities/Vice';
 import { build, run } from '../../state/game';
-import { AWAKEN_LEVEL, awakenScale, awakenedBoss, riftStage } from '../../systems/awaken';
+import { awakenLevelOf, awakenScale, awakenedBoss, BOSS_INFO, isWinterBoss, riftStage } from '../../systems/awaken';
 import { type VariantId, VARIANTS } from '../../data/variants';
 import { bossStats, openScale, zoneScale } from '../../systems/levels';
 import { ui } from '../../ui/ui';
@@ -29,7 +30,7 @@ import { isCute } from '../cute';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
-import { BOSS_CHARS, FOE_CHARS, isWinterBoss, type LairBoss, type NormalKind } from '../../data/foes';
+import { BOSS_CHARS, FOE_CHARS, type LairBoss, type NormalKind } from '../../data/foes';
 
 /** 몬스터마다의 기본 수치 */
 export const FOE_STATS: Record<NormalKind, EnemyStats> = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats, fox: FOX.stats, bear: BEAR.stats };
@@ -90,14 +91,13 @@ export function makeElite(world: WorldScene, x: number, y: number, kind: NormalK
 
 /** 보스 만들기: 원래 모습 · 각성(엔딩 뒤 고른 단계) · 균열(층에 따라) */
 export function spawnBoss(world: WorldScene, id: LairBoss, x: number, y: number) {
-  if (id === 'stag' && world.startInfo.arrive === 'c') return; // 호수에서 돌아오는 길: 이미 지나온 문지기는 나타나지 않는다
+  if ((id === 'stag' || id === 'vice') && world.startInfo.arrive === 'c') return; // 북쪽에서 돌아오는 길: 이미 지나온 문지기는 나타나지 않는다
   const rift = !!world.map.rift;
   const { practice } = world;
-  const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : !isWinterBoss(id) && run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0; // 긴 겨울의 보스는 각성 대신 혹한
-  const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats, stag: STAG.stats, vice: VICE.stats }[id];
-  const st = lv > 0 && !isWinterBoss(id) ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(base, world.map.id); // 보스 수치 = 1배 기준 × 지역 배율
-  const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon, stag: Stag, vice: Vice }[id];
-  const boss = new Cls(world, x, y, world, st);
+  const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : run.save.awaken[id].pick; // 아직 각성 전이면 0
+  const st = lv > 0 ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(BOSS_INFO[id].base, world.map.id); // 보스 수치 = 1배 기준 × 지역 배율
+  const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon, stag: Stag, vice: Vice, nameless: Nameless }[id];
+  const boss = new Cls(world, x, y, world, st, run.save.winter.names);
   boss.room = -1;
   boss.awaken = lv;
   boss.rift = rift;
@@ -106,11 +106,11 @@ export function spawnBoss(world: WorldScene, id: LairBoss, x: number, y: number)
   if (practice) world.time.delayedCall(700, () => ui.toast(`연습: ${st.name}. 보상도 손실도 없음. 그만두려면 귀환 버튼`, 'info'));
   if (lv > 0) {
     boss.setBaseTint(0xd8b0ff);
-    run.zoneLv = AWAKEN_LEVEL;
+    run.zoneLv = awakenLevelOf(id, rift);
     run.elevated = true;
-    const sc = awakenScale(lv);
+    const sc = awakenScale(lv, isWinterBoss(id));
     if (!practice) world.time.delayedCall(700, () =>
-      ui.toast(rift ? `봉인의 균열! ${st.name} 출현! 쓰러뜨리면 창살 개방 (각성 ${lv}단계급)` : `${st.name} (각성 1단계 = 드래곤 급 · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계 변경은 촌장에게서`, 'warn'),
+      ui.toast(rift ? `봉인의 균열! ${st.name} 출현! 쓰러뜨리면 창살 개방 (각성 ${lv}단계급)` : `${st.name} (${isWinterBoss(id) ? 'Lv 80' : '각성 1단계 = 드래곤 급'} · 지금 체력 ×${sc.hp.toFixed(1)} · 공격 ×${sc.atk.toFixed(1)}). 단계 변경은 촌장에게서`, 'warn'),
     );
   }
   world.boss = boss;

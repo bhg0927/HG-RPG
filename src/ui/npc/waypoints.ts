@@ -36,12 +36,13 @@ const SPOTS: Record<MapId, [number, number]> = {
   antler: [37, 8],
   lake: [14, 21],
   watch: [8, 6],
+  throne: [22, 4],
 };
 /** 그곳을 대표하는 얼굴 */
-const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake', pass: 'wolf', antler: 'stag', lake: 'fox', watch: 'vice' };
+const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake', pass: 'wolf', antler: 'stag', lake: 'fox', watch: 'vice', throne: 'nameless' };
 const LINKS: [MapId, MapId][] = [
   ['town', 'field'], ['field', 'dungeon'], ['field', 'deep'], ['field', 'forest'], ['field', 'swamp'], ['field', 'volcano'], ['field', 'pass'],
-  ['forest', 'den'], ['forest', 'mine'], ['mine', 'quarry'], ['swamp', 'lair'], ['volcano', 'peak'], ['pass', 'antler'], ['antler', 'lake'], ['lake', 'watch'],
+  ['forest', 'den'], ['forest', 'mine'], ['mine', 'quarry'], ['swamp', 'lair'], ['volcano', 'peak'], ['pass', 'antler'], ['antler', 'lake'], ['lake', 'watch'], ['watch', 'throne'],
 ];
 
 /** 세계 지도에서는 짧게 */

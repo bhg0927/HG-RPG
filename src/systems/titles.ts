@@ -3,15 +3,17 @@
  */
 import { NIGHT_FOES } from '../data/variants';
 import { GIANT_DEFS } from '../data/giants';
+import { NAMES } from '../data/names';
 import { PEOPLE } from '../data/people';
 import type { PeopleState } from './people';
-import { BOSS_IDS, clearedStage, type AwakenState, type BossId } from './awaken';
+import { clearedStage, CORE_IDS, WINTER_IDS, type AwakenState, type BossId } from './awaken';
 
 export interface TitleInput {
   awaken: AwakenState;
   deepest: number;
   level?: number;
-  flags: { dragonDefeated: boolean; stagDefeated?: boolean; viceDefeated?: boolean };
+  flags: { dragonDefeated: boolean; stagDefeated?: boolean; viceDefeated?: boolean; namelessDefeated?: boolean };
+  winter?: { names: readonly string[]; hard?: boolean };
   codex?: { kills: Record<string, number> };
   hunted?: Partial<Record<string, number>>;
   people?: PeopleState;
@@ -35,6 +37,8 @@ export const TITLES: TitleDef[] = [
   { id: 'knight', name: '변경의 기사', how: '흑요 드래곤 처치', ok: (s) => s.flags.dragonDefeated },
   { id: 'stag', name: '고개를 연 자', how: '서리뿔 큰사슴 처치', ok: (s) => !!s.flags.stagDefeated },
   { id: 'vice', name: '마지막 교대', how: '얼어붙은 부단장 처치', ok: (s) => !!s.flags.viceDefeated },
+  { id: 'nameless', name: '긴 밤을 끝낸 자', how: '이름 없는 겨울 처치', ok: (s) => !!s.flags.namelessDefeated },
+  { id: 'caller', name: '이름을 부르는 자', how: '겨울의 이름 조각 넷 모두 찾기', ok: (s) => (s.winter?.names.length ?? 0) >= NAMES.length },
   { id: 'lv80', name: '겨울을 건넌 자', how: '레벨 80 도달', ok: (s) => (s.level ?? 0) >= 80 },
   ...GIANT_DEFS.map((d) => ({ id: d.kind === 'giant' ? 'giant1' : d.kind, name: d.title, how: `${d.name} 처치`, ok: (s: TitleInput) => (s.codex?.kills[d.kind] ?? 0) > 0 })),
   { id: 'giants', name: '거인들의 왕', how: '거인 다섯 모두 처치', ok: (s) => GIANT_DEFS.every((d) => (s.codex?.kills[d.kind] ?? 0) > 0) },
@@ -45,8 +49,10 @@ export const TITLES: TitleDef[] = [
   boss('hydra', 5, '세 머리를 벤 자', '히드라'),
   boss('dragon', 5, '용 사냥꾼', '드래곤'),
   boss('dragon', 10, '용을 재운 자', '드래곤'),
-  { id: 'all5', name: '다섯 봉인의 수호자', how: '보스 다섯 모두 각성 5단계 처치', ok: (s) => BOSS_IDS.every((b) => clearedStage(s.awaken, b) >= 5) },
-  { id: 'all10', name: '잔불의 전설', how: '보스 다섯 모두 각성 10단계 처치', ok: (s) => BOSS_IDS.every((b) => clearedStage(s.awaken, b) >= 10) },
+  { id: 'all5', name: '다섯 봉인의 수호자', how: '보스 다섯 모두 각성 5단계 처치', ok: (s) => CORE_IDS.every((b) => clearedStage(s.awaken, b) >= 5) },
+  { id: 'all10', name: '잔불의 전설', how: '보스 다섯 모두 각성 10단계 처치', ok: (s) => CORE_IDS.every((b) => clearedStage(s.awaken, b) >= 10) },
+  { id: 'winter5', name: '겨울의 벗', how: '긴 겨울의 보스 셋 모두 각성 5단계 처치', ok: (s) => WINTER_IDS.every((b) => clearedStage(s.awaken, b) >= 5) },
+  { id: 'winter10', name: '하얀 고요', how: '긴 겨울의 보스 셋 모두 각성 10단계 처치', ok: (s) => WINTER_IDS.every((b) => clearedStage(s.awaken, b) >= 10) },
   { id: 'deep31', name: '균열을 넘은 자', how: '시련의 굴 31층 도달', ok: (s) => s.deepest >= 31 },
   { id: 'deep41', name: '심연의 순례자', how: '시련의 굴 41층 도달', ok: (s) => s.deepest >= 41 },
   { id: 'deep51', name: '끝을 본 자', how: '시련의 굴 51층 도달', ok: (s) => s.deepest >= 51 },

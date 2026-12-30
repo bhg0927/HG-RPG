@@ -3,6 +3,7 @@
  */
 import type { OpenFire } from '../data/frozen';
 import { LAKE_FIRES } from '../data/lakeMap';
+import { NAME_IDS, type WinterMove } from '../data/names';
 import { FIRES } from '../data/passMap';
 
 export interface WinterSave {
@@ -13,6 +14,8 @@ export interface WinterSave {
   hard: boolean;
   /** 세기를 물어봤나 (처음 들어설 때 한 번) */
   asked: boolean;
+  /** 찾은 겨울의 이름 조각 (data/names.ts) */
+  names: WinterMove[];
 }
 
 /** 이 레벨부터 혹한을 고를 수 있다 */
@@ -59,7 +62,7 @@ export function sanitizeWinter(raw: unknown, flags: Record<string, boolean>): Wi
     return out;
   };
   const fires = kept(FIRES, w.fires, flags.dragonDefeated);
-  return { fires, lake: kept(LAKE_FIRES, w.lake, flags.dragonDefeated && flags.stagDefeated), hard: !!flags.dragonDefeated && w.hard === true, asked: w.asked === true };
+  return { fires, lake: kept(LAKE_FIRES, w.lake, flags.dragonDefeated && flags.stagDefeated), hard: !!flags.dragonDefeated && w.hard === true, asked: w.asked === true, names: flags.dragonDefeated && Array.isArray(w.names) ? NAME_IDS.filter((n) => (w.names as unknown[]).includes(n)) : [] };
 }
 
 /** 갈라지는 얼음: 불 곁의 플레이어 발밑이 갈라져 솟는다. 움직이면 피한다 */

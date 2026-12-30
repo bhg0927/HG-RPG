@@ -27,7 +27,7 @@ export function preloadRegionFiles(scene: Phaser.Scene) {
   if (!HAS_CUTE) for (const n of Object.keys(REGION_SHEETS)) scene.load.binary(fileKey(n), url(n));
   else {
     for (const n of Object.keys(CUTE_REGION)) scene.load.binary(fileKey(`cute-${n}`), urlOf(n));
-    for (const n of ['stag', 'vice', 'bear', 'fox', 'merc-lancer']) scene.load.binary(fileKey(n), url(n)); // 긴 겨울의 것은 공개 그림뿐이다
+    for (const n of ['stag', 'vice', 'nameless', 'bear', 'fox', 'merc-lancer']) scene.load.binary(fileKey(n), url(n)); // 긴 겨울의 것은 공개 그림뿐이다
   }
 }
 

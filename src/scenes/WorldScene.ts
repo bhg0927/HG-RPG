@@ -4,7 +4,7 @@ import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, OPEN, 
 import { buffsUnlockedBetween } from '../data/buffs';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
-import { isWinterBoss, type LairBoss, MINIONS, type NormalKind } from '../data/foes';
+import { type LairBoss, MINIONS, type NormalKind } from '../data/foes';
 import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../data/maps';
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
@@ -24,7 +24,9 @@ import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
 import { beginPractice, endPractice, INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, gapHere, lastEmberGain, persist, run, sellItem, skillFx, stashItem, stats, weaponType } from '../state/game';
-import { BOSS_INFO, AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
+import { BOSS_INFO, awakenLevelOf, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance, isWinterBoss } from '../systems/awaken';
+import { nameSoFar } from '../systems/names';
+import type { WinterBeat } from '../entities/Nameless';
 import { computeDamage, nearest } from '../systems/combat';
 import { enterFloor, picksDue } from '../systems/deepRun';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
@@ -33,7 +35,7 @@ import { type GemSource, rollGem } from '../systems/gems';
 import { DOORS, DUMMY_AT, TOWN_PROPS } from '../data/town';
 import { arenaOf, type Practice, practiceMap } from '../systems/practice';
 import { Dummy } from '../entities/Dummy';
-import { pendingChapter, winterCame } from '../systems/story';
+import { pendingChapter, winterHere } from '../systems/story';
 import { firstText, STORY } from '../data/story';
 import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
 import { Sky } from './world/sky';
@@ -56,7 +58,7 @@ import { PERSON_IDS } from '../data/people';
 import { type PortalSave } from '../systems/travel';
 import { ui } from '../ui/ui';
 import { buildMap } from './world/mapBuild';
-import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, onStagDefeated, onViceDefeated, openGate, newTitles } from './world/bossStory';
+import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, onNamelessDefeated, onStagDefeated, onViceDefeated, openGate, newTitles } from './world/bossStory';
 import { spawnMarkers, FOE_STATS, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
 import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RECALL_MS } from './world/exits';
 import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
@@ -128,7 +130,7 @@ export function makeDeepMap(depth: number, rng: () => number = Math.random): Map
       '>': { to: 'deep', arrive: 'a', depth: depth + 1 },
       Z: { to: 'town', arrive: 'a' },
     },
-    rows: rift ? generateRift(rng).rows : generateDungeon(depth, rng).rows,
+    rows: rift ? generateRift(rng, run.save.flags.namelessDefeated).rows : generateDungeon(depth, rng).rows,
   };
 }
 
@@ -352,7 +354,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -381,7 +383,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.resting = false;
     if (this.map.id === 'town') {
       this.setupTown();
-      if (winterCame(run.save)) snowTown(this);
+      if (winterHere(run.save)) snowTown(this);
       this.folk = new TownPeople(this);
     }
     ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적에게 노려지는 중, 휴식 불가.' : (this.open?.restBlock() ?? null));
@@ -426,7 +428,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(4400, () => ui.toast('늪 마녀는 붙으면 순간이동. 마녀가 마법 지팡이를 갖고 있다는 소문…'));
     }
     if (this.map.id === 'antler' && !this.practice) this.time.delayedCall(900, () => ui.toast('돌진 예고선이 뜨면 얼음 기둥 뒤로. 기둥을 들이받은 큰사슴은 멍해진다', 'warn'));
-    if (this.map.id === 'watch') this.time.delayedCall(900, () => ui.toast('푸른 고리가 뜨면 손을 멈추기. 참고 기다리면 자세가 무너진다', 'warn'));
+    if (this.map.id === 'throne' && !this.practice) {
+      const n = run.save.winter.names.length;
+      this.time.delayedCall(900, () => ui.toast(n ? `찾아낸 이름 「${nameSoFar(run.save.winter.names)}」. 공격 ${n}가지가 약해진다` : '이름을 모르는 겨울. 고개와 호수의 선돌에 이름 조각이 있다고 한다', n ? 'good' : 'warn'));
+    }
+    if (this.map.id === 'watch' && this.startInfo.arrive !== 'c') this.time.delayedCall(900, () => ui.toast('푸른 고리가 뜨면 손을 멈추기. 참고 기다리면 자세가 무너진다', 'warn'));
     if (this.map.id === 'lake' && run.save.winter.lake.length < 2) this.time.delayedCall(900, () => ui.toast('금이 간 짙은 얼음은 살얼음. 오래 서 있으면 깨진다', 'warn'));
     if (this.map.id === 'pass' && !run.save.winter.asked && !run.save.winter.fires.length && run.save.level >= HARD_FROM) this.time.delayedCall(700, () => askWinter(() => this.scene.restart(this.startInfo)));
     else if (this.map.id === 'pass' && !run.save.winter.fires.length) this.time.delayedCall(900, () => ui.toast('앞을 가리는 눈보라. 지도의 하늘빛 표시를 따라 꺼진 화톳불부터 찾기', 'warn'));
@@ -1021,7 +1027,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const sc = giant ? { ...tierScale(this, enemy), ...rewardScale(run.zoneLv), level: run.zoneLv } : tierScale(this, enemy);
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const awakenLv = enemy.awaken; // 각성 · 균열 보스
-    const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : isWinterBoss(enemy.kind) ? 9 : 0;
+    const bossTier = awakenLv > 0 ? (isWinterBoss(enemy.kind) ? 9 : 8) : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : isWinterBoss(enemy.kind) ? 9 : 0;
     const tier = bossTier || (giant ? GIANTS[this.map.id as RegionId]!.tier : Math.max(1, this.map.tier));
     let table: DropTable = DROPS[kind];
     // 고개와 호수의 몬스터는 서리 결정을 떨어뜨린다 (승급 재료)
@@ -1059,11 +1065,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       drop.items.push(makeItem(bossTier, Math.random, { slot, minRarity: awakenLv > 0 ? 3 : (table.minRarity ?? 1), luck: b.fortune }));
     }
     if (awakenLv > 0) {
-      const asc = awakenScale(awakenLv);
+      const asc = awakenScale(awakenLv, isWinterBoss(enemy.kind));
       // 골드는 드래곤 기준 (초반 보스도 각성하면 드래곤 급이므로)
-      const dg = DROPS.dragon.gold;
+      const dg = isWinterBoss(enemy.kind) ? DROPS[enemy.kind].gold : DROPS.dragon.gold;
       drop.gold = Math.round((dg[0] + Math.random() * (dg[1] - dg[0])) * asc.gold);
-      for (let i = 0; i < asc.bonusItems; i++) drop.items.push(makeItem(8, Math.random, { minRarity: 3, allowBoss: true, luck: b.fortune }));
+      for (let i = 0; i < asc.bonusItems; i++) drop.items.push(makeItem(bossTier, Math.random, { minRarity: 3, allowBoss: true, luck: b.fortune }));
       if (Math.random() < sealedChance(awakenLv, enemy.rift)) {
         drop.items.push(setPiece('sealed', 8, b.fortune));
         this.time.delayedCall(500, () => ui.toast('봉인 수호자 세트 조각 등장!', 'item', '#b48aff'));
@@ -1084,7 +1090,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     // 기술 룬 (보스 확정, 강화 몬스터 · 정예 가끔)
     if (bossTier || enemy.champion || enemy.elite) {
-      const rune = rollRune(awakenLv > 0 ? AWAKEN_LEVEL + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random, { theme: runeTheme(this.map.id), has: (t) => hasRuneType(run.save.techs, t), legend: awakenLv >= LEGEND_DROP.stage });
+      const rune = rollRune(awakenLv > 0 ? awakenLevelOf(enemy.kind, enemy.rift) + awakenLv : sc.level, bossTier ? 'boss' : 'champion', Math.random, { theme: runeTheme(this.map.id), has: (t) => hasRuneType(run.save.techs, t), legend: awakenLv >= LEGEND_DROP.stage });
       if (rune) {
         run.save.techs.bag[rune] = (run.save.techs.bag[rune] ?? 0) + 1;
         this.time.delayedCall(400, () => ui.toast(`✧ ${runeName(rune)} 획득 (메뉴 → 스킬)`, 'item', RUNES[parseRune(rune)!.type].color));
@@ -1117,7 +1123,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.killEffects(enemy);
 
     const bonus = comboExpBonus(this.combo);
-    const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
+    const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level, enemy.rift) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
     const exp = Math.round(baseExp * (1 + bonus) * (night ? NIGHT_BONUS.exp : 1));
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
     const lvBefore = run.save.level;
@@ -1161,7 +1167,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (enemy.kind === 'hydra') onHydraDefeated(this, x, y);
       if (enemy.kind === 'stag') onStagDefeated(this, x, y);
       if (enemy.kind === 'vice') onViceDefeated(this, x, y);
-      if (enemy.kind === 'dragon') onDragonDefeated(this, x, y, awakenLv);
+      if (enemy.kind === 'nameless') onNamelessDefeated(this, x, y, awakenLv);
+      else if (enemy.kind === 'dragon') onDragonDefeated(this, x, y, awakenLv);
       else if (awakenLv > 0) stageUp(this, enemy.kind as BossId, awakenLv);
       if (bossTier || giant) newTitles(this, titles, 4500);
     }
@@ -1250,11 +1257,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   summonMinions(x: number, y: number) {
     const bk = this.boss?.kind;
     sfx('roar');
-    ui.toast(bk === 'vice' ? '울리는 종소리! 얼음 밑에서 올라오는 가라앉은 파수꾼' : bk === 'stag' ? '큰사슴의 긴 울음! 눈 속에서 뛰쳐나오는 서리 늑대' : bk === 'bigwolf' ? '거대 늑대의 울부짖음! 달려오는 무리' : bk === 'hydra' ? '히드라의 포효! 늪에서 튀어나오는 독두꺼비' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 날아드는 드레이크' : bk === 'golem' ? '골렘의 땅울림! 광산 깊은 곳에서 기어 나오는 무언가' : '족장의 함성! 몰려오는 졸개들', 'warn');
+    if (bk !== 'nameless') ui.toast(bk === 'vice' ? '울리는 종소리! 얼음 밑에서 올라오는 가라앉은 파수꾼' : bk === 'stag' ? '큰사슴의 긴 울음! 눈 속에서 뛰쳐나오는 서리 늑대' : bk === 'bigwolf' ? '거대 늑대의 울부짖음! 달려오는 무리' : bk === 'hydra' ? '히드라의 포효! 늪에서 튀어나오는 독두꺼비' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 날아드는 드레이크' : bk === 'golem' ? '골렘의 땅울림! 광산 깊은 곳에서 기어 나오는 무언가' : '족장의 함성! 몰려오는 졸개들', 'warn');
     const kinds = MINIONS[(bk ?? 'chief') as LairBoss];
     // 각성한 보스의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
     // 초반 지역 · 균열에서도 드래곤 급 졸개가 되도록 지금 지도 배율을 되돌려 맞춘다
-    const aw = this.boss && this.boss.awaken > 0 ? awakenScale(this.boss.awaken) : null;
+    const aw = this.boss && this.boss.awaken > 0 && !isWinterBoss(this.boss.kind) ? awakenScale(this.boss.awaken) : null;
     const here = tierScale(this);
     const peak = zoneScale('peak');
     const deep = zoneScale('deep', 20);
@@ -1272,7 +1279,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(500, () => {
         portal.destroy();
         if (this.player.dead) return;
-        const e = makeEnemy(this, kind, sx, sy, false, boostOf(kind), bk === 'stag' ? 'frostwolf' : bk === 'vice' ? 'drowned' : undefined);
+        const e = makeEnemy(this, kind, sx, sy, false, boostOf(kind), bk === 'stag' || (bk === 'nameless' && kind === 'wolf') ? 'frostwolf' : bk === 'vice' || bk === 'nameless' ? 'drowned' : undefined);
         e.room = -1;
         e.notice();
       });
@@ -1314,6 +1321,30 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       'danger',
     );
     this.cameras.main.shake(250, 0.006);
+  }
+
+  /** 바람에 밀린다. 벽 · 얼음 · 출구 쪽으로는 밀리지 않는다 */
+  pushPlayer(dx: number, dy: number) {
+    const p = this.player;
+    const open = (x: number, y: number) => [-5, 5].every((k) => !this.solidAt(x + k, y - 3) && !this.solidAt(x + k, y + 4) && !this.map.exits[tileAt(this.map, Math.floor(x / TILE), Math.floor((y + 10) / TILE)) ?? '']);
+    if (open(p.x + dx, p.y)) p.x += dx;
+    if (open(p.x, p.y + dy)) p.y += dy;
+  }
+
+  /** 겨울의 왕좌: 싸움의 고비마다 */
+  onWinterBeat(beat: WinterBeat) {
+    const { boss: b, player: p } = this;
+    if (beat === 'night') ui.banner('긴 밤이 내려온다', '타오르는 화로 곁으로! 불은 차례로 옮겨 붙는다', '#9fc8ff');
+    else if (beat === 'dawn') {
+      sfx('success');
+      if (b) this.floatAt(b.x, b.y - 52, '밤이 걷혔다! 빈틈!', '#ffd27a', 16);
+    } else if (beat === 'call') {
+      sfx('roar');
+      this.floatAt(p.x, p.y - 34, '「이그나르드!」', '#ffb43a', 22);
+      this.cameras.main.flash(900, 255, 170, 80);
+      ui.banner('이그나르드', '이름을 들은 용이 잠결에 숨을 내쉰다. 화로 넷이 모두 살아났다', '#ffb43a');
+    } else if (beat === 'ready') ui.toast('🔥 화로 하나가 밝게 타오른다! 그 불에 다가서면 용의 불이 겨울을 덮친다', 'warn');
+    else if (b) this.floatAt(b.x, b.y - 52, '얼음이 녹는다!', '#ffb060', 17);
   }
 
   onBossEnrage(enemy: Enemy) {

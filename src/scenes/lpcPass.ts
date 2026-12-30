@@ -12,7 +12,7 @@ import { type Chunk, CPX, type Each, K, type Keep, OpenWorld, PX } from './lpcOp
 import { OpenForestCute } from './lpcOpenForestCute';
 
 /** 눈 덮인 곳: 고개 · 큰사슴의 벌판 · 호수 · 망루 */
-export const isPass = (map: Pick<MapDef, 'id'>) => map.id === 'pass' || map.id === 'antler' || map.id === 'lake' || map.id === 'watch';
+export const isPass = (map: Pick<MapDef, 'id'>) => map.id === 'pass' || map.id === 'antler' || map.id === 'lake' || map.id === 'watch' || map.id === 'throne';
 
 const hills = noiseOf(71);
 const rough = noiseOf(72);

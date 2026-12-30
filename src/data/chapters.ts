@@ -12,9 +12,13 @@ export interface Line {
   text: string;
   /** 큰 얼굴의 표정 (없으면 평소 얼굴) */
   mood?: Mood;
+  /** 5장의 물음에 이렇게 답했을 때만 (아직 답하지 않았으면 no) */
+  answer?: Answer;
 }
 export const ME = '나';
 const E = '촌장 에드릭';
+export const LEADER = '단장 이졸데';
+const L = LEADER;
 
 export type ClueId = PlaceClueId | EchoId;
 export type PlaceClueId = 'shrine' | 'tower' | 'gems' | 'chapel' | 'helm' | 'altar';
@@ -101,12 +105,12 @@ export const ECHOES: Echo[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1' | 'w2' | 'w3';
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1' | 'w2' | 'w3' | 'w4';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
-  after: BossFlag | 'viceDefeated';
+  after: BossFlag | 'namelessDefeated';
   /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 5장을 본 뒤 (긴 겨울) */
   when?: 'echo' | 'snow';
   /** 아직 못 본 장에 회관이 보여 줄 말 */
@@ -207,6 +211,17 @@ export const CHAPTERS: Chapter[] = [
       { clue: 'shrine', who: ME, text: '그분 이름도 위령비에 있습니까? 이번에는 제대로 불러 드리고 싶습니다.' },
       { who: ME, mood: 'shock', text: '쓰러지면서 「뒤를 보아라」 하고 말했습니다. 망루 너머에는 눈밖에 없었는데요.' },
       { who: E, text: '그렇다면 겨울에게도 주인이 있다는 말일세. 부단장이 막고 있던 것이 그 너머에 있겠구먼.' },
+    ],
+  },
+  {
+    id: 'w4', name: '긴 겨울 · 돌아온 이름', after: 'namelessDefeated', when: 'snow', face: 'elder', hint: '망루 너머 겨울의 왕좌에서 돌아온 뒤',
+    lines: [
+      { text: '눈이 그친 요새의 문 앞에 낡은 갑옷 차림의 사람이 서 있습니다. 촌장이 지팡이를 떨어뜨립니다.' },
+      { who: L, text: '막내야, 많이 늙었구나. 나는 하룻밤 잔 것 같은데.' },
+      { who: E, mood: 'sad', text: '단장님… 40년입니다. 저는 그날 뒤도 안 돌아보고 내려왔습니다.' },
+      { answer: 'yes', who: L, text: '내가 그러라고 했지. 여기 이 기사도 너를 용서했다던데, 이제 너도 너를 놓아주어라.' },
+      { answer: 'no', who: L, text: '내가 그러라고 했지. 용서는 저 기사가 천천히 정할 일이고, 너는 이제 고개를 들어라.' },
+      { who: L, text: '봉인은 옳았지만 용이 겨울을 막고 있던 줄은 아무도 몰랐다. 이번에는 그 값까지 위령비에 적어 두자.' },
     ],
   },
 ];

@@ -37,6 +37,7 @@ export const KIND_COLOR: Record<string, number> = {
   dragon: 0x5a4060,
   stag: 0xbfe4ff,
   vice: 0x8fc0f0,
+  nameless: 0xe6f6ff,
   bear: 0x8aa8cc,
   fox: 0x9ccbe8,
 };
@@ -48,6 +49,7 @@ const DUST_COLOR: Record<string, number> = {
   antler: 0xeaf2fc,
   lake: 0xeaf6ff,
   watch: 0xeaf2fc,
+  throne: 0xeaf2fc,
   lair: 0x7a9a6a,
   volcano: 0x6a5048,
   peak: 0x6a5048,

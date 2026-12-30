@@ -20,7 +20,7 @@ const FACES = [
 ] as const;
 const FACE_COLS = 9;
 /** 그림판에 없고 파일이 따로 있는 얼굴 (긴 겨울) */
-const LONE_FACES = ['stag', 'vice', 'bear', 'fox', 'lancer'];
+const LONE_FACES = ['stag', 'vice', 'nameless', 'bear', 'fox', 'lancer'];
 /** 새 그림에서 큰 얼굴이 따로 있는 사람들 (busts.png 의 순서) */
 const BUSTS = [
   'merchant', 'smith', 'elder', 'captain', 'archer', 'warden',
@@ -48,11 +48,16 @@ function syncFaces() {
 /** 옷 색을 바꾼 사람의 얼굴 (표정마다 하나). 그림을 다 받기 전에는 빈 채로 두지 않고 본뜬 얼굴을 쓴다 */
 const dyed = new Map<string, string>();
 let sheet: HTMLImageElement | null = null;
-function dyedFace(id: string, mood?: Mood): string | null {
+/** 어느 얼굴이든 처음 그릴 때 받아 두어, 물들인 얼굴이 나올 때는 이미 와 있게 */
+function dyeSheet(): HTMLImageElement {
   if (!sheet) {
     sheet = new Image();
     sheet.src = HAS_CUTE ? new URL(urlOf('busts'), document.baseURI).href : 'assets/lpc/portraits.png';
   }
+  return sheet;
+}
+function dyedFace(id: string, mood?: Mood): string | null {
+  const sheet = dyeSheet();
   const key = `${id}-${(HAS_CUTE && mood) || ''}`;
   if (dyed.has(key)) return dyed.get(key)!;
   if (!sheet.complete || !sheet.naturalWidth) return null;
@@ -69,6 +74,7 @@ function dyedFace(id: string, mood?: Mood): string | null {
 /** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
 export function face(id: string | MercId | NpcId, cls = '', mood?: Mood): string {
   syncFaces();
+  dyeSheet();
   if (id in DYES) {
     const url = dyedFace(id, mood);
     if (url) return `<span class="face ${HAS_CUTE ? 'bust' : ''} ${cls}"><i style="background:url(${url}) center/100% no-repeat"></i></span>`;

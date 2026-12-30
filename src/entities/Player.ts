@@ -97,6 +97,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private undyingReadyAt = 0;
   private dodgeHits = new Set<Enemy>();
   private wakeHits = new Set<Enemy>();
+  private iceHits = new Set<Enemy>();
   private ironUntil = 0;
   private lastHurtAt = 0;
   private recoverAt = 0;
@@ -567,6 +568,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (skillFx().dodgeStrike) {
       this.arena.playerBlast(this.x, this.y, 12, { mult: 0.8, heavy: false, knock: 0.4, proc: false, skip: this.dodgeHits });
     }
+    if (build().powers.has('icestep')) {
+      const f = POWER_FX.icestep;
+      this.arena.playerBlast(this.x, this.y, f.radius, { mult: f.mult, heavy: false, knock: 0.3, proc: false, skip: this.iceHits });
+    }
     if (build().powers.has('frostwake')) {
       const f = POWER_FX.frostwake;
       for (const e of this.arena.enemiesNear(this.x, this.y, f.radius + 20)) {
@@ -669,6 +674,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     rollStart(this);
     this.dodgeHits = new Set();
     this.wakeHits = new Set();
+    this.iceHits = new Set();
     const st = BLESS_FX.storm;
     if (bless().has.has('storm') && time >= this.stormAt) {
       const near = this.arena.enemiesNear(this.x, this.y, st.range).slice(0, st.count);
@@ -837,8 +843,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return false;
     }
     const guarding = this.buffOn('guard');
+    const snow = b.powers.has('snowcoat') && time - Math.max(this.lastHurtAt, this.bornAt) >= POWER_FX.snowcoat.afterMs;
     const gap = gapHere().taken;
-    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (1 - Math.max(time < this.runeGuardUntil ? this.runeGuardCut : 0, time < this.ultGuardUntil ? this.ultGuardCut : 0)) * (rx.legend === 'venom' && this.arena.enemiesNear(this.x, this.y, LEGEND_FX.venom.range).some((e) => this.arena.statesOf(e).includes('poison')) ? LEGEND_FX.venom.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
+    let amount = Math.max(1, Math.round(computeDamage(atk, 1, stats().def, false, Math.random()) * b.takenMult * gap * (this.stony ? POWER_FX.stoneskin.taken : 1) * (snow ? POWER_FX.snowcoat.taken : 1) * (guarding ? BUFF_FX.guard.taken : 1) * (time < this.ironUntil ? POWER_FX.ironwill.taken : 1) * (1 - Math.max(time < this.runeGuardUntil ? this.runeGuardCut : 0, time < this.ultGuardUntil ? this.ultGuardCut : 0)) * (rx.legend === 'venom' && this.arena.enemiesNear(this.x, this.y, LEGEND_FX.venom.range).some((e) => this.arena.statesOf(e).includes('poison')) ? LEGEND_FX.venom.taken : 1) * (this.arena.mercCombo('formation') ? 0.9 : 1)));
     if (b.powers.has('manashield') && run.mana > 0) {
       // 체력과 마나를 같은 비율로 쓴다 (체력 10%만큼 막으면 마나 10%)
       const st = stats();

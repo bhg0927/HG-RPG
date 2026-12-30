@@ -60,6 +60,7 @@ export const QUEST_BOSSES: { kind: string; name: string; tier: number; needs: st
   { kind: 'dragon', name: '흑요 드래곤', tier: 8, needs: 'hydraDefeated' },
   { kind: 'stag', name: '서리뿔 큰사슴', tier: 9, needs: 'stagDefeated' },
   { kind: 'vice', name: '얼어붙은 부단장', tier: 9, needs: 'viceDefeated' },
+  { kind: 'nameless', name: '이름 없는 겨울', tier: 9, needs: 'namelessDefeated' },
 ];
 
 export const MONSTER_NAMES: Record<string, string> = {

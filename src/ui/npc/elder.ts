@@ -5,7 +5,7 @@ import { MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN } from '../../data/mercs';
 import { SIG_STAGE } from '../../data/techs';
 import { ULT_FX, ULT_LEVEL2, ULTS } from '../../data/ult';
 import { persist, run } from '../../state/game';
-import { AWAKEN_MAX, BOSSES, type BossId, RIFT_EVERY, RIFT_FROM, awakenScale, awakenedBoss, clearedStage, maxPick, sealedChance } from '../../systems/awaken';
+import { AWAKEN_MAX, BOSSES, type BossId, RIFT_EVERY, RIFT_FROM, awakenScale, awakenedBoss, clearedStage, isWinterBoss, maxPick, sealedChance } from '../../systems/awaken';
 import { MAX_LEVEL } from '../../systems/progression';
 import { ui } from '../ui';
 import { show, esc } from '../panel';
@@ -68,7 +68,7 @@ export function talkElder() {
     : '왔는가, 견습 기사.\n\n북쪽 초원에 고블린이 들끓고 있네. 초원 끝 바위 동굴은 옛 기사단 초소의 지하로 이어지는데, 고블린 족장이 거기 눌러앉았다는군.\n\n놈을 쓰러뜨려 주게. 가기 전에 상인 브람에게 물약을 사 두고, 바닥이 빨갛게 빛나면 구르게.';
   ui.dialog({
     speaker: '촌장 에드릭',
-    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.${st.seen.includes('c6') ? ' 그 안에서 단장이 아직 버티고 계시네. 우두머리를 쓰러뜨리는 것이 곧 그분을 돕는 일일세.' : ' 닫히는 균열에서 사람 목소리를 들었다는 이도 있네.'}` : text,
+    text: f.dragonDefeated ? `${text}\n\n…그런데 봉인석이 다시 떨리고 있네. 드래곤뿐 아니라 자네가 쓰러뜨린 다섯 우두머리가 모두 깨어났어. 이번엔 하나같이 드래곤만큼 강하고, 쓰러질 때마다 더 강해져서 돌아온다네.\n\n시련의 굴 30층부터는 5층마다 「봉인의 균열」이 길을 막는다는군.${st.seen.includes('c6') ? ' 그 안에서 단장이 아직 버티고 계시네. 우두머리를 쓰러뜨리는 것이 곧 그분을 돕는 일일세.' : ' 닫히는 균열에서 사람 목소리를 들었다는 이도 있네.'}`.replace(' 그 안에서 단장이 아직 버티고 계시네. 우두머리를 쓰러뜨리는 것이 곧 그분을 돕는 일일세.', f.namelessDefeated ? ' 단장님도 돌아오셨으니, 이제 남은 것은 꿈의 찌꺼기를 치우는 일뿐일세.' : '$&') + (f.namelessDefeated ? '\n\n겨울도 제 이름을 듣고 돌아갔네. 다만 그 꿈은 북쪽에 남아, 큰사슴과 부단장과 겨울이 다시 일어난다더군.' : '') : text,
     choices: [
       { label: '알겠습니다', action: () => {}, primary: true },
       ...(unanswered(st) ? [{ label: '숨겨 온 이야기를 듣는다', action: () => playChapter(CHAPTERS[4], () => {}) }] : []),
@@ -91,10 +91,10 @@ function forgive() {
 function renderAwaken() {
   const aw = run.save.awaken;
   const num = (n: number) => n.toLocaleString('ko-KR');
-  const rows = BOSSES.map((b) => {
+  const rows = BOSSES.filter((b) => aw[b.id].unlocked > 0).map((b) => {
     const a = aw[b.id];
     const top = maxPick(a);
-    const sc = awakenScale(a.pick);
+    const sc = awakenScale(a.pick, isWinterBoss(b.id));
     const st = a.pick > 0 ? awakenedBoss(b.id, a.pick) : null;
     const sealed = sealedChance(a.pick, false);
     const info = st
@@ -108,7 +108,7 @@ function renderAwaken() {
   }).join('');
   show(
     `<h3>보스 각성</h3>
-     <p class="note">열린 가장 높은 단계를 잡으면 다음 단계 개방. 0단계는 이야기에서 만난 원래 모습. 각성한 보스의 세트 조각은 최종 장비에 버금가는 위력.<br><b>${SIG_STAGE}단계</b> 처치: 그 보스 무기의 궁극기, 「봉인 수호자」 세트 조각. <b>5 · 10단계</b>: 칭호</p>
+     <p class="note">열린 가장 높은 단계를 잡으면 다음 단계 개방. 0단계는 이야기에서 만난 원래 모습${aw.nameless.unlocked ? '(긴 겨울의 셋은 고른 세기 그대로)' : ''}. 각성한 보스의 세트 조각은 최종 장비에 버금가는 위력.<br><b>${SIG_STAGE}단계</b> 처치: 그 보스 무기의 궁극기, 「봉인 수호자」 세트 조각. <b>5 · 10단계</b>: 칭호</p>
      <div class="ui-scroll list">${rows}</div>`,
     {
       step: (el) => {

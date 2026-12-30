@@ -54,7 +54,11 @@ export type PowerId =
   | 'stride'
   | 'prism'
   | 'coldsnap'
-  | 'openguard';
+  | 'openguard'
+  | 'firstsnow'
+  | 'snowcoat'
+  | 'icestep'
+  | 'longnight';
 
 export interface PowerDef {
   id: PowerId;
@@ -81,6 +85,7 @@ export const POWERS: PowerDef[] = [
   { id: 'aegis', name: '수호의 막', desc: '12초마다 피해를 한 번 막아 주는 보호막', slot: 'armor' },
   { id: 'stoneskin', name: '바위 살갗', desc: '제자리에 0.8초 이상 서 있으면 받는 피해 −25% (공격해도 유지)', slot: 'armor', only: true },
   { id: 'undying', name: '불사', desc: '쓰러질 피해를 받으면 체력 40%로 버팀 (90초에 한 번)', slot: 'armor' },
+  { id: 'snowcoat', name: '눈 이불', desc: '4초 동안 맞지 않았으면 다음에 받는 피해 −45%', slot: 'armor' },
   // 장신구
   { id: 'corpseblast', name: '잔불 폭발', desc: '쓰러뜨린 적 폭발 (공격력 90%, 연쇄 가능)', slot: 'accessory' },
   { id: 'leech', name: '피의 갈증', desc: '입힌 피해의 3%만큼 체력 회복', slot: 'accessory' },
@@ -95,6 +100,7 @@ export const POWERS: PowerDef[] = [
   { id: 'ironwill', name: '강철 의지', desc: '한 번에 체력 20% 이상을 잃으면 3초간 받는 피해 −50%', slot: 'helmet' },
   { id: 'potionburst', name: '끓는 물약', desc: '물약을 마시면 주변 적을 밀쳐 내고 1초 기절 (공격력 150%)', slot: 'helmet' },
   { id: 'recover', name: '고요한 숨', desc: '5초 동안 맞지 않으면 1초마다 체력 1.5% 회복', slot: 'helmet' },
+  { id: 'firstsnow', name: '첫눈', desc: '체력이 85% 이상인 적에게 주는 피해 +35%', slot: 'helmet' },
   // 장갑
   { id: 'venomtouch', name: '독 묻은 손', desc: '화상 · 독 · 출혈 · 한기 · 감전에 걸린 적에게 주는 피해 +12%', slot: 'gloves', only: true },
   { id: 'unbroken', name: '식지 않는 주먹', desc: '5초 동안 맞지 않을 때마다 주는 피해 +4% (최대 +16%, 맞으면 초기화)', slot: 'gloves', only: true },
@@ -110,12 +116,14 @@ export const POWERS: PowerDef[] = [
   { id: 'doubleroll', name: '두 번 구르기', desc: '구른 직후 한 번 더 구르기 가능 (4초마다)', slot: 'boots' },
   { id: 'frostwake', name: '서리 발자국', desc: '구르며 지나친 적 3초간 50% 느려짐 (보스는 25%)', slot: 'boots' },
   { id: 'perfect', name: '찰나', desc: '공격을 굴러서 흘려 내면 주변 적 1.2초 기절 (보스는 느려짐, 4초마다)', slot: 'boots' },
+  { id: 'icestep', name: '얼음 가르기', desc: '구르며 지나친 적에게 피해 (공격력 110%, 구를 때마다 적마다 한 번)', slot: 'boots' },
   // 반지
   { id: 'flawless', name: '흠 없는 수정', desc: '체력이 80% 이상일 때 주는 피해 +12%', slot: 'ring', only: true },
   { id: 'quickaux', name: '능숙한 손놀림', desc: '버프 대기시간 −25%', slot: 'ring' },
   { id: 'resonant', name: '공명', desc: '궁극기로 적 3마리 이상을 맞히면 궁극기 대기 −4초', slot: 'ring' },
   { id: 'afterglow', name: '잔광', desc: '궁극기를 쓰면 8초간 공격 속도 +25%', slot: 'ring' },
   { id: 'wellspring', name: '마르지 않는 샘', desc: '마나가 절반 아래면 초당 마나 회복 2배', slot: 'ring' },
+  { id: 'longnight', name: '긴 밤의 고리', desc: '보스 · 거인과 싸움이 8초 이어질 때마다 주는 피해 +3% (최대 +15%)', slot: 'ring' },
   // 주력 기술의 쓰임을 바꾸는 효과 (부위마다 하나)
   { id: 'twobeat', name: '두 박자', desc: '주력 기술의 묵직한 한 방이 세 번째 대신 두 번째마다 발동', slot: 'weapon' },
   { id: 'manashield', name: '마나 방패', desc: '받는 피해의 30%를 마나로 대신 소모 (마나가 남아 있을 때)', slot: 'armor' },
@@ -176,5 +184,9 @@ export const POWER_FX = {
   twincast: { every: 4, mult: 0.5, delayMs: 140 },
   coldsnap: { mult: 1.18 },
   openguard: { mult: 1.25 },
+  firstsnow: { above: 0.85, mult: 1.35 },
+  snowcoat: { afterMs: 4000, taken: 0.55 },
+  icestep: { radius: 13, mult: 1.1 },
+  longnight: { everyMs: 8000, per: 0.03, max: 5 },
   prism: { burnPerSec: 0.12, burnMs: 3000, slow: 0.15, slowMs: 2000, shock: 0.04, shockMs: 3000 },
 };

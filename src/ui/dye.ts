@@ -1,5 +1,5 @@
 /**
- * 있는 사람 그림의 옷 색만 바꿔 새 사람을 만든다 (긴 겨울의 네 사람).
+ * 있는 사람 그림의 옷 색만 바꿔 새 사람을 만든다 (긴 겨울의 네 사람과 단장).
  * 결과는 게임 안에서만 만들어지고 파일로 남지 않는다. 살갗 · 둘레선 · 회색은 그대로 둔다.
  */
 export interface Dye {
@@ -56,10 +56,12 @@ export function dyedCanvas(src: CanvasImageSource, x: number, y: number, w: numb
   return c;
 }
 
-/** 긴 겨울에 구하는 네 사람 */
+/** 긴 겨울에 구하는 네 사람과, 돌아온 단장 */
 export const DYES: Record<string, Dye> = {
   sledder: { base: 'hunter', hue: 205, sat: 1.1, lum: 1.15, hair: [28, 0.9, 1.35] },
   herbalist: { base: 'peddler', hue: 150, sat: 0.8, lum: 1.0, hair: [12, 1.1, 1.05] },
   ringer: { base: 'monk', hue: 42, sat: 0.9, lum: 1.0, hair: [212, 0.45, 1.0] },
   runner: { base: 'fisher', hue: 268, sat: 0.6, lum: 0.9, hair: [210, 0.25, 1.5] },
+  // 봉인석의 금 안에서 돌아온 단장
+  leader: { base: 'hunter', hue: 226, sat: 1.7, lum: 0.95 },
 };

@@ -141,7 +141,7 @@ export const ENEMY_AI = {
 };
 
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | 'vice' | 'fox' | 'bear' | GiantKind | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | 'vice' | 'nameless' | 'fox' | 'bear' | GiantKind | 'chest';
 
 /** 거인의 전리품 (심장석과 거인 장비는 systems/giants.ts) */
 const giantDrop = (mats: [MaterialId, number, number][]): DropTable => ({
@@ -277,6 +277,20 @@ export const DROPS: Record<DropKind, DropTable> = {
       { id: 'rime', chance: 1, min: 12, max: 15 },
       { id: 'ore', chance: 1, min: 8, max: 10 },
       { id: 'bone', chance: 1, min: 6, max: 8 },
+    ],
+  },
+  nameless: {
+    exp: 2200,
+    gold: [2300, 2800],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 5,
+    minRarity: 3,
+    allowBoss: true,
+    materials: [
+      { id: 'rime', chance: 1, min: 16, max: 20 },
+      { id: 'scale', chance: 1, min: 8, max: 10 },
+      { id: 'ore', chance: 1, min: 10, max: 12 },
     ],
   },
   fox: { exp: 28, gold: [12, 20], itemChance: 0.12, potionChance: 0.07, materials: [{ id: 'pelt', chance: 0.35, min: 1, max: 1 }] },
@@ -595,6 +609,27 @@ export const VICE = {
   recover: 620,
   phase2: 0.5,
   callAt: [0.7, 0.35],
+};
+
+/** 이름 없는 겨울 (긴 겨울 종막). weak 는 그 이름 조각을 찾았을 때 */
+export const NAMELESS = {
+  stats: { name: '이름 없는 겨울', hp: 700, atk: 25, def: 42, speed: 46, radius: 11, knockbackTaken: 0 } as EnemyStats,
+  /** 할퀴기: 곁에 있을 때. 이름과 상관없는 기본 공격 */
+  claw: { range: 44, reach: 58, halfAngle: deg(62), windup: 620, next: 460, mult: 1 },
+  /** 서리 고리: 틈이 있는 고리가 퍼진다 */
+  ring: { windup: 850, speed: 96, max: 230, band: 7, gaps: 2, half: deg(24), everyMs: 850, mult: 1.1, weak: { gaps: 3, half: deg(34) } },
+  /** 얼음 창 비: 발밑으로 잇달아 */
+  spear: { windup: 600, count: 9, countP2: 13, everyMs: 210, radius: 17, delayMs: 760, mult: 0.95 },
+  /** 겨울 숨결: 부채꼴로 길게 내쉰다 */
+  breath: { windup: 820, ms: 900, tickMs: 300, reach: 165, half: deg(32), mult: 0.7, weak: { ms: 320, half: deg(20) } },
+  /** 눈보라: 바람이 밀어붙이고 바람길에 얼음이 솟는다 */
+  gust: { windup: 700, ms: 2600, push: 56, weakPush: 24, everyMs: 520, radius: 18, delayMs: 760, mult: 0.9 },
+  /** 긴 밤: 불 곁에서 버틴다. 불은 차례로 옮겨 붙는다 */
+  night: { at: [0.66, 0.33], hops: 4, hopMs: 4300, tellMs: 1700, safe: 44, graceMs: 2600, coldMs: 850, cold: 0.55, openMs: 3600 },
+  /** 이그나르드의 불: 밝게 타는 화로에 서면 불이 겨울을 덮친다 */
+  dragon: { openMs: 5200, everyMs: 11000, callMs: 8000, near: 26, exposeMs: 2700 },
+  exposeMult: 1.5,
+  recover: 540,
 };
 
 export const BIGWOLF = {

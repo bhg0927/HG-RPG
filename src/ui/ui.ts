@@ -16,7 +16,10 @@ import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
 import type { BossId } from '../systems/awaken';
 import { codexBonus } from '../systems/codex';
+import { LEADER } from '../data/chapters';
+import { NAMES, type WinterMove } from '../data/names';
 import { STORY } from '../data/story';
+import { nameSoFar } from '../systems/names';
 import { renderMenu } from './menu/index';
 import { renderPractice } from './npc/practice';
 import { practiceList } from '../systems/practice';
@@ -45,7 +48,7 @@ interface Choice {
 }
 
 /** 말하는 사람 이름 → 얼굴 */
-export const SPEAKER_FACE: Record<string, NpcId | 'hero'> = { [ME]: 'hero', '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', ...Object.fromEntries(PEOPLE.map((p) => [p.name, p.id])) };
+export const SPEAKER_FACE: Record<string, NpcId | 'hero' | 'leader'> = { [ME]: 'hero', '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', [LEADER]: 'leader', ...Object.fromEntries(PEOPLE.map((p) => [p.name, p.id])) };
 const isPerson = (id: NpcId): id is PersonId => id in PERSON_BY_ID;
 
 export const ui = {
@@ -67,6 +70,8 @@ export const ui = {
     practice: (_id: BossId, _lv: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */
     clueFound: (_id: ClueId) => {},
+    /** 이름 조각을 처음 읽었다 */
+    nameFound: (_id: WinterMove) => {},
     /** 화톳불 앞에서 (눈 덮인 고개) */
     beacon: () => {},
     /** 사람을 따라오게 했다 · 구했다 · 부탁한 것을 찾았다 (넓은 지역) */
@@ -254,6 +259,38 @@ export const ui = {
     const step = (i: number) => {
       if (i >= pages.length) return credits();
       ui.dialog({ title: pages[i].title, text: pages[i].text, choices: [{ label: i < pages.length - 1 ? '다음' : '기록 보기', action: () => step(i + 1), primary: true }] });
+    };
+    step(0);
+  },
+
+  /** 긴 겨울의 결말: 이야기 몇 장 → 기록 → onDone */
+  winterEnding(onDone: () => void) {
+    const s = run.save;
+    const { pages } = STORY.winter;
+    const n = s.winter.names.length;
+    const credits = () => {
+      const rows = [
+        ['레벨', s.level],
+        ['플레이 시간', fmtTime(s.stats.playMs)],
+        ['겨울의 이름', `${nameSoFar(s.winter.names)} (${n} / ${NAMES.length})`],
+        ['살린 화톳불', `${s.winter.fires.length + s.winter.lake.length}곳`],
+        ['세기', s.winter.hard ? '혹한' : '보통'],
+        ['쓰러진 횟수', s.stats.deaths],
+      ].map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+      show(
+        `<h3>긴 겨울, 끝</h3>
+         <div class="ui-scroll"><div class="trail">${['stag', 'vice', 'nameless'].map((b) => `<div class="done">${face(b)}</div>`).join('')}</div><table class="stats">${rows}</table>
+         <p class="muted small">겨울을 함께 건너 주어 고맙습니다.<br>계속되는 모험: 긴 겨울의 우두머리 셋이 각성했습니다. 단계는 촌장에게서 고르세요.</p></div>
+         <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
+        { done: () => { ui.close(); onDone(); } },
+        { cls: 'dialog' },
+      );
+    };
+    // 이름을 다 모았으면 그 이름을 불러 주는 장이 하나 더 있다
+    const list = pages.filter((p) => !p.named || n === NAMES.length);
+    const step = (i: number) => {
+      if (i >= list.length) return credits();
+      ui.dialog({ title: list[i].title, text: list[i].text, choices: [{ label: i < list.length - 1 ? '다음' : '기록 보기', action: () => step(i + 1), primary: true }] });
     };
     step(0);
   },

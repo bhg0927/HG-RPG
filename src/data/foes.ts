@@ -8,16 +8,14 @@ import { NIGHT_FOES, VARIANTS, type VariantId } from './variants';
 
 export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'fox' | 'bear';
 
-/** 방에서 기다리는 우두머리. 큰사슴과 부단장은 각성 · 연습 · 봉인과 상관없는 확장의 보스라 BossId 에 넣지 않는다 */
-export type LairBoss = BossId | WinterBoss;
-export type WinterBoss = 'stag' | 'vice';
-export const isWinterBoss = (k: string): k is WinterBoss => k === 'stag' || k === 'vice';
+/** 방에서 기다리는 우두머리. 긴 겨울의 셋은 9단계 전리품을 주고 레벨 80으로 각성한다 */
+export type LairBoss = BossId;
 
 /** 지도 글자 → 몬스터 */
 export const FOE_CHARS: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
 
 /** 지도 글자 → 보스 */
-export const BOSS_CHARS: Record<string, LairBoss> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon', l: 'stag', ';': 'vice' };
+export const BOSS_CHARS: Record<string, LairBoss> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon', l: 'stag', ';': 'vice', '?': 'nameless' };
 
 /** 보스가 부르는 졸개 */
 export const MINIONS: Record<LairBoss, NormalKind[]> = {
@@ -28,6 +26,7 @@ export const MINIONS: Record<LairBoss, NormalKind[]> = {
   dragon: ['drake', 'spirit', 'drake'],
   stag: ['wolf', 'wolf', 'wolf'],
   vice: ['skeleton', 'skeleton', 'skeleton'],
+  nameless: ['wolf', 'skeleton', 'wolf'],
 };
 
 /** 지역에 들어갈 때만 올리는 큰 그림: 파일 이름 → 한 칸 크기 */
@@ -45,6 +44,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   dragon: [205, 161],
   stag: [224, 224],
   vice: [128, 128],
+  nameless: [192, 192],
   bear: [64, 64],
   fox: [64, 64],
   moonwolf: [192, 240],

@@ -32,7 +32,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | 'vice' | 'fox' | 'bear' | GiantKind;
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | 'vice' | 'nameless' | 'fox' | 'bear' | GiantKind;
 
 /** 바탕 움직임 위에 얹는 특기 (밤의 사냥꾼) */
 export interface EnemyTrick {
@@ -47,6 +47,8 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   hp: number;
   /** 플레이어를 알아챘는가. 알아채기 전엔 근처를 어슬렁거린다 */
   aggro = false;
+  /** 싸움이 시작된 때 */
+  fightFrom = 0;
   aggroRange: number = ENEMY_AI.aggroRange;
   /** 던전 방 번호 (-1 = 방에 속하지 않음) */
   room = -1;
@@ -422,6 +424,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   notice() {
     if (this.aggro || !this.alive) return;
     this.aggro = true;
+    this.fightFrom = this.scene.time.now;
     const mark = this.scene.add
       .text(this.x, this.y - (this.skin ? this.headRoom : this.displayHeight) - 2, '!', { fontFamily: 'monospace', fontSize: '10px', color: '#ffdd55', stroke: '#000', strokeThickness: 2 })
       .setOrigin(0.5, 1)

@@ -20,6 +20,9 @@ export const pendingChapter = (s: { flags: Flags; story: StoryState }): Chapter 
 /** 드래곤을 재우고 5장까지 들었다: 요새에 눈이 내린다 */
 export const winterCame = (s: { flags: Flags; story: StoryState }) => !!s.flags.dragonDefeated && s.story.seen.includes('c5');
 
+/** 아직 겨울이 물러가지 않았다 */
+export const winterHere = (s: { flags: Flags; story: StoryState }) => winterCame(s) && !s.flags.namelessDefeated;
+
 /** 균열에서 다음에 들릴 목소리 (모두 들었으면 null) */
 export const nextEcho = (s: { flags: Flags; story: StoryState }): Echo | null => (s.flags.dragonDefeated && ECHOES.find((e) => !s.story.clues.includes(e.id))) || null;
 
@@ -30,9 +33,9 @@ export const cluesFound = (st: StoryState) => CLUES.filter((c) => st.clues.inclu
 export const unanswered = (st: StoryState) => st.seen.includes('c5') && !st.forgave;
 
 /** 그 장의 말풍선. 단서로 나오는 줄은 하나까지 */
-export function chapterLines(c: Chapter, clues: ClueId[]): Line[] {
+export function chapterLines(c: Chapter, clues: ClueId[], forgave: Answer | '' = ''): Line[] {
   const hit = c.lines.find((l) => l.clue && clues.includes(l.clue));
-  return c.lines.filter((l) => !l.clue || l === hit).map(({ who, text }) => ({ who, text }));
+  return c.lines.filter((l) => (!l.clue || l === hit) && (!l.answer || l.answer === (forgave || 'no'))).map(({ who, text, mood }) => ({ who, text, mood }));
 }
 
 /** 살펴본 자리에서 가장 가까운 단서 */

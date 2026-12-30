@@ -7,6 +7,7 @@ import { sfx } from '../../audio/sfx';
 import { AXE, FEEL, SWORD_CAP_CRIT } from '../../config';
 import { ultHitDamage } from '../../data/ult';
 import { BLESS_FX } from '../../data/blessings';
+import { KINDLE } from '../../data/sets';
 import { POWER_FX } from '../../data/powers';
 import { LEGEND_FX, RESO_FX } from '../../data/runeBonds';
 import { spreadField } from '../../entities/player/mainOrbs';
@@ -50,6 +51,7 @@ export class WorldCombat {
   /** 급소 찾기: 적마다 맞힌 횟수 */
   private readonly weakHits = new WeakMap<Enemy, number>();
   private nextHitStopAt = 0;
+  private kindleAt = 0;
   private mainChainAt = 0;
   /** 방금 공격에 치명타가 있었나 (타격감용) */
   private critHit = false;
@@ -156,6 +158,8 @@ export class WorldCombat {
     if (b.powers.has('venomtouch') && this.statesOf(e).length) m *= POWER_FX.venomtouch.mult;
     if (b.powers.has('coldsnap') && e.chilled) m *= POWER_FX.coldsnap.mult;
     if (b.powers.has('openguard') && (e.stunned || e.exposed)) m *= POWER_FX.openguard.mult;
+    if (b.powers.has('firstsnow') && e.hp >= e.maxHp * POWER_FX.firstsnow.above) m *= POWER_FX.firstsnow.mult;
+    if (b.powers.has('longnight') && (e === this.w.boss || isGiant(e.kind)) && e.fightFrom) m *= 1 + POWER_FX.longnight.per * Math.min(POWER_FX.longnight.max, Math.floor((this.w.time.now - e.fightFrom) / POWER_FX.longnight.everyMs));
     m *= this.w.player.giantBuff();
     // 장비의 피해 옵션은 서로 더한 뒤 한 번만 곱한다 (궁극기 · 상태 피해는 각자의 위력에 이미 더해져 있다)
     m *= 1 + ((o.proc !== false && !o.ult ? st.opt.mainDmg : 0) + (e === this.w.boss || isGiant(e.kind) ? st.opt.bossDmg : 0) + this.w.player.rollDmg()) / 100;
@@ -372,6 +376,12 @@ export class WorldCombat {
     }
     if (e.alive && b.powers.has('ignite')) this.addDot(e, 'fire', st.atk * POWER_FX.ignite.perSec * 0.5, POWER_FX.ignite.ms);
     if (e.alive && b.poison) this.addDot(e, 'poison', st.atk * 0.3 * 0.5, 3000);
+    if (crit && b.kindle && this.w.time.now >= this.kindleAt) {
+      this.kindleAt = this.w.time.now + KINDLE.cdMs;
+      const { x, y } = e;
+      this.w.playerBlast(x, y, KINDLE.radius, { mult: KINDLE.mult, heavy: false, knock: 0.3, proc: false });
+      fxOf(this.w).explode(x, y, KINDLE.radius, 'fire', 0xffa040);
+    }
     if (crit && b.powers.has('chain')) {
       // 빠르게 여러 번 맞히는 주력 기술에서 번개가 쏟아지지 않게
       const now = this.w.time.now;

@@ -427,6 +427,8 @@ const SKINS = {
   bear: { tex: 'lpc-bear', cols: 4, zoom: 1.35, foot: 61, mid: 40, head: 40, shadow: 1.7, walk: { row: 0, from: 0, n: 4, fps: 6 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 4, fps: 0 }, die: { row: 8, from: 0, n: 4, fps: 8 }, dieByDir: true },
   fox: { tex: 'lpc-fox', cols: 4, foot: 54, mid: 36, head: 21, shadow: 1.1, walk: { row: 0, from: 0, n: 4, fps: 11 }, idle: { row: 0, from: 1, n: 1, fps: 1 }, attack: { row: 0, from: 0, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 4, fps: 12 }, dieByDir: true },
   vice: { tex: 'lpc-vice', cols: 9, zoom: 1.5, foot: 94, mid: 72, head: 42, shadow: 1.5, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 5 } },
+  // 발 없이 떠 있다
+  nameless: { tex: 'lpc-nameless', cols: 8, zoom: 0.9, foot: 186, mid: 120, head: 14, shadow: 2.6, walk: { row: 0, from: 0, n: 8, fps: 8 }, idle: { row: 0, from: 0, n: 8, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 3 }, dieByDir: true },
   stag: { tex: 'lpc-stag', cols: 5, foot: 220, mid: 160, head: 78, shadow: 2.4, walk: { row: 0, from: 0, n: 4, fps: 7 }, run: { row: 0, from: 0, n: 4, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 5 }, dieByDir: true },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
@@ -854,7 +856,7 @@ export class LpcWorld {
       return;
     }
     freeOpenGround(scene);
-    const Nest = map.id === 'antler' || map.id === 'watch' ? (isCute(map) ? PassCute : OpenPass) : isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
+    const Nest = map.id === 'antler' || map.id === 'watch' || map.id === 'throne' ? (isCute(map) ? PassCute : OpenPass) : isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
     if (Nest) {
       // 늑대 굴 · 히드라의 둥지 · 용의 둥지 · 큰사슴의 벌판: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
       this.open = new Nest(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();

@@ -33,6 +33,7 @@ export const ICON_ORDER = [
   'rime_sword', 'glacier_axe', 'snowlight_staff', 'winterguard_plate', 'icicle_pendant', 'winter_helm', 'rime_gauntlets', 'snowfield_boots', 'frost_ring',
   'antler_blade', 'antler_axe', 'antler_staff', 'stag_mantle', 'stag_heart',
   'vice_blade', 'vice_axe', 'vice_staff', 'watch_coat', 'watch_bell',
+  'dawn_blade', 'dawn_axe', 'dawn_staff', 'throne_robe', 'ember_heart',
 ];
 
 /** 목록에 없는 새 장비가 생기면 종류별 기본 그림을 쓴다 */

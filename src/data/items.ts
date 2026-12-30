@@ -163,6 +163,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'vice_staff', name: '망루의 등불 지팡이', slot: 'weapon', tier: 9, stats: { atk: 52, crit: 15, mana: 13 }, bossOnly: true, price: 2000, weapon: 'staff' },
   { id: 'watch_coat', name: '부단장의 외투', slot: 'armor', tier: 9, stats: { def: 41, hp: 280 }, bossOnly: true, price: 2000 },
   { id: 'watch_bell', name: '가라앉은 종', slot: 'accessory', tier: 9, stats: { atk: 15, crit: 12, hp: 130 }, bossOnly: true, price: 2000 },
+  // 밤을 끝낸 불 세트 (이름 없는 겨울)
+  { id: 'dawn_blade', name: '새벽을 부른 검', slot: 'weapon', tier: 9, stats: { atk: 58, crit: 14 }, bossOnly: true, price: 2300 },
+  { id: 'dawn_axe', name: '눈을 녹인 도끼', slot: 'weapon', tier: 9, stats: { atk: 72, hp: 90 }, bossOnly: true, price: 2300, weapon: 'axe' },
+  { id: 'dawn_staff', name: '빌린 불의 지팡이', slot: 'weapon', tier: 9, stats: { atk: 56, crit: 16, mana: 14 }, bossOnly: true, price: 2300, weapon: 'staff' },
+  { id: 'throne_robe', name: '왕좌에 남은 망토', slot: 'armor', tier: 9, stats: { def: 44, hp: 300 }, bossOnly: true, price: 2300 },
+  { id: 'ember_heart', name: '불씨를 품은 얼음', slot: 'accessory', tier: 9, stats: { atk: 16, crit: 13, hp: 140 }, bossOnly: true, price: 2300 },
   // 지역 한정 (넓은 지역마다 다섯, 규칙은 systems/regional.ts). 능력치는 같은 단계 장비와 비슷하고, 정해진 고유 효과가 늘 붙는다
   // 변경 초원
   { id: 'horn_saber', name: '나팔수의 기병도', slot: 'weapon', tier: 2, stats: { atk: 9, crit: 2 }, region: 'field', power: 'frenzy', price: 160 },

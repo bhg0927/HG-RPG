@@ -119,6 +119,8 @@ export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number; fire
   if (o.fires === FIRES.length && !f.stagDefeated) out.push('고개 북쪽 끝의 얼음벽이 녹았다. 그 너머 벌판에서 서리뿔 큰사슴이 기다린다.');
   if (f.stagDefeated && o.lake !== undefined && o.lake < LAKE_FIRES.length) out.push(`큰사슴의 벌판 북쪽 끝이 얼어붙은 호수로 이어진다. 살려 낸 화톳불 ${o.lake} / ${LAKE_FIRES.length}.`);
   if (o.lake === LAKE_FIRES.length && !f.viceDefeated) out.push('호수 북쪽 끝의 얼음이 녹았다. 그 너머 망루에 아직도 누가 서 있다.');
+  if (f.viceDefeated && !f.namelessDefeated) out.push('부단장이 지키던 북쪽 길이 열렸다. 그 끝에 이름 없는 겨울이 앉아 있다. 이름 조각을 찾으면 공격이 하나씩 약해진다.');
+  if (f.namelessDefeated) out.push('겨울은 돌아갔지만 큰사슴과 부단장, 겨울의 꿈은 남았다. 촌장에게서 각성 단계를 고를 수 있다.');
   return out;
 }
 
@@ -130,6 +132,7 @@ export const UNLOCK_NEWS: Partial<Record<BossFlag, string>> = {
   hydraDefeated: '초원 북동쪽 끝의 용암이 식어 화산으로 오를 수 있게 되었다는 소식.',
   dragonDefeated: '초원 북쪽, 위령비 곁의 막혀 있던 산길이 드러났다는 소식.',
   stagDefeated: '큰사슴의 벌판 북쪽, 얼어붙은 호수로 내려가는 길이 열렸다는 소식.',
+  viceDefeated: '북쪽 망루의 뒤, 아무도 돌아오지 않은 길이 열렸다는 소식.',
 };
 
 const BOSS_NAME: Record<BossFlag, string> = {
@@ -139,6 +142,7 @@ const BOSS_NAME: Record<BossFlag, string> = {
   hydraDefeated: '늪의 히드라',
   dragonDefeated: '흑요 드래곤',
   stagDefeated: '서리뿔 큰사슴',
+  viceDefeated: '얼어붙은 부단장',
 };
 
 /**

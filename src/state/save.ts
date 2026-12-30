@@ -38,7 +38,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 22;
+export const RULES_VERSION = 23;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -69,6 +69,8 @@ export interface SaveData {
     stagDefeated: boolean;
     /** 얼어붙은 부단장 (긴 겨울 2막) */
     viceDefeated: boolean;
+    /** 이름 없는 겨울 (긴 겨울 종막) */
+    namelessDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -156,7 +158,7 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false, stagDefeated: false, viceDefeated: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false, stagDefeated: false, viceDefeated: false, namelessDefeated: false },
     shards: 0,
     skills: {},
     freeReset: false,
@@ -187,7 +189,7 @@ export function newSave(): SaveData {
     met: [],
     clock: 0,
     restAt: 0,
-    winter: { fires: [], lake: [], hard: false, asked: false },
+    winter: { fires: [], lake: [], hard: false, asked: false, names: [] },
     hunted: {},
     giants: {},
     hearts: 0,
@@ -284,6 +286,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     dragonDefeated: bool(f.dragonDefeated, false),
     stagDefeated: bool(f.dragonDefeated, false) && bool(f.stagDefeated, false),
     viceDefeated: bool(f.dragonDefeated, false) && bool(f.stagDefeated, false) && bool(f.viceDefeated, false),
+    namelessDefeated: ['dragonDefeated', 'stagDefeated', 'viceDefeated', 'namelessDefeated'].every((k) => bool(f[k], false)),
   };
   d.mercs = sanitizeMercs(r.mercs, sanitizeItem);
   fitParty(d.mercs, d.level);
@@ -296,7 +299,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.skills = fitRanks(d.level, sanitizeRanks(r.skills));
   d.gems = sanitizeGemBag(r.gems);
   d.ember = sanitizeEmber(r.ember);
-  d.awaken = sanitizeAwaken(r.awaken, d.flags.dragonDefeated);
+  d.awaken = sanitizeAwaken(r.awaken, d.flags.dragonDefeated, d.flags.namelessDefeated);
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
@@ -336,6 +339,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 20) migrateRules20(d);
   if (d.rules < 21) migrateRules21(d);
   if (d.rules < 22) migrateRules22(d);
+  if (d.rules < 23) migrateRules23(d);
   d.deepest = num(r.deepest, 0, 0, 999);
   d.deep = sanitizeDeepRun(r.deep, d.deepest);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
@@ -540,6 +544,16 @@ function migrateRules22(d: SaveData) {
     '■ 눈 덮인 고개의 몬스터 경험치가 크게 올랐다 (48~62레벨에서 약 4배).' +
     // 큰사슴을 아직 못 잡았으면 잡은 뒤 이야기로 알게 된다
     (d.flags.stagDefeated ? '\n■ 큰사슴의 벌판 북쪽에 얼어붙은 호수가 열렸다. 화톳불 넷과 새 우두머리, 도움을 기다리는 네 사람.\n■ 용병대장에게 다섯째 용병 「창병 하랄」이 왔다.' : '');
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 긴 겨울 종막: 겨울의 왕좌 */
+function migrateRules23(d: SaveData) {
+  d.rules = 23;
+  if (!d.flags.stagDefeated) return; // 고개를 넘기 전에는 미리 알리지 않는다
+  const text =
+    '■ 고개와 호수에 겨울의 이름을 나누어 새긴 선돌 넷이 있다. 찾을수록 마지막 우두머리의 공격이 하나씩 약해진다.' +
+    (d.flags.viceDefeated ? '\n■ 북쪽 망루의 뒤로 길이 열렸다. 긴 겨울의 마지막 우두머리가 기다린다.' : '');
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

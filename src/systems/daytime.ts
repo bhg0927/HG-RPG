@@ -27,6 +27,7 @@ export const NIGHT_COLOR: Partial<Record<MapId, number>> = {
   antler: 0x6478b8,
   lake: 0x6a80c0,
   watch: 0x6478b8,
+  throne: 0x5c70b4,
 };
 const DUSK = 0xffb48c;
 const DAWN = 0xb4bce8;

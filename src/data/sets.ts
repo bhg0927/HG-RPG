@@ -4,7 +4,7 @@
  */
 import type { Slot } from './items';
 
-export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm' | 'sealed' | 'antler' | 'vice';
+export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm' | 'sealed' | 'antler' | 'vice' | 'dawn';
 
 export interface SetBonus {
   atkPct?: number;
@@ -27,6 +27,8 @@ export interface SetBonus {
   sealWave?: boolean;
   /** 공격을 굴러서 흘려 내면 잠깐 세진다 */
   riposte?: boolean;
+  /** 치명타가 난 자리에 불꽃이 인다 */
+  kindle?: boolean;
 }
 
 export interface SetDef {
@@ -105,6 +107,14 @@ export const SETS: SetDef[] = [
     two: { desc: '치명타 +10%, 방어력 +18', fx: { critAdd: 0.1, defAdd: 18 } },
     three: { desc: '받아치기: 주는 피해 +22%. 공격을 굴러서 흘려 내면 4초간 주는 피해 +30% 더 (6초마다)', fx: { dmgPct: 0.22, riposte: true } },
   },
+  {
+    id: 'dawn',
+    name: '밤을 끝낸 불',
+    boss: 'nameless',
+    pieces: { weapon: ['dawn_blade', 'dawn_axe', 'dawn_staff'], armor: ['throne_robe'], accessory: ['ember_heart'] },
+    two: { desc: '공격력 +18%, 치명타 +8%', fx: { atkPct: 0.18, critAdd: 0.08 } },
+    three: { desc: '빌린 불: 주는 피해 +24%. 치명타가 난 자리에 불길이 솟아 주변까지 태움 (공격력 160%, 1.2초마다)', fx: { dmgPct: 0.24, kindle: true } },
+  },
 ];
 
 export const SET_BY_ID: Record<SetId, SetDef> = Object.fromEntries(SETS.map((s) => [s.id, s])) as Record<SetId, SetDef>;
@@ -121,6 +131,9 @@ export const SEAL_FX = { radius: 48, mult: 1.5, shieldMs: 4000, shieldCdMs: 1000
 
 /** 「마지막 교대」의 받아치기 */
 export const RIPOSTE = { ms: 4000, mult: 1.3, cdMs: 6000 };
+
+/** 「밤을 끝낸 불」의 불꽃 */
+export const KINDLE = { radius: 34, mult: 1.6, cdMs: 1200 };
 
 /** 보스를 잡을 때 세트 조각이 떨어질 확률 (처음 잡을 땐 반드시) */
 export const SET_DROP_CHANCE = 0.45;
