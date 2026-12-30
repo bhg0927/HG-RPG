@@ -1755,6 +1755,8 @@ async function giant(region) {
     await until(() => { const left = kinds.filter((k) => !seen.has(k) && k !== all.big); if (left.length) moves.near = moves.mid = moves.far = left; p.body.reset(g.x + [30, 75, 115][((turn += 1) % 48) >> 4], g.y + 20); g.nextAttackAt = Math.min(g.nextAttackAt, w.time.now + 100); seen.add(g.s); return kinds.every((k) => seen.has(k)); }, 45000);
     Object.assign(moves, all);
     out.attacks = kinds.filter((k) => !seen.has(k)).join(',') || 'ok';
+    // 위에서 멀찍이 세워 둔 채면 싸움터를 벗어난 것으로 쳐서 싸움이 끝나 버릴 수 있다
+    p.body.reset(cx, cy + 40);
     g.takeHit(g.maxHp * 0.21 + 500, false, 0, true);
     out.kneel = await until(() => g.exposed && g.s === 'kneel');
     // 멀리 달아나면 그만두고 체력을 되찾는다
