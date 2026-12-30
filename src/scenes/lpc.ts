@@ -400,6 +400,8 @@ interface SkinDef {
   crisp?: boolean;
 }
 
+// 공격 줄: 일어섬, 치켜듦 둘, 내리찍음 둘
+const BEAR_SKIN = { tex: 'lpc-bear', cols: 10, crisp: true, zoom: 0.8, foot: 136, mid: 96, head: 39, shadow: 2.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, run: { row: 4, from: 5, n: 5, fps: 13 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 9 }, dieByDir: true } as const;
 const SKINS = {
   knight: { tex: 'lpc-knight-sword', cols: 9, foot: 94, mid: 72, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 13 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 1, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 10 } },
   goblin: { tex: 'lpc-goblin', cols: 7, foot: 60, mid: 38, head: 23, shadow: 0.95, walk: { row: 0, from: 0, n: 7, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
@@ -429,8 +431,8 @@ const SKINS = {
   lavagiant: { tex: 'lpc-lavagiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   moonwolf: { tex: 'lpc-moonwolf', cols: 10, foot: 192, mid: 156, head: 54, shadow: 4.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
   mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
-  // 공격 줄: 일어섬, 치켜듦 둘, 내리찍음 둘
-  bear: { tex: 'lpc-bear', cols: 10, crisp: true, zoom: 0.8, foot: 148, mid: 108, head: 39, shadow: 2.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, run: { row: 4, from: 5, n: 5, fps: 13 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 9 }, dieByDir: true },
+  bear: BEAR_SKIN,
+  oldbear: { ...BEAR_SKIN, tex: 'lpc-oldbear' }, // 늙은 외눈 곰 (변종 oldbear 의 sheet)
   // 공격 줄: 웅크림 둘, 뛰어듦 둘, 내려섬 (Fox 가 한 장면씩 고른다). 서 있을 때는 꼬리를 흔든다
   fox: { tex: 'lpc-fox', cols: 10, crisp: true, foot: 88, mid: 68, head: 30, shadow: 1.2, walk: { row: 0, from: 0, n: 5, fps: 13 }, idle: { row: 4, from: 5, n: 5, fps: 6 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 13 }, dieByDir: true },
   // 울부짖는 줄: 구르기. 받아치는 자세 · 찌르기는 공격 줄의 한 장면에 멈춘다 (Vice.ts)
@@ -690,6 +692,15 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     if (!(name in SKINS)) return;
     this.def = SKINS[name as keyof typeof SKINS];
     this.setTexture(this.def.tex, 0);
+  }
+
+  /** 따로 그린 변종의 그림으로. 그림을 못 받았으면 거짓 */
+  wear(sheet: string): boolean {
+    const def: SkinDef | null = sheet in SKINS ? SKINS[sheet as keyof typeof SKINS] : null;
+    if (!def || !this.scene.textures.exists(def.tex)) return false;
+    this.def = def;
+    this.setTexture(def.tex, 0);
+    return true;
   }
 
   /** 주인공: 칼을 든 그림 · 빈손 그림 */

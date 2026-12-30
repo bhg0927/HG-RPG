@@ -1,8 +1,8 @@
 """서리 곰 · 눈여우: 받은 그림 없이 여기서 바로 그린다 (큰 머리에 짧은 다리, 늑대와 같은 그림체).
 
-python3 art/beasts/build.py   (Pillow · numpy 필요) → public/assets/lpc/{bear,fox}.png · {bear,fox}-face.png
+python3 art/beasts/build.py   (Pillow · numpy 필요) → public/assets/lpc/{bear,oldbear,fox}.png · {bear,fox}-face.png
 한 줄에 10칸. 줄은 방향(위 · 왼쪽 · 아래 · 오른쪽) 순서.
-  곰   0~3째 줄: 걷기 다섯 · 내리찍기 다섯(일어섬, 치켜듦 둘, 내리찍음 둘) / 4~7째 줄: 쓰러짐 다섯 · 달리기 다섯
+  곰(과 늙은 외눈 곰) 0~3째 줄: 걷기 다섯 · 내리찍기 다섯(일어섬, 치켜듦 둘, 내리찍음 둘) / 4~7째 줄: 쓰러짐 다섯 · 달리기 다섯
   여우 0~3째 줄: 걷기 다섯 · 덮치기 다섯(웅크림 둘, 뛰어듦 둘, 내려섬)      / 4~7째 줄: 쓰러짐 다섯 · 꼬리 흔들기 다섯
 """
 import sys
@@ -75,7 +75,7 @@ EYE = (120, 236, 255)
 FUR = ((122, 146, 190), (88, 110, 156), (60, 76, 120), (40, 48, 88))
 FAR = ((74, 92, 138), (60, 76, 120), (46, 58, 98), (36, 42, 78))
 PAD = ((204, 216, 236), (168, 184, 212), (126, 144, 182), (60, 72, 116))
-BW, BH, BF = 92, 78, 74
+BW, BH, BF = 82, 72, 68
 
 def paw(v, x, y, c, r=5, claws=True, front=False):
     v.oval(x, y + 3.2, r, 3.4, c)
@@ -84,6 +84,12 @@ def paw(v, x, y, c, r=5, claws=True, front=False):
 
 def crystals(v, at):
     for x, y, h, lean in at: v.poly([(x - 3.4, y - 1), (x + 3.4, y - 1.4), (x + 1.8 + lean * .7, y + h * .72), (x + lean, y + h * 1.08), (x - 1.8 + lean * .7, y + h * .6)], ICE, tilt=.8)
+
+WOUND = ((226, 128, 128), (150, 62, 82))
+def scar(v, x, y):
+    """감긴 눈과 그 위를 비스듬히 지나는 흉터. (x, y) 는 눈 가운데"""
+    v.dot(x - 2, y, 4, 1, INK)
+    for i in range(-4, 6): v.dot(x + i * .4 - .5, y + i, 1, 1, WOUND[0]); v.dot(x + i * .4 + .5, y + i, 1, 1, WOUND[1])
 
 def bear_head(v, x, y, a=0, jaw=0, shut=False):
     r = turned(None, a, (x, y))
@@ -96,7 +102,8 @@ def bear_head(v, x, y, a=0, jaw=0, shut=False):
     if jaw:
         for q in (7, 11.5): tx, ty = r(q, -7); v.dot(tx, ty, 1, 3, TOOTH)
     ex, ey = r(4.4, 2.2)
-    if shut: v.dot(ex - 1, ey, 4, 1, INK)
+    if SCAR: scar(v, ex + .5, ey)
+    elif shut: v.dot(ex - 1, ey, 4, 1, INK)
     else: v.dot(ex - 1, ey - 1, 3, 4, INK); v.dot(ex, ey - 1, 2, 2, EYE); v.dot(ex - 2, ey + 3, 2, 1, INK); v.dot(ex + 2, ey + 1, 1, 1, INK)
 
 def mane(v, pts): v.poly(pts, SNOW, tilt=1.1)
@@ -176,6 +183,7 @@ def bear_face(v, y, jaw=0, shut=False, tilt=0):
     else: v.dot(-1, y - 6, 2, 3, PAD[3])
     for q in (-1, 1):
         x = -9 if q < 0 else 5
+        if OLD and q > 0: scar(v, x + 2, y + 1); continue
         if shut: v.dot(x, y + 2, 4, 1, INK); continue
         v.dot(x, y, 4, 3, INK); v.dot(x + 1, y, 2, 2, EYE)
         for i in range(5): v.dot(q * (3.5 + i) - .5, y + 1 + i * .8, 1, 2, INK)  # 치켜 올라간 눈썹
@@ -242,12 +250,28 @@ def rows(left, right):
 
 fall = [dict(), dict(dip=4, down=.2), dict(dip=5, down=.5), dict(dip=3, down=1), dict(dip=4, down=1)]
 eyes = [False, False, True, True, True]
-bear = rows(([bear_back(i) for i in N], [bear_side(i) for i in N], [bear_front(i) for i in N]),
-            ([bear_back(up_=u, dip=d) for u, d in ((.4, 0), (1, 0), (1, -1), (0, 5), (0, 4))],
-             [bear_up(0), bear_up(1), bear_up(2), bear_slam(2), bear_slam(1)],
-             [bear_front_up(0), bear_front_up(1), bear_front_up(2), bear_front_slam(2), bear_front_slam(1)]))
-bear += rows(([bear_back(**f) for f in fall], [bear_side(shut=e, **f) for f, e in zip(fall, eyes)], [bear_front(shut=e, **f) for f, e in zip(fall, eyes)]),
-             ([bear_back(i, 1, dip=3) for i in N], [bear_side(i, 1, lean=1, jaw=.6) for i in N], [bear_front(i, 1, jaw=.8, dip=2) for i in N]))
+def bears():
+    def side():  # 오른쪽을 보는 옆모습 네 묶음
+        return ([bear_side(i) for i in N], [bear_up(0), bear_up(1), bear_up(2), bear_slam(2), bear_slam(1)],
+                [bear_side(shut=e, **f) for f, e in zip(fall, eyes)], [bear_side(i, 1, lean=1, jaw=.6) for i in N])
+    global SCAR
+    s = l = side()
+    if OLD: SCAR = True; l = side(); SCAR = False  # 왼쪽을 보면 먼 눈 쪽이 보인다
+    flip = lambda ps: [p[:, ::-1] for p in ps]
+    up = ([bear_back(i) for i in N], [bear_back(up_=u, dip=d) for u, d in ((.4, 0), (1, 0), (1, -1), (0, 5), (0, 4))], [bear_back(**f) for f in fall], [bear_back(i, 1, dip=3) for i in N])
+    dn = ([bear_front(i) for i in N], [bear_front_up(0), bear_front_up(1), bear_front_up(2), bear_front_slam(2), bear_front_slam(1)],
+          [bear_front(shut=e, **f) for f, e in zip(fall, eyes)], [bear_front(i, 1, jaw=.8, dip=2) for i in N])
+    return [r for a, b in ((0, 1), (2, 3)) for r in (up[a] + up[b], flip(l[a]) + flip(l[b]), dn[a] + dn[b], s[a] + s[b])]
+
+OLD = SCAR = False
+bear, bear_face_im = bears(), bear_front()
+# 늙은 외눈 곰: 바랜 잿빛 털, 호박색 눈 하나, 먼 왼눈을 가로지르는 흉터
+KEEP = FUR, FAR, EYE
+FUR, FAR, EYE = ((178, 188, 206), (142, 152, 176), (102, 112, 140), (58, 64, 94)), ((122, 132, 158), (102, 112, 140), (82, 90, 118), (50, 56, 84)), (255, 190, 70)
+OLD = True
+oldbear = bears()
+OLD = False
+FUR, FAR, EYE = KEEP
 
 # ---------- 눈여우 ----------
 WHITE = ((250, 253, 255), (206, 224, 246), (148, 176, 216), (84, 104, 152))
@@ -350,5 +374,6 @@ fox += rows(([fox_back(**f) for f in die], [fox_side(shut=e, **f) for f, e in zi
 
 if __name__ == '__main__':
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else None  # 폴더를 주면 게임에 넣지 않고 거기에 둔다
-    for name, sheet, front, crop in (('bear', bear, bear_front(), np.s_[21:71, 21:71]), ('fox', fox, fox_front(tail=False), np.s_[13:41, 18:46])):
-        for n, im in ((name, lay(sheet)), (f'{name}-face', lay([[front[crop]]]))): im.save(out / f'{n}.png') if out else save(im, f'{n}.png')
+    for name, sheet, front, crop in (('bear', bear, bear_face_im, np.s_[15:65, 16:66]), ('oldbear', oldbear, None, None), ('fox', fox, fox_front(tail=False), np.s_[13:41, 18:46])):
+        for n, im in ((name, sheet), *([(f'{name}-face', [[front[crop]]])] if crop else [])):
+            im = lay(im); im.save(out / f'{n}.png') if out else save(im, f'{n}.png')

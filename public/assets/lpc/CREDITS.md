@@ -289,7 +289,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| bear · bear-face · fox · fox-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「눈여우」. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
+| bear · bear-face · oldbear · fox · fox-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「늙은 외눈 곰」 · 「눈여우」. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
 | vice · vice-face | 이 게임을 위해 AI 이미지 도구로 만듦 | 받아 온 그림 없음 | 없음 | 도트로 다시 찍고 걷기 · 베기 · 구르기 · 무릎 꿇기를 만들어 붙임 (`art/knight/`) |
 | nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 |
 | merc-lancer · winter-busts · winter-folk | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 창병 하랄의 몸 · 단장과 하랄과 호수의 네 사람 얼굴 · 네 사람의 몸. 남의 그림을 쓰지 않았다 (`art/people/build.py`) |

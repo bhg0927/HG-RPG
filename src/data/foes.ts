@@ -45,7 +45,8 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   stag: [264, 264],
   vice: [248, 224],
   nameless: [192, 192],
-  bear: [184, 156],
+  bear: [164, 144],
+  oldbear: [164, 144],
   fox: [128, 96],
   moonwolf: [192, 240],
   crystalgiant: [192, 228],
@@ -91,6 +92,7 @@ export function variantsOf(map: Pick<MapDef, 'open'> & { id?: string }): Set<Var
 /** 이 지도에 필요한 큰 그림 */
 export function sheetsFor(map: Pick<MapDef, 'rows' | 'exits' | 'safe' | 'open'>, party: MercId[]): string[] {
   const names: string[] = [...castOf(map)];
+  for (const id of variantsOf(map)) names.push(VARIANTS[id].sheet ?? '');
   if (!map.safe) names.push(...party.map((id) => `merc-${id}`));
   return names.filter((n) => n in REGION_SHEETS);
 }

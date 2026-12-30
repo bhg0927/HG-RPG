@@ -76,7 +76,7 @@ export class OpenField {
     this.posts = o.spawns.map((def) => ({ def, x: def.x * TILE + TILE / 2, y: def.y * TILE + TILE * 0.7, enemy: null, readyAt: 0 }));
     const cast = castOf(m);
     world.mapKinds = Object.values(FOE_CHARS).filter((k) => cast.has(k));
-    if (world.lpc) for (const id of variantsOf(m)) if (!VARIANTS[id].look) dyeSheet(world, sheetOf(world, VARIANTS[id].base), dyeOf(id), VARIANTS[id]);
+    if (world.lpc) for (const id of variantsOf(m)) if (!VARIANTS[id].look && !world.textures.exists(`lpc-${VARIANTS[id].sheet}`)) dyeSheet(world, sheetOf(world, VARIANTS[id].base), dyeOf(id), VARIANTS[id]);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
     for (const s of o.stones) this.setStone(s);
