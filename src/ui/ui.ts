@@ -31,6 +31,7 @@ import { talkCampfire } from './npc/campfire';
 import { renderWaypoints } from './npc/waypoints';
 import { clearToasts, pushToast } from './toast';
 import { face } from './parts';
+import { titleBackdrop } from './titleArt';
 
 export interface StartInfo {
   map: MapId;
@@ -281,7 +282,7 @@ export const ui = {
   showTitle(onStart: (start: StartInfo) => void) {
     init();
     const saved = hasSave() ? parseSave(localStorageGet()) : null;
-    const bg = titleBackdrop(saved?.settings.lowFx ?? false);
+    const bg = titleBackdrop(root, saved?.settings.lowFx ?? false);
     const go = (start: StartInfo) => {
       bg.classList.add('out');
       onTitle(false);
@@ -297,12 +298,12 @@ export const ui = {
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
       show(
         `<div class="title-logo">용의 잔불</div>
-         <div class="title-sub">Embers of the Wyrm · 가제</div>
+         <div class="title-sub">Embers of the Wyrm</div>
          <div class="btns col">${cont}
            <button class="${saved ? (armed ? 'danger' : '') : 'primary big'}" data-act="new">${armed ? '기존 저장을 지우고 새로 시작' : '새로 시작'}</button>
          </div>
          ${ios ? '<p class="muted small">팁: Safari 공유 버튼 → “홈 화면에 추가”로 실행하면 전체 화면, 저장도 더 오래 유지.</p>' : ''}
-         <p class="muted small">한 손 세로 화면 · 효과음 크기는 메뉴 → 설정</p>`,
+         ${ios ? '' : '<p class="muted small">한 손 세로 화면 · 효과음 크기는 메뉴 → 설정</p>'}`,
         {
           cont: () => {
             loadGame();
@@ -326,33 +327,6 @@ export const ui = {
     render();
   },
 };
-
-/** 타이틀 뒤 풍경: 밤하늘, 산맥과 붉게 빛나는 화산, 날아가는 용 그림자, 솟아오르는 불씨 */
-function titleBackdrop(low: boolean): HTMLDivElement {
-  root.querySelector('.title-bg')?.remove();
-  const bg = document.createElement('div');
-  bg.className = 'title-bg';
-  const embers = Array.from({ length: low ? 8 : 26 }, () => {
-    const left = Math.random() * 100;
-    const dur = 5 + Math.random() * 6;
-    const delay = -Math.random() * dur;
-    const size = 2 + Math.random() * 3;
-    const drift = (Math.random() - 0.5) * 60;
-    return `<i style="left:${left.toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;animation-duration:${dur.toFixed(1)}s;animation-delay:${delay.toFixed(1)}s;--dx:${drift.toFixed(0)}px"></i>`;
-  }).join('');
-  bg.innerHTML = `
-    <div class="tb-glow"></div>
-    <svg class="tb-wyrm" viewBox="0 0 120 50" aria-hidden="true"><path d="M60 26 C52 14 40 6 22 4 C30 10 34 14 36 20 C28 16 16 16 4 20 C18 22 30 26 40 30 C46 31 52 31 56 30 L50 40 L58 34 L62 44 L64 32 C70 33 78 33 84 30 C94 26 106 22 116 20 C104 16 92 16 84 20 C86 14 90 10 98 4 C80 6 68 14 60 26 Z"/></svg>
-    <svg class="tb-hills" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
-      <path class="far" d="M0 110 L40 80 L70 95 L110 60 L150 90 L190 70 L230 96 L270 64 L310 88 L350 72 L400 92 L400 160 L0 160 Z"/>
-      <path class="volcano" d="M150 160 L205 52 L218 48 L232 54 L290 160 Z"/>
-      <path class="lava" d="M210 50 L216 70 L212 92 L220 120 L224 160 L218 160 L214 122 L206 94 L211 70 Z"/>
-      <path class="near" d="M0 130 L50 112 L90 126 L140 108 L180 130 L240 118 L300 134 L350 116 L400 128 L400 160 L0 160 Z"/>
-    </svg>
-    <div class="tb-embers">${embers}</div>`;
-  root.prepend(bg);
-  return bg;
-}
 
 function localStorageGet(): string | null {
   try {

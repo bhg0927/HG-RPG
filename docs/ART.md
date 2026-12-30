@@ -41,3 +41,6 @@
 - `src/scenes/lpcTownCute.ts`: 요새의 바닥 · 나무 (집 · 소품 · 주민은 `lpcTown.ts` 의 `TownDecor`)
 - `src/scenes/lpc.ts` 의 `SKINS`: `cute-` 로 시작하는 사람 · 몬스터
 - `src/data/variants.ts` 의 `look`: 새 그림에만 있는 모습 (들닭 · 들돼지 · 대장 닭)
+
+## 코드로 그린 그림
+첫 화면(`src/ui/titleArt.ts`), 지역 · 세계 지도(`src/ui/mapArt.ts`)는 코드로 직접 그린다. 앱 아이콘(`public/icons`)은 직접 그린 주인공 큰 얼굴로 만들었다. 셋 다 받은 그림을 쓰지 않아 이 저장소에 두어도 된다.

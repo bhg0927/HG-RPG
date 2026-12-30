@@ -246,21 +246,15 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 /* 작은 폰: 가방 칸이 더 보이게 위쪽을 줄인다 */
 
 /* 길잡이 돌: 세계 지도 */
-.worldmap { position: relative; width: 100%; aspect-ratio: 1 / 1.12; margin: 4px 0 10px; border-radius: 8px; background: radial-gradient(circle at 55% 45%, #3d3222, #1a130c 88%); box-shadow: 0 0 0 1.5px var(--brass-dk), inset 0 0 24px rgba(0, 0, 0, 0.6); }
-.worldmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.worldmap line { stroke: rgba(210, 180, 120, 0.25); stroke-width: 2px; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
-.worldmap line.on { stroke: #d9b56c; stroke-dasharray: none; stroke-width: 3px; }
-.ui-panel .wnode { position: absolute; width: 74px; margin: -23px 0 0 -37px; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--ink); }
-.ui-panel .wnode.wide { margin-top: -31px; }
-.wnode span { display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 2px solid var(--brass-dk); background: #1b211c; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); box-sizing: border-box; }
-.wnode.wide span { width: 62px; height: 62px; border-radius: 12px; border-color: var(--brass); }
-.wnode.on span { border-color: #fff2c4; box-shadow: 0 0 0 2px rgba(255, 220, 140, 0.5); }
-.wnode.lock span { border-color: rgba(255, 220, 150, 0.25); }
-.wnode canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-.wnode .face { --f: 40px; border: 0; border-radius: 50%; }
-.wnode .q { display: grid; place-items: center; height: 100%; font-size: 18px; color: rgba(255, 220, 150, 0.45); }
-.wnode small { font-size: 12px; font-weight: 700; line-height: 1.15; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
-.wnode.lock small { color: var(--ink-3); }
+.worldmap { position: relative; width: 100%; aspect-ratio: 172 / 212; margin: 4px 0 10px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--brass-dk), 0 3px 10px rgba(0, 0, 0, 0.5); }
+.worldmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.ui-panel .wnode { position: absolute; width: 84px; margin: -26px 0 0 -42px; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.wnode span { display: block; width: 100%; height: 52px; }
+.wnode.wide span { height: 60px; }
+.ui-panel .wnode.wide { margin-top: -30px; }
+.wnode small { padding: 1px 6px 2px; border-radius: 5px; background: rgba(52, 32, 18, 0.88); color: #ffeccb; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.wnode.on small { background: #fff0c4; color: #3a2010; box-shadow: 0 0 0 1.5px #a8641c; }
+.wnode.lock small { background: rgba(120, 92, 56, 0.55); color: #fff4d8; }
 .wnode em { position: absolute; top: -8px; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 800; font-style: normal; color: #1a0f08; }
 .wnode em.me { background: #fff; }
 .wnode em.goal { background: #ff8adf; }
@@ -279,8 +273,11 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 /* 큰 지도 */
 .bigmap { position: relative; width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--brass-dk); }
 .bigmap canvas { width: 100%; height: 100%; display: block; }
+.map-tip { position: absolute; padding: 2px 8px; border-radius: 6px; background: #fff0c4; color: #3a2010; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1.5px #5b3f1c; }
+.mico { image-rendering: pixelated; vertical-align: middle; }
+.bigmap-key .mico { margin-right: 5px; }
+.ui-panel .map-hint { margin: 4px 0 0; }
 .bigmap-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 12.5px; }
-.bigmap-key i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
 
 /* 지역 한정 장비 */
 .region-tag { color: #8fd8ff; font-weight: 700; }

@@ -12,24 +12,25 @@ import { currentGoal, GOAL_MAP } from '../../systems/journal';
 import { entryArrive, WAYPOINT_IDS } from '../../systems/travel';
 import { esc, panel, show } from '../panel';
 import { face } from '../parts';
-import { drawRegion, mapKey, paintRegion } from '../regionMap';
+import { iconImg, paintWorld } from '../mapArt';
+import { drawRegion, mapKey } from '../regionMap';
 import { ui } from '../ui';
 import { renderDeepGate } from './deepGate';
 
 /** 세계 지도 위의 자리 (%). 실제로 걸어서 이어진 방향에 맞춘다 */
 const SPOTS: Record<MapId, [number, number]> = {
-  town: [60, 88],
-  field: [60, 62],
-  dungeon: [52, 35],
-  deep: [71, 17],
-  forest: [35, 48],
-  den: [30, 22],
-  mine: [11, 57],
-  quarry: [13, 84],
-  swamp: [87, 80],
-  lair: [87, 56],
-  volcano: [87, 32],
-  peak: [89, 9],
+  town: [57, 86],
+  field: [57, 61],
+  dungeon: [49, 33],
+  deep: [66, 13],
+  forest: [28, 44],
+  den: [27, 16],
+  mine: [16, 64],
+  quarry: [18, 87],
+  swamp: [83, 86],
+  lair: [87, 60],
+  volcano: [83, 36],
+  peak: [87, 12],
 };
 /** 그곳을 대표하는 얼굴 */
 const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake' };
@@ -74,25 +75,19 @@ function card(id: MapId): string {
 function world() {
   const s = run.save;
   const goal = GOAL_MAP[currentGoal(s.flags, s.deepest).id];
-  const lines = LINKS.map(([a, b]) => {
-    const [x0, y0] = SPOTS[a];
-    const [x1, y1] = SPOTS[b];
-    return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="${known(a) && known(b) ? 'on' : ''}"/>`;
-  }).join('');
   const nodes = (['town', ...WAYPOINT_IDS, 'deep'] as MapId[])
     .map((id) => {
       const ok = known(id);
       const open = id !== 'deep' && !!MAPS[id].open;
-      const pic = !ok ? '<b class="q">?</b>' : open ? `<canvas data-map="${id}"></canvas>` : face(LOCALS[id] ?? 'goblin');
       const tag = id === ui.here ? '<em class="me">여기</em>' : id === goal ? '<em class="goal">목표</em>' : '';
-      return `<button class="wnode ${open ? 'wide' : ''} ${ok ? '' : 'lock'} ${id === picked ? 'on' : ''}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%" data-act="pick" data-id="${id}"><span>${pic}</span>${tag}<small>${ok ? esc(SHORT[id] ?? nameOf(id)) : '???'}</small></button>`;
+      return `<button class="wnode ${open ? 'wide' : ''} ${ok ? '' : 'lock'} ${id === picked ? 'on' : ''}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%" data-act="pick" data-id="${id}"><span></span>${tag}<small>${ok ? esc(SHORT[id] ?? nameOf(id)) : '???'}</small></button>`;
     })
     .join('');
   const ret = s.portal ? `<p class="note lit">열려 있는 귀환 문: <b>${esc(s.portal.map === 'deep' ? `시련의 굴 지하 ${s.portal.depth}층` : nameOf(s.portal.map))}</b> <span class="muted">(요새의 푸른 문)</span></p>` : '';
   show(
     `<h3>길잡이 돌</h3>
-     <p class="note">가 본 곳을 누르면 이동. 큰 그림은 <b>넓은 지역</b>, 지도를 펼쳐 돌 선택 가능.</p>
-     <div class="worldmap"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
+     <p class="note">가 본 곳을 누르면 이동. <b>넓은 지역</b>은 지도를 펼쳐 돌 선택.</p>
+     <div class="worldmap"><canvas></canvas>${nodes}</div>
      ${card(picked)}${ret}`,
     {
       pick: (el) => {
@@ -109,10 +104,7 @@ function world() {
     },
     { closable: true, wide: true, cls: 'keep', view: 'waypoints' },
   );
-  for (const c of panel.querySelectorAll<HTMLCanvasElement>('.worldmap canvas')) {
-    const id = c.dataset.map as FixedMapId;
-    paintRegion(c, MAPS[id], s.explore[id]?.seen ?? []);
-  }
+  paintWorld(panel.querySelector<HTMLCanvasElement>('.worldmap canvas')!, SPOTS, known, LINKS);
 }
 
 /** 넓은 지역 하나: 지도 위의 돌을 눌러 이동 */
@@ -124,8 +116,8 @@ function region(id: FixedMapId) {
   const from = entryArrive(id);
   const door = findChar(m, from) ?? findChar(m, 'a')!;
   const pins = [
-    { name: '입구', x: door.tx, y: door.ty, at: from, icon: '🚪' },
-    ...o.stones.filter((s) => log.stones.includes(s.id)).map((s) => ({ name: s.name, x: s.x, y: s.y, at: s.arrive, icon: '🗿' })),
+    { name: '입구', x: door.tx, y: door.ty, at: from, icon: iconImg('door') },
+    ...o.stones.filter((s) => log.stones.includes(s.id)).map((s) => ({ name: s.name, x: s.x, y: s.y, at: s.arrive, icon: iconImg('stone') })),
   ];
   const near = (p: { x: number; y: number }) => ui.here === id && !!ui.hereAt && Math.hypot(ui.hereAt.x - p.x, ui.hereAt.y - p.y) < 6;
   const btn = pins.map((p) => {
@@ -136,9 +128,9 @@ function region(id: FixedMapId) {
   const left = o.stones.length - pins.length + 1;
   show(
     `<h3>${esc(m.name)}</h3>
-     <p class="note">가고 싶은 곳의 <b>🗿 돌</b>을 누르면 바로 이동.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>
+     <p class="note">가고 싶은 곳의 <b>${iconImg('stone', 1.5)} 돌</b>을 누르면 바로 이동.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>
      <div class="bigmap pins"><canvas></canvas>${btn.join('')}</div>
-     ${mapKey([['#ff5fd0', '지금 목표'], ['#ffffff', '길'], ['#ff7a5a', '야영지'], ['#f3ead0', '명소'], ['#ffc93a', '열 수 있는 상자']])}${themeHtml(id)}
+     ${mapKey(m)}${themeHtml(id)}
      <div class="map-back"><button data-act="back">← 세계 지도</button></div>`,
     {
       stone: (el) => travel(id, el.dataset.at!),
@@ -146,5 +138,5 @@ function region(id: FixedMapId) {
     },
     { closable: true, wide: true, view: 'waypoints-region' },
   );
-  drawRegion(panel.querySelector<HTMLCanvasElement>('.bigmap canvas')!, m, log, ui.here === id && ui.hereAt ? { ...ui.hereAt, facing: -Math.PI / 2 } : null, ['stone'], { x: door.tx, y: door.ty });
+  drawRegion(panel.querySelector<HTMLCanvasElement>('.bigmap canvas')!, m, log, ui.here === id && ui.hereAt ? { ...ui.hereAt, facing: -Math.PI / 2 } : null, true);
 }

@@ -389,7 +389,9 @@ textarea.code {
   text-shadow: 0 0 18px rgba(255, 120, 40, 0.55), 0 2px 0 #5a2a0a;
 }
 .title-sub { color: #c9a874; margin: 4px 0 22px; font-size: 13px; }
-.ui-panel.title { background: rgba(22, 14, 10, 0.78); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.ui-panel.title { background: none; border: 0; box-shadow: none; height: 100%; max-height: 820px; padding: 9vh 8px 6px; }
+.ui-panel.title::before, .ui-panel.title::after { display: none; }
+.ui-panel.title .btns { margin-top: auto; }
 .ui-modal.on-title { background: transparent; }
 .title-logo { animation: logo-glow 3.2s ease-in-out infinite; }
 @keyframes logo-glow {
@@ -405,42 +407,17 @@ textarea.code {
   transition: opacity 0.6s;
 }
 .title-bg.out { opacity: 0; }
-.tb-glow {
-  position: absolute;
-  left: 50%;
-  bottom: 8%;
-  width: 90vmin;
-  height: 50vmin;
-  transform: translateX(-42%);
-  background: radial-gradient(closest-side, rgba(255, 110, 40, 0.45), rgba(255, 60, 20, 0.12) 60%, transparent);
-  animation: tb-pulse 4s ease-in-out infinite;
-}
-@keyframes tb-pulse { 50% { opacity: 0.6; } }
-.tb-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34%; }
-.tb-hills .far { fill: #22131a; }
-.tb-hills .volcano { fill: #1a0d10; }
-.tb-hills .lava { fill: #ff6a20; opacity: 0.85; filter: drop-shadow(0 0 4px #ff8a30); animation: tb-pulse 2.6s ease-in-out infinite; }
-.tb-hills .near { fill: #0e080a; }
-.tb-wyrm {
-  position: absolute;
-  top: 14%;
-  left: -30%;
-  width: 26vmin;
-  fill: #0b0608;
-  opacity: 0.85;
-  animation: tb-fly 22s linear infinite;
-}
-.tb-wyrm path { transform-origin: 50% 55%; animation: tb-flap 1.4s ease-in-out infinite; }
-@keyframes tb-fly {
-  0% { transform: translate(0, 0) scale(0.8); }
-  50% { transform: translate(85vw, 4vh) scale(0.65); }
-  100% { transform: translate(170vw, -2vh) scale(0.5); }
-}
-@keyframes tb-flap { 50% { transform: scaleY(0.55); } }
+.tb-scene { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.tb-fire { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(255, 140, 50, 0.55)); }
+.tb-hero { position: absolute; image-rendering: pixelated; background-repeat: no-repeat; width: 128px; height: 128px; margin: -112px 0 0 -64px; background-position-y: -1408px; animation: hero 1s steps(2) infinite; }
+.tb-hero.cute { width: 64px; height: 64px; margin: -48px 0 0 -32px; transform: scale(1.5); transform-origin: 50% 75%; background-position-y: -448px; animation: hero-cute 1.2s steps(6) infinite; }
+.tb-wyrm { position: absolute; top: 24%; left: 0; width: 80px; height: 34px; image-rendering: pixelated; animation: tb-fly 26s linear infinite; }
+@keyframes tb-fly { from { transform: translate(-90px, 20px); } to { transform: translate(520px, -50px); } }
+.tb-embers { position: absolute; inset: 0; }
 .tb-embers i {
   position: absolute;
   bottom: -10px;
-  border-radius: 50%;
+  border-radius: 0;
   background: #ffb050;
   box-shadow: 0 0 6px 2px rgba(255, 120, 40, 0.7);
   animation-name: tb-rise;
