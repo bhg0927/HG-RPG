@@ -1,48 +1,66 @@
 /**
- * 눈 덮인 고개 (80×80, 확장팩 「긴 겨울」의 맛보기). 남쪽 입구 → 화톳불 셋 → 고개 마루.
+ * 눈 덮인 고개 (128×128, 확장팩 「긴 겨울」 1막). 남쪽 입구 → 화톳불 다섯 → 북쪽 끝의 서리뿔 큰사슴.
  * 구역 사이는 나무 띠와 얼음벽(I)으로 막혀 있고, 화톳불을 살리면 둘레의 얼음이 녹아 다음 구역으로 갈 수 있다.
  * 자리를 고치면 REV 를 1 올린다.
  */
 import { Builder, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 import type { VariantId } from './variants';
 import type { NormalKind } from './foes';
+import { winterHard } from '../systems/levels';
 
-const REV = 1;
-const SIZE = 80;
+const REV = 2;
+const SIZE = 128;
 /** 화톳불을 살리면 이만큼(칸) 눈이 녹는다 */
 export const MELT_R = 18;
 /** 눈보라가 치는 구역은 몬스터 레벨이 이만큼 높다 (경험치도 그만큼) */
 export const STORM_LEVEL = 2;
 
-export type FireId = 'foot' | 'wind' | 'ridge';
+export type FireId = 'foot' | 'wind' | 'ridge' | 'cliff' | 'brink';
+/** 지킬 때 더 붙는 조건. logs: 장작을 날라 와야 불길이 오른다 · gust: 돌풍 때 몸으로 막아야 한다 */
+export type FireTrial = 'logs' | 'gust';
 export interface OpenFire {
   id: FireId;
   name: string;
   x: number;
   y: number;
+  trial?: FireTrial;
 }
 /** 앞에서부터 차례로만 닿을 수 있다 */
 export const FIRES: OpenFire[] = [
-  { id: 'foot', name: '어귀 화톳불', x: 40, y: 62 },
-  { id: 'wind', name: '바람받이 화톳불', x: 18, y: 38 },
-  { id: 'ridge', name: '마루 화톳불', x: 54, y: 16 },
+  { id: 'foot', name: '어귀 화톳불', x: 64, y: 110 },
+  { id: 'wind', name: '바람받이 화톳불', x: 42, y: 86 },
+  { id: 'ridge', name: '마루 화톳불', x: 78, y: 61 },
+  { id: 'cliff', name: '벼랑 화톳불', x: 88, y: 36, trial: 'logs' },
+  { id: 'brink', name: '끝 화톳불', x: 50, y: 15, trial: 'gust' },
 ];
-const AREAS: (OpenArea & { fire: FireId })[] = [
-  { id: 'foot', fire: 'foot', name: '고개 어귀', level: 48 },
-  { id: 'wind', fire: 'wind', name: '바람받이', level: 50 },
-  { id: 'ridge', fire: 'ridge', name: '고개 마루', level: 52 },
+const AREAS: (OpenArea & { fire: FireId; hard: number })[] = [
+  { id: 'foot', fire: 'foot', name: '고개 어귀', level: 48, hard: 60 },
+  { id: 'wind', fire: 'wind', name: '바람받이', level: 50, hard: 61 },
+  { id: 'ridge', fire: 'ridge', name: '고개 마루', level: 53, hard: 62 },
+  { id: 'cliff', fire: 'cliff', name: '얼음 벼랑', level: 56, hard: 63 },
+  { id: 'brink', fire: 'brink', name: '고개 끝', level: 59, hard: 64 },
 ];
 
-/** 구역을 나누는 나무 띠의 높이 */
-const band = (x: number, k: 0 | 1) => (k ? 25 : 49) + Math.round(1.6 * Math.sin(x / 7 + k));
-const zoneOf = (tx: number, ty: number) => (ty > band(tx, 0) + 1 ? 0 : ty > band(tx, 1) + 1 ? 1 : 2);
+/** 구역을 나누는 나무 띠의 높이 (남쪽부터) */
+const BANDS = [97, 73, 50, 25];
+const band = (x: number, k: number) => BANDS[k] + Math.round(1.6 * Math.sin(x / 7 + k));
+const zoneOf = (tx: number, ty: number) => {
+  const z = BANDS.findIndex((_, k) => ty > band(tx, k) + 1);
+  return z < 0 ? BANDS.length : z;
+};
+/** 나무 띠의 얼음벽 자리 */
+const GAPS = [57, 50, 76, 76];
 
 const ROADS: Pt[][] = [
-  [[40, 79], [40, 66], [33, 57], [33, 43], [22, 42], [20, 34], [26, 32], [26, 19], [40, 14], [50, 19]],
-  [[40, 66], [60, 66]],
-  [[33, 43], [54, 40]],
-  [[26, 19], [15, 15]],
-  [[20, 34], [12, 32]],
+  [[64, 127], [64, 114], [57, 105], [57, 91], [46, 90], [44, 82], [50, 80], [50, 67], [64, 62], [76, 64], [76, 44], [88, 40], [84, 30], [76, 27], [76, 20], [60, 19], [50, 19], [50, 12], [50, 0]],
+  [[64, 114], [84, 114], [104, 110]],
+  [[57, 91], [78, 88], [100, 90]],
+  [[50, 67], [39, 63], [22, 60]],
+  [[44, 82], [36, 80], [20, 84]],
+  [[76, 44], [58, 40], [36, 38], [20, 40]],
+  [[88, 40], [108, 38]],
+  [[76, 20], [100, 14]],
+  [[50, 19], [30, 14]],
 ];
 
 interface Base {
@@ -66,7 +84,7 @@ function build(): Base {
     set(x, y, 'I');
     keep(x, y);
   };
-  for (const [k, gap] of [[0, 33], [1, 26]] as [0 | 1, number][]) {
+  for (const [k, gap] of GAPS.entries()) {
     for (let x = 0; x < SIZE; x++) {
       for (let y = band(x, k) - 1; y <= band(x, k) + 1; y++) {
         if (x >= gap - 2 && x <= gap + 3) ice(x, y);
@@ -74,6 +92,15 @@ function build(): Base {
         keep(x, y);
       }
     }
+  }
+
+  // 북쪽 끝: 큰사슴에게 가는 길
+  for (let x = 40; x < 61; x++) for (let y = 0; y <= 5; y++) {
+    if (x >= 48 && x <= 53) {
+      if (y >= 3) ice(x, y);
+      else set(x, y, x === 50 || x === 51 ? ':' : 'T');
+    } else set(x, y, 'T');
+    keep(x, y);
   }
 
   // ---- 화톳불과 길잡이 돌 ----
@@ -84,9 +111,11 @@ function build(): Base {
     for (const [dx, dy] of [[-5, -3], [5, -3]]) prop('town', 'banner-blue', f.x + dx, f.y + dy);
     prop('town', 'logs', f.x + 3, f.y + 3, 2);
   }
-  stone('foot', '고개 어귀', 46, 58, '5');
-  stone('wind', '바람받이', 12, 41, '6');
-  stone('ridge', '고개 마루', 59, 12, '7');
+  stone('foot', '고개 어귀', 70, 106, '5');
+  stone('wind', '바람받이', 36, 89, '6');
+  stone('ridge', '고개 마루', 84, 58, '7');
+  stone('cliff', '얼음 벼랑', 94, 32, '8');
+  stone('brink', '고개 끝', 43, 17, '9');
 
   /** 얼음에 갇힌 상자: 가까운 화톳불을 살려야 열 수 있다 */
   const frozen = (id: string, x: number, y: number) => {
@@ -94,63 +123,124 @@ function build(): Base {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) ice(x + i, y + j);
     chest(id, x, y);
   };
-  frozen('ice-foot', 29, 66);
-  frozen('ice-wind', 9, 32);
-  frozen('ice-ridge', 65, 20);
+  frozen('ice-foot', 50, 106);
+  frozen('ice-wind', 33, 80);
+  frozen('ice-ridge', 89, 67);
+  frozen('ice-cliff', 100, 42);
+  frozen('ice-brink', 60, 9);
 
   // ---- 1구역 ----
-  clear(63, 65, 7);
-  place('barracks', '눈에 묻힌 막사', 63, 65, 6, 'big');
-  prop('town', 'cart', 59, 62, 2);
-  prop('town', 'barrels', 66, 62);
-  prop('town', 'rack', 62, 60, 2);
-  prop('dungeon', 'bones', 65, 67, 1, 0);
-  chest('barracks', 67, 66);
-  foe(61, 64, 'skeleton', { variant: 'icebone' });
-  foe(65, 64, 'skeleton', { variant: 'icebone' });
-  foe(63, 68, 'skeleton');
+  clear(87, 113, 7);
+  place('barracks', '눈에 묻힌 막사', 87, 113, 6, 'big');
+  prop('town', 'cart', 83, 110, 2);
+  prop('town', 'barrels', 90, 110);
+  prop('town', 'rack', 86, 108, 2);
+  prop('dungeon', 'bones', 89, 115, 1, 0);
+  chest('barracks', 91, 114);
+  foe(85, 112, 'skeleton', { variant: 'icebone' });
+  foe(89, 112, 'skeleton', { variant: 'icebone' });
+  foe(87, 116, 'skeleton');
 
-  clear(15, 62, 5);
-  place('patrol', '얼어붙은 파수병', 15, 62, 5, 'small');
-  prop('dungeon', 'pillar0', 13, 60, 1, 1, { tall: true });
-  prop('dungeon', 'skulls', 17, 60);
-  prop('town', 'banner', 11, 62);
-  chest('patrol', 15, 59);
-  foe(14, 63, 'skeleton', { variant: 'icebone' });
-  foe(18, 63, 'slime', { variant: 'snowslime' });
+  clear(39, 110, 5);
+  place('patrol', '얼어붙은 파수병', 39, 110, 5, 'small');
+  prop('dungeon', 'pillar0', 37, 108, 1, 1, { tall: true });
+  prop('dungeon', 'skulls', 41, 108);
+  prop('town', 'banner', 35, 110);
+  chest('patrol', 39, 107);
+  foe(38, 111, 'skeleton', { variant: 'icebone' });
+  foe(42, 111, 'slime', { variant: 'snowslime' });
 
   // ---- 2구역 ----
-  clear(58, 38, 7);
-  place('camp-wolf', '서리 늑대 소굴', 58, 38, 7, 'camp');
-  prop('dungeon', 'bonepile', 54, 35);
-  prop('dungeon', 'skulls', 62, 36);
-  prop('dungeon', 'bones', 60, 41, 1, 0);
-  for (const [x, y] of [[53, 39], [63, 40]] as Pt[]) set(x, y, 'R');
-  chest('camp-wolf', 58, 33, 'camp-wolf');
-  foe(58, 36, 'wolf', { elite: true, camp: 'camp-wolf' });
-  foe(55, 38, 'wolf', { camp: 'camp-wolf', variant: 'frostwolf' });
-  foe(61, 38, 'wolf', { camp: 'camp-wolf', variant: 'frostwolf' });
-  foe(58, 41, 'wolf', { camp: 'camp-wolf', variant: 'frosthowl' });
+  clear(82, 86, 7);
+  place('camp-wolf', '서리 늑대 소굴', 82, 86, 7, 'camp');
+  prop('dungeon', 'bonepile', 78, 83);
+  prop('dungeon', 'skulls', 86, 84);
+  prop('dungeon', 'bones', 84, 89, 1, 0);
+  for (const [x, y] of [[77, 87], [87, 88]] as Pt[]) set(x, y, 'R');
+  chest('camp-wolf', 82, 81, 'camp-wolf');
+  foe(82, 84, 'wolf', { elite: true, camp: 'camp-wolf' });
+  foe(79, 86, 'wolf', { camp: 'camp-wolf', variant: 'frostwolf' });
+  foe(85, 86, 'wolf', { camp: 'camp-wolf', variant: 'frostwolf' });
+  foe(82, 89, 'wolf', { camp: 'camp-wolf', variant: 'frosthowl' });
 
-  clear(72, 33, 4);
-  place('lookout', '끊긴 봉수대', 72, 33, 4, 'small');
-  prop('dungeon', 'pillar1', 71, 31, 1, 1, { tall: true });
-  prop('town', 'barrel', 74, 33);
-  chest('lookout', 73, 30);
+  clear(96, 81, 4);
+  place('lookout', '끊긴 봉수대', 96, 81, 4, 'small');
+  prop('dungeon', 'pillar1', 95, 79, 1, 1, { tall: true });
+  prop('town', 'barrel', 98, 81);
+  chest('lookout', 97, 78);
 
   // ---- 3구역 ----
-  clear(14, 12, 7);
-  place('king', '흰 갈기의 자리', 14, 12, 7, 'big');
-  prop('dungeon', 'bonepile', 10, 10);
-  prop('dungeon', 'bonepile', 18, 9);
-  prop('dungeon', 'bones', 13, 15, 1, 0);
-  foe(14, 12, 'wolf', { variant: 'whitemane' });
+  clear(38, 60, 7);
+  place('king', '흰 갈기의 자리', 38, 60, 7, 'big');
+  prop('dungeon', 'bonepile', 34, 58);
+  prop('dungeon', 'bonepile', 42, 57);
+  prop('dungeon', 'bones', 37, 63, 1, 0);
+  foe(38, 60, 'wolf', { variant: 'whitemane' });
 
-  clear(38, 8, 5);
-  place('gate', '눈에 막힌 북쪽 길', 38, 8, 5, 'small');
-  prop('town', 'banner-blue', 34, 7);
-  prop('town', 'banner-blue', 42, 7);
-  chest('gate', 38, 5);
+  clear(62, 56, 5);
+  place('gate', '바람 막힌 옛 초소', 62, 56, 5, 'small');
+  prop('town', 'banner-blue', 58, 55);
+  prop('town', 'banner-blue', 66, 55);
+  chest('gate', 62, 53);
+
+  // ---- 넓어진 곳 ----
+  clear(104, 110, 5);
+  place('sled', '버려진 썰매', 104, 110, 5, 'small');
+  prop('town', 'cart', 103, 108, 2);
+  prop('town', 'barrel', 107, 109);
+  chest('sled', 106, 112);
+  clear(100, 90, 5);
+  place('hollow', '얼음 웅덩이', 100, 90, 5, 'small');
+  for (const [x, y] of [[97, 88], [103, 89], [98, 93], [102, 93]] as Pt[]) set(x, y, 'I');
+  chest('hollow', 100, 87);
+  foe(100, 91, 'slime', { variant: 'snowslime' });
+  foe(98, 90, 'slime', { variant: 'snowslime' });
+  clear(20, 84, 5);
+  place('shrine', '눈 덮인 돌무덤', 20, 84, 5, 'small');
+  prop('dungeon', 'pillar0', 18, 82, 1, 1, { tall: true });
+  prop('dungeon', 'pillar1', 22, 82, 1, 1, { tall: true });
+  chest('shrine', 20, 81);
+  foe(18, 85, 'skeleton', { variant: 'icebone' });
+  foe(22, 85, 'skeleton', { variant: 'icebone' });
+
+  // ---- 4구역: 얼음 벼랑 ----
+  clear(36, 38, 7);
+  place('camp-bone', '얼어붙은 진지', 36, 38, 7, 'camp');
+  prop('town', 'rack', 31, 35, 2);
+  prop('town', 'banner', 41, 35);
+  prop('dungeon', 'skulls', 32, 41);
+  prop('dungeon', 'bonepile', 40, 42);
+  chest('camp-bone', 36, 33, 'camp-bone');
+  foe(36, 36, 'skeleton', { elite: true, camp: 'camp-bone' });
+  foe(33, 38, 'skeleton', { camp: 'camp-bone', variant: 'icebone' });
+  foe(39, 38, 'skeleton', { camp: 'camp-bone', variant: 'icebone' });
+  foe(34, 41, 'wolf', { camp: 'camp-bone', variant: 'frostwolf' });
+  foe(38, 41, 'wolf', { camp: 'camp-bone', variant: 'frosthowl' });
+  clear(108, 38, 5);
+  place('fall', '얼어붙은 폭포', 108, 38, 5, 'small');
+  for (const x of [105, 106, 107, 109, 110, 111]) set(x, 34, 'I');
+  chest('fall', 110, 37);
+  foe(107, 40, 'wolf', { variant: 'frosthowl' });
+  foe(110, 40, 'wolf', { variant: 'frostwolf' });
+
+  // ---- 5구역: 고개 끝 ----
+  clear(100, 14, 6);
+  place('camp-pack', '굶주린 무리', 100, 14, 6, 'camp');
+  prop('dungeon', 'bonepile', 96, 11);
+  prop('dungeon', 'bonepile', 104, 12);
+  prop('dungeon', 'bones', 100, 17, 1, 0);
+  chest('camp-pack', 100, 10, 'camp-pack');
+  foe(100, 13, 'wolf', { elite: true, camp: 'camp-pack' });
+  foe(97, 14, 'wolf', { camp: 'camp-pack', variant: 'frosthowl' });
+  foe(103, 14, 'wolf', { camp: 'camp-pack', variant: 'frosthowl' });
+  foe(98, 17, 'wolf', { camp: 'camp-pack', variant: 'frostwolf' });
+  foe(102, 17, 'wolf', { camp: 'camp-pack', variant: 'frostwolf' });
+  clear(26, 14, 5);
+  place('herd', '뿔 자국 난 나무', 26, 14, 5, 'small');
+  prop('dungeon', 'bones', 25, 16, 1, 0);
+  chest('herd', 24, 12);
+  foe(27, 15, 'skeleton', { variant: 'icebone' });
+  foe(24, 15, 'slime', { variant: 'snowslime' });
 
   // ---- 숲 · 바위 · 얼음 기둥 ----
   for (let y = 0; y < SIZE; y++) {
@@ -168,19 +258,21 @@ function build(): Base {
       }
     }
   }
-  // 남쪽 출구
-  for (let y = SIZE - 5; y < SIZE; y++) for (let x = 36; x < 46; x++) if (at(x, y) !== ':') set(x, y, x < 39 || x > 42 ? 'T' : '.');
-  for (const x of [40, 41]) set(x, SIZE - 1, 'v');
-  set(40, SIZE - 4, 'a');
+  // 남쪽 출구 · 북쪽 출구
+  for (let y = SIZE - 5; y < SIZE; y++) for (let x = 60; x < 70; x++) if (at(x, y) !== ':') set(x, y, x < 63 || x > 66 ? 'T' : '.');
+  for (const x of [64, 65]) set(x, SIZE - 1, 'v');
+  set(64, SIZE - 4, 'a');
+  for (const x of [50, 51]) set(x, 0, '^');
+  set(50, 7, 'c');
 
   // 얼음은 언젠가 녹으므로 지날 수 있는 것으로 친다
-  b.seal(40, SIZE - 4, '.,', 'T');
+  b.seal(64, SIZE - 4, '.,', 'T');
 
-  b.herds([40, 76], (c) => c === '.' || c === ':', (x, y, roll) => {
+  b.herds([64, 124], (c) => c === '.' || c === ':', (x, y, roll) => {
     const z = zoneOf(x, y);
-    const kind: NormalKind = roll < [0.5, 0.25, 0.3][z] ? 'slime' : roll < [0.8, 0.75, 0.6][z] ? 'wolf' : 'skeleton';
+    const kind: NormalKind = roll < [0.5, 0.25, 0.3, 0.2, 0.15][z] ? 'slime' : roll < [0.8, 0.75, 0.6, 0.5, 0.65][z] ? 'wolf' : 'skeleton';
     return {
-      n: 2 + (rnd() < 0.4 ? 1 : 0),
+      n: 2 + (rnd() < 0.4 ? 1 : 0) + (z > 2 ? 1 : 0),
       pick: (i, v) => {
         const variant: VariantId | undefined = kind === 'slime' ? (v < 0.6 ? 'snowslime' : undefined) : kind === 'wolf' ? (z > 0 && i === 0 && v > 0.8 ? 'frosthowl' : v < 0.7 ? 'frostwolf' : undefined) : v < 0.5 ? 'icebone' : undefined;
         return { kind, variant };
@@ -200,8 +292,9 @@ function build(): Base {
 let lit: readonly string[] = [];
 
 function areaAt(tx: number, ty: number): OpenArea {
-  const a = AREAS[zoneOf(tx, ty)];
-  return lit.includes(a.fire) ? a : { id: `${a.id}-storm`, name: `${a.name.replace('고개 ', '')} · 눈보라`, level: a.level + STORM_LEVEL };
+  const { id, fire, name, level, hard } = AREAS[zoneOf(tx, ty)];
+  const lv = winterHard() ? hard : level;
+  return lit.includes(fire) ? { id, name, level: lv } : { id: `${id}-storm`, name: `${name.replace('고개 ', '')} · 눈보라`, level: lv + STORM_LEVEL };
 }
 /** 이 자리에 눈보라가 치나 */
 export const stormy = (tx: number, ty: number) => !lit.includes(AREAS[zoneOf(tx, ty)].fire);

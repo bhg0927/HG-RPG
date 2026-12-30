@@ -99,6 +99,9 @@ export const MERC_PARTY2_LEVEL = 30;
 export const MERC_PARTY2_MULT = 0.5;
 /** 이 레벨부터 용병 고유 기술 대기 −30% */
 export const MERC_SKILL_CD_LEVEL = 55;
+/** 이 레벨부터 용병 고유 기술의 피해 · 치료 +50% */
+export const MERC_SKILL_POWER_LEVEL = 75;
+export const MERC_SKILL_POWER = 1.5;
 
 export const MERC_UNLOCK_TEXT: Record<MercUnlock, string> = {
   wolfDefeated: '거대 늑대를 쓰러뜨리면',

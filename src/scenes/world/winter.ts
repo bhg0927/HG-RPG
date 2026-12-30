@@ -11,7 +11,7 @@ import { resetControls, settings } from '../../input/controls';
 import { build, gainExp, lastEmberGain, persist, run } from '../../state/game';
 import { rollDrop } from '../../systems/loot';
 import { expToNext } from '../../systems/progression';
-import { VIGIL, vigilStep } from '../../systems/winter';
+import { GUST, gustAt, LOGS, VIGIL, vigilStep } from '../../systems/winter';
 import { talkCampfire } from '../../ui/npc/campfire';
 import { playLines } from '../../ui/npc/story';
 import { ui } from '../../ui/ui';
@@ -33,6 +33,33 @@ interface Beacon {
   glow: Phaser.GameObjects.Image | null;
   name: Phaser.GameObjects.Text;
 }
+
+/** 둘레에 흩어진 장작 더미 */
+interface Pile {
+  x: number;
+  y: number;
+  parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[];
+}
+interface Vigil {
+  b: Beacon;
+  heat: number;
+  wave: number;
+  foes: Set<Enemy>;
+  warnedAt: number;
+  /** 지핀 뒤 지난 시간 */
+  ms: number;
+  /** 장작이 허락하는 불길 */
+  cap: number;
+  piles: Pile[];
+  /** 메고 있는 장작 */
+  load: Phaser.GameObjects.Image | null;
+  wind: 'calm' | 'warn' | 'blow';
+}
+
+const TRIAL_TEXT = {
+  logs: '\n\n■ 남은 장작이 적다. 둘레에 흩어진 장작 더미를 날라 와야 불길이 끝까지 오른다.',
+  gust: '\n\n■ 돌풍이 부는 자리. 바람이 불 때는 불에 바싹 붙어 몸으로 막아야 불길이 잦아들지 않는다.',
+};
 
 /** 돌로 두른 화톳불 자리 (코드로 그림) */
 function hearth(scene: Phaser.Scene): string {
@@ -85,7 +112,7 @@ export class WinterField {
   /** 눈보라의 세기 0~1 (하늘이 읽는다) */
   storm: number;
   /** 지금 지키는 불 */
-  private vigil: { b: Beacon; heat: number; wave: number; foes: Set<Enemy>; warnedAt: number } | null = null;
+  private vigil: Vigil | null = null;
 
   constructor(private readonly world: WorldScene) {
     const lit = run.save.winter.fires;
@@ -131,7 +158,7 @@ export class WinterField {
     if (this.vigil) return;
     ui.dialog({
       title: `꺼진 ${b.def.name}`,
-      text: `옛 기사단이 지키던 화톳불. 재 밑에 불씨가 아직 남아 있다.\n\n지피면 빛을 보고 몬스터가 몰려온다. 불 곁을 ${VIGIL.ms / 1000}초 지키면 둘레의 눈과 얼음이 녹는다.`,
+      text: `옛 기사단이 지키던 화톳불. 재 밑에 불씨가 아직 남아 있다.\n\n지피면 빛을 보고 몬스터가 몰려온다. 불 곁을 ${VIGIL.ms / 1000}초 지키면 둘레의 눈과 얼음이 녹는다.${b.def.trial ? TRIAL_TEXT[b.def.trial] : ''}`,
       choices: [
         { label: '불씨를 지핀다', primary: true, action: () => this.start(b) },
         { label: '그만두기', action: () => {} },
@@ -141,9 +168,73 @@ export class WinterField {
 
   private start(b: Beacon) {
     if (this.vigil || this.world.player.dead) return;
-    this.vigil = { b, heat: 0, wave: 0, foes: new Set(), warnedAt: 0 };
+    this.vigil = { b, heat: 0, wave: 0, foes: new Set(), warnedAt: 0, ms: 0, cap: b.def.trial === 'logs' ? LOGS.start : 1, piles: [], load: null, wind: 'calm' };
+    if (b.def.trial === 'logs') this.scatter();
     sfx('roar');
-    ui.banner('🔥 불씨를 지켜라!', '불 곁에서 싸우면 불길이 오른다. 몬스터가 불에 닿으면 멈춘다', '#ffb070');
+    ui.banner(
+      '🔥 불씨를 지켜라!',
+      b.def.trial === 'logs' ? '둘레의 장작을 날라 와 불길을 키운다' : b.def.trial === 'gust' ? '돌풍이 불면 흰 고리 안으로. 몸으로 바람막이' : '불 곁에서 싸우면 불길이 오른다. 몬스터가 불에 닿으면 멈춘다',
+      '#ffb070',
+    );
+  }
+
+  /** 장작 더미를 불 둘레에 흩어 놓는다 */
+  private scatter() {
+    const { world } = this;
+    const v = this.vigil!;
+    for (let i = 0; i < LOGS.piles; i++) {
+      const a = Math.PI * 2 * ((i + 0.5) / LOGS.piles) + (Math.random() - 0.5) * 0.5;
+      const spot = world.freeSpotNear(v.b.x + Math.cos(a) * LOGS.far, v.b.y + Math.sin(a) * LOGS.far, 0, 40);
+      if (!spot) continue;
+      const img = tidy(world.add.image(spot.x, spot.y, 'lpc-town', 'logs')).setOrigin(0.5, 0.8).setScale(0.4).setDepth(spot.y);
+      const mark = world.add.text(spot.x, spot.y - 14, '장작', { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffd9a0', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(6).setDepth(9000);
+      world.tweens.add({ targets: mark, y: mark.y - 3, yoyo: true, repeat: -1, duration: 500 });
+      v.piles.push({ x: spot.x, y: spot.y, parts: [img, mark] });
+    }
+  }
+
+  /** 줍고, 나르고, 넣는다 */
+  private haul() {
+    const { world } = this;
+    const v = this.vigil!;
+    const p = world.player;
+    if (v.load) {
+      v.load.setPosition(p.x, p.y - 26).setDepth(p.y + 2);
+      if (dist(p.x, p.y, v.b.x, v.b.y) > LOGS.give) return;
+      v.load.destroy();
+      v.load = null;
+      v.cap = Math.min(1, v.cap + LOGS.each);
+      sfx('success');
+      world.floatAt(v.b.x, v.b.y - 24, v.cap >= 1 ? '장작 충분!' : '장작 보충!', '#ffb070', 14);
+      return;
+    }
+    if (v.cap >= 1) {
+      for (const o of v.piles.splice(0)) for (const g of o.parts) g.destroy();
+      return;
+    }
+    const i = v.piles.findIndex((o) => dist(p.x, p.y, o.x, o.y) < LOGS.take);
+    if (i < 0) return;
+    for (const g of v.piles.splice(i, 1)[0].parts) g.destroy();
+    v.load = tidy(world.add.image(p.x, p.y - 26, 'lpc-town', 'logs')).setScale(0.3);
+    sfx('dodge');
+    world.floatAt(p.x, p.y - 30, '장작을 멨다. 화톳불로!', '#ffd9a0', 13);
+  }
+
+  /** 돌풍: 예고 → 몰아침 */
+  private blow() {
+    const { world } = this;
+    const v = this.vigil!;
+    const now = gustAt(v.ms);
+    if (now !== v.wind) {
+      v.wind = now;
+      if (now === 'warn') world.floatAt(v.b.x, v.b.y - 52, '돌풍! 불 곁으로', '#cfe8ff', 15);
+      if (now === 'blow') sfx('roar');
+    }
+    if (now !== 'blow' || settings.lowFx || Math.random() > 0.5) return;
+    const c = world.cameras.main.worldView;
+    const y = c.y + Math.random() * c.height;
+    const line = world.add.rectangle(c.x - 30, y, 40 + Math.random() * 50, 1, 0xffffff, 0.7).setDepth(8880);
+    world.tweens.add({ targets: line, x: c.right + 60, y: y + 24, duration: 380, onComplete: () => line.destroy() });
   }
 
   private stop() {
@@ -151,6 +242,8 @@ export class WinterField {
     this.vigil = null;
     this.show(v.b);
     this.bar.clear();
+    v.load?.destroy();
+    for (const o of v.piles) for (const g of o.parts) g.destroy();
     // 남은 무리는 여느 몬스터처럼 흩어진다
     for (const e of v.foes) if (e.alive) e.horde = false;
   }
@@ -167,7 +260,7 @@ export class WinterField {
         const puff = world.add.ellipse(spot.x, spot.y, 5, 3, 0xe4f0ff, 0.8).setDepth(1.5);
         world.tweens.add({ targets: puff, width: 26, height: 12, alpha: 0, duration: 500, onComplete: () => puff.destroy() });
         const kind = i % 3 === 2 ? 'skeleton' : i % 3 === 1 ? 'slime' : 'wolf';
-        const e = makeEnemy(world, kind, spot.x, spot.y, false, undefined, kind === 'skeleton' ? 'icebone' : kind === 'slime' ? 'snowslime' : 'frostwolf');
+        const e = makeEnemy(world, kind, spot.x, spot.y, false, VIGIL.foe, kind === 'skeleton' ? 'icebone' : kind === 'slime' ? 'snowslime' : 'frostwolf');
         e.horde = true;
         e.notice();
         v.foes.add(e);
@@ -188,7 +281,7 @@ export class WinterField {
     const ring = world.add.circle(b.x, b.y, 10).setStrokeStyle(4, 0xffc070, 0.9).setDepth(8860);
     world.tweens.add({ targets: ring, radius: 280, alpha: 0, duration: 1500, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
     const left = this.beacons.filter((o) => !o.lit).length;
-    ui.banner(`🔥 ${b.def.name} 점화!`, left ? '눈보라가 걷히고 얼음벽이 녹았다. 드러난 길잡이 돌과 상자' : '고개의 눈보라가 모두 걷혔다', '#ffb070');
+    ui.banner(`🔥 ${b.def.name} 점화!`, left ? '눈보라가 걷히고 얼음벽이 녹았다. 드러난 길잡이 돌과 상자' : '고개의 눈보라가 모두 걷히고 북쪽 끝의 길이 열렸다', '#ffb070');
     // 보상
     const s = build();
     const drop = rollDrop(DROPS.chest, world.map.tier, Math.random, { itemChance: 2, luck: s.fortune * 1.5, pity: run.save.pity });
@@ -204,14 +297,14 @@ export class WinterField {
     if (!left) this.finale();
   }
 
-  /** 셋을 모두 살렸다. 싸움이 끝난 뒤에 */
+  /** 모두 살렸다. 싸움이 끝난 뒤에 */
   private finale() {
     const { world } = this;
     world.time.delayedCall(3500, () => {
       if (world.leaving || world.player.dead) return;
       if (ui.isOpen() || world.livingEnemies().some((e) => e.aggro)) return this.finale();
       resetControls();
-      playLines('긴 겨울 · 고개 마루', PASS_END, () => ui.toast('❄ 맛보기는 여기까지. 다음 이야기: 서리뿔 큰사슴', 'good', '#cfe8ff'));
+      playLines('긴 겨울 · 고개 끝', PASS_END, () => ui.toast('북쪽 끝의 얼음벽이 녹았다. 그 너머에 서리뿔 큰사슴', 'warn'));
     });
   }
 
@@ -242,7 +335,10 @@ export class WinterField {
     }
     const d = dist(p.x, p.y, v.b.x, v.b.y);
     const smother = world.livingEnemies().some((e) => dist(e.x, e.y, v.b.x, v.b.y) < VIGIL.smother + 6 * e.size);
-    const step = vigilStep(v.heat, dt, d, smother);
+    v.ms += dt;
+    if (v.b.def.trial === 'logs') this.haul();
+    if (v.b.def.trial === 'gust') this.blow();
+    const step = vigilStep(v.heat, dt, d, smother, { cap: v.cap, gust: v.wind === 'blow' });
     if (step.lost) {
       this.stop();
       ui.toast('불씨가 꺼졌다. 화톳불로 돌아가면 다시 지필 수 있음', 'warn');
@@ -252,20 +348,26 @@ export class WinterField {
       v.warnedAt = time;
       ui.toast('불에서 너무 멀다! 화톳불 곁으로', 'warn');
     }
-    const stalled = step.heat === v.heat;
+    if (v.cap < 1 && v.heat >= v.cap && step.heat === v.heat && !v.load && time > v.warnedAt + 6000) {
+      v.warnedAt = time;
+      ui.toast('장작이 모자라 더 오르지 않는 불길. 둘레의 장작을 날라 오자', 'warn');
+    }
+    const stalled = step.heat <= v.heat;
     v.heat = step.heat;
     this.show(v.b, Math.max(0.15, v.heat));
-    this.draw(v.b, v.heat, stalled);
+    this.draw(v, stalled);
     if (v.heat >= 1) this.won();
   }
 
   /** 불 위의 눈금과 지켜야 할 둘레 */
-  private draw(b: Beacon, heat: number, stalled: boolean) {
+  private draw({ b, heat, cap, wind }: Vigil, stalled: boolean) {
     const g = this.bar.clear();
     const [w, x, y] = [48, b.x - 24, b.y - 46];
     g.fillStyle(0x1a1218, 0.85).fillRect(x - 1, y - 1, w + 2, 6);
     g.fillStyle(0x4a3a40, 1).fillRect(x, y, w, 4);
     g.fillStyle(stalled ? 0x8ab4e0 : 0xffa040, 1).fillRect(x, y, w * heat, 4);
+    if (cap < 1) g.fillStyle(0xffe0a0, 1).fillRect(x + w * cap, y - 2, 1, 8); // 장작이 닿는 데까지
+    if (wind !== 'calm') g.lineStyle(wind === 'blow' ? 2 : 1, 0xffffff, 0.9).strokeCircle(b.x, b.y, GUST.shield);
     g.lineStyle(1, stalled ? 0x9cc4f0 : 0xffb060, 0.55).strokeCircle(b.x, b.y, VIGIL.near);
   }
 }

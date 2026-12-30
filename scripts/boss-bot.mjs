@@ -9,7 +9,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [,,bosses,cases,skills,reps]=process.argv;
-const B={chief:['dungeon',1,2],bigwolf:['den',3,5],golem:['quarry',5,6],hydra:['lair',6,7],dragon:['peak',7,8],giant:['field',2,3],moonwolf:['forest',3,4],crystalgiant:['mine',5,5],mirehydra:['swamp',6,6],lavagiant:['volcano',7,7]}; // 뒤의 다섯은 지역의 거인 (rush 는 앞 지역 장비)
+const B={chief:['dungeon',1,2],bigwolf:['den',3,5],golem:['quarry',5,6],hydra:['lair',6,7],dragon:['peak',7,8],stag:['antler',8,9],giant:['field',2,3],moonwolf:['forest',3,4],crystalgiant:['mine',5,5],mirehydra:['swamp',6,6],lavagiant:['volcano',7,7]}; // 뒤의 다섯은 지역의 거인 (rush 는 앞 지역 장비)
 const BEFORE={giant:'chief',moonwolf:'bigwolf',crystalgiant:'golem',mirehydra:'hydra',lavagiant:'dragon'};
 const L=JSON.parse(process.env.LV);
 const b=await chromium.launch();
@@ -19,7 +19,7 @@ const [map,t0,t1]=B[boss];const lv=L[boss][c];
 await p.evaluate(async([map,boss,c,lv,t0,t1,as])=>{const bal=await import('/src/systems/balance.ts');const {SLOTS}=await import('/src/data/items.ts');const {masteryLevel}=await import('/src/systems/growth.ts');
 const {newSave}=await import('/src/state/save.ts');const run=window.rpg.run;const s=run.save=Object.assign(newSave(),{level:lv,potions:10});
 const GD=(await import('/src/data/giants.ts')).giantOf(boss);window.__giant=GD;const dt=await import('/src/systems/daytime.ts');if(window.__giant){let c=0;while(dt.phaseAt(c).phase!=='day')c+=1000;s.clock=c+130000;if(c>=0&&lv>=8)s.flags.chiefDefeated=true}
-const order=['chief','bigwolf','golem','hydra','dragon'],fl=['chiefDefeated','wolfDefeated','golemDefeated','hydraDefeated'];order.forEach((k,i)=>{if(i<order.indexOf(as)&&fl[i])s.flags[fl[i]]=true});s.met=order;
+const order=['chief','bigwolf','golem','hydra','dragon','stag'],fl=['chiefDefeated','wolfDefeated','golemDefeated','hydraDefeated','dragonDefeated'];order.forEach((k,i)=>{if(i<order.indexOf(as)&&fl[i])s.flags[fl[i]]=true});s.met=order;
 const g=c==='rush'?(boss==='chief'||boss==='giant'?[1,1,1]:[t0,2,4]):c==='mid'?[t1,1,3]:[t1,2,4];const gem=g[0]>=7?3:g[0]>=4?2:1;
 for(const sl of SLOTS){const it=bal.refItem(sl,{level:lv,gearTier:g[0],rarity:g[1],plus:g[2],masteryLv:0,codexAtkPct:0,gem:c==='rush'&&boss==='chief'?0:c==='mid'?Math.max(0,gem-1):gem});if(it)s.equip[sl]=it}
 s.skills=bal.refSkills(lv);let k=0;while(masteryLevel(k)<Math.floor(lv/3))k+=5;s.mastery.sword=k;

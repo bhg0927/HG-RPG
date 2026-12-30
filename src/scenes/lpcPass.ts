@@ -10,7 +10,8 @@ import { settings } from '../input/controls';
 import { type Chunk, CPX, type Each, K, type Keep, OpenWorld, PX } from './lpcOpen';
 import { OpenForestCute } from './lpcOpenForestCute';
 
-export const isPass = (map: Pick<MapDef, 'id'>) => map.id === 'pass';
+/** 눈 덮인 곳: 고개와 큰사슴의 벌판 */
+export const isPass = (map: Pick<MapDef, 'id'>) => map.id === 'pass' || map.id === 'antler';
 
 const hills = noiseOf(71);
 const rough = noiseOf(72);
@@ -118,7 +119,7 @@ function frost<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, map
 }
 
 /** 얼음 기둥 세 가지 */
-function iceTexture(scene: Phaser.Scene, n: number): string {
+export function iceTexture(scene: Phaser.Scene, n: number): string {
   const key = `ice-block${n}`;
   if (scene.textures.exists(key)) return key;
   const W = 18;

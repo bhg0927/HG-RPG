@@ -16,10 +16,11 @@ describe('장비 아이콘', () => {
     expect(iconHtml(ICON_ORDER[23])).toContain('--c:3;--r:2');
   });
 
-  it('재료와 보석이 그림판(10×3 칸) 순서와 맞는다', () => {
-    expect(LOOT_ORDER).toHaveLength(30);
+  it('재료와 보석이 그림판(10×4 칸) 순서와 맞는다', () => {
+    expect(LOOT_ORDER).toHaveLength(31);
     for (const id of MATERIAL_IDS) expect(LOOT_ORDER).toContain(id);
-    expect(MATERIAL_IDS).toEqual(['jelly', 'fang', 'wing', 'pelt', 'bone', 'venom', 'scale', 'ore']);
+    expect(MATERIAL_IDS).toEqual(['jelly', 'fang', 'wing', 'pelt', 'bone', 'venom', 'scale', 'ore', 'rime']);
+    expect(LOOT_ORDER.indexOf('rime')).toBe(30); // 나중에 생긴 재료는 맨 끝 (앞 칸이 밀리지 않게)
     GEM_TYPES.forEach((t, i) => {
       expect(LOOT_ORDER.indexOf(`${t}${GEM_MAX_GRADE}`)).toBe(10 + i * 5 + 4);
     });

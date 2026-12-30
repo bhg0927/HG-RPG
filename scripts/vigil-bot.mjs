@@ -1,7 +1,7 @@
-// 화톳불 지키기 측정: 피하지 않고 불 곁에서 싸우기만 하는 봇. 개발 서버를 4199 로 띄우고:  node scripts/vigil-bot.mjs
+// 화톳불 지키기 측정: 피하지 않고 (물약은 마신다) 불 곁에서 싸우기만 하는 봇. 개발 서버를 4199 로 띄우고:  node scripts/vigil-bot.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const REPS = +(process.env.REPS ?? 3);
+const REPS = +(process.env.REPS ?? 2);
 const b = await chromium.launch();
 const one = async ([lv, fire]) => {
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
@@ -19,7 +19,7 @@ const one = async ([lv, fire]) => {
       s.skills = bal.refSkills(lv);
       s.mastery.sword = 3000;
       for (const k of Object.keys(s.flags)) s.flags[k] = true;
-      s.winter.fires = ['foot', 'wind', 'ridge'].slice(0, fire);
+      s.winter.fires = ['foot', 'wind', 'ridge', 'cliff', 'brink'].slice(0, fire);
       window.rpg.run.version++;
       window.rpg.ui.hooks.restartWorld({ map: 'pass', arrive: 'a' });
       window.rpg.ui.close();
@@ -32,29 +32,33 @@ const one = async ([lv, fire]) => {
       pl.body.reset(f.x, f.y + 26);
       const cb = g.loop.callback; g.loop.callback = () => {};
       const render = g.scene.render; g.scene.render = () => {};
-      let now = g.loop.time, ms = 0, hurt = 0, last = null;
+      let now = g.loop.time, ms = 0, hurt = 0, last = null, drink = 0;
+      run.save.potions = 10;
       pl.healFull();
       const max = run.hp;
       w.winter.start(f);
       while (ms < 150000 && !f.lit && w.winter.vigil && !pl.dead) {
         now += 16.7; ms += 16.7;
         if (window.rpg.ui.isOpen()) window.rpg.ui.close();
-        const t = w.livingEnemies().filter((e) => Math.hypot(e.x - f.x, e.y - f.y) < 100).sort((a, c) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(c.x - pl.x, c.y - pl.y))[0] ?? { x: f.x, y: f.y + 26, radius: 0, none: true };
+        // 장작을 멨으면 불로, 모자라면 가까운 더미로. 돌풍이 불면 불에 붙는다
+        const v = w.winter.vigil, goal = !v ? null : v.load ? { x: f.x, y: f.y + 26 } : v.cap < 1 && v.heat >= v.cap - 0.12 ? v.piles[0] : v.wind !== 'calm' && Math.hypot(pl.x - f.x, pl.y - f.y) > 32 ? { x: f.x, y: f.y + 24 } : null;
+        const t = goal ? { ...goal, x: goal.x, y: goal.y, radius: -14, none: true } : w.livingEnemies().filter((e) => Math.hypot(e.x - f.x, e.y - f.y) < 100).sort((a, c) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(c.x - pl.x, c.y - pl.y))[0] ?? { x: f.x, y: f.y + 26, radius: 0, none: true };
         const dx = t.x - pl.x, dy = t.y - pl.y, d = Math.hypot(dx, dy) || 1, near = d < 22 + t.radius;
         C.moveX = near ? 0 : dx / d; C.moveY = near ? 0 : dy / d;
         C.attackHeld = near && !t.none;
         if (near && !t.none) C.buffQueued = C.ultQueued = true;
+        if (run.hp < max * 0.4 && ms > drink) { C.potionQueued = true; drink = ms + 1500; }
         g.step(now, 16.7);
         const h = run.hp;
         if (last !== null && h < last) hurt += last - h;
         last = h;
       }
       g.loop.callback = cb; g.scene.render = render; C.moveX = C.moveY = 0; C.attackHeld = false;
-      return `${f.lit ? '성공' : pl.dead ? '쓰러짐' : '실패'} ${(ms / 1000).toFixed(0)}초 받은 피해 = 체력(${max})의 ${Math.round((hurt / max) * 100)}%`;
+      return `${f.lit ? '성공' : pl.dead ? '쓰러짐' : '실패'} ${(ms / 1000).toFixed(0)}초 받은 피해 = 체력(${max})의 ${Math.round((hurt / max) * 100)}% 물약 ${10 - run.save.potions}`;
     }, fire));
   }
   console.log(`Lv${lv} 화톳불 ${fire + 1}: ${out.join(' · ')}`);
   await p.close();
 };
-await Promise.all([[48, 0], [52, 1], [56, 2], [60, 2]].map((r) => one(r).catch((e) => console.log(r, e.message.slice(0, 300)))));
+await Promise.all(JSON.parse(process.env.CASES ?? '[[48,0],[50,1],[53,2],[56,3],[59,4]]').map((r) => one(r).catch((e) => console.log(r, e.message.slice(0, 300)))));
 await b.close();

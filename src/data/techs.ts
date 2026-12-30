@@ -2,6 +2,8 @@
  * 보스 무기 고유 기술의 이름표 · 룬 목록 · 레벨 보상.
  * 룬은 끼운 기술에만 붙는다 (평타 · 능력치에는 영향 없음: 강화 예산 원칙).
  */
+import { BUFF2_LEVEL } from './buffs';
+import { MERC_SKILL_POWER_LEVEL } from './mercs';
 import { RARITIES, type RegionId } from './items';
 import { ULT_FX, ULT_LEVEL2 } from './ult';
 import type { SetId } from './sets';
@@ -135,5 +137,8 @@ export const LEVEL_REWARDS: { level: number; text: string }[] = [
   { level: ULT_LEVEL2, text: '무기별 둘째 궁극기 (한 적 집중형)' },
   { level: 50, text: '궁극기 룬 둘째 칸' },
   { level: 55, text: '용병 고유 기술 대기 −30%' },
-  { level: 60, text: '잔불 각인 (끝없는 성장)' },
+  { level: BUFF2_LEVEL, text: '버프 둘째 칸 · 버튼 한 번에 둘 다' },
+  { level: ULT_FX.fastLevel, text: `궁극기 대기 ${ULT_FX.cooldownMs / 1000}초 → ${ULT_FX.fastMs / 1000}초` },
+  { level: MERC_SKILL_POWER_LEVEL, text: '용병 고유 기술 위력 +50%' },
+  { level: 80, text: '잔불 각인 (끝없는 성장) · 칭호 「겨울을 건넌 자」' },
 ];

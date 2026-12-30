@@ -141,7 +141,7 @@ export const ENEMY_AI = {
 };
 
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | GiantKind | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | GiantKind | 'chest';
 
 /** 거인의 전리품 (심장석과 거인 장비는 systems/giants.ts) */
 const giantDrop = (mats: [MaterialId, number, number][]): DropTable => ({
@@ -249,6 +249,20 @@ export const DROPS: Record<DropKind, DropTable> = {
     materials: [
       { id: 'venom', chance: 1, min: 5, max: 7 },
       { id: 'ore', chance: 1, min: 4, max: 6 },
+    ],
+  },
+  stag: {
+    exp: 1100,
+    gold: [1300, 1600],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 5,
+    minRarity: 3,
+    allowBoss: true,
+    materials: [
+      { id: 'rime', chance: 1, min: 8, max: 10 },
+      { id: 'pelt', chance: 1, min: 6, max: 8 },
+      { id: 'ore', chance: 1, min: 6, max: 8 },
     ],
   },
   spirit: { exp: 26, gold: [12, 20], itemChance: 0.13, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.2, min: 1, max: 1 }] },
@@ -512,6 +526,20 @@ export const GOLEM = {
 };
 
 /** 거대 늑대 (검은 숲 보스) */
+/** 서리뿔 큰사슴 (긴 겨울 1막). 기본 수치는 레벨 곡선(systems/levels.ts deepCurve)에 곱해진다 */
+export const STAG = {
+  stats: { name: '서리뿔 큰사슴', hp: 880, atk: 19, def: 36, speed: 62, radius: 11, knockbackTaken: 0 } as EnemyStats,
+  gore: { range: 42, reach: 50, halfAngle: deg(62), windup: 640 },
+  charge: { min: 150, max: 300, width: 24, windup: 900, speed: 350, mult: 1.35, stunMs: 2200, exposeMult: 1.5 },
+  stomp: { radius: 46, windup: 900, mult: 1.2 },
+  spike: { count: 3, countP2: 5, radius: 17, gapMs: 420, delayMs: 700, mult: 0.8 },
+  /** 얼음 기둥: 큰사슴이 서 있던 자리 둘레의 타원 위에 솟는다 */
+  pillars: { count: 4, countP2: 6, ring: [112, 78] as [number, number], down: 36, hit: 24, regrowMs: 9000 },
+  recover: 650,
+  phase2: 0.5,
+  howlAt: [0.7, 0.35],
+};
+
 export const BIGWOLF = {
   stats: { name: '거대 늑대 「잿빛 송곳니」', hp: 760, atk: 24, def: 12, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
   bite: { range: 34, reach: 38, halfAngle: deg(60), windup: 520, gap: 260 },

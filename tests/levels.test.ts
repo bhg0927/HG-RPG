@@ -38,7 +38,7 @@ describe('레벨 차 보정', () => {
 
 describe('만렙 60 · 성장 속도', () => {
   it('스킬 포인트: 40까지 레벨마다 1, 그 뒤 2레벨마다 1', () => {
-    expect(MAX_LEVEL).toBe(60);
+    expect(MAX_LEVEL).toBe(80);
     expect(pointsTotal(40)).toBe(39);
     expect(pointsTotal(41)).toBe(39);
     expect(pointsTotal(42)).toBe(40);

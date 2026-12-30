@@ -115,7 +115,7 @@ export function currentUlt(): UltId {
 export function ultNow(id: UltId = currentUlt()): UltNumbers {
   const w = weaponType();
   const combo = activeCombos(run.save.mercs.party, w).includes('resonance') ? 0.1 : 0;
-  return ultNumbers(id, { fx: skillFx(), rune: runeFx(run.save.techs, run.save.level), mastery: masteryTechFx(w, currentMasteryLevel()), techPct: build().techPct + stats().opt.ultDmg / 100, extraCd: combo + stats().opt.ultCd / 100 + (bless().has.has('overload') ? BLESS_FX.overload.cd : 0) });
+  return ultNumbers(id, { level: run.save.level, fx: skillFx(), rune: runeFx(run.save.techs, run.save.level), mastery: masteryTechFx(w, currentMasteryLevel()), techPct: build().techPct + stats().opt.ultDmg / 100, extraCd: combo + stats().opt.ultCd / 100 + (bless().has.has('overload') ? BLESS_FX.overload.cd : 0) });
 }
 
 /** 지금 주력 기술에 끼운 룬의 효과 */

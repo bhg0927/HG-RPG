@@ -136,6 +136,26 @@ export function onDragonDefeated(world: WorldScene, x: number, y: number, fought
   });
 }
 
+/** 서리뿔 큰사슴: 긴 겨울 1막의 끝 */
+export function onStagDefeated(world: WorldScene, x: number, y: number) {
+  const s = run.save;
+  const first = !s.flags.stagDefeated;
+  s.flags.stagDefeated = true;
+  if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
+  persist();
+  world.cameras.main.flash(700, 220, 236, 255);
+  openPortal(world, x, y);
+  world.time.delayedCall(1700, () => {
+    if (first) {
+      ui.dialog({
+        title: STORY.stag.pages[0].title,
+        text: firstText(STORY.stag),
+        choices: [{ label: '확인', action: () => ui.toast('촌장이 기다린다. 푸른 문으로 요새 귀환 가능', 'good') }],
+      });
+    } else ui.toast('큰사슴 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
+  });
+}
+
 /** 첫 늪 마녀: 마법 지팡이 확정 */
 export function onFirstStaff(world: WorldScene, x: number, y: number) {
   run.save.flags.staffFound = true;

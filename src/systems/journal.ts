@@ -3,6 +3,7 @@
  * 보스를 처음 쓰러뜨렸을 때 열린 길의 대략적 방향(새 소식)도 여기서 정한다.
  */
 import { ZONE_LEVEL } from './levels';
+import { FIRES } from '../data/passMap';
 import { type ExitDef, type MapId, MAPS } from '../data/maps';
 import { eulReul } from './travel';
 
@@ -113,7 +114,8 @@ export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number; fire
   if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
   if (o.level >= 25 && !f.dragonDefeated) out.push('버프 전부 해금. 메뉴 → 스킬에서 싸우는 방식에 맞게 선택.');
   if (f.dragonDefeated) out.push('각성한 우두머리를 3단계까지 쓰러뜨리면, 그 우두머리의 무기에 잠든 고유 기술이 깨어난다고 한다.');
-  if (f.dragonDefeated && o.fires !== undefined && o.fires < 3) out.push(`초원 북쪽, 위령비 곁의 산길이 눈 덮인 고개로 이어진다. 살려 낸 화톳불 ${o.fires} / 3.`);
+  if (f.dragonDefeated && o.fires !== undefined && o.fires < FIRES.length) out.push(`초원 북쪽, 위령비 곁의 산길이 눈 덮인 고개로 이어진다. 살려 낸 화톳불 ${o.fires} / ${FIRES.length}.`);
+  if (o.fires === FIRES.length && !f.stagDefeated) out.push('고개 북쪽 끝의 얼음벽이 녹았다. 그 너머 벌판에서 서리뿔 큰사슴이 기다린다.');
   return out;
 }
 

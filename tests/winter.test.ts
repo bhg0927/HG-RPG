@@ -34,19 +34,19 @@ function walk(from = 'a') {
 afterEach(() => lightPass(m, []));
 
 describe('눈 덮인 고개', () => {
-  it('80×80 이고 언제 만들어도 같다. 구역(16칸)으로 나누어떨어진다', () => {
-    expect([N, ...new Set(m.rows.map((r) => r.length))]).toEqual([80, 80]);
+  it('128×128 이고 언제 만들어도 같다. 구역(16칸)으로 나누어떨어진다', () => {
+    expect([N, ...new Set(m.rows.map((r) => r.length))]).toEqual([128, 128]);
     expect(N % 16).toBe(0);
     expect(buildPass().rows).toEqual(m.rows);
   });
   it('화톳불을 차례로 살려야 다음 구역으로 갈 수 있다', () => {
-    for (let n = 0; n <= 3; n++) {
+    for (let n = 0; n <= FIRES.length; n++) {
       lightPass(m, ids.slice(0, n));
       const { beside } = walk();
       FIRES.forEach((f, i) => expect(beside(f.x, f.y), `${n}개 살렸을 때 ${f.name}`).toBe(i <= n));
     }
   });
-  it('셋을 다 살리면 모든 몬스터 · 상자 · 돌 · 명소에 닿고, 얼음에 갇힌 상자는 그 전에는 못 연다', () => {
+  it('다 살리면 모든 몬스터 · 상자 · 돌 · 명소에 닿고, 얼음에 갇힌 상자는 그 전에는 못 연다', () => {
     lightPass(m, ids);
     const o = m.open!;
     const { seen, beside } = walk();
@@ -60,7 +60,7 @@ describe('눈 덮인 고개', () => {
   });
   it('길잡이 돌은 가까운 화톳불을 살려야 드러난다', () => {
     expect(m.open!.stones).toEqual([]);
-    expect(m.rows.join('')).not.toMatch(/[@567]/);
+    expect(m.rows.join('')).not.toMatch(/[@5-9]/);
     lightPass(m, ids.slice(0, 1));
     expect(m.open!.stones.map((s) => s.id)).toEqual(['foot']);
     expect(findChar(m, '5')).not.toBeNull();
@@ -108,15 +108,16 @@ describe('화톳불 지키기', () => {
   it('저장: 이어지고, 순서가 어긋나거나 엔딩 전이면 버린다', () => {
     const s = newSave();
     s.flags.dragonDefeated = true;
-    s.winter.fires = ['foot', 'wind'];
+    s.winter = { fires: ['foot', 'wind'], hard: true, asked: true };
     s.explore.pass = { seen: [1], places: ['foot'], stones: ['foot', 'wind'], chests: {} };
     const back = importCode(exportCode(s))!;
-    expect(back.winter).toEqual({ fires: ['foot', 'wind'] });
+    expect(back.winter).toEqual({ fires: ['foot', 'wind'], hard: true, asked: true });
     expect(back.explore.pass!.stones).toEqual(['foot', 'wind']);
     expect(sanitizeWinter({ fires: ['wind', 'ridge'] }, { dragonDefeated: true }).fires).toEqual([]);
     expect(sanitizeWinter({ fires: ['foot', 'x', 'foot'] }, { dragonDefeated: true }).fires).toEqual(['foot']);
     expect(sanitizeWinter({ fires: ['foot'] }, {}).fires).toEqual([]);
-    expect(normalizeSave({})?.winter ?? { fires: [] }).toEqual({ fires: [] });
+    expect(sanitizeWinter({ hard: true }, {}).hard).toBe(false);
+    expect(normalizeSave({})?.winter?.fires ?? []).toEqual([]);
   });
 });
 

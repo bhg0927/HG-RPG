@@ -421,6 +421,7 @@ const SKINS = {
   lavagiant: { tex: 'lpc-lavagiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   moonwolf: { tex: 'lpc-moonwolf', cols: 10, foot: 192, mid: 156, head: 54, shadow: 4.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
   mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
+  stag: { tex: 'lpc-stag', cols: 5, foot: 220, mid: 160, head: 78, shadow: 2.4, walk: { row: 0, from: 0, n: 4, fps: 7 }, run: { row: 0, from: 0, n: 4, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 5 }, dieByDir: true },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -846,9 +847,9 @@ export class LpcWorld {
       return;
     }
     freeOpenGround(scene);
-    const Nest = isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
+    const Nest = map.id === 'antler' ? (isCute(map) ? PassCute : OpenPass) : isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
     if (Nest) {
-      // 늑대 굴 · 히드라의 둥지 · 용의 둥지: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
+      // 늑대 굴 · 히드라의 둥지 · 용의 둥지 · 큰사슴의 벌판: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
       this.open = new Nest(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();
       this.open.sync((this.W * TILE) / 2, (this.H * TILE) / 2, true);
       return;

@@ -4,7 +4,7 @@ import { CHAMPION, DEATH_GOLD_LOSS, DEEP_BODY, DROPS, type DropKind, FOG, OPEN, 
 import { buffsUnlockedBetween } from '../data/buffs';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
-import { MINIONS, type NormalKind } from '../data/foes';
+import { type LairBoss, MINIONS, type NormalKind } from '../data/foes';
 import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../data/maps';
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
@@ -42,10 +42,10 @@ import { playMusic } from '../audio/music';
 import { trackFor } from '../data/music';
 import { COMBO_MILESTONES, COMBO_WINDOW_MS, comboExpBonus, comboMilestoneGold, unlockAt } from '../systems/growth';
 import { type BossFlag } from '../systems/journal';
-import { deepLevel, isBossRoom, levelGap, zoneScale } from '../systems/levels';
+import { deepLevel, isBossRoom, setWinterHard, winterHard, levelGap, zoneScale } from '../systems/levels';
 import { type DropTable, makeItem, rollDrop } from '../systems/loot';
 import { WorldClock } from '../systems/worldClock';
-import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
+import { activeCombos, gearBonus, healAmount, mercDamage, mercInterval, mercSkillPower, mercSkillCooldown, mercSkillReady } from '../systems/mercs';
 import { type QuestEvent, fillQuests, questProgress, questTitle } from '../systems/quests';
 import { pointsTotal } from '../systems/skills';
 import { EVO_MASTERY } from '../data/evos';
@@ -56,12 +56,14 @@ import { PERSON_IDS } from '../data/people';
 import { type PortalSave } from '../systems/travel';
 import { ui } from '../ui/ui';
 import { buildMap } from './world/mapBuild';
-import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, openGate, newTitles } from './world/bossStory';
+import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, onStagDefeated, openGate, newTitles } from './world/bossStory';
 import { spawnMarkers, FOE_STATS, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
 import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RECALL_MS } from './world/exits';
 import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
+import { HARD_FROM } from '../systems/winter';
+import { askWinter } from '../ui/npc/winter';
 import { snowTown, WinterField } from './world/winter';
 import { lightPass } from '../data/passMap';
 import { OpenField } from './world/open';
@@ -265,6 +267,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.lpc = null;
     this.open = null;
     this.winter = null;
+    setWinterHard(run.save.winter.hard);
     lightPass(MAPS.pass, run.save.winter.fires);
     this.companions = [];
     this.folk = null;
@@ -349,7 +352,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -422,7 +425,9 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(800, () => ui.toast('짙은 안개로 좁아진 시야. 초록 독 웅덩이는 밟는 동안 계속 피해', 'warn'));
       this.time.delayedCall(4400, () => ui.toast('늪 마녀는 붙으면 순간이동. 마녀가 마법 지팡이를 갖고 있다는 소문…'));
     }
-    if (this.map.id === 'pass' && !run.save.winter.fires.length) this.time.delayedCall(900, () => ui.toast('앞을 가리는 눈보라. 지도의 하늘빛 표시를 따라 꺼진 화톳불부터 찾기', 'warn'));
+    if (this.map.id === 'antler' && !this.practice) this.time.delayedCall(900, () => ui.toast('돌진 예고선이 뜨면 얼음 기둥 뒤로. 기둥을 들이받은 큰사슴은 멍해진다', 'warn'));
+    if (this.map.id === 'pass' && !run.save.winter.asked && !run.save.winter.fires.length && run.save.level >= HARD_FROM) this.time.delayedCall(700, () => askWinter(() => this.scene.restart(this.startInfo)));
+    else if (this.map.id === 'pass' && !run.save.winter.fires.length) this.time.delayedCall(900, () => ui.toast('앞을 가리는 눈보라. 지도의 하늘빛 표시를 따라 꺼진 화톳불부터 찾기', 'warn'));
     if (this.map.id === 'volcano' && !run.save.flags.volcanoVisited) {
       run.save.flags.volcanoVisited = true;
       this.time.delayedCall(800, () => ui.toast('용암은 통행 불가. 분화구가 붉게 달아오르면 곧 불기둥', 'warn'));
@@ -1014,9 +1019,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const sc = giant ? { ...tierScale(this, enemy), ...rewardScale(run.zoneLv), level: run.zoneLv } : tierScale(this, enemy);
     const kind: DropKind = enemy.elite ? 'elite' : enemy.kind;
     const awakenLv = enemy.awaken; // 각성 · 균열 보스
-    const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
+    const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : enemy.kind === 'stag' ? 9 : 0;
     const tier = bossTier || (giant ? GIANTS[this.map.id as RegionId]!.tier : Math.max(1, this.map.tier));
     let table: DropTable = DROPS[kind];
+    // 고개의 몬스터는 서리 결정을 떨어뜨린다 (승급 재료)
+    if (this.map.id === 'pass') table = { ...table, materials: [...(table.materials ?? []), enemy.champion || enemy.elite ? { id: 'rime', chance: 1, min: 2, max: 3 } : { id: 'rime', chance: winterHard() ? 0.35 : 0.25, min: 1, max: 1 }] };
     const body = this.map.depth || this.map.body ? DEEP_BODY[kind] : undefined;
     if (body) table = { ...table, exp: 10 * body.reward, gold: [4 * body.reward, 8 * body.reward], itemChance: Math.max(0.1, table.itemChance) };
     if (enemy.champion) {
@@ -1141,7 +1148,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     if (COMBO_MILESTONES.includes(this.combo)) this.comboMilestone();
 
-    this.questEvent({ type: 'kill', kind: enemy.elite ? 'goblin' : enemy.kind, champion: !!enemy.champion });
+    this.questEvent({ type: 'kill', kind: enemy.elite ? 'goblin' : enemy.kind, champion: !!enemy.champion, map: this.map.id });
     if (this.combo >= 10) this.questEvent({ type: 'combo', n: this.combo });
     if (enemy.rift) onRiftCleared(this, x, y);
     else {
@@ -1150,6 +1157,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       if (enemy.kind === 'bigwolf') onWolfDefeated(this, x, y);
       if (enemy.kind === 'golem') onGolemDefeated(this, x, y);
       if (enemy.kind === 'hydra') onHydraDefeated(this, x, y);
+      if (enemy.kind === 'stag') onStagDefeated(this, x, y);
       if (enemy.kind === 'dragon') onDragonDefeated(this, x, y, awakenLv);
       else if (awakenLv > 0) stageUp(this, enemy.kind as BossId, awakenLv);
       if (bossTier || giant) newTitles(this, titles, 4500);
@@ -1239,8 +1247,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   summonMinions(x: number, y: number) {
     const bk = this.boss?.kind;
     sfx('roar');
-    ui.toast(bk === 'bigwolf' ? '거대 늑대의 울부짖음! 달려오는 무리' : bk === 'hydra' ? '히드라의 포효! 늪에서 튀어나오는 독두꺼비' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 날아드는 드레이크' : bk === 'golem' ? '골렘의 땅울림! 광산 깊은 곳에서 기어 나오는 무언가' : '족장의 함성! 몰려오는 졸개들', 'warn');
-    const kinds = MINIONS[(bk ?? 'chief') as BossId];
+    ui.toast(bk === 'stag' ? '큰사슴의 긴 울음! 눈 속에서 뛰쳐나오는 서리 늑대' : bk === 'bigwolf' ? '거대 늑대의 울부짖음! 달려오는 무리' : bk === 'hydra' ? '히드라의 포효! 늪에서 튀어나오는 독두꺼비' : bk === 'dragon' ? '드래곤의 포효! 화산 곳곳에서 날아드는 드레이크' : bk === 'golem' ? '골렘의 땅울림! 광산 깊은 곳에서 기어 나오는 무언가' : '족장의 함성! 몰려오는 졸개들', 'warn');
+    const kinds = MINIONS[(bk ?? 'chief') as LairBoss];
     // 각성한 보스의 졸개도 함께 강해진다 (보스 배율의 절반쯤)
     // 초반 지역 · 균열에서도 드래곤 급 졸개가 되도록 지금 지도 배율을 되돌려 맞춘다
     const aw = this.boss && this.boss.awaken > 0 ? awakenScale(this.boss.awaken) : null;
@@ -1261,7 +1269,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(500, () => {
         portal.destroy();
         if (this.player.dead) return;
-        const e = makeEnemy(this, kind, sx, sy, false, boostOf(kind));
+        const e = makeEnemy(this, kind, sx, sy, false, boostOf(kind), bk === 'stag' ? 'frostwolf' : undefined);
         e.room = -1;
         e.notice();
       });
@@ -1281,7 +1289,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (phase === -1) {
       // 골렘 심장석 노출: 짧고 눈에 띄게
       const bk = this.boss?.kind;
-      const label = bk === 'hydra' ? '무방비!' : bk === 'dragon' ? '열기 배출구 노출!' : '심장석 노출!';
+      const label = bk === 'stag' ? '멍해진 큰사슴!' : bk === 'hydra' ? '무방비!' : bk === 'dragon' ? '열기 배출구 노출!' : '심장석 노출!';
       sfx('success');
       if (this.boss) this.floatAt(this.boss.x, this.boss.y - 40, label, bk === 'hydra' ? '#b8ff8a' : bk === 'dragon' ? '#ffe0a0' : '#ff9a50', 16);
       return;
@@ -1294,7 +1302,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       return;
     }
     ui.toast(
-      bk === 'bigwolf' ? '붉게 타오르는 거대 늑대의 눈! 연속 공격 증가' : bk === 'hydra' ? '깨어난 히드라의 세 번째 머리! 물어뜯기와 독 뱉기 증가' : bk === 'golem' ? '붉게 달아오른 골렘의 금! 낙석 증가' : isGiant(bk) ? giantOf(bk)!.say.rage : '족장의 분노! 공격 속도 상승',
+      bk === 'stag' ? '큰사슴의 뿔에 휘감기는 눈보라! 새로 솟는 얼음 기둥, 연달아 두 번 돌진' : bk === 'bigwolf' ? '붉게 타오르는 거대 늑대의 눈! 연속 공격 증가' : bk === 'hydra' ? '깨어난 히드라의 세 번째 머리! 물어뜯기와 독 뱉기 증가' : bk === 'golem' ? '붉게 달아오른 골렘의 금! 낙석 증가' : isGiant(bk) ? giantOf(bk)!.say.rage : '족장의 분노! 공격 속도 상승',
       'danger',
     );
     this.cameras.main.shake(250, 0.006);
@@ -1321,7 +1329,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     m.party.forEach((id, slot) => {
       const lv = m.train[id] ?? 0;
       const skillCd = mercSkillReady(lv) ? mercSkillCooldown(id, run.save.level) : 0;
-      this.companions.push(new Companion(this, this.player.x - 14 + slot * 28, this.player.y, id, this as CompanionHost, { interval: mercInterval(id, lv), skillCd, slot }));
+      this.companions.push(new Companion(this, this.player.x - 14 + slot * 28, this.player.y, id, this as CompanionHost, { interval: mercInterval(id, lv), skillCd, power: mercSkillPower(run.save.level), slot }));
     });
     this.comboWeapon = '';
   }
@@ -1363,7 +1371,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const max = stats().maxHp;
     if (p.dead || p.hp >= max * 0.5) return 0;
     const before = p.hp;
-    p.hp = Math.min(max, p.hp + healAmount(max, run.save.mercs.train[id] ?? 0, run.save.mercs.gear[id]));
+    p.hp = Math.min(max, p.hp + healAmount(max, run.save.mercs.train[id] ?? 0, run.save.mercs.gear[id]) * mercSkillPower(run.save.level));
     const got = Math.round(p.hp - before);
     if (got > 0) this.floatAt(p.x, p.y - 20, `+${got}`, '#9effb0', 11);
     return got;

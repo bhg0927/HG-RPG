@@ -149,7 +149,8 @@ describe('구간 보상 · 숙련 40/50', () => {
     expect(rewardsBetween(19, 31)).toHaveLength(2);
     expect(rewardsBetween(25, 29)).toHaveLength(0);
     expect(nextReward(25)?.level).toBe(30);
-    expect(nextReward(60)).toBeNull();
+    expect(nextReward(60)!.level).toBe(65);
+    expect(nextReward(80)).toBeNull();
   });
   it('숙련 40 · 50 해금이 있고 효과가 생긴다', () => {
     for (const w of ['sword', 'axe', 'staff'] as const) {

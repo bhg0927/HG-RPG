@@ -38,6 +38,9 @@ export const ULT_LEVEL2 = 45;
 
 export const ULT_FX = {
   level: 15,
+  /** 이 레벨부터 대기시간이 짧아진다 */
+  fastLevel: 70,
+  fastMs: 24000,
   cooldownMs: 30000,
   /** 룬 · 특성 · 처치로 아무리 줄여도 이만큼은 기다린다 */
   minMs: 20000,

@@ -32,7 +32,7 @@ export interface EnemyHost {
  * 적 공통: 체력, 맞았을 때 반응(번쩍임·밀려남), 바닥 예고 그리기, 죽는 연출.
  * 행동은 Slime / Goblin 이 think()에서 정한다.
  */
-export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | GiantKind;
+export type EnemyKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | GiantKind;
 
 /** 바탕 움직임 위에 얹는 특기 (밤의 사냥꾼) */
 export interface EnemyTrick {

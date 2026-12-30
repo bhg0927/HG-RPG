@@ -4,7 +4,7 @@
  */
 import type { Slot } from './items';
 
-export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm' | 'sealed';
+export type SetId = 'chief' | 'wolf' | 'golem' | 'hydra' | 'wyrm' | 'sealed' | 'antler';
 
 export interface SetBonus {
   atkPct?: number;
@@ -86,6 +86,14 @@ export const SETS: SetDef[] = [
     pieces: { weapon: ['seal_blade', 'seal_axe', 'seal_staff'], armor: ['seal_plate'], accessory: ['seal_core'] },
     two: { desc: '궁극기 · 상태 폭발 피해 +25%', fx: { techPct: 0.25 } },
     three: { desc: '봉인의 파동: 버프를 쓰면 주변에 파동(공격력 150%), 4초 동안 피해 한 번 차단 (보호막은 10초마다)', fx: { sealWave: true } },
+  },
+  {
+    id: 'antler',
+    name: '서리뿔',
+    boss: 'stag',
+    pieces: { weapon: ['antler_blade', 'antler_axe', 'antler_staff'], armor: ['stag_mantle'], accessory: ['stag_heart'] },
+    two: { desc: '공격력 +15%, 최대 체력 +15%', fx: { atkPct: 0.15, hpPct: 0.15 } },
+    three: { desc: '겨울의 왕: 주는 피해 +30%, 받는 피해 -12%, 이동 속도 +8%', fx: { dmgPct: 0.3, dmgTaken: 0.12, movePct: 0.08 } },
   },
 ];
 

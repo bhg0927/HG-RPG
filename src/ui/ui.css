@@ -197,10 +197,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   image-rendering: crisp-edges;
 }
 .ico.sheet {
-  background-size: calc(10 * var(--s)) calc(13 * var(--s));
+  background-size: calc(10 * var(--s)) calc(14 * var(--s));
   background-position: calc(var(--c) * -1 * var(--s)) calc(var(--r) * -1 * var(--s));
 }
-.ico.sheet.loot { background-size: calc(10 * var(--s)) calc(3 * var(--s)); }
+.ico.sheet.loot { background-size: calc(10 * var(--s)) calc(4 * var(--s)); }
 .ico.big { --s: 51px; }
 .ico.mini-i { --s: 17px; vertical-align: -4px; margin-right: 2px; }
 .gempick .ico { --s: 25.5px; vertical-align: middle; }

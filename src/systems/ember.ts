@@ -1,5 +1,5 @@
 /**
- * 잔불 각인 (레벨 60 이후 무한 성장). 순수 함수.
+ * 잔불 각인 (레벨 80 이후 무한 성장). 순수 함수.
  * 만렙 뒤에 얻는 경험치가 「각인 포인트」가 되고, 원하는 능력에 1점씩 투자한다.
  * 투자 10점마다 「돌파」: 주는 피해 +3% (계단처럼 크게 뛰는 고비).
  */
@@ -29,9 +29,9 @@ export function newEmber(): EmberState {
   return { exp: 0, earned: 0, spent: {} };
 }
 
-/** 다음 포인트까지 필요한 경험치 */
+/** 다음 포인트까지 필요한 경험치 (첫 포인트가 80레벨 몬스터 약 7마리) */
 export function emberExpFor(earned: number): number {
-  return Math.round(25000 * (1 + 0.03 * Math.max(0, earned)));
+  return Math.round(60000 * (1 + 0.03 * Math.max(0, earned)));
 }
 
 /** 예전 규칙(만렙 40)의 각인 포인트를 모으는 데 든 경험치 합계: 저장 이전용 */

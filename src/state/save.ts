@@ -1,6 +1,7 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
+import { canRise } from '../systems/items';
 import { sanitizeWinter, type WinterSave } from '../systems/winter';
 import { GIANT_DEFS } from '../data/giants';
 import type { RegionId } from '../data/items';
@@ -26,7 +27,7 @@ import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
-import { sanitizeBuff, type BuffId } from '../data/buffs';
+import { sanitizeBuff, sanitizeBuff2, type BuffId } from '../data/buffs';
 import { newTown, rebuildRefund, sanitizeTown, type TownState } from '../systems/services';
 import { newPeople, type PeopleState, sanitizePeople } from '../systems/people';
 import { newStory, passedChapters, sanitizeStory, type StoryState } from '../systems/story';
@@ -37,7 +38,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 21;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -64,6 +65,8 @@ export interface SaveData {
     hydraDefeated: boolean;
     volcanoVisited: boolean;
     dragonDefeated: boolean;
+    /** 서리뿔 큰사슴 (긴 겨울 1막) */
+    stagDefeated: boolean;
   };
   shards: number;
   /** 스킬 트리 단계 */
@@ -108,6 +111,8 @@ export interface SaveData {
   quests: QuestState;
   /** 고른 버프 */
   buff: BuffId;
+  /** 둘째 칸의 버프 (레벨 65부터, 없으면 '') */
+  buff2: BuffId | '';
   /** 궁극기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
@@ -149,7 +154,7 @@ export function newSave(): SaveData {
       weapon: { uid: 'start-sword', base: 'rusty_sword', rarity: 0, tier: 0, affixes: [], plus: 0 },
       armor: { uid: 'start-armor', base: 'padded_armor', rarity: 0, tier: 0, affixes: [], plus: 0 },
     },
-    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false },
+    flags: { introSeen: false, chiefDefeated: false, dungeonVisited: false, forestVisited: false, wolfDefeated: false, mineVisited: false, golemDefeated: false, swampVisited: false, staffFound: false, hydraDefeated: false, volcanoVisited: false, dragonDefeated: false, stagDefeated: false },
     shards: 0,
     skills: {},
     freeReset: false,
@@ -172,6 +177,7 @@ export function newSave(): SaveData {
     journalSeen: '',
     quests: newQuestState(),
     buff: 'cry',
+    buff2: '',
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
     settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
@@ -179,7 +185,7 @@ export function newSave(): SaveData {
     met: [],
     clock: 0,
     restAt: 0,
-    winter: { fires: [] },
+    winter: { fires: [], hard: false, asked: false },
     hunted: {},
     giants: {},
     hearts: 0,
@@ -212,7 +218,7 @@ export function sanitizeItem(raw: unknown): Item | null {
     uid,
     base: r.base,
     rarity,
-    tier: num(r.tier, 0, 0, 10),
+    tier: num(r.tier, 0, 0, 12),
     affixes: [...affixes.filter((a) => a !== mine).slice(0, 3).map((a): Affix => ({ stat: a.stat, value: a.value })), ...(mine ? [{ stat: mine.stat, value: mine.value, own: true } as const] : [])],
     plus: num(r.plus, 0, 0, MAX_PLUS),
   };
@@ -225,6 +231,7 @@ export function sanitizeItem(raw: unknown): Item | null {
     item.power = p ?? rollPower(slot, uidRng(uid));
   }
   if (r.awk === true && AWK_MULT[BASE_BY_ID[r.base].tier] && SET_OF_BASE[r.base]) item.awk = true;
+  if (r.up === true && canRise(item)) item.up = true;
   if (Array.isArray(r.gems)) {
     const gems = r.gems.filter((g): g is string => typeof g === 'string' && /^(ruby|sapphire|emerald|topaz)[1-5]$/.test(g)).slice(0, socketCount(item));
     if (gems.length) item.gems = gems;
@@ -273,6 +280,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     hydraDefeated: bool(f.hydraDefeated, false),
     volcanoVisited: bool(f.volcanoVisited, false),
     dragonDefeated: bool(f.dragonDefeated, false),
+    stagDefeated: bool(f.dragonDefeated, false) && bool(f.stagDefeated, false),
   };
   d.mercs = sanitizeMercs(r.mercs, sanitizeItem);
   fitParty(d.mercs, d.level);
@@ -313,6 +321,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
   d.buff = sanitizeBuff(r.buff, r.aux);
+  d.buff2 = sanitizeBuff2(r.buff2);
   d.ultCd = num(r.ultCd, 0, 0, ULT_FX.cooldownMs);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
   d.materials = {};
@@ -322,6 +331,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   }
   if (d.rules < 19) migrateRules19(d, r.town); // 재료를 읽은 뒤에 돌려준다
   if (d.rules < 20) migrateRules20(d);
+  if (d.rules < 21) migrateRules21(d);
   d.deepest = num(r.deepest, 0, 0, 999);
   d.deep = sanitizeDeepRun(r.deep, d.deepest);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
@@ -504,6 +514,17 @@ function migrateRules20(d: SaveData) {
     '■ 겹치는 기능 정리: 여관 식사와 상점의 재료 구매 종료. 재료는 대장간 → 재료에서 교환.' +
     (d.flags.dragonDefeated ? '' : '\n■ 보스 다시 도전 단계(★) 폐지. 드래곤을 잡기 전의 우두머리는 늘 처음 만났을 때의 강함.') +
     '\n■ 대장간의 강화 옮기기는 「강화」, 분해와 교환은 「재료」 탭으로 이동.';
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 긴 겨울 1막: 만렙 60 → 80 */
+function migrateRules21(d: SaveData) {
+  d.rules = 21;
+  if (d.level < 44) return; // 아직 멀었다
+  const text =
+    '■ 최고 레벨 60 → 80. 44레벨부터는 레벨이 전보다 빨리 오른다.' +
+    (d.ember.earned > 0 ? '\n■ 이미 찍은 잔불 각인은 그대로. 새 포인트는 레벨 80부터 다시 쌓인다.' : '') +
+    (d.flags.dragonDefeated ? '\n■ 눈 덮인 고개가 끝까지 열렸다. 화톳불 다섯과 새 우두머리, 9단계 장비, 대장간의 「승급」.' : '');
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

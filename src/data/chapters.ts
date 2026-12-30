@@ -101,12 +101,12 @@ export const ECHOES: Echo[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1';
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1' | 'w2';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
-  after: BossFlag;
+  after: BossFlag | 'stagDefeated';
   /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 5장을 본 뒤 (긴 겨울) */
   when?: 'echo' | 'snow';
   /** 아직 못 본 장에 회관이 보여 줄 말 */
@@ -186,14 +186,24 @@ export const CHAPTERS: Chapter[] = [
       { who: E, mood: 'shock', text: '용을 완전히 재운 날부터 내리는구먼. 백 년 전 봉인한 해에도 눈이 왔다고 들었네.' },
       { clue: 'echo2', text: '균열에서 들은 단장의 목소리를 전하자, 촌장이 북쪽 하늘을 오래 바라봅니다.' },
       { who: E, mood: 'sad', text: '단장이 늘 「봉인이 단단할수록 북쪽의 겨울이 내려온다」고 하셨지. 이제야 그 뜻을 알겠네.' },
-      { who: E, text: '북쪽 고개에 기사단이 지키던 화톳불이 셋 있네. 위령비 곁 산길로 올라가 불씨를 살려 주게.' },
+      { who: E, text: '북쪽 고개에 기사단이 지키던 화톳불이 다섯 있네. 위령비 곁 산길로 올라가 불씨를 살려 주게.' },
+    ],
+  },
+  {
+    id: 'w2', name: '긴 겨울 · 겨울의 문지기', after: 'stagDefeated', when: 'snow', face: 'elder', hint: '고개 끝의 벌판에서 돌아온 뒤',
+    lines: [
+      { who: ME, text: '큰사슴이 쓰러진 자리에서 눈이 그쳤습니다. 뿔에는 기사단의 낡은 매듭이 묶여 있었습니다.' },
+      { who: E, mood: 'shock', text: '…부단장이 아끼던 사슴일세. 40년 전 북쪽을 살피러 떠나고는 둘 다 소식이 끊겼지.' },
+      { clue: 'tower', who: ME, text: '감시탑 벽에도 있었습니다. 모두가 단장을 따라간 것은 아니라고요.' },
+      { who: E, mood: 'sad', text: '그 사슴이 고개를 막고 있었다면, 겨울을 데려온 게 아니라 붙들고 있던 것인지도 모르겠네.' },
+      { who: E, text: '고개 너머에는 얼어붙은 호수가 있네. 길이 열릴 때까지 몸을 녹이고 장비를 벼려 두게.' },
     ],
   },
 ];
 
 /** 고개의 화톳불을 모두 살린 뒤 */
 export const PASS_END: Line[] = [
-  { text: '화톳불 셋이 이어지자 고개의 눈보라가 물러갑니다. 북쪽 길만은 아직 하얗게 막혀 있습니다.' },
+  { text: '화톳불 다섯이 이어지자 고개의 눈보라가 물러갑니다. 북쪽 끝의 얼음벽도 천천히 녹아내립니다.' },
   { text: '눈 너머로 큰 뿔의 그림자가 천천히 지나갑니다. 이쪽을 한 번 돌아봅니다.' },
   { who: ME, mood: 'shock', text: '…저게 겨울을 데려온 건가.' },
 ];

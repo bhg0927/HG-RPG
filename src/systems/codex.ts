@@ -39,6 +39,7 @@ export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'golem', name: '광산의 골렘', where: '무쇠 채굴장', boss: true },
   { kind: 'hydra', name: '늪의 히드라', where: '히드라의 둥지', boss: true },
   { kind: 'dragon', name: '흑요 드래곤', where: '용의 둥지', boss: true },
+  { kind: 'stag', name: '서리뿔 큰사슴', where: '큰사슴의 벌판', boss: true },
   ...GIANT_DEFS.map((d) => ({ kind: d.kind, name: d.name, where: d.where, boss: true })),
 ];
 const KINDS = new Set(CODEX_MONSTERS.map((m) => m.kind));

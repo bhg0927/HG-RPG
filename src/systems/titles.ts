@@ -10,7 +10,8 @@ import { BOSS_IDS, clearedStage, type AwakenState, type BossId } from './awaken'
 export interface TitleInput {
   awaken: AwakenState;
   deepest: number;
-  flags: { dragonDefeated: boolean };
+  level?: number;
+  flags: { dragonDefeated: boolean; stagDefeated?: boolean };
   codex?: { kills: Record<string, number> };
   hunted?: Partial<Record<string, number>>;
   people?: PeopleState;
@@ -32,6 +33,8 @@ const boss = (id: BossId, stage: number, name: string, who: string): TitleDef =>
 
 export const TITLES: TitleDef[] = [
   { id: 'knight', name: '변경의 기사', how: '흑요 드래곤 처치', ok: (s) => s.flags.dragonDefeated },
+  { id: 'stag', name: '고개를 연 자', how: '서리뿔 큰사슴 처치', ok: (s) => !!s.flags.stagDefeated },
+  { id: 'lv80', name: '겨울을 건넌 자', how: '레벨 80 도달', ok: (s) => (s.level ?? 0) >= 80 },
   ...GIANT_DEFS.map((d) => ({ id: d.kind === 'giant' ? 'giant1' : d.kind, name: d.title, how: `${d.name} 처치`, ok: (s: TitleInput) => (s.codex?.kills[d.kind] ?? 0) > 0 })),
   { id: 'giants', name: '거인들의 왕', how: '거인 다섯 모두 처치', ok: (s) => GIANT_DEFS.every((d) => (s.codex?.kills[d.kind] ?? 0) > 0) },
   { id: 'hunters', name: '밤을 사냥한 자', how: '네 지역의 밤의 사냥꾼을 모두 처치', ok: (s) => Object.keys(NIGHT_FOES).every((r) => s.hunted?.[r] !== undefined) },

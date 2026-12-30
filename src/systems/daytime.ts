@@ -24,6 +24,7 @@ export const NIGHT_COLOR: Partial<Record<MapId, number>> = {
   swamp: 0x586e98,
   volcano: 0x84648a,
   pass: 0x6478b8, // 눈빛이 밝혀 준다
+  antler: 0x6478b8,
 };
 const DUSK = 0xffb48c;
 const DAWN = 0xb4bce8;

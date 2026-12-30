@@ -16,8 +16,8 @@ const LOOK: Record<BuffId, { pal: FxPal; sound: Parameters<typeof sfx>[0]; text:
   counter: { pal: 'ice', sound: 'success', text: '#9fe0ff' },
 };
 
-/** 켜는 순간의 연출 */
-export function castBuff(pl: Player, id: BuffId) {
+/** 켜는 순간의 연출 (nth: 함께 켜진 것 가운데 몇째) */
+export function castBuff(pl: Player, id: BuffId, nth = 0) {
   const d = BUFFS[id];
   const look = LOOK[id];
   const fx = fxOf(pl.scene);
@@ -25,7 +25,7 @@ export function castBuff(pl: Player, id: BuffId) {
   if (id === 'cry') pl.scene.cameras.main.shake(160, 0.004);
   for (let k = 0; k < 2; k++) pl.scene.time.delayedCall(k * 130, () => fx.play('shock', look.pal, pl.x, pl.y, { size: 60 + k * 22, depth: 1.8 }));
   fx.flash(pl.x, pl.y - 5, d.color, 0.6, 1.5);
-  pl.arena.floatText(pl.x, pl.y - 22, d.name, look.text, 15);
+  pl.arena.floatText(pl.x, pl.y - 22 - nth * 11, d.name, look.text, 15);
 }
 
 /** 원소 부여: 화상 → 한기 → 감전이 1초씩 돌아가며 묻는다 */
@@ -43,7 +43,7 @@ export function tryCounter(pl: Player, time: number, fromX: number, fromY: numbe
   if (!pl.buffOn('counter') || pl.countersLeft <= 0) return false;
   const c = BUFF_FX.counter;
   pl.countersLeft--;
-  if (pl.countersLeft <= 0) pl.endBuff();
+  if (pl.countersLeft <= 0) pl.endBuff('counter');
   pl.invulnUntil = time + c.invulnMs;
   pl.facing = Math.atan2(fromY - pl.y, fromX - pl.x);
   sfx('legend');

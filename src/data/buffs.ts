@@ -48,6 +48,17 @@ export function activeBuff(id: BuffId, level: number): BuffId {
   return buffUnlocked(id, level) ? id : 'cry';
 }
 
+/** 이 레벨부터 버프를 둘 고른다. 버튼 한 번에 함께 켜지고, 대기시간은 긴 쪽을 따른다 */
+export const BUFF2_LEVEL = 65;
+
+/** 버튼을 누르면 켜지는 버프들 */
+export function activeBuffs(first: BuffId, second: BuffId | '', level: number): BuffId[] {
+  const a = activeBuff(first, level);
+  return second && second !== a && level >= BUFF2_LEVEL && buffUnlocked(second, level) ? [a, second] : [a];
+}
+
+export const sanitizeBuff2 = (v: unknown): BuffId | '' => (typeof v === 'string' && BUFF_IDS.includes(v as BuffId) ? (v as BuffId) : '');
+
 /** 레벨이 from 에서 to 로 오르며 새로 열린 버프 */
 export function buffsUnlockedBetween(from: number, to: number): BuffDef[] {
   return BUFF_IDS.map((id) => BUFFS[id]).filter((d) => d.level > from && d.level <= to);

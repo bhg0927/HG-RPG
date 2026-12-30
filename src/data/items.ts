@@ -21,7 +21,7 @@ export interface ItemBase {
   id: string;
   name: string;
   slot: Slot;
-  /** 0 = 시작 장비, 1 = 초원, 2 = 초소 지하, 3 = 족장, 4 = 검은 숲, 5 = 늑대 굴, 6 = 광산 */
+  /** 0 = 시작 장비, 1 = 초원, 2 = 초소 지하, 3 = 족장, 4 = 검은 숲, 5 = 늑대 굴, 6 = 광산, 7 = 늪, 8 = 화산, 9 = 눈 덮인 고개 */
   tier: number;
   stats: Partial<Record<StatKey, number>>;
   /** 보스만 떨어뜨림 */
@@ -141,6 +141,22 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'rune_ring', name: '룬새김 반지', slot: 'ring', tier: 6, stats: { atk: 6, hp: 15, manaRegen: 2 }, price: 400 },
   { id: 'mist_ring', name: '안개 반지', slot: 'ring', tier: 7, stats: { atk: 7, hp: 18, manaRegen: 2 }, price: 510 },
   { id: 'drakefire_ring', name: '드레이크의 불씨 반지', slot: 'ring', tier: 8, stats: { atk: 8, hp: 20, manaRegen: 2 }, price: 640 },
+  // 긴 겨울 (9단계)
+  { id: 'rime_sword', name: '서릿날 검', slot: 'weapon', tier: 9, stats: { atk: 42, crit: 9 }, price: 1150 },
+  { id: 'glacier_axe', name: '빙벽 도끼', slot: 'weapon', tier: 9, stats: { atk: 53, def: 5 }, price: 1180, weapon: 'axe' },
+  { id: 'snowlight_staff', name: '눈빛 지팡이', slot: 'weapon', tier: 9, stats: { atk: 40, crit: 10, mana: 11 }, price: 1150, weapon: 'staff' },
+  { id: 'winterguard_plate', name: '겨울 파수꾼의 갑옷', slot: 'armor', tier: 9, stats: { def: 34, hp: 195 }, price: 1180 },
+  { id: 'icicle_pendant', name: '고드름 목걸이', slot: 'accessory', tier: 9, stats: { atk: 10, crit: 9, hp: 75 }, price: 1150 },
+  { id: 'winter_helm', name: '겨울 파수꾼의 투구', slot: 'helmet', tier: 9, stats: { def: 7, hp: 72 }, price: 820 },
+  { id: 'rime_gauntlets', name: '서리 건틀릿', slot: 'gloves', tier: 9, stats: { atk: 11 }, price: 820 },
+  { id: 'snowfield_boots', name: '눈밭 장화', slot: 'boots', tier: 9, stats: { def: 5, hp: 48, moveSpeed: 2 }, price: 820 },
+  { id: 'frost_ring', name: '성에 반지', slot: 'ring', tier: 9, stats: { atk: 10, hp: 24, manaRegen: 2 }, price: 820 },
+  // 서리뿔 세트 (큰사슴)
+  { id: 'antler_blade', name: '서리뿔 검', slot: 'weapon', tier: 9, stats: { atk: 50, crit: 13 }, bossOnly: true, price: 1800 },
+  { id: 'antler_axe', name: '서리뿔 대도끼', slot: 'weapon', tier: 9, stats: { atk: 62, hp: 75 }, bossOnly: true, price: 1800, weapon: 'axe' },
+  { id: 'antler_staff', name: '서리뿔 지팡이', slot: 'weapon', tier: 9, stats: { atk: 48, crit: 15, mana: 12 }, bossOnly: true, price: 1800, weapon: 'staff' },
+  { id: 'stag_mantle', name: '큰사슴의 갈기 갑주', slot: 'armor', tier: 9, stats: { def: 38, hp: 260 }, bossOnly: true, price: 1800 },
+  { id: 'stag_heart', name: '녹지 않는 심장', slot: 'accessory', tier: 9, stats: { atk: 14, crit: 11, hp: 120 }, bossOnly: true, price: 1800 },
   // 지역 한정 (넓은 지역마다 다섯, 규칙은 systems/regional.ts). 능력치는 같은 단계 장비와 비슷하고, 정해진 고유 효과가 늘 붙는다
   // 변경 초원
   { id: 'horn_saber', name: '나팔수의 기병도', slot: 'weapon', tier: 2, stats: { atk: 9, crit: 2 }, region: 'field', power: 'frenzy', price: 160 },
@@ -200,6 +216,9 @@ export interface RarityDef {
 
 /** 각성한 장비의 기본 능력치 배율 (원래 단계 → 최종 단계 보스 장비 수준) */
 export const AWK_MULT: Record<number, number> = { 3: 3, 5: 1.8, 6: 1.4, 7: 1.2 };
+
+/** 승급한 장비의 기본 능력치 배율 (8단계 → 9단계) */
+export const RISE_MULT = 1.2;
 
 export const RARITIES: RarityDef[] = [
   { name: '일반', color: '#d9d4c7', mult: 1, affixes: 0, weight: 70 },
@@ -333,6 +352,8 @@ export interface Item {
   power?: PowerId;
   /** 각성한 보스가 떨어뜨린 세트 조각: 기본 능력치가 최종 단계만큼 올라간다 */
   awk?: boolean;
+  /** 승급: 8단계(또는 각성한) 장비의 기본 능력치를 9단계만큼 올렸다 */
+  up?: boolean;
   /** 박은 보석 (예: 'ruby3'). 홈 수는 등급으로 정해진다 */
   gems?: string[];
 }

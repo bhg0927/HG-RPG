@@ -108,6 +108,14 @@ export const STORY = {
       { title: '변경 요새', text: '요새로 돌아오자 촌장, 상인, 대장장이, 용병들이 문 앞에 모여 있습니다.\n\n「견습 기사」라고 부르던 사람은 이제 아무도 없습니다.\n\n변경에 새 기사가 생겼습니다.' },
     ],
   },
+  stag: {
+    id: 'stag',
+    name: '서리뿔 큰사슴',
+    face: 'stag',
+    seen: (f) => f.stagDefeated,
+    pages: [{ title: '서리뿔 큰사슴을 쓰러뜨렸다!', text: '큰사슴이 무릎을 꿇자 벌판의 눈이 그칩니다.\n\n얼음 뿔에 낡은 매듭이 하나 묶여 있습니다. 기사단의 매듭입니다.' }],
+    guide: '■ 대장간: 9단계 장비 제작 개방\n■ 큰사슴은 벌판에 다시 나타난다. 「서리뿔」 세트를 떨어뜨린다',
+  },
 } satisfies Record<string, Scene>;
 
 export const SCENES: Scene[] = Object.values(STORY);

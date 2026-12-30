@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { FEEL, PLAYER, POTION, STAFF } from '../config';
-import { activeBuff, BUFF_FX, BUFFS, type BuffId } from '../data/buffs';
+import { activeBuffs, BUFF_FX, BUFFS, type BuffId } from '../data/buffs';
 import { BLESS_FX } from '../data/blessings';
 import { BASE_BY_ID, ROLL_DMG_MS } from '../data/items';
 import { MAIN_FX, MAINS } from '../data/mains';
@@ -121,8 +121,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   // 버프 (한 번에 하나)
   private buffReadyAt = 0;
   private buffCooldown = 1;
-  private buffId: BuffId | null = null;
-  private buffUntil = 0;
+  /** 켜져 있는 버프와 끝나는 때 */
+  private buffEnds: Partial<Record<BuffId, number>> = {};
   countersLeft = 0;
   /** 이번 궁극기 대기에서 더 줄일 수 있는 시간 */
   private ultCutLeft = (run.save.ultCd * (ULT_FX.cooldownMs - ULT_FX.minMs)) / ULT_FX.cooldownMs;
@@ -158,12 +158,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** 이 버프가 켜져 있는가 (id 가 없으면 아무거나) */
+  private buffsOn(): BuffId[] {
+    const now = this.scene.time.now;
+    return (Object.keys(this.buffEnds) as BuffId[]).filter((k) => now < this.buffEnds[k]!);
+  }
   buffOn(id?: BuffId): boolean {
-    return this.scene.time.now < this.buffUntil && (!id || this.buffId === id);
+    const now = this.scene.time.now;
+    return id ? now < (this.buffEnds[id] ?? 0) : this.buffsOn().length > 0;
   }
 
-  endBuff() {
-    this.buffUntil = 0;
+  endBuff(id: BuffId) {
+    delete this.buffEnds[id];
   }
 
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
@@ -515,7 +520,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // 막는 버프는 몸 둘레의 고리로
     const ringed = this.buffOn('guard') || this.buffOn('counter');
     this.guardRing.setVisible(ringed).setPosition(this.x, this.y - 5).setDepth(this.y + 0.7);
-    if (ringed) this.guardRing.setAlpha(this.buffUntil - time < 600 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
+    if (ringed) this.guardRing.setAlpha(Math.max(this.buffEnds.guard ?? 0, this.buffEnds.counter ?? 0) - time < 600 ? 0.4 + 0.6 * Math.abs(Math.sin(time * 0.03)) : 1);
     this.runeAura.update(time);
     this.setDepth(this.y);
     this.shadowImg.setPosition(this.x, this.y + 1);
@@ -535,8 +540,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const shieldOn = this.aegisReady;
     this.shield.setVisible(shieldOn).setPosition(this.x, this.y - 5).setDepth(this.y + 0.6);
     // 광란·사냥 본능 중엔 붉은 기운, 잔불 돌파가 쌓이면 불씨가 떠오른다
-    if (this.buffOn() && this.buffId) {
-      if (time - this.emberAt > 70) this.spark(BUFFS[this.buffId].color);
+    const lit = this.buffsOn();
+    if (lit.length) {
+      if (time - this.emberAt > 70) this.spark(BUFFS[lit[Math.floor(time / 140) % lit.length]].color);
     } else if (time < this.frenzyUntil || time < this.huntUntil) {
       if (time - this.emberAt > 90) this.spark(0xff7040);
     } else {
@@ -585,16 +591,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private useBuff(time: number) {
-    const id = activeBuff(run.save.buff, run.save.level);
-    const d = BUFFS[id];
+    const ids = activeBuffs(run.save.buff, run.save.buff2, run.save.level);
     const mf = masteryTechFx(weaponType(), currentMasteryLevel());
-    this.buffCooldown = (d.cooldown - skillFx().buffCdMs) * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1) * (1 - mf.cdPct) * (1 - stats().opt.buffCd / 100);
+    this.buffCooldown = (Math.max(...ids.map((id) => BUFFS[id].cooldown)) - skillFx().buffCdMs) * (build().powers.has('quickaux') ? 1 - POWER_FX.quickaux.cdPct : 1) * (1 - mf.cdPct) * (1 - stats().opt.buffCd / 100);
     this.buffReadyAt = time + this.buffCooldown;
-    this.buffId = id;
-    this.buffUntil = time + (d.ms + skillFx().buffMs) * (1 + stats().opt.buffMs / 100);
-    this.countersLeft = id === 'counter' ? BUFF_FX.counter.max : 0;
-    this.guardRing.setStrokeStyle(2, d.color, 0.95).setFillStyle(d.color, 0.12);
-    castBuff(this, id);
+    this.buffEnds = {};
+    for (const id of ids) this.buffEnds[id] = time + (BUFFS[id].ms + skillFx().buffMs) * (1 + stats().opt.buffMs / 100);
+    this.countersLeft = ids.includes('counter') ? BUFF_FX.counter.max : 0;
+    const ring = BUFFS[ids.find((id) => id === 'guard' || id === 'counter') ?? ids[0]];
+    this.guardRing.setStrokeStyle(2, ring.color, 0.95).setFillStyle(ring.color, 0.12);
+    ids.forEach((id, i) => castBuff(this, id, i));
     this.arena.onBuffUsed();
     if (build().powers.has('moonhowl')) {
       this.howlUntil = time + POWER_FX.moonhowl.ms;

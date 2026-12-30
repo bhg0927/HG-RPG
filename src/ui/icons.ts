@@ -8,7 +8,7 @@ import { GEM_MAX_GRADE, GEM_TYPES } from '../data/gems';
 import { BASE_BY_ID, type Item } from '../data/items';
 
 const SHEET = 'assets/items.png';
-/** 재료 8종 · 동전 · 물약 / 보석 4종 × 5등급 (같은 34×34 칸) */
+/** 재료 8종 · 동전 · 물약 / 보석 4종 × 5등급 / 나중에 생긴 재료 (같은 34×34 칸) */
 const LOOT = 'assets/loot.png';
 export const ICON_PX = 34;
 export const ICON_SHEETS = { items: SHEET, loot: LOOT };
@@ -29,6 +29,9 @@ export const ICON_ORDER = [
   'bone_gauntlets', 'wisp_staff', 'toadking_hide', 'leech_charm', 'reed_boots', 'drowned_ring', 'cinder_blade', 'ashwalker_mail', 'obsidian_helm', 'spark_boots',
   'lavadrake_ring', 'mossrock_mail', 'giantstep_boots',
   'moonhide_hood', 'moonpaw_boots', 'geode_ring', 'bedrock_boots', 'mirescale_helm', 'mirefang_gloves', 'magma_fists', 'coreflame_charm',
+  // 긴 겨울
+  'rime_sword', 'glacier_axe', 'snowlight_staff', 'winterguard_plate', 'icicle_pendant', 'winter_helm', 'rime_gauntlets', 'snowfield_boots', 'frost_ring',
+  'antler_blade', 'antler_axe', 'antler_staff', 'stag_mantle', 'stag_heart',
 ];
 
 /** 목록에 없는 새 장비가 생기면 종류별 기본 그림을 쓴다 */
@@ -40,7 +43,7 @@ const INDEX = new Map(ICON_ORDER.map((id, i) => [id, i]));
 if (typeof Image !== 'undefined') for (const url of [SHEET, LOOT]) new Image().src = url;
 
 /** 그림판(loot.png)에 놓인 순서 */
-export const LOOT_ORDER: string[] = [...MATERIAL_IDS, 'coin', 'potion', ...GEM_TYPES.flatMap((t) => Array.from({ length: GEM_MAX_GRADE }, (_, i) => `${t}${i + 1}`))];
+export const LOOT_ORDER: string[] = [...MATERIAL_IDS.filter((m) => m !== 'rime'), 'coin', 'potion', ...GEM_TYPES.flatMap((t) => Array.from({ length: GEM_MAX_GRADE }, (_, i) => `${t}${i + 1}`)), 'rime'];
 
 function cell(url: string, i: number, cls: string): string {
   return `<span class="ico sheet ${cls}" style="background-image:url(${url});--c:${i % COLS};--r:${Math.floor(i / COLS)}"></span>`;

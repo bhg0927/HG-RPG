@@ -5,7 +5,7 @@ import { TILE } from '../config';
 import { findChar, MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
 
 /** 길잡이 돌에 나오는 지역 (이야기 순서) */
-export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass'];
+export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler'];
 
 /** 시련의 굴은 1층과 5층마다 바로 갈 수 있다 */
 export const DEEP_WAYPOINT_STEP = 5;
@@ -42,6 +42,7 @@ export function visitedFromFlags(f: Record<string, boolean>): FixedMapId[] {
   add('lair', f.hydraDefeated);
   add('volcano', f.volcanoVisited || f.dragonDefeated);
   add('peak', f.dragonDefeated);
+  add('antler', f.stagDefeated);
   return out;
 }
 

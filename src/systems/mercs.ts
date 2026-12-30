@@ -5,7 +5,7 @@ import type { Materials } from '../data/crafting';
 import { BASE_BY_ID, type Item, type WeaponType } from '../data/items';
 import { itemStats } from './items';
 import {
-  MERC_COMBOS, MERC_PARTY2_LEVEL, MERC_PARTY2_MULT, MERC_SKILL_CD_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERCS,
+  MERC_COMBOS, MERC_PARTY2_LEVEL, MERC_PARTY2_MULT, MERC_SKILL_CD_LEVEL, MERC_SKILL_POWER, MERC_SKILL_POWER_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERCS,
   type ComboId, type MercId,
 } from '../data/mercs';
 
@@ -83,6 +83,8 @@ export function mercSkillReady(trainLv: number): boolean {
 export function mercSkillCooldown(id: MercId, playerLevel: number): number {
   return Math.round(MERCS[id].skill.cooldown * (playerLevel >= MERC_SKILL_CD_LEVEL ? 0.7 : 1));
 }
+
+export const mercSkillPower = (playerLevel: number) => (playerLevel >= MERC_SKILL_POWER_LEVEL ? MERC_SKILL_POWER : 1);
 
 /** 치유의 빛: 최대 체력 대비 치료 비율 + 장신구 체력 */
 export function healAmount(maxHp: number, trainLv: number, gear?: Item): number {

@@ -48,6 +48,7 @@ export function face(id: string | MercId | NpcId, cls = '', mood?: Mood): string
   const b = HAS_CUTE ? BUSTS.indexOf(id) : -1;
   if (b >= 0) return `<span class="face bust ${cls}"><i style="--c:${b % BUST_COLS};--r:${Math.floor(b / BUST_COLS) + BUST_ROWS * (mood ? MOODS.indexOf(mood) + 1 : 0)}"></i></span>`;
   if (id === 'hero') return ''; // 예전 그림에는 주인공 얼굴이 없다
+  if (id === 'stag') return `<span class="face ${cls}"><i style="background:url(assets/lpc/stag-face.png) center/100% no-repeat"></i></span>`;
   const i = FACES.indexOf(id as (typeof FACES)[number]);
   if (i < 0) return `<span class="face ${cls}"></span>`;
   return `<span class="face ${cls}"><i style="--c:${i % FACE_COLS};--r:${Math.floor(i / FACE_COLS)}"></i></span>`;

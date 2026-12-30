@@ -195,7 +195,7 @@ export class OpenWorld {
     for (let y = -12; y < H + 12; y++) {
       for (let x = -2; x < W + 2; x++) {
         const c = this.at(x, y);
-        const near = '5670'.includes(c) || 'acdenqp'.includes(c) ? [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':') : false;
+        const near = '567890'.includes(c) || 'acdenqp'.includes(c) ? [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':') : false;
         const atCave = y > 0 && !'OQ'.includes(c) && 'OQ'.includes(this.at(x, y - 1));
         if (c === ':' || near || atCave || (map.exits[c] && !'OQ'.includes(c))) this.dirt[this.idx(x, y)] = 1;
         else if (this.mud(x, y)) this.dirt[this.idx(x, y)] = 1;

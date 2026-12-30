@@ -27,6 +27,8 @@ export interface CompanionOpts {
   interval: number;
   /** 고유 기술 대기 (0 = 아직 안 열림) */
   skillCd: number;
+  /** 고유 기술의 위력 배율 */
+  power: number;
   /** 동행 자리 (0 = 왼쪽, 1 = 오른쪽) */
   slot: number;
 }
@@ -193,7 +195,7 @@ export class Companion extends Phaser.GameObjects.Sprite {
       const near = this.host.livingEnemies().filter((e) => !e.downed && Phaser.Math.Distance.Between(e.x, e.y, this.x, this.y) <= 30);
       if (near.length === 0) return;
       this.useSkill(time, '방패 강타!', '#9fd3ff');
-      this.host.mercBlast(this.id, this.x, this.y, 30, 2, 1200);
+      this.host.mercBlast(this.id, this.x, this.y, 30, 2 * this.o.power, 1200);
       scene.cameras.main.shake(120, 0.006);
       const ring = scene.add.circle(this.x, this.y, 5).setStrokeStyle(3, 0x9fd3ff, 1).setDepth(this.y + 1);
       scene.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
@@ -212,14 +214,14 @@ export class Companion extends Phaser.GameObjects.Sprite {
             const ar = scene.add.image(ax, ay - 40, 'arrow').setRotation(Math.PI / 2).setDepth(9000);
             scene.tweens.add({ targets: ar, y: ay, duration: 150, onComplete: () => ar.destroy() });
           }
-          this.host.mercBlast(this.id, c.x, c.y, 36, 0.8);
+          this.host.mercBlast(this.id, c.x, c.y, 36, 0.8 * this.o.power);
         });
       }
     } else {
       this.useSkill(time, '얼음 고리!', '#bfe6ff');
       const ring = scene.add.circle(c.x, c.y, 6, 0xbfe6ff, 0.35).setStrokeStyle(4, 0xe6f6ff, 1).setDepth(1.8);
       scene.tweens.add({ targets: ring, radius: 40, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
-      this.host.mercBlast(this.id, c.x, c.y, 40, 2.5, 900);
+      this.host.mercBlast(this.id, c.x, c.y, 40, 2.5 * this.o.power, 900);
     }
   }
 

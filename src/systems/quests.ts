@@ -22,6 +22,8 @@ export interface Quest {
   have: number;
   /** 보상 크기를 정하는 지역 단계 */
   tier: number;
+  /** 이 지도에서 잡은 것만 센다 (다른 지역에도 있는 몬스터) */
+  map?: string;
 }
 
 export interface QuestState {
@@ -42,6 +44,7 @@ export const QUEST_REGIONS: { id: string; name: string; tier: number; needs: str
   { id: 'mine', name: '버려진 광산', tier: 6, needs: 'wolfDefeated', kinds: ['skeleton', 'kobold'] },
   { id: 'swamp', name: '안개 늪', tier: 7, needs: 'golemDefeated', kinds: ['toad', 'witch'] },
   { id: 'volcano', name: '잿불 화산', tier: 8, needs: 'hydraDefeated', kinds: ['spirit', 'drake'] },
+  { id: 'pass', name: '눈 덮인 고개', tier: 9, needs: 'stagDefeated', kinds: ['wolf', 'skeleton', 'slime'] },
 ];
 
 /** 보스: 그 보스가 사는 곳이 열렸는가 */
@@ -51,6 +54,7 @@ export const QUEST_BOSSES: { kind: string; name: string; tier: number; needs: st
   { kind: 'golem', name: '광산의 골렘', tier: 6, needs: 'wolfDefeated' },
   { kind: 'hydra', name: '늪의 히드라', tier: 7, needs: 'golemDefeated' },
   { kind: 'dragon', name: '흑요 드래곤', tier: 8, needs: 'hydraDefeated' },
+  { kind: 'stag', name: '서리뿔 큰사슴', tier: 9, needs: 'stagDefeated' },
 ];
 
 export const MONSTER_NAMES: Record<string, string> = {
@@ -118,7 +122,7 @@ export function makeQuest(f: Flags, rng: Rng, seq: number, avoid: QuestKind[] = 
     }
     default: {
       const target = region.kinds[Math.floor(rng() * region.kinds.length)];
-      return { id, kind: 'kill', target, need: 20 + Math.floor(rng() * 4) * 5, have: 0, tier: t };
+      return { id, kind: 'kill', target, need: 20 + Math.floor(rng() * 4) * 5, have: 0, tier: t, ...(region.id === 'pass' ? { map: 'pass' } : {}) };
     }
   }
 }
@@ -137,7 +141,7 @@ export function fillQuests(st: QuestState, f: Flags, rng: Rng): void {
 export function questTitle(q: Quest): string {
   switch (q.kind) {
     case 'kill':
-      return `${MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
+      return `${q.map === 'pass' ? '고개의 ' : ''}${MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
     case 'champion':
       return `강화 몬스터 ${q.need}마리 처치`;
     case 'combo':
@@ -156,7 +160,7 @@ export function questTitle(q: Quest): string {
 export function questHint(q: Quest): string {
   switch (q.kind) {
     case 'kill': {
-      const r = QUEST_REGIONS.find((x) => x.kinds.includes(q.target ?? ''));
+      const r = QUEST_REGIONS.find((x) => (q.map ? x.id === q.map : true) && x.kinds.includes(q.target ?? ''));
       return r ? `${r.name}에 다수 출몰` : '';
     }
     case 'champion':
@@ -176,7 +180,7 @@ export function questHint(q: Quest): string {
 
 /** 지역 단계 → 대략의 권장 레벨 */
 const Z = ZONE_LEVEL;
-const TIER_LEVEL: Record<number, number> = { 1: Z.field, 2: Z.dungeon, 3: Z.dungeon, 4: Z.forest, 5: Z.den, 6: Z.mine, 7: Z.swamp, 8: Z.volcano };
+const TIER_LEVEL: Record<number, number> = { 1: Z.field, 2: Z.dungeon, 3: Z.dungeon, 4: Z.forest, 5: Z.den, 6: Z.mine, 7: Z.swamp, 8: Z.volcano, 9: 59 };
 
 export interface QuestReward {
   gold: number;
@@ -199,7 +203,7 @@ export function questReward(q: Quest, level: number, rng: Rng): QuestReward {
 }
 
 export type QuestEvent =
-  | { type: 'kill'; kind: string; champion: boolean }
+  | { type: 'kill'; kind: string; champion: boolean; map?: string }
   | { type: 'combo'; n: number }
   | { type: 'chest' }
   | { type: 'horde' }
@@ -212,7 +216,7 @@ export function questProgress(st: QuestState, ev: QuestEvent): Quest[] {
     if (q.have >= q.need) continue;
     const before = q.have;
     if (ev.type === 'kill') {
-      if ((q.kind === 'kill' || q.kind === 'boss') && q.target === ev.kind) q.have++;
+      if ((q.kind === 'kill' || q.kind === 'boss') && q.target === ev.kind && (!q.map || q.map === ev.map)) q.have++;
       if (q.kind === 'champion' && ev.champion) q.have++;
     } else if (ev.type === 'combo' && q.kind === 'combo') {
       q.have = Math.max(q.have, Math.min(q.need, ev.n));
@@ -256,6 +260,7 @@ export function sanitizeQuests(raw: unknown): QuestState {
         need,
         have: int(q.have, 0, need, 0),
         tier: int(q.tier, 1, 10, 1),
+        ...(q.map === 'pass' ? { map: 'pass' } : {}),
       });
     }
   }
