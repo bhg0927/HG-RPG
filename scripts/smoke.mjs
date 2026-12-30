@@ -96,7 +96,7 @@ async function buffs() {
       }
       if (id === 'counter') { const n = []; for (let i = 0; i < 4; i++) n.push(hurt()); out.n = n; out.ok = n.slice(0, 3).every((h) => h.lost === 0 && h.back > 0) && n[3].lost > 0; }
       // 저절로 꺼지고, 대기가 끝나기 전에는 다시 켜지지 않는다
-      p.buffUntil = w.time.now + 60; await until(120); out.off = !p.buffOn();
+      for (const k in p.buffEnds) p.buffEnds[k] = w.time.now + 60; await until(120); out.off = !p.buffOn();
       window.rpg.controls.buffQueued = true; await until(120); out.wait = !p.buffOn();
       return out;
     }, id);
@@ -1183,7 +1183,7 @@ async function options() {
     const pain = () => G.stats().def + 60;
     out.trapRes = near(await ratio('trapRes', 25, () => sturdy(() => p.hurtTrap(pain() * 4, p.x, p.y))), 0.75) && near(await ratio('trapRes', 25, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y))), 1);
     out.guard = Math.abs((await ratio('guard', 8, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y)))) - 0.92) < 0.02;
-    const buff = async (what) => { p.endBuff(); p.useBuff(w.time.now); return (what === 'ms' ? p.buffUntil : p.buffReadyAt) - w.time.now; };
+    const buff = async (what) => { p.endBuff(); p.useBuff(w.time.now); return (what === 'ms' ? Math.max(...Object.values(p.buffEnds)) : p.buffReadyAt) - w.time.now; };
     out.buffMs = near(await ratio('buffMs', 15, () => buff('ms')), 1.15);
     out.buffCd = near(await ratio('buffCd', 10, () => buff('cd')), 0.9);
     out.potion = near(await ratio('potion', 25, async () => { run.save.potions = 5; p.potionReadyAt = 0; p.hp = 10; p.drinkPotion(w.time.now); return p.hp - 10; }), 1.25);
@@ -1947,7 +1947,7 @@ async function story() {
   const wait = (f) => page.waitForFunction(f, null, { timeout: 8000 }).then(() => true, () => false);
   const isScene = () => wait(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'));
   const FLAGS = ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated'];
-  await save(() => { const s = window.rpg.run.save; s.story = { seen: [], clues: [], forgave: '' }; for (const k of ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated']) s.flags[k] = false; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
+  await save(() => { const s = window.rpg.run.save; s.story = { seen: [], clues: [], forgave: '' }; for (const k of ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated', 'stagDefeated']) s.flags[k] = false; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
   // 단서: 실제로 그 자리에 서서 버튼으로 읽는다
   const clues = await page.evaluate(async () => (await import('/src/data/chapters.ts')).CLUES.map(({ id, map, x, y }) => ({ id, map, x, y })));
   let at = '';

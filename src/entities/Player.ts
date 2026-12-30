@@ -167,8 +167,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return id ? now < (this.buffEnds[id] ?? 0) : this.buffsOn().length > 0;
   }
 
-  endBuff(id: BuffId) {
-    delete this.buffEnds[id];
+  /** 그 버프만 끝낸다 (없으면 모두) */
+  endBuff(id?: BuffId) {
+    if (id) delete this.buffEnds[id];
+    else this.buffEnds = {};
   }
 
   /** 장비에 따라 모습 바꾸기: 갑옷 색, 전설·세트 빛, 잔불 불씨 */
