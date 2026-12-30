@@ -12,7 +12,7 @@ import { renderHall, renderInn, renderTower } from './npc/buildings';
 import { broughtHome, lookErrand, talkPerson } from './npc/people';
 import { PEOPLE, PERSON_BY_ID, type PersonId } from '../data/people';
 import { lookClue, playChapter } from './npc/story';
-import type { Chapter, ClueId } from '../data/chapters';
+import { type Chapter, type ClueId, ME } from '../data/chapters';
 import { hasSave, loadGame, run, startNewGame } from '../state/game';
 import { SAVE_KEY, parseSave } from '../state/save';
 import type { BossId } from '../systems/awaken';
@@ -45,7 +45,7 @@ interface Choice {
 }
 
 /** 말하는 사람 이름 → 얼굴 */
-export const SPEAKER_FACE: Record<string, NpcId> = { '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', ...Object.fromEntries(PEOPLE.map((p) => [p.name, p.id])) };
+export const SPEAKER_FACE: Record<string, NpcId | 'hero'> = { [ME]: 'hero', '상인 브람': 'merchant', '대장장이 고른': 'smith', '용병대장 하르크': 'captain', '촌장 에드릭': 'elder', ...Object.fromEntries(PEOPLE.map((p) => [p.name, p.id])) };
 const isPerson = (id: NpcId): id is PersonId => id in PERSON_BY_ID;
 
 export const ui = {

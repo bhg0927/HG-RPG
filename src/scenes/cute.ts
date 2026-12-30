@@ -20,7 +20,7 @@ const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine', 'quarry'
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 
 /** 이 빌드에 그림이 들어 있나 */
-export const HAS_CUTE = [...NAMES, 'portraits', ...Object.keys(CUTE_REGION)].every((n) => urlOf(n)) && Object.keys(ATLAS).length > 0;
+export const HAS_CUTE = [...NAMES, 'portraits', 'busts', ...Object.keys(CUTE_REGION)].every((n) => urlOf(n)) && Object.keys(ATLAS).length > 0;
 
 export function preloadCute(scene: Phaser.Scene) {
   if (!HAS_CUTE) return;

@@ -18,7 +18,15 @@ const FACES = [
   'miner', 'fisher', 'monk', 'artisan', 'peddler', 'apprentice', 'archivist',
 ] as const;
 const FACE_COLS = 9;
-if (typeof Image !== 'undefined') for (const src of ['assets/lpc/portraits.png', HAS_CUTE ? urlOf('portraits') : '']) if (src) new Image().src = src;
+/** 새 그림에서 큰 얼굴이 따로 있는 사람들 (busts.png 의 순서) */
+const BUSTS = [
+  'merchant', 'smith', 'elder', 'captain', 'archer', 'warden',
+  'healer', 'mage', 'farmer', 'hunter', 'charcoal', 'peddler',
+  'miner', 'apprentice', 'fisher', 'monk', 'artisan', 'archivist',
+  'hero',
+];
+const BUST_COLS = 6;
+if (typeof Image !== 'undefined') for (const src of ['assets/lpc/portraits.png', ...(HAS_CUTE ? [urlOf('portraits'), urlOf('busts')] : [])]) if (src) new Image().src = src;
 
 /** 새 그림을 쓰는 동안에는 얼굴도 새 그림판으로 (칸의 순서는 같다) */
 let facesCute = false;
@@ -27,15 +35,20 @@ function syncFaces() {
   if (cute === facesCute) return;
   facesCute = cute;
   const { style } = document.documentElement;
-  if (cute) style.setProperty('--faces', `url("${new URL(urlOf('portraits'), document.baseURI).href}")`);
-  else style.removeProperty('--faces');
+  for (const [key, name] of [['--faces', 'portraits'], ['--busts', 'busts']]) {
+    if (cute) style.setProperty(key, `url("${new URL(urlOf(name), document.baseURI).href}")`);
+    else style.removeProperty(key);
+  }
 }
 
 /** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
 export function face(id: string | MercId | NpcId, cls = ''): string {
+  syncFaces();
+  const b = facesCute ? BUSTS.indexOf(id) : -1;
+  if (b >= 0) return `<span class="face bust ${cls}"><i style="--c:${b % BUST_COLS};--r:${Math.floor(b / BUST_COLS)}"></i></span>`;
+  if (id === 'hero') return ''; // 예전 그림에는 주인공 얼굴이 없다
   const i = FACES.indexOf(id as (typeof FACES)[number]);
   if (i < 0) return `<span class="face ${cls}"></span>`;
-  syncFaces();
   return `<span class="face ${cls}"><i style="--c:${i % FACE_COLS};--r:${Math.floor(i / FACE_COLS)}"></i></span>`;
 }
 
