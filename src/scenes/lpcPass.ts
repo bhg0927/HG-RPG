@@ -1,6 +1,6 @@
 /**
  * 눈 덮인 고개의 그림: 있는 땅과 나무에 코드로 눈을 덮는다. 살아난 화톳불 둘레는 원래의 풀빛이 드러난다.
- * (받은 그림을 고친 결과는 게임 안에서만 만들어지고 파일로 남지 않는다)
+ * (받은 그림을 고친 결과는 게임 안에서만 만들어지고 파일로 남지 않는다. 화톳불 · 얼음 · 석상만 따로 받은 그림)
  */
 import Phaser from 'phaser';
 import { TILE } from '../config';
@@ -108,7 +108,7 @@ const BARE = /^(daisy|flower|mushroom|shroom|fern|carrot|wheat|lily)/;
 /** 추운 자리에 선 것이면 눈을 얹는다. 꽃과 버섯은 눈에 덮여 보이지 않는다 */
 function frost<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, map: MapDef, o: T): T {
   const img = o as unknown as Phaser.GameObjects.Image;
-  if (!img.texture || cold(map, (img.x / TILE) * PX, (img.y / TILE) * PX - 8) < 0) return o;
+  if (!img.texture || img.texture.key === WINTER || cold(map, (img.x / TILE) * PX, (img.y / TILE) * PX - 8) < 0) return o;
   const tex = img.texture.key;
   const frame = img.frame.name;
   const name = frame === '__BASE' ? tex.replace(/^cute-old-lpc-\w+?-/, '') : frame;
@@ -117,49 +117,20 @@ function frost<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, map
   return o;
 }
 
-/** 얼음 기둥 세 가지 */
-function iceTexture(scene: Phaser.Scene, n: number): string {
-  const key = `ice-block${n}`;
-  if (scene.textures.exists(key)) return key;
-  const W = 18;
-  const H = 24;
-  const small = document.createElement('canvas');
-  small.width = W;
-  small.height = H;
-  const g = small.getContext('2d')!;
-  const shard = (x: number, w: number, h: number) => {
-    const top = H - 2 - h;
-    for (let i = 0; i < h; i++) {
-      const half = Math.min(w, 1 + Math.floor(i * 0.7));
-      const l = x + Math.floor((w - half) / 2);
-      const r = (c: string, a: number, b: number) => ((g.fillStyle = c), g.fillRect(a, top + i, b, 1));
-      r('#2f5f8e', l - 1, half + 2);
-      r('#8fd0ee', l, half);
-      r('#d9f4ff', l, Math.max(1, Math.floor(half * 0.4)));
-      if (half > 3) r('#5fa6d2', l + half - 1, 1);
-    }
-    g.fillStyle = '#ffffff';
-    g.fillRect(x + Math.floor(w / 2) - 1, top + 2, 1, Math.floor(h / 3));
-  };
-  g.fillStyle = 'rgba(60,96,140,0.35)';
-  g.fillRect(1, H - 3, W - 2, 3);
-  const sets: [number, number, number][][] = [[[2, 6, 14], [10, 6, 12], [5, 8, 21]], [[1, 6, 17], [11, 5, 15], [6, 7, 13]], [[9, 7, 19], [2, 7, 13], [7, 5, 9]]];
-  for (const [x, w, h] of sets[n]) shard(x, w, h);
-  const big = document.createElement('canvas');
-  big.width = W * 2;
-  big.height = H * 2;
-  const b = big.getContext('2d')!;
-  b.imageSmoothingEnabled = false;
-  b.drawImage(small, 0, 0, W * 2, H * 2);
-  scene.textures.addCanvas(key, big);
-  return key;
+/** 화톳불 · 얼음 · 석상 (직접 만들어 받은 그림. art/pass/build.py) */
+export const WINTER = 'lpc-winter';
+export function preloadPass(scene: Phaser.Scene) {
+  scene.load.atlas(WINTER, 'assets/winter.png', 'assets/winter.json');
 }
-function putIce(scene: Phaser.Scene, chunk: Chunk, size: number, at: (x: number, y: number) => string, add: Keep) {
+export const PASS_KEYS = [WINTER];
+
+/** 얼음 기둥. 얼음에 갇힌 상자 둘레에는 낮은 것만 세워 상자가 보이게 한다 */
+function putIce(scene: Phaser.Scene, chunk: Chunk, size: number, at: (x: number, y: number) => string, chests: readonly { x: number; y: number }[], add: Keep) {
   for (let y = chunk.cy * size; y < (chunk.cy + 1) * size; y++) {
     for (let x = chunk.cx * size; x < (chunk.cx + 1) * size; x++) {
       if (y < 0 || at(x, y) !== 'I') continue;
       const by = (y + 1) * TILE;
-      add(scene.add.image(x * TILE + TILE / 2, by + 1, iceTexture(scene, (x * 5 + y * 3) % 3)).setOrigin(0.5, 1).setScale(K).setDepth(by));
+      add(scene.add.image(x * TILE + TILE / 2, by + 1, WINTER, chests.some((c) => Math.abs(c.x - x) < 2 && Math.abs(c.y - y) < 2) ? 'ice2' : `ice${(x * 5 + y * 3) % 3}`).setOrigin(0.5, 1).setScale(K).setDepth(by));
     }
   }
 }
@@ -172,7 +143,7 @@ export class OpenPass extends OpenWorld {
   }
   protected override stand(chunk: Chunk, add: Keep) {
     super.stand(chunk, (o) => add(frost(this.scene, this.map, o)));
-    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), add);
+    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), this.map.open!.chests, add);
   }
   protected override placed(chunk: Chunk, add: Keep) {
     super.placed(chunk, (o) => add(frost(this.scene, this.map, o)));
@@ -183,6 +154,9 @@ export class OpenPass extends OpenWorld {
 export class PassCute extends OpenForestCute {
   protected override readonly look = { pine: [0xffffff, 0xeaf2fa, 0xf4f8ff], leaf: [0xffffff, 0xeef4fa], rock: 0xffffff, old: 0xe8f0f8, prop: 0xffffff, dead: [0.06, 0.4], pineRate: 0.94 };
 
+  protected override propLook(atlas: string, frame: string) {
+    return atlas === 'winter' ? { tex: WINTER, frame } : super.propLook(atlas, frame);
+  }
   protected override air() {
     if (settings.lowFx) return;
     for (let i = 0; i < 3; i++) this.drift.push({ img: this.scene.add.image(0, 0, 'lpc-mist').setScale(1.6 + (i % 2) * 0.5, 0.8).setAlpha(0.28).setDepth(8450), x: i * 260, y: 90 + i * 250, vx: 0.012 });
@@ -200,7 +174,7 @@ export class PassCute extends OpenForestCute {
       if (img.texture?.key === 'glow' || img.texture?.key.includes('shroom')) img.setVisible(false);
       return add(frost(this.scene, this.map, o));
     });
-    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), add);
+    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), this.map.open!.chests, add);
   }
   protected override placed(chunk: Chunk, add: Keep) {
     super.placed(chunk, (o) => add(frost(this.scene, this.map, o)));

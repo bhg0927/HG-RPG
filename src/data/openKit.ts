@@ -15,7 +15,7 @@ export interface OpenProp {
   y: number;
   /** 가로 칸 수 */
   w: number;
-  atlas: 'town' | 'dungeon' | 'forest' | 'mine';
+  atlas: 'town' | 'dungeon' | 'forest' | 'mine' | 'winter';
   tex: string;
   frames?: number;
   fps?: number;

@@ -8,7 +8,8 @@ import { BLAST, HORN, OPEN, PLAYER, TILE, TRAP, VENT } from '../../config';
 import { FOE_CHARS, type NormalKind, castOf, variantsOf } from '../../data/foes';
 import type { OpenArea, OpenChest, OpenSpawn, OpenStone } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
-import { MELT_R } from '../../data/passMap';
+import { iced, MELT_R } from '../../data/passMap';
+import { WINTER } from '../lpcPass';
 import type { RegionId } from '../../data/items';
 import { dayIndex, isOutdoor, NIGHT_SHARE, nightHere } from '../../systems/daytime';
 import { HUNTERS } from '../../data/hunters';
@@ -158,6 +159,8 @@ export class OpenField {
     const bottom = (def.y + 1) * TILE;
     const open = !chestReady(this.log, def.id);
     const img = (world.lpc ? world.add.image(x, bottom, isCute(world.map) ? 'cute-props' : 'lpc-forest', open ? 'chest-open' : 'chest').setScale(isCute(world.map) ? 0.5 : 0.55) : world.add.image(x, bottom, open ? 'chest-open' : 'chest')).setOrigin(0.5, 1).setDepth(bottom);
+    // 얼음이 녹으면 이 자리를 다시 그리므로 (thaw) 그때 여느 상자로 바뀐다
+    if (world.lpc && iced(world.map.rows, def)) img.setTexture(WINTER, 'chest-frozen').setScale(0.5);
     c?.objs.push(img);
     const z = addSolid(world, def.x * TILE + 2, def.y * TILE + 6, TILE - 4, TILE - 6);
     zones?.push(z);

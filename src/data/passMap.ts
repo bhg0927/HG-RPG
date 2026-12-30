@@ -101,7 +101,7 @@ function build(): Base {
   // ---- 1구역 ----
   clear(63, 65, 7);
   place('barracks', '눈에 묻힌 막사', 63, 65, 6, 'big');
-  prop('town', 'cart', 59, 62, 2);
+  prop('winter', 'cart', 59, 62, 2);
   prop('town', 'barrels', 66, 62);
   prop('town', 'rack', 62, 60, 2);
   prop('dungeon', 'bones', 65, 67, 1, 0);
@@ -112,7 +112,7 @@ function build(): Base {
 
   clear(15, 62, 5);
   place('patrol', '얼어붙은 파수병', 15, 62, 5, 'small');
-  prop('dungeon', 'pillar0', 13, 60, 1, 1, { tall: true });
+  prop('winter', 'statue', 13, 60, 1, 1, { tall: true });
   prop('dungeon', 'skulls', 17, 60);
   prop('town', 'banner', 11, 62);
   chest('patrol', 15, 59);
@@ -235,3 +235,6 @@ export function buildPass(): { rows: string[]; open: OpenInfo } {
   lightPass(m, []);
   return m;
 }
+
+/** 아직 얼음에 갇혀 있는 상자인가 */
+export const iced = (rows: readonly string[], c: { x: number; y: number }) => rows[c.y + 1]?.[c.x] === 'I' && rows[c.y - 1]?.[c.x] === 'I';

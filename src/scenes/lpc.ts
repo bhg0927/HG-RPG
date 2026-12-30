@@ -1,4 +1,4 @@
-import { isPass, OpenPass, PassCute } from './lpcPass';
+import { isPass, OpenPass, PASS_KEYS, PassCute, preloadPass } from './lpcPass';
 import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
@@ -52,6 +52,7 @@ export function preloadLpc(scene: Phaser.Scene) {
   preloadDungeon(scene);
   preloadForest(scene);
   preloadMine(scene);
+  preloadPass(scene);
   // 바닥에 떨어진 것 (화면 아이콘과 같은 그림)
   for (const [key, url] of Object.entries(ICON_SHEETS)) scene.load.spritesheet(key, url, { frameWidth: ICON_PX, frameHeight: ICON_PX });
   // 몬스터 · 보스 · 용병은 파일만 받아 두고, 지역에 들어갈 때 펼친다
@@ -60,7 +61,7 @@ export function preloadLpc(scene: Phaser.Scene) {
 
 /** 어느 지역에서나 쓰는 그림을 모두 불러왔는가 (하나라도 실패하면 예전 그림으로) */
 export function lpcReady(scene: Phaser.Scene): boolean {
-  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS].every((k) => scene.textures.exists(k));
+  return [...SHEET_NAMES.map((n) => `lpc-src-${n}`), 'lpc-knight-sword', 'lpc-knight-bare', 'lpc-goblin', 'lpc-slime', ...TOWN_KEYS, ...DUNGEON_KEYS, ...FOREST_KEYS, ...MINE_KEYS, ...PASS_KEYS].every((k) => scene.textures.exists(k));
 }
 
 const src = (scene: Phaser.Scene, n: SheetName) => scene.textures.get(`lpc-src-${n}`).getSourceImage() as HTMLImageElement;

@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
-from bake import INK, biggest, lay, mask, move, outline, over, squash
+from bake import biggest, lay, mask, move, over, paint, palette, squash
 DOT = 490 / 80      # 키 80도트
 C, FOOT = 124, 118  # 한 칸과 발끝 높이 (도트)
 Y, X = np.mgrid[:C, :C]
@@ -110,21 +110,8 @@ side_rows = ([step1, bob(s), step2, s, bob(s)], [s, high, move(high, 1), low, mo
 front_rows = (walk(f), [f, lift(f, 1, 0), lift(f, 1, 1), chop(bow(f, 2)), chop(bow(f, 3))], fall(f, 1), spin)
 back_rows = (walk(b), [b, lift(b, -1, 0), lift(b, -1, 1), bow(parts(b, -1, True)[0], 2), bow(parts(b, -1, True)[0], 3)], fall(b, -1), spin)
 
-# 함께 쓰는 색 28가지. 적게 나오는 금테 · 가죽도 자기 색을 갖게, 많이 나오는 색의 몫을 줄여 묶는다
-px = np.concatenate([p[p[..., 3] > 0][:, :3] for p in (side, front, back, high, low, kneel, ball)])
-u, n = np.unique(px // 8, axis=0, return_counts=True); u = u * 8.0 + 4; w = n ** 0.4
-K = np.array([[.3, .59, .11], [.9, -.75, -.15], [-.2, -.45, .65]])  # 밝기 · 붉은 정도 · 푸른 정도
-lab = u @ K.T; mid = lab[[np.argmax(w)]]
-while len(mid) < 28:
-    d = ((lab[:, None] - mid) ** 2).sum(2).min(1); mid = np.vstack([mid, lab[np.argmax(d * w)]])
-for _ in range(20):
-    g = ((lab[:, None] - mid) ** 2).sum(2).argmin(1)
-    mid = np.array([np.average(lab[g == k], axis=0, weights=w[g == k]) if (g == k).any() else mid[k] for k in range(28)])
-PAL = np.clip(mid @ np.linalg.inv(K).T, 0, 255).round().astype(np.uint8)
-def finish(p):
-    on = p[..., 3] > 0; q = np.zeros((C, C, 3), np.uint8)
-    q[on] = PAL[(((p[on][:, None, :3] @ K.T) - mid) ** 2).sum(2).argmin(1)]
-    return outline(q, on)
+PAL = palette([side, front, back, high, low, kneel, ball], 28)
+finish = lambda p: paint(p, PAL)
 
 sheet = []
 for a, c in ((0, 1), (2, 3)):

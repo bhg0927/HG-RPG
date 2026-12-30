@@ -47,3 +47,23 @@ def lay(rows):
     """rows[줄][칸] 을 한 장으로 (게임의 새 그림은 도트 하나가 2픽셀)"""
     sheet = np.concatenate([np.concatenate(r, axis=1) for r in rows])
     return Image.fromarray(sheet).resize((sheet.shape[1] * 2, sheet.shape[0] * 2), 0)
+
+K = np.array([[.3, .59, .11], [.9, -.75, -.15], [-.2, -.45, .65]])  # 밝기 · 붉은 정도 · 푸른 정도
+
+def palette(pics, count):
+    """함께 쓰는 색. 적게 나오는 금테 · 가죽도 자기 색을 갖게, 많이 나오는 색의 몫을 줄여 묶는다"""
+    px = np.concatenate([p[p[..., 3] > 0][:, :3] for p in pics])
+    u, n = np.unique(px // 8, axis=0, return_counts=True); u = u * 8.0 + 4; w = n ** 0.4
+    lab = u @ K.T; mid = lab[[np.argmax(w)]]
+    while len(mid) < count:
+        d = ((lab[:, None] - mid) ** 2).sum(2).min(1); mid = np.vstack([mid, lab[np.argmax(d * w)]])
+    for _ in range(20):
+        g = ((lab[:, None] - mid) ** 2).sum(2).argmin(1)
+        mid = np.array([np.average(lab[g == k], axis=0, weights=w[g == k]) if (g == k).any() else mid[k] for k in range(count)])
+    return mid, np.clip(mid @ np.linalg.inv(K).T, 0, 255).round().astype(np.uint8)
+
+def paint(p, pal, line=True):
+    """색을 pal 에 맞추고 둘레선을 두른다"""
+    mid, rgb = pal; on = p[..., 3] > 0; q = np.zeros((*on.shape, 3), np.uint8)
+    q[on] = rgb[(((p[on][:, None, :3] @ K.T) - mid) ** 2).sum(2).argmin(1)]
+    return outline(q, on) if line else np.dstack([q, on * np.uint8(255)])
