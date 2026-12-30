@@ -157,6 +157,12 @@ export const ITEM_BASES: ItemBase[] = [
   { id: 'antler_staff', name: '서리뿔 지팡이', slot: 'weapon', tier: 9, stats: { atk: 48, crit: 15, mana: 12 }, bossOnly: true, price: 1800, weapon: 'staff' },
   { id: 'stag_mantle', name: '큰사슴의 갈기 갑주', slot: 'armor', tier: 9, stats: { def: 38, hp: 260 }, bossOnly: true, price: 1800 },
   { id: 'stag_heart', name: '녹지 않는 심장', slot: 'accessory', tier: 9, stats: { atk: 14, crit: 11, hp: 120 }, bossOnly: true, price: 1800 },
+  // 마지막 교대 세트 (얼어붙은 부단장)
+  { id: 'vice_blade', name: '교대 없는 검', slot: 'weapon', tier: 9, stats: { atk: 54, crit: 13 }, bossOnly: true, price: 2000 },
+  { id: 'vice_axe', name: '얼음 깨는 도끼', slot: 'weapon', tier: 9, stats: { atk: 67, hp: 80 }, bossOnly: true, price: 2000, weapon: 'axe' },
+  { id: 'vice_staff', name: '망루의 등불 지팡이', slot: 'weapon', tier: 9, stats: { atk: 52, crit: 15, mana: 13 }, bossOnly: true, price: 2000, weapon: 'staff' },
+  { id: 'watch_coat', name: '부단장의 외투', slot: 'armor', tier: 9, stats: { def: 41, hp: 280 }, bossOnly: true, price: 2000 },
+  { id: 'watch_bell', name: '가라앉은 종', slot: 'accessory', tier: 9, stats: { atk: 15, crit: 12, hp: 130 }, bossOnly: true, price: 2000 },
   // 지역 한정 (넓은 지역마다 다섯, 규칙은 systems/regional.ts). 능력치는 같은 단계 장비와 비슷하고, 정해진 고유 효과가 늘 붙는다
   // 변경 초원
   { id: 'horn_saber', name: '나팔수의 기병도', slot: 'weapon', tier: 2, stats: { atk: 9, crit: 2 }, region: 'field', power: 'frenzy', price: 160 },

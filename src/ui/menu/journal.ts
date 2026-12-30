@@ -27,7 +27,7 @@ export function journalTab(acts: Actions): string {
   const s = run.save;
   const goal = currentGoal(s.flags, s.deepest);
   const folk = peopleNotes(s);
-  const notes = [...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level, fires: s.winter.fires.length })];
+  const notes = [...clueNotes(s), ...sideNotes(s.flags, { mercOwned: s.mercs.owned.length > 0, level: s.level, fires: s.winter.fires.length, lake: s.winter.lake.length })];
   const target = TRAIL.find((t) => t.flag === goal.boss);
   const now = TRAIL.findIndex((t) => !s.flags[t.flag]);
   const trail = TRAIL.map((t, i) => {

@@ -11,7 +11,7 @@ export interface TitleInput {
   awaken: AwakenState;
   deepest: number;
   level?: number;
-  flags: { dragonDefeated: boolean; stagDefeated?: boolean };
+  flags: { dragonDefeated: boolean; stagDefeated?: boolean; viceDefeated?: boolean };
   codex?: { kills: Record<string, number> };
   hunted?: Partial<Record<string, number>>;
   people?: PeopleState;
@@ -34,6 +34,7 @@ const boss = (id: BossId, stage: number, name: string, who: string): TitleDef =>
 export const TITLES: TitleDef[] = [
   { id: 'knight', name: '변경의 기사', how: '흑요 드래곤 처치', ok: (s) => s.flags.dragonDefeated },
   { id: 'stag', name: '고개를 연 자', how: '서리뿔 큰사슴 처치', ok: (s) => !!s.flags.stagDefeated },
+  { id: 'vice', name: '마지막 교대', how: '얼어붙은 부단장 처치', ok: (s) => !!s.flags.viceDefeated },
   { id: 'lv80', name: '겨울을 건넌 자', how: '레벨 80 도달', ok: (s) => (s.level ?? 0) >= 80 },
   ...GIANT_DEFS.map((d) => ({ id: d.kind === 'giant' ? 'giant1' : d.kind, name: d.title, how: `${d.name} 처치`, ok: (s: TitleInput) => (s.codex?.kills[d.kind] ?? 0) > 0 })),
   { id: 'giants', name: '거인들의 왕', how: '거인 다섯 모두 처치', ok: (s) => GIANT_DEFS.every((d) => (s.codex?.kills[d.kind] ?? 0) > 0) },
@@ -50,7 +51,8 @@ export const TITLES: TitleDef[] = [
   { id: 'deep41', name: '심연의 순례자', how: '시련의 굴 41층 도달', ok: (s) => s.deepest >= 41 },
   { id: 'deep51', name: '끝을 본 자', how: '시련의 굴 51층 도달', ok: (s) => s.deepest >= 51 },
   { id: 'meadow', name: '초원의 벗', how: '초원에서 구한 두 사람의 부탁 들어주기', ok: (s) => PEOPLE.filter((p) => p.map === 'field').every((p) => s.people?.[p.id].at === 4) },
-  { id: 'neighbor', name: '모두의 이웃', how: '구해 온 열 사람의 부탁 모두 들어주기', ok: (s) => PEOPLE.every((p) => s.people?.[p.id].at === 4) },
+  { id: 'north', name: '북쪽의 벗', how: '호수에서 구한 네 사람의 부탁 모두 들어주기', ok: (s) => PEOPLE.filter((p) => p.map === 'lake').every((p) => s.people?.[p.id].at === 4) },
+  { id: 'neighbor', name: '모두의 이웃', how: '구해 온 열 사람의 부탁 모두 들어주기', ok: (s) => PEOPLE.filter((p) => p.map !== 'lake').every((p) => s.people?.[p.id].at === 4) },
 ];
 
 export function earnedTitles(s: TitleInput): string[] {

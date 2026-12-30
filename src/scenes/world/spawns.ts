@@ -3,7 +3,7 @@
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
-import { BAT, BIGWOLF, CHAMPION, CHIEF, DEEP_BODY, DRAGON, DRAKE, ELITE, ENEMY_AI, type EnemyStats, GOBLIN, GOLD_SLIME, GOLEM, HYDRA, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, STAG, TILE, TOAD, TREASURE_GOB, WITCH, WOLF } from '../../config';
+import { BAT, BEAR, BIGWOLF, CHAMPION, CHIEF, DEEP_BODY, DRAGON, DRAKE, ELITE, ENEMY_AI, type EnemyStats, FOX, GOBLIN, GOLD_SLIME, GOLEM, HYDRA, KOBOLD, SKELETON, SLIME, SLINGER, SPIRIT, STAG, TILE, TOAD, TREASURE_GOB, VICE, WITCH, WOLF } from '../../config';
 import { GATES, NPC_CHARS, SOLID, roomIndex } from '../../data/maps';
 import { BigWolf } from '../../entities/BigWolf';
 import { Dragon } from '../../entities/Dragon';
@@ -12,11 +12,13 @@ import { Bat, Goblin, GoblinHorn, GoblinLancer, GoldSlime, Slime, TreasureGoblin
 import { Drake, Spirit } from '../../entities/enemies/volcano';
 import { Kobold, Skeleton } from '../../entities/enemies/mine';
 import { Slinger, Wolf } from '../../entities/enemies/forest';
+import { Bear, Fox } from '../../entities/enemies/winter';
 import { Toad, Witch } from '../../entities/enemies/swamp';
 import { GoblinChief } from '../../entities/GoblinChief';
 import { Golem } from '../../entities/Golem';
 import { Hydra } from '../../entities/Hydra';
 import { Stag } from '../../entities/Stag';
+import { Vice } from '../../entities/Vice';
 import { build, run } from '../../state/game';
 import { AWAKEN_LEVEL, awakenScale, awakenedBoss, riftStage } from '../../systems/awaken';
 import { type VariantId, VARIANTS } from '../../data/variants';
@@ -27,10 +29,10 @@ import { isCute } from '../cute';
 import type { WorldScene } from '../WorldScene';
 import { spawnPickup } from './loot';
 import { addSolid } from './mapBuild';
-import { BOSS_CHARS, FOE_CHARS, type LairBoss, type NormalKind } from '../../data/foes';
+import { BOSS_CHARS, FOE_CHARS, isWinterBoss, type LairBoss, type NormalKind } from '../../data/foes';
 
 /** 몬스터마다의 기본 수치 */
-export const FOE_STATS: Record<NormalKind, EnemyStats> = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats };
+export const FOE_STATS: Record<NormalKind, EnemyStats> = { slime: SLIME.stats, goblin: GOBLIN.stats, bat: BAT.stats, wolf: WOLF.stats, slinger: SLINGER.stats, skeleton: SKELETON.stats, kobold: KOBOLD.stats, toad: TOAD.stats, witch: WITCH.stats, spirit: SPIRIT.stats, drake: DRAKE.stats, fox: FOX.stats, bear: BEAR.stats };
 
 export function spawnMarkers(world: WorldScene) {
   const m = world.map;
@@ -88,12 +90,13 @@ export function makeElite(world: WorldScene, x: number, y: number, kind: NormalK
 
 /** 보스 만들기: 원래 모습 · 각성(엔딩 뒤 고른 단계) · 균열(층에 따라) */
 export function spawnBoss(world: WorldScene, id: LairBoss, x: number, y: number) {
+  if (id === 'stag' && world.startInfo.arrive === 'c') return; // 호수에서 돌아오는 길: 이미 지나온 문지기는 나타나지 않는다
   const rift = !!world.map.rift;
   const { practice } = world;
-  const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : id !== 'stag' && run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0; // 큰사슴은 각성 대신 혹한
-  const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats, stag: STAG.stats }[id];
-  const st = lv > 0 && id !== 'stag' ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(base, world.map.id); // 보스 수치 = 1배 기준 × 지역 배율
-  const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon, stag: Stag }[id];
+  const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : !isWinterBoss(id) && run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0; // 긴 겨울의 보스는 각성 대신 혹한
+  const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats, stag: STAG.stats, vice: VICE.stats }[id];
+  const st = lv > 0 && !isWinterBoss(id) ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(base, world.map.id); // 보스 수치 = 1배 기준 × 지역 배율
+  const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon, stag: Stag, vice: Vice }[id];
   const boss = new Cls(world, x, y, world, st);
   boss.room = -1;
   boss.awaken = lv;
@@ -149,7 +152,7 @@ export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: num
       knockbackTaken: st.knockbackTaken * 0.6,
     };
   }
-  const Cls = { slime: Slime, goblin: Goblin, bat: Bat, wolf: Wolf, slinger: Slinger, skeleton: Skeleton, kobold: Kobold, toad: Toad, witch: Witch, spirit: Spirit, drake: Drake }[kind];
+  const Cls = { slime: Slime, goblin: Goblin, bat: Bat, wolf: Wolf, slinger: Slinger, skeleton: Skeleton, kobold: Kobold, toad: Toad, witch: Witch, spirit: Spirit, drake: Drake, fox: Fox, bear: Bear }[kind];
   const e = new (variant === 'lancer' ? GoblinLancer : variant === 'horn' ? GoblinHorn : Cls)(world, x, y, world, st);
   if (v && variant) {
     e.setVariant(variant, v);

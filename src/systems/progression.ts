@@ -7,7 +7,7 @@ import type { SkillRanks } from '../data/skills';
 import { itemStats } from './items';
 import { masteryBonus } from './growth';
 import { skillEffects } from './skills';
-import { rewardScale } from './levels';
+import { mobExp, rewardScale } from './levels';
 import { baseMana, MANA } from './mana';
 
 export const MAX_LEVEL = 80;
@@ -21,8 +21,7 @@ export const MAX_LEVEL = 80;
 export function expToNext(level: number): number {
   const L = Math.max(1, level);
   const kills = L <= 44 ? 8 + 1.2 * L : Math.max(25, 60.8 * Math.pow(0.93, L - 44));
-  const mobExp = 7 + 0.6 * L;
-  return Math.round(kills * mobExp * rewardScale(L).exp);
+  return Math.round(kills * mobExp(L) * rewardScale(L).exp);
 }
 
 export function addExp(level: number, exp: number, gain: number): { level: number; exp: number; gained: number } {

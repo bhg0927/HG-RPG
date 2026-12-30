@@ -18,6 +18,7 @@ import { MAINS, SIG_MAIN } from '../../data/mains';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
 import { placeEcho } from './clues';
+import { unblock } from './exits';
 import { spawnPickup } from './loot';
 
 /** 각성 단계가 열리면 알린다 */
@@ -143,6 +144,7 @@ export function onStagDefeated(world: WorldScene, x: number, y: number) {
   s.flags.stagDefeated = true;
   if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
   persist();
+  if (first) unblock(world, 'stagDefeated');
   world.cameras.main.flash(700, 220, 236, 255);
   openPortal(world, x, y);
   world.time.delayedCall(1700, () => {
@@ -150,9 +152,28 @@ export function onStagDefeated(world: WorldScene, x: number, y: number) {
       ui.dialog({
         title: STORY.stag.pages[0].title,
         text: firstText(STORY.stag),
-        choices: [{ label: '확인', action: () => ui.toast('촌장이 기다린다. 푸른 문으로 요새 귀환 가능', 'good') }],
+        choices: [{ label: '확인', action: () => ui.toast('벌판 북쪽에 호수로 내려가는 길이 열렸다. 푸른 문으로 요새 귀환 가능', 'good') }],
       });
     } else ui.toast('큰사슴 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
+  });
+}
+
+export function onViceDefeated(world: WorldScene, x: number, y: number) {
+  const s = run.save;
+  const first = !s.flags.viceDefeated;
+  s.flags.viceDefeated = true;
+  if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
+  persist();
+  world.cameras.main.flash(700, 220, 236, 255);
+  openPortal(world, x, y);
+  world.time.delayedCall(1700, () => {
+    if (first) {
+      ui.dialog({
+        title: STORY.vice.pages[0].title,
+        text: firstText(STORY.vice),
+        choices: [{ label: '확인', action: () => ui.toast('촌장이 기다린다. 푸른 문으로 요새 귀환 가능', 'good') }],
+      });
+    } else ui.toast('부단장 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
   });
 }
 

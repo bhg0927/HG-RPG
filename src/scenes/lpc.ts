@@ -391,6 +391,8 @@ interface SkinDef {
   howl?: Clip;
   /** 옆모습이 칸 가운데에서 벗어난 만큼 (px). 왼쪽 그림은 오른쪽으로, 오른쪽 그림은 왼쪽으로 치우쳐 있다 */
   side?: number;
+  /** 원래 크기의 몇 배로 그리나 */
+  zoom?: number;
 }
 
 const SKINS = {
@@ -404,6 +406,7 @@ const SKINS = {
   'merc-warden': { tex: 'lpc-merc-warden', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 } },
   'merc-healer': { tex: 'lpc-merc-healer', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
   'merc-mage': { tex: 'lpc-merc-mage', cols: 9, foot: 78, mid: 57, head: 29, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 8, fps: 0 } },
+  'merc-lancer': { tex: 'lpc-merc-lancer', cols: 9, foot: 78, mid: 57, head: 25, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 } },
   skeleton: { tex: 'lpc-skeleton', cols: 9, foot: 94, mid: 72, head: 26, shadow: 1, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 12 } },
   kobold: { tex: 'lpc-kobold', cols: 9, foot: 94, mid: 76, head: 23, shadow: 0.9, walk: { row: 0, from: 1, n: 8, fps: 14 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 13 } },
   golem: { tex: 'lpc-golem', cols: 7, foot: 135, mid: 96, head: 46, shadow: 2.2, walk: { row: 0, from: 1, n: 6, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 6 } },
@@ -421,6 +424,9 @@ const SKINS = {
   lavagiant: { tex: 'lpc-lavagiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   moonwolf: { tex: 'lpc-moonwolf', cols: 10, foot: 192, mid: 156, head: 54, shadow: 4.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
   mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
+  bear: { tex: 'lpc-bear', cols: 4, zoom: 1.35, foot: 61, mid: 40, head: 40, shadow: 1.7, walk: { row: 0, from: 0, n: 4, fps: 6 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 4, fps: 0 }, die: { row: 8, from: 0, n: 4, fps: 8 }, dieByDir: true },
+  fox: { tex: 'lpc-fox', cols: 4, foot: 54, mid: 36, head: 21, shadow: 1.1, walk: { row: 0, from: 0, n: 4, fps: 11 }, idle: { row: 0, from: 1, n: 1, fps: 1 }, attack: { row: 0, from: 0, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 4, fps: 12 }, dieByDir: true },
+  vice: { tex: 'lpc-vice', cols: 9, zoom: 1.5, foot: 94, mid: 72, head: 42, shadow: 1.5, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 5 } },
   stag: { tex: 'lpc-stag', cols: 5, foot: 220, mid: 160, head: 78, shadow: 2.4, walk: { row: 0, from: 0, n: 4, fps: 7 }, run: { row: 0, from: 0, n: 4, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 5 }, dieByDir: true },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
@@ -739,11 +745,12 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     const h = this.host;
     const d = this.def;
     const fh = this.frame.realHeight;
+    const Z = K * (d.zoom ?? 1);
     // 몸 가운데를 축으로 (구르기 회전이 자연스럽게). 뛰어오르면 host 의 원점이 내려가므로 그만큼 위로
     const lift = (h.originY - (h.originY < 0.79 ? 0.75 : 0.8)) * h.height;
     this.setOrigin(0.5, d.mid / fh);
     const row = d.side ? Math.floor(Number(this.frame.name) / d.cols) : 0;
-    const side = d.side && row < 8 && row % 2 ? (row % 4 === 1 ? -d.side : d.side) * K * h.scaleX : 0;
+    const side = d.side && row < 8 && row % 2 ? (row % 4 === 1 ? -d.side : d.side) * Z * h.scaleX : 0;
     const now = this.scene.time.now;
     const hp = (now - this.hopFrom) / this.hopMs;
     const np = (now - this.nudgeFrom) / this.nudgeMs;
@@ -752,10 +759,10 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     this.shift.y = this.nudgeBy.y * nk - (hp > 0 && hp < 1 ? this.hopH * 4 * hp * (1 - hp) : 0);
     // 내려선 순간 살짝 눌린다
     const land = this.hopH > 6 && now - this.hopFrom >= this.hopMs && now - this.hopFrom < this.hopMs + 80 ? 0.12 : 0;
-    this.setPosition(h.x + side + this.shift.x, h.y + 2 + this.shift.y - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * K * h.scaleY * (1 - land));
+    this.setPosition(h.x + side + this.shift.x, h.y + 2 + this.shift.y - Math.max(0, lift) - (d.foot - d.mid - d.foot * this.sunk) * Z * h.scaleY * (1 - land));
     if (this.sunk > 0) this.setCrop(0, 0, this.frame.realWidth, d.foot * (1 - this.sunk));
     else if (this.isCropped) this.setCrop();
-    this.setScale(K * h.scaleX * (1 + land), K * h.scaleY * (1 - land)).setAngle(angle);
+    this.setScale(Z * h.scaleX * (1 + land), Z * h.scaleY * (1 - land)).setAngle(angle);
   }
 
   /** 쓰러짐. 끝나면 fade 가 참일 때 사라진다 */
@@ -847,7 +854,7 @@ export class LpcWorld {
       return;
     }
     freeOpenGround(scene);
-    const Nest = map.id === 'antler' ? (isCute(map) ? PassCute : OpenPass) : isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
+    const Nest = map.id === 'antler' || map.id === 'watch' ? (isCute(map) ? PassCute : OpenPass) : isCute(map) && ({ den: DenCute, lair: LairCute, peak: PeakCute } as Partial<Record<string, typeof DenCute | typeof LairCute | typeof PeakCute>>)[map.id];
     if (Nest) {
       // 늑대 굴 · 히드라의 둥지 · 용의 둥지 · 큰사슴의 벌판: 넓은 지도와 같은 방식으로 그리되 좁으니 한 번에 다 만든다
       this.open = new Nest(scene, map, { src: (n) => src(scene, n), autoTile }, []).setup();

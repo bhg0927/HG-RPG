@@ -141,7 +141,7 @@ export const ENEMY_AI = {
 };
 
 
-export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | GiantKind | 'chest';
+export type DropKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'goldslime' | 'treasure' | 'elite' | 'chief' | 'bigwolf' | 'golem' | 'hydra' | 'dragon' | 'stag' | 'vice' | 'fox' | 'bear' | GiantKind | 'chest';
 
 /** 거인의 전리품 (심장석과 거인 장비는 systems/giants.ts) */
 const giantDrop = (mats: [MaterialId, number, number][]): DropTable => ({
@@ -265,6 +265,22 @@ export const DROPS: Record<DropKind, DropTable> = {
       { id: 'ore', chance: 1, min: 6, max: 8 },
     ],
   },
+  vice: {
+    exp: 1500,
+    gold: [1700, 2100],
+    itemChance: 1,
+    potionChance: 0,
+    potions: 5,
+    minRarity: 3,
+    allowBoss: true,
+    materials: [
+      { id: 'rime', chance: 1, min: 12, max: 15 },
+      { id: 'ore', chance: 1, min: 8, max: 10 },
+      { id: 'bone', chance: 1, min: 6, max: 8 },
+    ],
+  },
+  fox: { exp: 28, gold: [12, 20], itemChance: 0.12, potionChance: 0.07, materials: [{ id: 'pelt', chance: 0.35, min: 1, max: 1 }] },
+  bear: { exp: 40, gold: [16, 28], itemChance: 0.16, potionChance: 0.09, materials: [{ id: 'pelt', chance: 0.6, min: 1, max: 2 }, { id: 'fang', chance: 0.3, min: 1, max: 2 }] },
   spirit: { exp: 26, gold: [12, 20], itemChance: 0.13, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.2, min: 1, max: 1 }] },
   drake: { exp: 34, gold: [15, 26], itemChance: 0.16, potionChance: 0.08, materials: [{ id: 'scale', chance: 0.55, min: 1, max: 2 }] },
   dragon: {
@@ -389,6 +405,8 @@ export const DEEP_BODY: Partial<Record<DropKind, { hp: number; atk: number; rewa
   witch: { hp: 36, atk: 13, reward: 1.3 },
   spirit: { hp: 32, atk: 12, reward: 1.1 },
   drake: { hp: 46, atk: 14, reward: 1.4 },
+  fox: { hp: 26, atk: 11, reward: 0.95 },
+  bear: { hp: 74, atk: 16, reward: 1.9 },
 };
 export const CHIEF = {
   stats: { name: '고블린 족장', hp: 690, atk: 18, def: 8, speed: 48, radius: 8, knockbackTaken: 0 } as EnemyStats,
@@ -538,6 +556,45 @@ export const STAG = {
   recover: 650,
   phase2: 0.5,
   howlAt: [0.7, 0.35],
+};
+
+/** 눈여우: 멀리 돌다가 번개처럼 스치고 달아난다 */
+export const FOX = {
+  stats: { name: '눈여우', hp: 60, atk: 26, def: 2, speed: 96, radius: 5, knockbackTaken: 1.2 } as EnemyStats,
+  circle: 62,
+  range: 84,
+  aimMs: 430,
+  dashMs: 300,
+  dashSpeed: 330,
+  width: 10,
+  fleeMs: 900,
+  cooldownMs: 1500,
+  packGapMs: 450,
+};
+
+/** 서리 곰: 느리지만 잘 밀리지 않는다. 앞을 내리찍거나 곧장 들이받는다 */
+export const BEAR = {
+  stats: { name: '서리 곰', hp: 160, atk: 34, def: 4, speed: 40, radius: 8, knockbackTaken: 0.15 } as EnemyStats,
+  slam: { range: 34, ahead: 17, radius: 25, windup: 780 },
+  charge: { from: 70, to: 170, length: 150, width: 18, windup: 800, speed: 250, mult: 1.2 },
+  recover: 900,
+  cooldownMs: 900,
+};
+
+/** 얼어붙은 부단장 (긴 겨울 2막). 기본 수치는 레벨 곡선(systems/levels.ts deepCurve)에 곱해진다 */
+export const VICE = {
+  stats: { name: '얼어붙은 부단장', hp: 720, atk: 16, def: 40, speed: 66, radius: 9, knockbackTaken: 0 } as EnemyStats,
+  /** 세 번 베기: 마지막은 더 넓고 아프다 */
+  combo: { range: 38, reach: 44, halfAngle: deg(58), windup: 560, next: 420, step: 95, lastReach: 56, lastAngle: deg(80), lastMult: 1.3 },
+  thrust: { min: 110, max: 190, width: 18, windup: 720, speed: 420, mult: 1.25 },
+  /** 받아치기: 이 동안 때리면 크게 되갚는다. 참고 기다리면 자세가 풀리며 빈틈 */
+  guard: { ms: 1300, tellMs: 420, cut: 0.25, radius: 62, delayMs: 330, mult: 1.35, exposeMs: 2300, exposeMult: 1.5, everyMs: 8500 },
+  /** 얼음 물결: 앞으로 뻗는 얼음 가시 줄 */
+  wave: { lines: 3, linesP2: 5, steps: 6, gap: 23, spread: deg(28), radius: 13, windup: 820, stepMs: 95, delayMs: 560, mult: 0.9 },
+  roll: { range: 34, everyMs: 5200, ms: 300, speed: 260 },
+  recover: 620,
+  phase2: 0.5,
+  callAt: [0.7, 0.35],
 };
 
 export const BIGWOLF = {

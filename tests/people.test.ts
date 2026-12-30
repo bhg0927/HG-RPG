@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '../src/data/chapters';
 import { castOf } from '../src/data/foes';
+import { LAKE } from '../src/data/lakeMap';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
 import { GARDEN_AT, PEOPLE, PERSON_BY_ID } from '../src/data/people';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { accept, choose, errandAt, errandsIn, findErrand, giveReward, hasWord, newPeople, peopleMarks, peopleNotes, rescue, rewardText, sanitizePeople } from '../src/systems/people';
 import { earnedTitles } from '../src/systems/titles';
 
+LAKE.light(MAPS.lake, LAKE.fires.map((f) => f.id)); // 호수의 사람은 화톳불을 살려 가며 만난다
 const sentences = (t: string) => (t.replace(/[「」…]/g, '').match(/[.!?]+/g) ?? []).length;
 
 describe('글', () => {
@@ -137,14 +139,18 @@ describe('진행', () => {
     expect(peopleMarks(st, 'field', []).map((m) => [m.label, m.pin])).toEqual([['씨앗 주머니', true]]);
     expect(peopleMarks(st, 'forest', ['farm'])).toEqual([]);
   });
-  it('칭호: 초원 두 사람, 그리고 열 사람 모두', () => {
+  it('칭호: 초원 두 사람, 본편 열 사람 모두, 호수 네 사람', () => {
     const s = newSave();
-    PEOPLE.forEach((p, i) => {
+    PEOPLE.filter((p) => p.map !== 'lake').forEach((p, i) => {
       expect(earnedTitles(s).includes('meadow')).toBe(i >= 2);
       expect(earnedTitles(s)).not.toContain('neighbor');
       s.people[p.id] = { at: 4, pick: p.errand.picks[0].id };
     });
+    // 이미 받은 칭호는 새 사람이 늘어도 그대로다
     expect(earnedTitles(s)).toContain('neighbor');
+    expect(earnedTitles(s)).not.toContain('north');
+    for (const p of PEOPLE) s.people[p.id] = { at: 4, pick: p.errand.picks[0].id };
+    expect(earnedTitles(s)).toContain('north');
   });
 });
 

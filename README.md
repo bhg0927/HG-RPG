@@ -4,7 +4,7 @@
 
 - 설계서: [docs/DESIGN.md](docs/DESIGN.md) (제목 후보도 여기에)
 - 개발 계획과 진행 기록: `docs/` 의 PLAN 문서들. 가장 최근은 [PLAN-winter](docs/PLAN-winter.md) (확장 「긴 겨울」)
-- 현재 단계: 지역 5곳 · 보스 5종 · 엔딩까지 완성 (만렙 80). 시련의 굴 · 거인, 엔딩 뒤 보스 각성까지. 확장 「긴 겨울」은 **1막**
+- 현재 단계: 지역 5곳 · 보스 5종 · 엔딩까지 완성 (만렙 80). 시련의 굴 · 거인, 엔딩 뒤 보스 각성까지. 확장 「긴 겨울」은 **2막**
 - 그림: Kenmi **Cute Fantasy RPG** (무료판, 재배포 금지라 이 저장소에는 없음) → [docs/ART.md](docs/ART.md)
 - 새 그림을 못 받은 빌드에서 쓰는 예전 그림: **LPC** 32×32, 출처 표기 필수 → [CREDITS](public/assets/lpc/CREDITS.md). 일부 소품은 새 그림에서도 다듬어 쓴다
 - 가장 기본이 되는 그림: [Kenney](https://kenney.nl) **Tiny Dungeon · Tiny Town** (CC0) + 코드로 그린 16×16 픽셀아트
@@ -46,6 +46,7 @@ GitHub Pages 주소(`https://<아이디>.github.io/<리포지토리>/`)로 접�
 | 5 | 잿불 화산 (39) → 용의 둥지 | 흑요 드래곤 (44) | 엔딩 · 마법사 오르반 · 보스 각성 |
 | 엔딩 뒤 | 시련의 굴 (4 + 2×층), 30층부터 5층마다 봉인의 균열 | 각성한 보스 다섯 (1~20단계) | 고유 기술 · 봉인 수호자 세트 · 칭호 |
 | 긴 겨울 | 눈 덮인 고개 (48~61, 혹한 60~66) → 큰사슴의 벌판 | 서리뿔 큰사슴 (62) | 9단계 제작 · 서리뿔 세트. 고개의 서리 결정으로 8단계 장비 승급 |
+| 긴 겨울 2막 | 얼어붙은 호수 (64~74, 혹한 70~76) → 북쪽 망루 | 얼어붙은 부단장 (76) | 「마지막 교대」 세트 · 창병 하랄 · 구할 사람 넷 |
 
 어디로 갈지는 메뉴 → **수첩**이 알려 줍니다.
 
@@ -112,7 +113,7 @@ npm run build    # 배포용 빌드 (dist/)
 | 용병 | `src/data/mercs.ts` |
 | 지도 (글자 그림) | `src/data/maps.ts` |
 | 그림 | `src/scenes/textures.ts` |
-| 긴 겨울 (눈 덮인 고개 · 화톳불 · 큰사슴) | `src/data/passMap.ts` · `src/systems/winter.ts` · `src/scenes/world/winter.ts` · `src/scenes/lpcPass.ts`, 설계는 [PLAN-winter](docs/PLAN-winter.md) |
+| 긴 겨울 (고개 · 호수 · 화톳불 · 큰사슴 · 부단장) | `src/data/passMap.ts` · `src/data/lakeMap.ts` · `src/systems/winter.ts` · `src/scenes/world/winter.ts` · `src/scenes/lpcPass.ts`, 설계는 [PLAN-winter](docs/PLAN-winter.md) |
 | 넓은 지역 다섯 곳 (128×128, 구역 나눠 불러오기) | `src/data/fieldMap.ts` · `forestMap.ts` · `mineMap.ts` · `swampMap.ts` · `volcanoMap.ts` · `src/scenes/lpcOpen*.ts` · `src/scenes/world/open.ts`, 설계와 결과는 [PLAN-v0.6](docs/PLAN-v0.6.md) |
 | LPC 그림(32×32) · 배경 연출 | `src/scenes/lpc.ts` (지도에 `art: 'lpc'` 를 적으면 적용, 지금은 변경 초원 · 요새 · 초소 지하 · 검은 숲 · 늑대 굴 · 버려진 광산 · 무쇠 채굴장 · 안개 늪 · 히드라의 둥지 · 잿불 화산 · 용의 둥지 · 시련의 굴) |
 | 검은 숲 · 늑대 굴의 밤빛 · 안개 · 버섯 | `src/scenes/lpcForest.ts` |

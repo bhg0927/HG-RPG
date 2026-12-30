@@ -11,6 +11,7 @@ export type VariantId =
   | 'bloat' | 'leaper' | 'caller' | 'toadking' // 늪
   | 'bluefire' | 'ash' | 'flare' | 'lavadrake' // 화산
   | 'snowslime' | 'snowmini' | 'frostwolf' | 'frosthowl' | 'icebone' | 'whitemane' // 눈 덮인 고개
+  | 'frostwisp' | 'drowned' | 'oldbear' // 얼어붙은 호수
   | 'shade' | 'moonwolf' | 'nightwitch' | 'nightdrake' // 밤
   | 'huntgoblin' | 'huntwolf' | 'huntwitch' | 'huntdrake'; // 밤의 사냥꾼
 
@@ -92,6 +93,10 @@ export const VARIANTS: Record<VariantId, Variant> = {
   frosthowl: { base: 'wolf', name: '눈보라 울음 늑대', color: [190, 0.75, 1.2], whole: true, tint: 0x90f0ff, scale: 1.05, hp: 1, atk: 0.9, speed: 0.95, reward: 1.5, rally: true, hint: '하늘빛 울음 늑대: 눈보라 속 늑대 소집. 최우선 처치' },
   icebone: { base: 'skeleton', name: '얼어붙은 기사', color: [200, 0.5, 1.25], whole: true, tint: 0xa8dcff, scale: 1.2, hp: 1.6, atk: 1.2, speed: 0.9, reward: 1.6, hint: '얼어붙은 기사: 느리지만 길고 묵직한 칼. 부채꼴 예고의 옆이나 뒤로 이동' },
   whitemane: { base: 'wolf', name: '흰 갈기', color: [210, 0.2, 1.6], whole: true, tint: 0xf0f8ff, scale: 1.9, hp: 11, atk: 1.5, speed: 1.05, reward: 3.5, king: true, rally: true, frenzy: 1.25, title: '#e4f4ff', hint: '고개의 강적, 흰 갈기! 달려든 직후가 빈틈' },
+
+  frostwisp: { base: 'spirit', name: '서릿불', color: [196, 0.75, 1.2], whole: true, tint: 0x9fe4ff, scale: 1, hp: 1, atk: 1, speed: 1, reward: 1.1, hint: '푸른 서릿불: 멀리서 얼음 불덩이 발사. 붙으면 약하다' },
+  drowned: { base: 'skeleton', name: '가라앉은 파수꾼', color: [186, 0.4, 0.92], whole: true, tint: 0x8ad0d0, scale: 1.12, hp: 1.35, atk: 1.15, speed: 1, reward: 1.5, frenzy: 1.35, hint: '가라앉은 파수꾼: 체력이 절반 아래면 빨라짐. 뼈 무더기까지 부숴야 끝난다' },
+  oldbear: { base: 'bear', name: '늙은 외눈 곰', color: [214, 0.18, 1.45], whole: true, tint: 0xf0f6ff, scale: 1.6, hp: 9, atk: 1.45, speed: 1.1, reward: 3.5, king: true, frenzy: 1.25, title: '#dff0ff', hint: '호수의 강적, 늙은 외눈 곰! 내리찍고 난 직후가 빈틈' },
 
   shade: { base: 'goblin', name: '그림자 고블린', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1, hp: 1.1, atk: 1.15, speed: 1.35, reward: 1.6, night: true, hint: '보랏빛 그림자 고블린: 밤에만 출몰, 빠른 걸음. 등을 보이면 위험' },
   moonwolf: { base: 'wolf', name: '달그림자 늑대', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.1, reward: 1.6, night: true, frenzy: 1.35, hint: '보랏빛 달그림자 늑대: 체력이 절반 아래로 떨어지면 빨라짐' },

@@ -27,6 +27,7 @@ const WOOD: Ground = { base: '#5fa84a', speck: '#4c923f', path: '#e3b27a', pathE
 const GROUNDS: Partial<Record<MapId, Ground>> = {
   forest: { ...WOOD, base: '#3f8458', speck: '#33724c', path: '#c9a27a', pathEdge: '#94704e', water: '#2f6fb4', waterEdge: '#234f86', under: '#1c4a3a', tree: 'pine' },
   pass: { ...WOOD, base: '#e4ecf6', speck: '#c6d3e6', path: '#b4bccf', pathEdge: '#97a2ba', under: '#5f7f92', tree: 'pine' },
+  lake: { ...WOOD, base: '#cfe0f0', speck: '#b4cbe2', path: '#b4bccf', pathEdge: '#97a2ba', water: '#5f97c9', waterEdge: '#9cc6e6', under: '#5f7f92', tree: 'pine' },
   swamp: { ...WOOD, base: '#6b9450', speck: '#587f43', path: '#c79a66', pathEdge: '#90693f', water: '#2d5a5c', waterEdge: '#1f4145', under: '#2f5434' },
   mine: { ...WOOD, base: '#a27a62', speck: '#8b6552', path: '#b98d70', pathEdge: '#8b6552', under: '#1b1316', tree: 'none', wall: '#6d4a40' },
   volcano: { ...WOOD, base: '#8d6f7c', speck: '#775b69', path: '#b0929c', pathEdge: '#775b69', water: '#ff7a28', waterEdge: '#ffc65a', under: '#1f151d', tree: 'none', wall: '#5a414f' },
@@ -35,7 +36,7 @@ const GROUNDS: Partial<Record<MapId, Ground>> = {
 const full = new Map<string, HTMLCanvasElement>();
 /** 지역 전체를 한 번 그려 둔다. 가 본 곳만 오려 쓴다 (regionMap.ts) */
 export function groundOf(m: MapDef): HTMLCanvasElement {
-  // 고개는 화톳불을 살릴 때마다 다시 그린다
+  // 고개와 호수는 화톳불을 살릴 때마다 다시 그린다
   const stamp = `${m.id}${m.open?.heat?.length ?? ''}`;
   const old = full.get(stamp);
   if (old) return old;
@@ -91,7 +92,7 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
   }
   g.putImageData(img, 0, 0);
   // 세워 놓은 것: 위에서 아래로 겹친다
-  const trees = k.tree === 'none' ? [] : m.id === 'pass' ? [pine(9, '#5d8296', '#e8f1fa', '#34505f'), pine(7, '#6a8fa2', '#f4f9ff', '#34505f')] : k.tree === 'pine' ? [pine(9, '#1d5a48', '#2f7f5c', '#0f3230'), pine(7, '#1f6248', '#35875f', '#0f3230'), roundTree(3, '#23684a', '#3a8f58', '#58ac66', '#123c34')] : m.id === 'swamp' ? [roundTree(3, '#2f6238', '#467f42', '#669c4e', '#1a3d2c'), roundTree(3, '#3a6636', '#52803e', '#72984a', '#1a3d2c')] : [roundTree(3, '#2f8040', '#4cab4a', '#7fd05c', '#1d5236'), roundTree(4, '#2f8040', '#4aa548', '#78ca58', '#1d5236')];
+  const trees = k.tree === 'none' ? [] : m.id === 'pass' || m.id === 'lake' ? [pine(9, '#5d8296', '#e8f1fa', '#34505f'), pine(7, '#6a8fa2', '#f4f9ff', '#34505f')] : k.tree === 'pine' ? [pine(9, '#1d5a48', '#2f7f5c', '#0f3230'), pine(7, '#1f6248', '#35875f', '#0f3230'), roundTree(3, '#23684a', '#3a8f58', '#58ac66', '#123c34')] : m.id === 'swamp' ? [roundTree(3, '#2f6238', '#467f42', '#669c4e', '#1a3d2c'), roundTree(3, '#3a6636', '#52803e', '#72984a', '#1a3d2c')] : [roundTree(3, '#2f8040', '#4cab4a', '#7fd05c', '#1d5236'), roundTree(4, '#2f8040', '#4aa548', '#78ca58', '#1d5236')];
   const rock = sprite(7, 6, '#3c3f4c', (p) => p.disc(3, 3, 2, 1.6, '#7d8496').r(2, 2, 2, 1, '#aab2c0'));
   const icicle = sprite(6, 7, '#4a7fae', (p) => p.r(1, 2, 4, 4, '#a8dcf4').r(2, 1, 2, 4, '#e4f8ff'));
   const stump = sprite(6, 6, '#3a2418', (p) => p.r(2, 1, 2, 4, '#7d5638').r(1, 2, 1, 1, '#7d5638'));
@@ -215,6 +216,17 @@ const LANDMARK: Record<MapId, () => HTMLCanvasElement> = {
     for (const [x, y, h] of [[14, 5, 13], [25, 5, 13], [9, 3, 8], [30, 3, 8], [17, 2, 5], [22, 2, 5]]) p.r(x, y, 2, h, '#8fd0f0').r(x, y, 1, h, '#e2f6ff');
     p.r(9, 10, 6, 2, '#8fd0f0').r(26, 10, 6, 2, '#8fd0f0').r(17, 15, 6, 6, '#7a5a48').r(18, 21, 4, 3, '#5c4236').r(18, 17, 1, 1, '#ffd25a').r(21, 17, 1, 1, '#ffd25a');
   }),
+  lake: () => sprite(44, 26, '#2f5a80', (p) => {
+    // 언 호수와 갈라진 금, 낚시 구멍 곁의 등불
+    p.disc(22, 14, 19, 9, '#eaf2fb').disc(22, 14, 17, 7, '#a9d6ee').disc(18, 12, 10, 3, '#d2eefa');
+    for (const [x, y, w] of [[12, 14, 5], [16, 15, 4], [19, 14, 4], [22, 16, 5], [26, 15, 3], [20, 17, 2], [24, 12, 4]]) p.r(x, y, w, 1, '#5f9cc4');
+    p.disc(31, 13, 3, 1.6, '#2f5a80').r(35, 6, 1, 8, '#6a4a34').r(34, 5, 3, 3, '#ffc24a');
+  }),
+  watch: () => sprite(30, 34, '#2c4058', (p) => {
+    // 얼음에 묻힌 망루
+    p.hill(15, 22, 28, 10, '#e6eff9', '#a8bbd2', 5);
+    p.r(9, 8, 12, 19, '#9aaac2').r(9, 8, 4, 19, '#b9c7da').r(7, 5, 16, 4, '#7f90ac').r(7, 3, 3, 3, '#9aaac2').r(13, 3, 4, 3, '#9aaac2').r(20, 3, 3, 3, '#9aaac2').r(13, 13, 4, 6, '#2c4058').r(14, 14, 2, 3, '#8fd8ff').r(9, 23, 12, 3, '#d9f2ff');
+  }),
   peak: () => sprite(40, 34, '#2a141a', (p) => {
     p.hill(20, 8, 24, 16, '#7c5058', '#4e313c', 8, 5).r(15, 8, 11, 2, '#ffc24a').r(18, 10, 3, 7, '#ff7a28').r(22, 10, 1, 9, '#ff7a28');
     // 분화구 위의 날개
@@ -229,7 +241,7 @@ function scene(w: number, h: number, draw: (put: (s: HTMLCanvasElement, x: numbe
 }
 
 /** 넓은 지역의 땅 색과 크기 */
-const LANDS: Partial<Record<MapId, [string, number, number]>> = { field: ['#b4cc74', 44, 36], forest: ['#86ad72', 36, 32], mine: ['#c9ab86', 30, 40], swamp: ['#9db488', 32, 32], volcano: ['#c79a80', 36, 44], pass: ['#dbe5ee', 32, 24] };
+const LANDS: Partial<Record<MapId, [string, number, number]>> = { field: ['#b4cc74', 44, 36], forest: ['#86ad72', 36, 32], mine: ['#c9ab86', 30, 40], swamp: ['#9db488', 32, 32], volcano: ['#c79a80', 36, 44], pass: ['#dbe5ee', 32, 24], lake: ['#c4dfee', 28, 24] };
 
 /** spots: 자리(%), known: 가 본 곳, links: 이어진 길 */
 export function paintWorld(c: HTMLCanvasElement, spots: Record<MapId, [number, number]>, known: (id: MapId) => boolean, links: [MapId, MapId][]) {

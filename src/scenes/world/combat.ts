@@ -154,6 +154,8 @@ export class WorldCombat {
     if (b.powers.has('giantslayer') && (e.champion || e.elite || isGiant(e.kind))) m *= POWER_FX.giantslayer.mult;
     if (b.powers.has('flawless') && run.hp >= st.maxHp * POWER_FX.flawless.above) m *= POWER_FX.flawless.mult;
     if (b.powers.has('venomtouch') && this.statesOf(e).length) m *= POWER_FX.venomtouch.mult;
+    if (b.powers.has('coldsnap') && e.chilled) m *= POWER_FX.coldsnap.mult;
+    if (b.powers.has('openguard') && (e.stunned || e.exposed)) m *= POWER_FX.openguard.mult;
     m *= this.w.player.giantBuff();
     // 장비의 피해 옵션은 서로 더한 뒤 한 번만 곱한다 (궁극기 · 상태 피해는 각자의 위력에 이미 더해져 있다)
     m *= 1 + ((o.proc !== false && !o.ult ? st.opt.mainDmg : 0) + (e === this.w.boss || isGiant(e.kind) ? st.opt.bossDmg : 0) + this.w.player.rollDmg()) / 100;

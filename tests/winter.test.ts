@@ -108,10 +108,10 @@ describe('화톳불 지키기', () => {
   it('저장: 이어지고, 순서가 어긋나거나 엔딩 전이면 버린다', () => {
     const s = newSave();
     s.flags.dragonDefeated = true;
-    s.winter = { fires: ['foot', 'wind'], hard: true, asked: true };
+    s.winter = { fires: ['foot', 'wind'], lake: [], hard: true, asked: true };
     s.explore.pass = { seen: [1], places: ['foot'], stones: ['foot', 'wind'], chests: {} };
     const back = importCode(exportCode(s))!;
-    expect(back.winter).toEqual({ fires: ['foot', 'wind'], hard: true, asked: true });
+    expect(back.winter).toEqual({ fires: ['foot', 'wind'], lake: [], hard: true, asked: true });
     expect(back.explore.pass!.stones).toEqual(['foot', 'wind']);
     expect(sanitizeWinter({ fires: ['wind', 'ridge'] }, { dragonDefeated: true }).fires).toEqual([]);
     expect(sanitizeWinter({ fires: ['foot', 'x', 'foot'] }, { dragonDefeated: true }).fires).toEqual(['foot']);

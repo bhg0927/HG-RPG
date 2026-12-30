@@ -10,6 +10,8 @@ export interface CompanionHost {
   /** 용병이 적 하나를 때림 (피해 계산은 장면이). mult = 용병 피해 배율 */
   mercHit(id: MercId, enemy: Enemy, fromX: number, fromY: number, stunMs?: number, mult?: number): void;
   /** 용병이 (x, y) 둘레를 때림 */
+  /** 용병이 (x, y) 에서 angle 쪽으로 곧게 length 만큼 꿰뚫음 */
+  mercLine(id: MercId, x: number, y: number, angle: number, length: number, width: number, mult: number, stunMs?: number): number;
   mercBlast(id: MercId, x: number, y: number, radius: number, mult: number, stunMs?: number): number;
   /** 치유의 빛 (실제로 회복한 양) */
   healPlayer(id: MercId): number;
@@ -21,6 +23,7 @@ const WINDUP: Record<MercId, { lead: number; at: number }> = {
   warden: { lead: 190, at: 0.62 },
   healer: { lead: 230, at: 0.5 },
   mage: { lead: 230, at: 0.5 },
+  lancer: { lead: 260, at: 0.55 },
 };
 
 export interface CompanionOpts {
@@ -89,8 +92,9 @@ export class Companion extends Phaser.GameObjects.Sprite {
     if (t && !this.def.ranged) {
       // 방패병: 적에게 붙는다
       const a = Math.atan2(this.y - t.y, this.x - t.x);
-      gx = t.x + Math.cos(a) * (t.radius + 8);
-      gy = t.y + Math.sin(a) * (t.radius + 6);
+      const gap = this.def.pierce ? 22 : 8; // 창은 조금 떨어져서
+      gx = t.x + Math.cos(a) * (t.radius + gap);
+      gy = t.y + Math.sin(a) * (t.radius + gap - 2);
     } else {
       // 원거리(또는 할 일 없음): 플레이어 뒤쪽. 두 번째 자리는 반대편
       const side = (player.flipX ? 1 : -1) * (this.o.slot === 1 ? -1 : 1);
@@ -201,6 +205,19 @@ export class Companion extends Phaser.GameObjects.Sprite {
       scene.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
       return;
     }
+    if (this.id === 'lancer') {
+      const t = this.target;
+      if (!t || Phaser.Math.Distance.Between(this.x, this.y, t.x, t.y) > 100) return;
+      this.useSkill(time, '꿰뚫는 돌격!', '#ffe0a0');
+      const a = Math.atan2(t.y - this.y, t.x - this.x);
+      const len = 120;
+      this.setFlipX(Math.cos(a) < 0);
+      const beam = scene.add.rectangle(this.x, this.y - 6, len, 5, 0xfff0c0, 0.75).setOrigin(0, 0.5).setRotation(a).setDepth(this.y + 1);
+      scene.tweens.add({ targets: beam, alpha: 0, scaleY: 0.2, duration: 320, onComplete: () => beam.destroy() });
+      this.host.mercLine(this.id, this.x, this.y, a, len, 14, 2.6 * this.o.power, 600);
+      scene.tweens.add({ targets: this, x: this.x + Math.cos(a) * len * 0.7, y: this.y + Math.sin(a) * len * 0.7, duration: 200, ease: 'Cubic.easeOut' });
+      return;
+    }
     const c = this.cluster(player, this.def.range, this.id === 'archer' ? 36 : 40);
     if (!c) return;
     if (this.id === 'archer') {
@@ -281,7 +298,8 @@ export class Companion extends Phaser.GameObjects.Sprite {
       .setTint(0x9fd3ff)
       .setDepth(this.y + 1);
     this.scene.tweens.add({ targets: fx, alpha: 0, duration: 160, onComplete: () => fx.destroy() });
-    this.host.mercHit(this.id, t, this.x, this.y, this.def.stunMs);
+    if (this.def.pierce) this.host.mercLine(this.id, this.x, this.y, ang, this.def.pierce, 9, 1);
+    else this.host.mercHit(this.id, t, this.x, this.y, this.def.stunMs);
   }
 
   private sync(time: number, walk: number | null) {

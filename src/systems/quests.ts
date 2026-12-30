@@ -45,7 +45,11 @@ export const QUEST_REGIONS: { id: string; name: string; tier: number; needs: str
   { id: 'swamp', name: '안개 늪', tier: 7, needs: 'golemDefeated', kinds: ['toad', 'witch'] },
   { id: 'volcano', name: '잿불 화산', tier: 8, needs: 'hydraDefeated', kinds: ['spirit', 'drake'] },
   { id: 'pass', name: '눈 덮인 고개', tier: 9, needs: 'stagDefeated', kinds: ['wolf', 'skeleton', 'slime'] },
+  { id: 'lake', name: '얼어붙은 호수', tier: 9, needs: 'viceDefeated', kinds: ['fox', 'bear', 'spirit'] },
 ];
+
+/** 다른 지역에도 있는 몬스터를 그 지도에서 잡은 것만 세는 곳 */
+const WINTER_MAPS: readonly string[] = ['pass', 'lake'];
 
 /** 보스: 그 보스가 사는 곳이 열렸는가 */
 export const QUEST_BOSSES: { kind: string; name: string; tier: number; needs: string | null }[] = [
@@ -55,6 +59,7 @@ export const QUEST_BOSSES: { kind: string; name: string; tier: number; needs: st
   { kind: 'hydra', name: '늪의 히드라', tier: 7, needs: 'golemDefeated' },
   { kind: 'dragon', name: '흑요 드래곤', tier: 8, needs: 'hydraDefeated' },
   { kind: 'stag', name: '서리뿔 큰사슴', tier: 9, needs: 'stagDefeated' },
+  { kind: 'vice', name: '얼어붙은 부단장', tier: 9, needs: 'viceDefeated' },
 ];
 
 export const MONSTER_NAMES: Record<string, string> = {
@@ -68,6 +73,8 @@ export const MONSTER_NAMES: Record<string, string> = {
   witch: '늪 마녀',
   spirit: '화염 정령',
   drake: '드레이크',
+  fox: '눈여우',
+  bear: '서리 곰',
 };
 
 const open = (needs: string | null, f: Flags) => !needs || !!f[needs];
@@ -122,7 +129,7 @@ export function makeQuest(f: Flags, rng: Rng, seq: number, avoid: QuestKind[] = 
     }
     default: {
       const target = region.kinds[Math.floor(rng() * region.kinds.length)];
-      return { id, kind: 'kill', target, need: 20 + Math.floor(rng() * 4) * 5, have: 0, tier: t, ...(region.id === 'pass' ? { map: 'pass' } : {}) };
+      return { id, kind: 'kill', target, need: 20 + Math.floor(rng() * 4) * 5, have: 0, tier: t, ...(WINTER_MAPS.includes(region.id) ? { map: region.id } : {}) };
     }
   }
 }
@@ -141,7 +148,7 @@ export function fillQuests(st: QuestState, f: Flags, rng: Rng): void {
 export function questTitle(q: Quest): string {
   switch (q.kind) {
     case 'kill':
-      return `${q.map === 'pass' ? '고개의 ' : ''}${MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
+      return `${q.map === 'pass' ? '고개의 ' : q.map === 'lake' ? '호수의 ' : ''}${MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
     case 'champion':
       return `강화 몬스터 ${q.need}마리 처치`;
     case 'combo':
@@ -260,7 +267,7 @@ export function sanitizeQuests(raw: unknown): QuestState {
         need,
         have: int(q.have, 0, need, 0),
         tier: int(q.tier, 1, 10, 1),
-        ...(q.map === 'pass' ? { map: 'pass' } : {}),
+        ...(typeof q.map === 'string' && WINTER_MAPS.includes(q.map) ? { map: q.map } : {}),
       });
     }
   }

@@ -22,11 +22,12 @@ import { buildField } from './fieldMap';
 import { buildForest } from './forestMap';
 import { buildMine } from './mineMap';
 import { buildSwamp } from './swampMap';
+import { LAKE } from './lakeMap';
 import { buildPass } from './passMap';
 import { buildVolcano } from './volcanoMap';
 import type { OpenInfo } from './openKit';
 import type { PersonId } from './people';
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'antler' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'antler' | 'lake' | 'watch' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -36,7 +37,7 @@ export interface ExitDef {
   /** 시련의 굴 층 */
   depth?: number;
   /** 열리는 조건 (보스 처치 플래그) */
-  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated';
+  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated' | 'stagDefeated';
 }
 
 export interface MapDef {
@@ -399,13 +400,13 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     art: 'lpc',
     bg: 0x9fb2cc,
     body: true,
-    exits: { v: { to: 'pass', arrive: 'c' } },
+    exits: { v: { to: 'pass', arrive: 'c' }, '^': { to: 'lake', arrive: 'a', requires: 'stagDefeated' } },
     // 얼음 기둥은 큰사슴이 세운다 (entities/Stag.ts)
     rows: [
-      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
-      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
       'II..........................II',
-      'II..........................II',
+      'II............c.............II',
       'II..R....................R..II',
       'II..........................II',
       'II..........................II',
@@ -429,6 +430,56 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
     ],
   },
+  lake: {
+    id: 'lake',
+    name: '얼어붙은 호수',
+    floor: '.',
+    tier: 9,
+    level: '권장 Lv 64~74',
+    art: 'lpc',
+    bg: 0x8fb0cc,
+    body: true,
+    exits: { v: { to: 'antler', arrive: 'c' }, '^': { to: 'watch', arrive: 'a' } },
+    ...LAKE.fresh(), // 128×128 (data/lakeMap.ts)
+  },
+  watch: {
+    id: 'watch',
+    name: '북쪽 망루',
+    floor: '.',
+    tier: 9,
+    level: '보스 · 권장 Lv 76+',
+    art: 'lpc',
+    bg: 0x8fa4c0,
+    body: true,
+    exits: { v: { to: 'lake', arrive: 'c' } },
+    rows: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIRRRRRRRRRRRRRRRRRRRRRRRRIII',
+      'IIR........................RII',
+      'IIR........................RII',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR............;.............RI',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..R....................R..RI',
+      'IIR........................RII',
+      'IIR............a...........RII',
+      'IIIRRRRRRRRRRR::RRRRRRRRRRRIII',
+      'IIIIIIIIIIIIIIvvIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+    ],
+  },
 };
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&', 'I']);
@@ -437,7 +488,7 @@ export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7', '8', 
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
 export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'beacon' | 'errand' | 'dog' | PersonId;
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', 'l', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', 'l', ';', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {

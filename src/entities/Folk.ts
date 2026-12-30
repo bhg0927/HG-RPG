@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import type { MapDef } from '../data/maps';
 import type { PersonId } from '../data/people';
 import { isCute } from '../scenes/cute';
+import { DYES, dyedCanvas } from '../ui/dye';
 
 export type FolkLook = PersonId | 'dog';
 
@@ -28,7 +29,7 @@ const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => f
 const still = (row: number): Look => ({ tex: 'lpc-npc', at: (d) => (row * 4 + d) * 2, idle: [0, 1], walk: [0, 1], fps: 5, foot: 62 / 64, scale: 0.5, tall: 27 });
 /** 96×96 그림, 방향마다 한 줄씩 넷 */
 const walker = (tex: string, from = 0): Look => ({ tex, at: (d) => (from + d) * 9, idle: [0], walk: range(1, 8), fps: 12, foot: 78 / 96, scale: 0.5, tall: 27 });
-const LOOKS: Record<FolkLook, Look> = {
+const LOOKS: Record<string, Look> = {
   farmer: still(4),
   hunter: walker('lpc-hunter'),
   charcoal: still(5),
@@ -42,11 +43,31 @@ const LOOKS: Record<FolkLook, Look> = {
   dog: { tex: 'lpc-dog', at: (d) => d * 5, idle: [0], walk: range(0, 5), fps: 10, foot: 64 / 80, scale: 0.4, tall: 16 },
 };
 /** 새 그림: 모두 한 장(cute-npc)에 있고, 사냥개만 따로 */
-const CUTE_LOOKS: Record<FolkLook, Look> = {
+const CUTE_LOOKS: Record<string, Look> = {
   ...LOOKS,
   ...Object.fromEntries((['farmer', 'charcoal', 'miner', 'fisher', 'monk', 'artisan', 'hunter', 'peddler', 'apprentice', 'archivist'] as const).map((id, i) => [id, { ...still(i + 4), tex: 'cute-npc' }])),
   dog: { tex: 'cute-dog', at: (d) => d * 5, idle: [0], walk: range(0, 5), fps: 10, foot: 68 / 80, scale: 0.5, tall: 18 },
 };
+/** 옷 색을 바꿔 쓰는 사람: 본뜬 사람의 줄만 떼어 물들인 그림을 만들고 그것을 가리킨다 */
+function lookOf(scene: Phaser.Scene, id: FolkLook, cute: boolean): Look {
+  const set = cute ? CUTE_LOOKS : LOOKS;
+  const dye = DYES[id];
+  if (!dye) return set[id];
+  const base = set[dye.base];
+  const key = `${cute ? 'cute' : 'lpc'}-folk-${id}`;
+  if (!scene.textures.exists(base.tex)) return base;
+  if (!scene.textures.exists(key)) {
+    const first = scene.textures.getFrame(base.tex, base.at(0));
+    const [w, h] = [first.cutWidth, first.cutHeight];
+    const n = base.at(1) - base.at(0);
+    // 네 방향이 한 줄에 있거나 (npc) 한 줄씩 넷이다 (걷는 그림)
+    const line = first.cutY === scene.textures.getFrame(base.tex, base.at(1)).cutY;
+    const sheet = dyedCanvas(first.source.image as HTMLImageElement, 0, first.cutY, line ? w * n * 4 : w * n, line ? h : h * 4, dye);
+    scene.textures.addSpriteSheet(key, sheet as unknown as HTMLImageElement, { frameWidth: w, frameHeight: h });
+  }
+  const step = base.at(1) - base.at(0);
+  return { ...base, tex: key, at: (d) => d * step };
+}
 const TEXT = { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 };
 
 export class Folk {
@@ -59,7 +80,7 @@ export class Folk {
   private readonly seed = Math.random() * 1000;
 
   constructor(private readonly scene: Phaser.Scene, id: FolkLook, x: number, y: number, name: string) {
-    this.look = (isCute((scene as unknown as { map?: MapDef }).map) ? CUTE_LOOKS : LOOKS)[id];
+    this.look = lookOf(scene, id, isCute((scene as unknown as { map?: MapDef }).map));
     this.fresh = scene.textures.exists(this.look.tex);
     this.shadow = scene.add.image(x, y + 2, scene.textures.exists('lpc-shadow') ? 'lpc-shadow' : 'shadow').setScale(id === 'dog' ? 0.4 : 0.48).setDepth(1);
     // 그림을 못 받았으면 예전 주민 모습으로

@@ -6,6 +6,7 @@ import { iceTexture } from '../scenes/lpcPass';
 import { inSector } from '../systems/combat';
 import { Enemy } from './Enemy';
 import type { ChiefHost } from './GoblinChief';
+import { iceSpike } from './ice';
 import type { Player } from './Player';
 
 type St = 'chase' | 'gore' | 'chargeWind' | 'charging' | 'stunned' | 'stompWind' | 'howl' | 'recover';
@@ -290,20 +291,14 @@ export class Stag extends Enemy {
     for (let i = 0; i < n; i++) {
       scene.time.delayedCall((i * STAG.spike.gapMs) / this.pace, () => {
         if (!this.alive || player.dead || !this.active) return;
-        const x = player.x;
-        const y = player.y;
         const r = STAG.spike.radius;
-        const ring = scene.add.circle(x, y, r, 0x8fd8ff, 0.2).setStrokeStyle(1.5, 0xff5040, 0.9).setDepth(1.6);
-        const fill = scene.add.circle(x, y, 1, 0xff5040, 0.3).setDepth(1.6);
-        scene.tweens.add({ targets: fill, radius: r, duration: STAG.spike.delayMs });
-        scene.time.delayedCall(STAG.spike.delayMs, () => {
-          scene.tweens.killTweensOf(fill);
-          ring.destroy();
-          fill.destroy();
-          if (!this.alive || !this.active) return;
-          const ice = scene.add.image(x, y + 5, iceTexture(scene, i % 3)).setOrigin(0.5, 1).setScale(0.5, 0).setDepth(y + 3);
-          scene.tweens.add({ targets: ice, scaleY: 0.75, duration: 90, yoyo: true, hold: 260, onComplete: () => ice.destroy() });
-          if (Phaser.Math.Distance.Between(x, y, player.x, player.y) <= r + 3) player.hurt(this.stats.atk * STAG.spike.mult, x, y);
+        iceSpike(scene, player.x, player.y, {
+          radius: r,
+          delayMs: STAG.spike.delayMs,
+          still: () => this.alive && this.active,
+          onRise: (x, y) => {
+            if (Phaser.Math.Distance.Between(x, y, player.x, player.y) <= r + 3) player.hurt(this.stats.atk * STAG.spike.mult, x, y);
+          },
         });
       });
     }

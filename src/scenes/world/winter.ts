@@ -1,17 +1,21 @@
 /**
- * 긴 겨울: 눈 덮인 고개의 화톳불 (지피기 · 지키기 · 녹이기) 과 눈보라의 흐린 시야, 요새에 쌓인 눈.
+ * 긴 겨울: 고개와 호수의 화톳불 (지피기 · 지키기 · 녹이기), 눈보라의 흐린 시야, 호수의 살얼음, 요새에 쌓인 눈.
  */
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { DROPS, TILE } from '../../config';
-import { PASS_END } from '../../data/chapters';
-import { lightPass, melted, type OpenFire, stormy } from '../../data/passMap';
+import { LAKE_END, PASS_END } from '../../data/chapters';
+import type { FireTrial, OpenFire } from '../../data/frozen';
+import { lakeIce } from '../../data/lakeMap';
+import { FIRE_FOES, FROZEN, type FrozenMap, LAST_FIRE, litFires } from '../../data/winterMaps';
+import { iceSpike } from '../../entities/ice';
 import type { Enemy } from '../../entities/Enemy';
+import type { Bear } from '../../entities/enemies/winter';
 import { resetControls, settings } from '../../input/controls';
 import { build, gainExp, lastEmberGain, persist, run } from '../../state/game';
 import { rollDrop } from '../../systems/loot';
 import { expToNext } from '../../systems/progression';
-import { GUST, gustAt, LOGS, VIGIL, vigilStep } from '../../systems/winter';
+import { BRUTE, CRACK, GUST, gustAt, LOGS, THIN, thinStep, VIGIL, vigilStep } from '../../systems/winter';
 import { talkCampfire } from '../../ui/npc/campfire';
 import { playLines } from '../../ui/npc/story';
 import { ui } from '../../ui/ui';
@@ -54,12 +58,24 @@ interface Vigil {
   /** 메고 있는 장작 */
   load: Phaser.GameObjects.Image | null;
   wind: 'calm' | 'warn' | 'blow';
+  /** 불을 덮치러 온 큰 곰 */
+  brute: Bear | null;
+  nextCrack: number;
 }
 
-const TRIAL_TEXT = {
+const TRIAL_TEXT: Record<FireTrial, string> = {
   logs: '\n\n■ 남은 장작이 적다. 둘레에 흩어진 장작 더미를 날라 와야 불길이 끝까지 오른다.',
   gust: '\n\n■ 돌풍이 부는 자리. 바람이 불 때는 불에 바싹 붙어 몸으로 막아야 불길이 잦아들지 않는다.',
+  brute: '\n\n■ 불빛을 싫어하는 큰 곰의 발자국. 곰이 불에 닿으면 불길이 줄어드니 그 전에 막아야 한다.',
+  crack: '\n\n■ 불 둘레의 얼음에 금이 가 있다. 발밑에 붉은 원이 뜨면 얼음이 갈라져 솟기 전에 비켜설 것.',
 };
+const TRIAL_HINT: Record<FireTrial, string> = {
+  logs: '둘레의 장작을 날라 와 불길을 키운다',
+  gust: '돌풍이 불면 흰 고리 안으로. 몸으로 바람막이',
+  brute: '두 번째 무리에 큰 곰. 불에 닿기 전에 막는다',
+  crack: '발밑의 붉은 원에서 비켜서며 불을 지킨다',
+};
+const has = (b: Beacon, t: FireTrial) => !!b.def.trials?.includes(t);
 
 /** 돌로 두른 화톳불 자리 (코드로 그림) */
 function hearth(scene: Phaser.Scene): string {
@@ -114,8 +130,15 @@ export class WinterField {
   /** 지금 지키는 불 */
   private vigil: Vigil | null = null;
 
+  private readonly id: FrozenMap;
+  /** 살얼음을 밟고 있은 시간 · 다시 깨질 수 있는 때 */
+  private thinMs = 0;
+  private thinRest = 0;
+  private readonly cracks: Phaser.GameObjects.Graphics;
+
   constructor(private readonly world: WorldScene) {
-    const lit = run.save.winter.fires;
+    this.id = world.map.id as FrozenMap;
+    const lit = this.kept;
     this.beacons = world.map.open!.fires!.map((def) => {
       const x = def.x * TILE + TILE / 2;
       const by = (def.y + 1) * TILE;
@@ -129,10 +152,16 @@ export class WinterField {
       return b;
     });
     const p = world.player;
-    this.storm = stormy(p.x / TILE, p.y / TILE) ? 1 : 0;
+    this.storm = FROZEN[this.id].stormy(p.x / TILE, p.y / TILE) ? 1 : 0;
     this.veil = world.add.image(p.x, p.y, whiteout(world)).setScale(8).setDepth(8870).setAlpha(0);
     this.bar = world.add.graphics().setDepth(9002);
+    this.cracks = world.add.graphics().setDepth(1.3);
     ui.hooks.beacon = () => this.talk();
+  }
+
+  /** 살린 불의 목록 (저장의 것 그대로) */
+  private get kept() {
+    return litFires(run.save.winter, this.id);
   }
 
   private show(b: Beacon, heat = b.lit ? 1 : 0) {
@@ -144,7 +173,7 @@ export class WinterField {
   /** 살아난 불 둘레에는 몬스터가 나오지 않는다. 지키는 동안에는 그 둘레에도 */
   calm(x: number, y: number): boolean {
     if (this.vigil && dist(x, y, this.vigil.b.x, this.vigil.b.y) < VIGIL.lose) return true;
-    return melted(Math.floor(x / TILE), Math.floor(y / TILE), run.save.winter.fires);
+    return FROZEN[this.id].melted(Math.floor(x / TILE), Math.floor(y / TILE), this.kept);
   }
 
   private nearest(): Beacon {
@@ -158,7 +187,7 @@ export class WinterField {
     if (this.vigil) return;
     ui.dialog({
       title: `꺼진 ${b.def.name}`,
-      text: `옛 기사단이 지키던 화톳불. 재 밑에 불씨가 아직 남아 있다.\n\n지피면 빛을 보고 몬스터가 몰려온다. 불 곁을 ${VIGIL.ms / 1000}초 지키면 둘레의 눈과 얼음이 녹는다.${b.def.trial ? TRIAL_TEXT[b.def.trial] : ''}`,
+      text: `옛 기사단이 지키던 화톳불. 재 밑에 불씨가 아직 남아 있다.\n\n지피면 빛을 보고 몬스터가 몰려온다. 불 곁을 ${VIGIL.ms / 1000}초 지키면 둘레의 눈과 얼음이 녹는다.${(b.def.trials ?? []).map((t) => TRIAL_TEXT[t]).join('')}`,
       choices: [
         { label: '불씨를 지핀다', primary: true, action: () => this.start(b) },
         { label: '그만두기', action: () => {} },
@@ -168,12 +197,12 @@ export class WinterField {
 
   private start(b: Beacon) {
     if (this.vigil || this.world.player.dead) return;
-    this.vigil = { b, heat: 0, wave: 0, foes: new Set(), warnedAt: 0, ms: 0, cap: b.def.trial === 'logs' ? LOGS.start : 1, piles: [], load: null, wind: 'calm' };
-    if (b.def.trial === 'logs') this.scatter();
+    this.vigil = { b, heat: 0, wave: 0, foes: new Set(), warnedAt: 0, ms: 0, cap: has(b, 'logs') ? LOGS.start : 1, piles: [], load: null, wind: 'calm', brute: null, nextCrack: CRACK.firstMs };
+    if (has(b, 'logs')) this.scatter();
     sfx('roar');
     ui.banner(
       '🔥 불씨를 지켜라!',
-      b.def.trial === 'logs' ? '둘레의 장작을 날라 와 불길을 키운다' : b.def.trial === 'gust' ? '돌풍이 불면 흰 고리 안으로. 몸으로 바람막이' : '불 곁에서 싸우면 불길이 오른다. 몬스터가 불에 닿으면 멈춘다',
+      b.def.trials ? b.def.trials.map((t) => TRIAL_HINT[t]).join(' · ') : '불 곁에서 싸우면 불길이 오른다. 몬스터가 불에 닿으면 멈춘다',
       '#ffb070',
     );
   }
@@ -246,6 +275,7 @@ export class WinterField {
     for (const o of v.piles) for (const g of o.parts) g.destroy();
     // 남은 무리는 여느 몬스터처럼 흩어진다
     for (const e of v.foes) if (e.alive) e.horde = false;
+    if (v.brute) v.brute.lure = null;
   }
 
   private wave(n: number) {
@@ -259,8 +289,8 @@ export class WinterField {
         if (this.vigil !== v || world.leaving || world.player.dead) return;
         const puff = world.add.ellipse(spot.x, spot.y, 5, 3, 0xe4f0ff, 0.8).setDepth(1.5);
         world.tweens.add({ targets: puff, width: 26, height: 12, alpha: 0, duration: 500, onComplete: () => puff.destroy() });
-        const kind = i % 3 === 2 ? 'skeleton' : i % 3 === 1 ? 'slime' : 'wolf';
-        const e = makeEnemy(world, kind, spot.x, spot.y, false, VIGIL.foe, kind === 'skeleton' ? 'icebone' : kind === 'slime' ? 'snowslime' : 'frostwolf');
+        const [kind, variant] = FIRE_FOES[this.id][i % 3];
+        const e = makeEnemy(world, kind, spot.x, spot.y, false, VIGIL.foe, variant);
         e.horde = true;
         e.notice();
         v.foes.add(e);
@@ -268,20 +298,92 @@ export class WinterField {
     }
   }
 
+  /** 불빛을 싫어하는 큰 곰: 플레이어가 아니라 불을 덮치러 온다 (맞으면 플레이어에게 돌아선다) */
+  private bringBrute() {
+    const { world } = this;
+    const v = this.vigil!;
+    const a = Math.random() * Math.PI * 2;
+    const spot = world.freeSpotNear(v.b.x + Math.cos(a) * 130, v.b.y + Math.sin(a) * 130, 0, 50);
+    if (!spot) return;
+    const e = makeEnemy(world, 'bear', spot.x, spot.y, false, { hp: BRUTE.hp, atk: BRUTE.atk }) as Bear;
+    e.size = 1.35;
+    e.setScale(1.35);
+    e.setTitle('불을 덮치는 곰', '#ffd0a0');
+    e.horde = true;
+    e.notice();
+    v.foes.add(e);
+    v.brute = e;
+    sfx('roar');
+    world.cameras.main.shake(300, 0.006);
+    ui.toast('큰 곰이 불을 덮치러 온다. 불에 닿기 전에 막기', 'danger');
+  }
+
+  /** 발밑의 얼음이 갈라져 솟는다 */
+  private crack() {
+    const { world } = this;
+    const v = this.vigil!;
+    v.nextCrack = v.ms + CRACK.everyMs;
+    const p = world.player;
+    for (let i = 0; i <= CRACK.extra; i++) {
+      const [a, r] = [Math.random() * Math.PI * 2, i ? 34 + Math.random() * 34 : 0];
+      iceSpike(world, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, {
+        radius: CRACK.radius,
+        delayMs: CRACK.delayMs,
+        still: () => this.vigil === v && !world.leaving,
+        onRise: (x, y) => {
+          if (dist(x, y, p.x, p.y) <= CRACK.radius + 3) p.hurtTrap(tierScale(world).atk * CRACK.atk, x, y);
+        },
+      });
+    }
+  }
+
+  /** 살얼음: 오래 밟고 있으면 금이 가다가 깨진다. 물에 빠지지는 않고 다치며 튕겨 나온다 */
+  private ice(time: number, dt: number) {
+    const { world } = this;
+    const p = world.player;
+    const thin = time > this.thinRest && !p.dead && lakeIce(Math.floor(p.x / TILE), Math.floor(p.y / TILE)) === 2;
+    const before = this.thinMs;
+    const step = thinStep(before, dt, thin, p.pstate === 'dodge');
+    this.thinMs = step.on;
+    if (before < THIN.crackMs && step.on >= THIN.crackMs) {
+      sfx('hit');
+      world.floatAt(p.x, p.y - 28, '쩌적…', '#bfe8ff', 13);
+    }
+    const g = this.cracks.clear();
+    if (step.on > 0) {
+      const k = step.on / THIN.breakMs;
+      const hot = step.on >= THIN.crackMs;
+      g.lineStyle(1, hot ? 0xff8a70 : 0xffffff, 0.85);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + 0.3;
+        const [r1, r2] = [6 + 8 * k, 8 + 20 * k];
+        g.beginPath().moveTo(p.x, p.y + 2).lineTo(p.x + Math.cos(a) * r1, p.y + 2 + Math.sin(a) * r1 * 0.7).lineTo(p.x + Math.cos(a + 0.35) * r2, p.y + 2 + Math.sin(a + 0.35) * r2 * 0.7).strokePath();
+      }
+    }
+    if (!step.broke) return;
+    this.thinRest = time + THIN.restMs;
+    sfx('slam');
+    world.cameras.main.shake(180, 0.007);
+    const hole = world.add.ellipse(p.x, p.y + 3, 34, 20, 0x1f5078, 0.9).setStrokeStyle(2, 0xe6f8ff, 1).setDepth(1.35);
+    world.tweens.add({ targets: hole, alpha: 0, duration: 900, delay: 1600, onComplete: () => hole.destroy() });
+    p.hurtTrap(tierScale(world).atk * THIN.atk, p.x, p.y + 4);
+    world.floatAt(p.x, p.y - 30, '살얼음이 깨졌다!', '#9fd8ff', 15);
+  }
+
   private won() {
     const { world } = this;
     const { b } = this.vigil!;
     b.lit = true;
     this.stop();
-    run.save.winter.fires.push(b.def.id);
-    lightPass(world.map, run.save.winter.fires);
+    this.kept.push(b.def.id);
+    FROZEN[this.id].light(world.map, this.kept);
     const p = world.player;
     world.open!.thaw(b.def.x, b.def.y);
     world.bigMoment(0xffb050);
     const ring = world.add.circle(b.x, b.y, 10).setStrokeStyle(4, 0xffc070, 0.9).setDepth(8860);
     world.tweens.add({ targets: ring, radius: 280, alpha: 0, duration: 1500, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
     const left = this.beacons.filter((o) => !o.lit).length;
-    ui.banner(`🔥 ${b.def.name} 점화!`, left ? '눈보라가 걷히고 얼음벽이 녹았다. 드러난 길잡이 돌과 상자' : '고개의 눈보라가 모두 걷히고 북쪽 끝의 길이 열렸다', '#ffb070');
+    ui.banner(`🔥 ${b.def.name} 점화!`, left ? '눈보라가 걷히고 얼음벽이 녹았다. 드러난 길잡이 돌과 상자' : LAST_FIRE[this.id].banner, '#ffb070');
     // 보상
     const s = build();
     const drop = rollDrop(DROPS.chest, world.map.tier, Math.random, { itemChance: 2, luck: s.fortune * 1.5, pity: run.save.pity });
@@ -304,7 +406,7 @@ export class WinterField {
       if (world.leaving || world.player.dead) return;
       if (ui.isOpen() || world.livingEnemies().some((e) => e.aggro)) return this.finale();
       resetControls();
-      playLines('긴 겨울 · 고개 끝', PASS_END, () => ui.toast('북쪽 끝의 얼음벽이 녹았다. 그 너머에 서리뿔 큰사슴', 'warn'));
+      playLines(LAST_FIRE[this.id].title, this.id === 'lake' ? LAKE_END : PASS_END, () => ui.toast(LAST_FIRE[this.id].toast, 'warn'));
     });
   }
 
@@ -313,7 +415,7 @@ export class WinterField {
     const p = world.player;
     const dt = Math.min(delta, 100);
     // 눈보라
-    const to = stormy(p.x / TILE, p.y / TILE) ? 1 : 0;
+    const to = FROZEN[this.id].stormy(p.x / TILE, p.y / TILE) ? 1 : 0;
     this.storm = to > this.storm ? Math.min(to, this.storm + (CLEAR * dt) / 1000) : Math.max(to, this.storm - (CLEAR * dt) / 1000);
     // 지키는 불이 커질수록 앞이 트인다
     this.veil.setPosition(p.x, p.y - 4).setAlpha(this.storm * (1 - 0.6 * (this.vigil?.heat ?? 0)) * (0.94 + 0.06 * Math.sin(time * 0.0013)));
@@ -323,6 +425,7 @@ export class WinterField {
       if (b.flame.getData('n') !== n) tidy(b.flame.setData('n', n).setTexture('lpc-town', `fire${n}`));
       b.glow?.setAlpha(0.42 + 0.1 * Math.sin(time * 0.006 + b.x));
     }
+    if (this.id === 'lake' && !ui.isOpen()) this.ice(time, dt);
     const v = this.vigil;
     if (!v || ui.isOpen()) return;
     if (p.dead) return this.stop();
@@ -332,17 +435,27 @@ export class WinterField {
       v.wave++;
       if (v.wave > 1) ui.toast(v.wave === VIGIL.waves.length ? '마지막 무리 접근!' : `${v.wave}번째 무리 접근!`, 'danger');
       this.wave(next[1]);
+      if (has(v.b, 'brute') && v.wave === BRUTE.wave + 1) this.bringBrute();
     }
     const d = dist(p.x, p.y, v.b.x, v.b.y);
     const smother = world.livingEnemies().some((e) => dist(e.x, e.y, v.b.x, v.b.y) < VIGIL.smother + 6 * e.size);
     v.ms += dt;
-    if (v.b.def.trial === 'logs') this.haul();
-    if (v.b.def.trial === 'gust') this.blow();
-    const step = vigilStep(v.heat, dt, d, smother, { cap: v.cap, gust: v.wind === 'blow' });
+    if (has(v.b, 'logs')) this.haul();
+    if (has(v.b, 'gust')) this.blow();
+    if (has(v.b, 'crack') && v.ms >= v.nextCrack) this.crack();
+    // 아직 맞지 않은 곰은 불로 곧장 간다
+    const bear = v.brute?.alive ? v.brute : null;
+    const stamp = !!bear && dist(bear.x, bear.y, v.b.x, v.b.y) < VIGIL.smother + 10;
+    if (bear) bear.lure = bear.hp > bear.maxHp * 0.7 && !stamp ? v.b : null;
+    const step = vigilStep(v.heat, dt, d, smother, { cap: v.cap, gust: v.wind === 'blow', brute: stamp });
     if (step.lost) {
       this.stop();
       ui.toast('불씨가 꺼졌다. 화톳불로 돌아가면 다시 지필 수 있음', 'warn');
       return;
+    }
+    if (stamp && time > v.warnedAt + 5000) {
+      v.warnedAt = time;
+      ui.toast('곰이 불을 짓밟고 있다! 때려서 떼어 내기', 'danger');
     }
     if (step.heat === v.heat && d > VIGIL.near && time > v.warnedAt + 6000) {
       v.warnedAt = time;

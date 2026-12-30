@@ -64,7 +64,7 @@ describe('P3 용병 확장', () => {
   });
 
   it('조합 효과: 동행 + 무기 조건', () => {
-    expect(MERC_COMBOS.length).toBe(6);
+    expect(MERC_COMBOS.length).toBe(7);
     expect(activeCombos(['warden'], 'axe')).toContain('hammer');
     expect(activeCombos(['warden'], 'sword')).not.toContain('hammer');
     expect(activeCombos(['archer', 'warden'], 'sword')).toEqual(expect.arrayContaining(['cover', 'vanguard']));

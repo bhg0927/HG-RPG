@@ -74,7 +74,7 @@ export function talkElder() {
       ...(unanswered(st) ? [{ label: '숨겨 온 이야기를 듣는다', action: () => playChapter(CHAPTERS[4], () => {}) }] : []),
       ...(st.forgave === 'no' ? [{ label: '이제 용서한다고 말한다', action: forgive }] : []),
       ...(f.dragonDefeated ? [{ label: '보스 각성 단계 고르기', action: () => renderAwaken() }] : []),
-      ...(canPickWinter() ? [{ label: '고개의 겨울 고르기', action: () => askWinter(() => ui.toast(run.save.winter.hard ? '고개가 「혹한」으로' : '고개가 「보통」으로', 'info')) }] : []),
+      ...(canPickWinter() ? [{ label: '북쪽의 겨울 고르기', action: () => askWinter(() => ui.toast(run.save.winter.hard ? '북쪽이 「혹한」으로' : '북쪽이 「보통」으로', 'info')) }] : []),
       { label: '조작법 보기', action: () => ui.dialog({ title: '조작법', text: helpText(), choices: [{ label: '확인', action: () => {} }] }) },
     ],
   });

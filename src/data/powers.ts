@@ -52,7 +52,9 @@ export type PowerId =
   | 'momentum'
   | 'twincast'
   | 'stride'
-  | 'prism';
+  | 'prism'
+  | 'coldsnap'
+  | 'openguard';
 
 export interface PowerDef {
   id: PowerId;
@@ -71,6 +73,7 @@ export const POWERS: PowerDef[] = [
   { id: 'frenzy', name: '광란', desc: '적을 쓰러뜨리면 4초간 공격 속도 +30%', slot: 'weapon' },
   { id: 'echo', name: '메아리', desc: '궁극기의 마지막 한 방이 잠시 뒤 한 번 더 (궁극기 피해의 40%)', slot: 'weapon' },
   { id: 'ignite', name: '불씨', desc: '맞힌 적 3초간 화상 (초당 공격력 25%)', slot: 'weapon' },
+  { id: 'coldsnap', name: '얼어붙은 칼날', desc: '느려진 적에게 주는 피해 +18%', slot: 'weapon' },
   // 갑옷
   { id: 'flametrail', name: '불꽃 발자국', desc: '구른 자리에 불길이 남아 적을 태움', slot: 'armor' },
   { id: 'thorns', name: '가시 갑주', desc: '맞으면 주변 적에게 공격력 150% 반사 피해', slot: 'armor' },
@@ -99,6 +102,7 @@ export const POWERS: PowerDef[] = [
   { id: 'weakspot', name: '급소 찾기', desc: '같은 적을 5번째 때릴 때마다 반드시 치명타 + 피해 +40%', slot: 'gloves' },
   { id: 'giantslayer', name: '거인 사냥', desc: '강화 몬스터 · 정예 · 거인에게 주는 피해 +25%', slot: 'gloves' },
   { id: 'manafeast', name: '탐식의 손', desc: '묵직한 한 방 적중 시 최대 마나의 10% 회복', slot: 'gloves' },
+  { id: 'openguard', name: '틈 찌르기', desc: '기절했거나 빈틈이 드러난 적에게 주는 피해 +25%', slot: 'gloves' },
   // 신발
   { id: 'moonstep', name: '달빛 걸음', desc: '구른 뒤 2초 동안 이동 속도 +20%, 주는 피해 +10%', slot: 'boots', only: true },
   { id: 'steadfast', name: '버티는 발', desc: '맞아도 밀려나지 않고, 하던 공격도 끊기지 않음', slot: 'boots', only: true },
@@ -170,5 +174,7 @@ export const POWER_FX = {
   detonator: { power: 0.75 },
   momentum: { per: 0.012, max: 10, resetMs: 1500 },
   twincast: { every: 4, mult: 0.5, delayMs: 140 },
+  coldsnap: { mult: 1.18 },
+  openguard: { mult: 1.25 },
   prism: { burnPerSec: 0.12, burnMs: 3000, slow: 0.15, slowMs: 2000, shock: 0.04, shockMs: 3000 },
 };

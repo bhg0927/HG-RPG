@@ -6,7 +6,7 @@ import { BLESS_FX } from '../data/blessings';
 import { BASE_BY_ID, ROLL_DMG_MS } from '../data/items';
 import { MAIN_FX, MAINS } from '../data/mains';
 import { POWER_FX } from '../data/powers';
-import { SEAL_FX } from '../data/sets';
+import { RIPOSTE, SEAL_FX } from '../data/sets';
 import { ULT_FX } from '../data/ult';
 import type { Enemy } from './Enemy';
 import { attack } from './player/attack';
@@ -102,6 +102,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private recoverAt = 0;
   private extraRollAt = 0;
   private perfectReadyAt = 0;
+  /** 「마지막 교대」 세트의 받아치기 */
+  private riposteUntil = 0;
+  private riposteReadyAt = 0;
   private afterglowUntil = 0;
   // 시련의 굴 축복
   private heatStacks = 0;
@@ -154,7 +157,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 전투 함성 중 주는 피해 배율 */
   dmgBuff(): number {
-    return (1 + (this.buffOn('cry') ? BUFF_FX.cry.dmg : 0)) * (1 + (this.buffOn() ? skillFx().buffDmg : 0));
+    return (this.scene.time.now < this.riposteUntil ? RIPOSTE.mult : 1) * (1 + (this.buffOn('cry') ? BUFF_FX.cry.dmg : 0)) * (1 + (this.buffOn() ? skillFx().buffDmg : 0));
   }
 
   /** 이 버프가 켜져 있는가 (id 가 없으면 아무거나) */
@@ -774,6 +777,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** 찰나: 구르는 중에 공격이 닿으면 주변 적이 굳는다 */
   private perfectDodge(time: number) {
+    if (build().riposte && time >= this.riposteReadyAt) {
+      this.riposteReadyAt = time + RIPOSTE.cdMs;
+      this.riposteUntil = time + RIPOSTE.ms;
+      sfx('success');
+      fxOf(this.scene).play('shock', 'ice', this.x, this.y, { size: 60, depth: 1.8 });
+      this.arena.floatText(this.x, this.y - 28, '받아치기!', '#9fe0ff', 15);
+    }
     if (time < this.perfectReadyAt || !build().powers.has('perfect')) return;
     const f = POWER_FX.perfect;
     this.perfectReadyAt = time + f.cooldownMs;

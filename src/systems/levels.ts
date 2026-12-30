@@ -25,16 +25,19 @@ export function deepLevel(depth: number): number {
   return Math.min(199, 4 + 2 * Math.max(1, Math.floor(depth)));
 }
 
-/** 긴 겨울의 세기: 혹한이면 지역과 큰사슴의 레벨이 오른다 (저장의 winter.hard. lightPass 와 같은 때에 옮긴다) */
+/** 긴 겨울의 세기: 혹한이면 지역과 큰사슴의 레벨이 오른다 (저장의 winter.hard. 화톳불과 같은 때에 옮긴다) */
 let hard = false;
 export const winterHard = () => hard;
 export const setWinterHard = (on: boolean) => (hard = on);
 /** 서리뿔 큰사슴의 레벨 */
 export const STAG_LEVEL = { normal: 62, hard: 68 };
+/** 얼어붙은 부단장의 레벨 */
+export const VICE_LEVEL = { normal: 76, hard: 78 };
 
 export function zoneLevelOf(mapId: string, depth = 0): number {
   if (depth > 0) return deepLevel(depth);
   if (mapId === 'antler') return hard ? STAG_LEVEL.hard : STAG_LEVEL.normal;
+  if (mapId === 'watch') return hard ? VICE_LEVEL.hard : VICE_LEVEL.normal;
   return ZONE_LEVEL[mapId as ZoneId] ?? 1;
 }
 
@@ -54,7 +57,7 @@ export const GAP = {
  * 첫 보스(족장)는 배우는 곳이라 뺀다. 측정: scripts/boss-bot.mjs
  */
 export const BOSS_GAP = { underPer: 0.08, underMax: 8 };
-const BOSS_ROOMS: readonly string[] = ['den', 'quarry', 'lair', 'peak', 'antler'];
+const BOSS_ROOMS: readonly string[] = ['den', 'quarry', 'lair', 'peak', 'antler', 'watch'];
 export const isBossRoom = (mapId: string) => BOSS_ROOMS.includes(mapId);
 
 export function levelGap(playerLv: number, zoneLv: number, bossRoom = false): { dealt: number; taken: number; exp: number } {
@@ -152,6 +155,9 @@ function deepCurve(level: number): { hp: number; atk: number } {
   return { hp: h0 + (h1 - h0) * t, atk: a0 + (a1 - a0) * t };
 }
 
+/** 그 레벨 지역의 보통 몬스터 한 마리의 경험치 (rewardScale 을 곱하기 전). 필요한 경험치도, 긴 겨울 몬스터가 주는 경험치도 이것으로 셈한다 */
+export const mobExp = (level: number) => 7 + 0.6 * level;
+
 /** 경험치 · 골드 배율 (레벨만 보고 정한다) */
 export function rewardScale(level: number): { exp: number; gold: number } {
   const L = Math.min(60, Math.max(1, level)) - 1;
@@ -173,7 +179,7 @@ const NEXT_ZONE: Partial<Record<ZoneId, ZoneId>> = { field: 'dungeon', forest: '
 
 /** 넓은 지역의 몬스터 경험치 배율: 늪 · 화산은 몬스터가 적어 한 바퀴 돌아도 보스 권장 레벨에 못 미쳤다 */
 /** 이야기 지역의 배율표를 쓰지 않고 레벨만으로 정하는 새 지역 (시련의 굴과 같은 곡선, MapDef.body) */
-const BY_LEVEL: readonly string[] = ['pass', 'antler'];
+const BY_LEVEL: readonly string[] = ['pass', 'antler', 'lake', 'watch'];
 
 const EXP_BOOST: Partial<Record<string, number>> = { swamp: 1.4, volcano: 1.4 };
 

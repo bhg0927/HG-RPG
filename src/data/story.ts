@@ -116,6 +116,14 @@ export const STORY = {
     pages: [{ title: '서리뿔 큰사슴을 쓰러뜨렸다!', text: '큰사슴이 무릎을 꿇자 벌판의 눈이 그칩니다.\n\n얼음 뿔에 낡은 매듭이 하나 묶여 있습니다. 기사단의 매듭입니다.' }],
     guide: '■ 대장간: 9단계 장비 제작 개방\n■ 큰사슴은 벌판에 다시 나타난다. 「서리뿔」 세트를 떨어뜨린다',
   },
+  vice: {
+    id: 'vice',
+    name: '얼어붙은 부단장',
+    face: 'vice',
+    seen: (f) => f.viceDefeated,
+    pages: [{ title: '얼어붙은 부단장을 쓰러뜨렸다!', text: '투구의 얼음이 갈라지고, 40년 만에 숨이 새어 나옵니다.\n\n「교대인가… 늦었군. 뒤를 보아라.」\n\n갑옷이 눈처럼 무너져 내리고 칼 한 자루만 남습니다.' }],
+    guide: '■ 호수의 의뢰와 부단장 의뢰 개방\n■ 부단장은 망루에 다시 나타난다. 「마지막 교대」 세트를 떨어뜨린다',
+  },
 } satisfies Record<string, Scene>;
 
 export const SCENES: Scene[] = Object.values(STORY);

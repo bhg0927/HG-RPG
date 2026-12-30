@@ -3,37 +3,26 @@
  * 구역 사이는 나무 띠와 얼음벽(I)으로 막혀 있고, 화톳불을 살리면 둘레의 얼음이 녹아 다음 구역으로 갈 수 있다.
  * 자리를 고치면 REV 를 1 올린다.
  */
-import { Builder, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
+import { Frozen, type FrozenArea, type FrozenBase, type OpenFire } from './frozen';
+import { Builder, noiseOf, type OpenInfo, type Pt } from './openKit';
 import type { VariantId } from './variants';
 import type { NormalKind } from './foes';
-import { winterHard } from '../systems/levels';
+
+export { MELT_R, STORM_LEVEL } from './frozen';
 
 const REV = 2;
 const SIZE = 128;
-/** 화톳불을 살리면 이만큼(칸) 눈이 녹는다 */
-export const MELT_R = 18;
-/** 눈보라가 치는 구역은 몬스터 레벨이 이만큼 높다 (경험치도 그만큼) */
-export const STORM_LEVEL = 2;
 
 export type FireId = 'foot' | 'wind' | 'ridge' | 'cliff' | 'brink';
-/** 지킬 때 더 붙는 조건. logs: 장작을 날라 와야 불길이 오른다 · gust: 돌풍 때 몸으로 막아야 한다 */
-export type FireTrial = 'logs' | 'gust';
-export interface OpenFire {
-  id: FireId;
-  name: string;
-  x: number;
-  y: number;
-  trial?: FireTrial;
-}
 /** 앞에서부터 차례로만 닿을 수 있다 */
-export const FIRES: OpenFire[] = [
+export const FIRES: OpenFire<FireId>[] = [
   { id: 'foot', name: '어귀 화톳불', x: 64, y: 110 },
   { id: 'wind', name: '바람받이 화톳불', x: 42, y: 86 },
   { id: 'ridge', name: '마루 화톳불', x: 78, y: 61 },
-  { id: 'cliff', name: '벼랑 화톳불', x: 88, y: 36, trial: 'logs' },
-  { id: 'brink', name: '끝 화톳불', x: 50, y: 15, trial: 'gust' },
+  { id: 'cliff', name: '벼랑 화톳불', x: 88, y: 36, trials: ['logs'] },
+  { id: 'brink', name: '끝 화톳불', x: 50, y: 15, trials: ['gust'] },
 ];
-const AREAS: (OpenArea & { fire: FireId; hard: number })[] = [
+const AREAS: FrozenArea[] = [
   { id: 'foot', fire: 'foot', name: '고개 어귀', level: 48, hard: 60 },
   { id: 'wind', fire: 'wind', name: '바람받이', level: 50, hard: 61 },
   { id: 'ridge', fire: 'ridge', name: '고개 마루', level: 53, hard: 62 },
@@ -63,14 +52,7 @@ const ROADS: Pt[][] = [
   [[50, 19], [30, 14]],
 ];
 
-interface Base {
-  rows: string[];
-  open: OpenInfo;
-  /** 얼음 밑의 바닥이 길인 칸 */
-  path: Set<string>;
-}
-
-function build(): Base {
+function build(areaAt: OpenInfo['areaAt']): FrozenBase {
   const b = new Builder(20261230, '.', '.', ':=~', SIZE);
   const { rnd, set, at, keep, isKept, clear, prop, place, chest, foe, stone, g } = b;
   const wood = noiseOf(61);
@@ -288,43 +270,6 @@ function build(): Base {
   return { rows, open, path };
 }
 
-/** 지금 살아 있는 화톳불 (저장을 불러올 때 · 새로 지필 때 lightPass 가 바꾼다) */
-let lit: readonly string[] = [];
-
-function areaAt(tx: number, ty: number): OpenArea {
-  const { id, fire, name, level, hard } = AREAS[zoneOf(tx, ty)];
-  const lv = winterHard() ? hard : level;
-  return lit.includes(fire) ? { id, name, level: lv } : { id: `${id}-storm`, name: `${name.replace('고개 ', '')} · 눈보라`, level: lv + STORM_LEVEL };
-}
-/** 이 자리에 눈보라가 치나 */
-export const stormy = (tx: number, ty: number) => !lit.includes(AREAS[zoneOf(tx, ty)].fire);
-
-const BASE = build();
-export const melted = (x: number, y: number, ids: readonly string[]) => FIRES.some((f) => ids.includes(f.id) && Math.hypot(x - f.x, y - f.y) <= MELT_R);
-
-/** 화톳불을 살린 만큼 녹은 지도. 돌은 가까운 화톳불을 살려야 눈 밑에서 드러난다 */
-export function passRows(ids: readonly string[]): string[] {
-  const rows = BASE.rows.map((r) => [...r]);
-  rows.forEach((r, y) => r.forEach((c, x) => {
-    if (c === 'I' && melted(x, y, ids)) r[x] = BASE.path.has(`${x},${y}`) ? ':' : '.';
-  }));
-  for (const s of BASE.open.stones) if (!ids.includes(s.id)) {
-    rows[s.y][s.x] = '.';
-    rows[s.y + 2][s.x] = '.';
-  }
-  return rows.map((r) => r.join(''));
-}
-
-/** 화톳불의 상태를 지도에 옮긴다. 지도(MAPS.pass)를 그대로 고친다 */
-export function lightPass(map: { rows: string[]; open?: OpenInfo }, ids: readonly string[]) {
-  lit = FIRES.map((f) => f.id).filter((id) => ids.includes(id));
-  map.rows = passRows(lit);
-  map.open!.stones = BASE.open.stones.filter((s) => lit.includes(s.id));
-  map.open!.heat = FIRES.filter((f) => lit.includes(f.id)).map((f) => ({ x: f.x, y: f.y, r: MELT_R }));
-}
-
-export function buildPass(): { rows: string[]; open: OpenInfo } {
-  const m = { rows: BASE.rows, open: { ...BASE.open } };
-  lightPass(m, []);
-  return m;
-}
+export const PASS = new Frozen(FIRES, AREAS, zoneOf, build);
+export const { stormy, melted, rows: passRows, light: lightPass } = PASS;
+export const buildPass = () => PASS.fresh();

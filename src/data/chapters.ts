@@ -101,12 +101,12 @@ export const ECHOES: Echo[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1' | 'w2';
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1' | 'w2' | 'w3';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
-  after: BossFlag | 'stagDefeated';
+  after: BossFlag | 'viceDefeated';
   /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 5장을 본 뒤 (긴 겨울) */
   when?: 'echo' | 'snow';
   /** 아직 못 본 장에 회관이 보여 줄 말 */
@@ -196,9 +196,26 @@ export const CHAPTERS: Chapter[] = [
       { who: E, mood: 'shock', text: '…부단장이 아끼던 사슴일세. 40년 전 북쪽을 살피러 떠나고는 둘 다 소식이 끊겼지.' },
       { clue: 'tower', who: ME, text: '감시탑 벽에도 있었습니다. 모두가 단장을 따라간 것은 아니라고요.' },
       { who: E, mood: 'sad', text: '그 사슴이 고개를 막고 있었다면, 겨울을 데려온 게 아니라 붙들고 있던 것인지도 모르겠네.' },
-      { who: E, text: '고개 너머에는 얼어붙은 호수가 있네. 길이 열릴 때까지 몸을 녹이고 장비를 벼려 두게.' },
+      { who: E, text: '벌판 북쪽에 얼어붙은 호수가 있네. 그 끝의 망루가 부단장이 지키던 자리일세.' },
     ],
   },
+  {
+    id: 'w3', name: '긴 겨울 · 마지막 교대', after: 'viceDefeated', when: 'snow', face: 'vice', hint: '호수 북쪽 망루에서 돌아온 뒤',
+    lines: [
+      { who: ME, text: '망루에 부단장이 있었습니다. 40년 동안 얼어붙은 채 북쪽만 보고 서 있었습니다.' },
+      { who: E, mood: 'sad', text: '…교대가 끝내 가지 않았으니 자리를 뜨지 않은 게야. 그럴 분이지.' },
+      { clue: 'shrine', who: ME, text: '그분 이름도 위령비에 있습니까? 이번에는 제대로 불러 드리고 싶습니다.' },
+      { who: ME, mood: 'shock', text: '쓰러지면서 「뒤를 보아라」 하고 말했습니다. 망루 너머에는 눈밖에 없었는데요.' },
+      { who: E, text: '그렇다면 겨울에게도 주인이 있다는 말일세. 부단장이 막고 있던 것이 그 너머에 있겠구먼.' },
+    ],
+  },
+];
+
+/** 호수의 마지막 화톳불을 살렸을 때 (컷인) */
+export const LAKE_END: Line[] = [
+  { text: '마지막 불이 붙자 얼음 밑에서 종소리가 한 번 울립니다. 가라앉은 초소의 종입니다.' },
+  { text: '초소 벽에 이름이 줄지어 새겨져 있습니다. 맨 아랫줄은 「교대가 올 때까지」입니다.' },
+  { who: ME, mood: 'shock', text: '망루에 누가 서 있다. 눈이 저렇게 쌓이도록 움직이질 않는데.' },
 ];
 
 /** 고개의 화톳불을 모두 살린 뒤 */

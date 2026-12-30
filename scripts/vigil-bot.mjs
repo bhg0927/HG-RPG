@@ -1,6 +1,9 @@
 // 화톳불 지키기 측정: 피하지 않고 (물약은 마신다) 불 곁에서 싸우기만 하는 봇. 개발 서버를 4199 로 띄우고:  node scripts/vigil-bot.mjs
+// MAP=lake 얼어붙은 호수 (불은 0~3)
+// WEAPON=axe|staff · HARD=1 혹한 · TIER=9 장비 단계
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
+const MAP = process.env.MAP ?? 'pass';
 const REPS = +(process.env.REPS ?? 2);
 const b = await chromium.launch();
 const one = async ([lv, fire]) => {
@@ -10,22 +13,25 @@ const one = async ([lv, fire]) => {
   await p.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 20000 });
   const out = [];
   for (let i = 0; i < REPS; i++) {
-    await p.evaluate(async ([lv, fire]) => {
+    await p.evaluate(async ([lv, fire, W, hard, tier, map]) => {
       const bal = await import('/src/systems/balance.ts');
       const { SLOTS } = await import('/src/data/items.ts');
       const { newSave } = await import('/src/state/save.ts');
       const s = (window.rpg.run.save = Object.assign(newSave(), { level: lv }));
-      for (const slot of SLOTS) { const it = bal.refItem(slot, { level: lv, gearTier: 8, rarity: 2, plus: 6, masteryLv: 0, codexAtkPct: 0, gem: 0 }); if (it) s.equip[slot] = it; }
+      for (const slot of SLOTS) { const it = bal.refItem(slot, { level: lv, gearTier: tier, rarity: 2, plus: 6, masteryLv: 0, codexAtkPct: 0, gem: 0 }); if (it) s.equip[slot] = it; }
       s.skills = bal.refSkills(lv);
-      s.mastery.sword = 3000;
+      if (W) { const { ITEM_BASES } = await import('/src/data/items.ts'); s.equip.weapon.base = ITEM_BASES.find((b) => b.weapon === W && b.tier === tier && !b.bossOnly && !b.region && !b.sealed).id; }
+      s.mastery[W ?? 'sword'] = 3000;
       for (const k of Object.keys(s.flags)) s.flags[k] = true;
-      s.winter.fires = ['foot', 'wind', 'ridge', 'cliff', 'brink'].slice(0, fire);
+      s.winter.fires = ['foot', 'wind', 'ridge', 'cliff', 'brink'].slice(0, map === 'pass' ? fire : 5);
+      s.winter.lake = map === 'lake' ? ['shore', 'angler', 'isle', 'post'].slice(0, fire) : [];
+      s.winter.hard = hard;
       window.rpg.run.version++;
-      window.rpg.ui.hooks.restartWorld({ map: 'pass', arrive: 'a' });
+      window.rpg.ui.hooks.restartWorld({ map, arrive: 'a' });
       window.rpg.ui.close();
-    }, [lv, fire]);
+    }, [lv, fire, process.env.WEAPON, !!process.env.HARD, +(process.env.TIER ?? 8), MAP]);
     await p.waitForTimeout(900);
-    await p.waitForFunction(() => { const w = window.game.scene.getScene('world'); return w.map?.id === 'pass' && w.winter && w.player?.active && window.game.scene.isActive('world'); });
+    await p.waitForFunction((map) => { const w = window.game.scene.getScene('world'); return w.map?.id === map && w.winter && w.player?.active && window.game.scene.isActive('world'); }, MAP);
     out.push(await p.evaluate((fire) => {
       const g = window.game, w = g.scene.getScene('world'), pl = w.player, run = window.rpg.run, C = window.rpg.controls;
       const f = w.winter.beacons[fire];

@@ -6,16 +6,18 @@ import type { MapDef } from './maps';
 import type { MercId } from './mercs';
 import { NIGHT_FOES, VARIANTS, type VariantId } from './variants';
 
-export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
+export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'fox' | 'bear';
 
-/** 방에서 기다리는 우두머리. 큰사슴은 각성 · 연습 · 봉인과 상관없는 확장의 보스라 BossId 에 넣지 않는다 */
-export type LairBoss = BossId | 'stag';
+/** 방에서 기다리는 우두머리. 큰사슴과 부단장은 각성 · 연습 · 봉인과 상관없는 확장의 보스라 BossId 에 넣지 않는다 */
+export type LairBoss = BossId | WinterBoss;
+export type WinterBoss = 'stag' | 'vice';
+export const isWinterBoss = (k: string): k is WinterBoss => k === 'stag' || k === 'vice';
 
 /** 지도 글자 → 몬스터 */
 export const FOE_CHARS: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
 
 /** 지도 글자 → 보스 */
-export const BOSS_CHARS: Record<string, LairBoss> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon', l: 'stag' };
+export const BOSS_CHARS: Record<string, LairBoss> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon', l: 'stag', ';': 'vice' };
 
 /** 보스가 부르는 졸개 */
 export const MINIONS: Record<LairBoss, NormalKind[]> = {
@@ -25,6 +27,7 @@ export const MINIONS: Record<LairBoss, NormalKind[]> = {
   hydra: ['toad', 'toad', 'toad'],
   dragon: ['drake', 'spirit', 'drake'],
   stag: ['wolf', 'wolf', 'wolf'],
+  vice: ['skeleton', 'skeleton', 'skeleton'],
 };
 
 /** 지역에 들어갈 때만 올리는 큰 그림: 파일 이름 → 한 칸 크기 */
@@ -41,6 +44,9 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   hydra: [192, 176],
   dragon: [205, 161],
   stag: [224, 224],
+  vice: [128, 128],
+  bear: [64, 64],
+  fox: [64, 64],
   moonwolf: [192, 240],
   crystalgiant: [192, 228],
   mirehydra: [192, 176],
@@ -53,6 +59,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   'merc-warden': [96, 96],
   'merc-healer': [96, 96],
   'merc-mage': [96, 96],
+  'merc-lancer': [96, 96],
 };
 
 /** 이 지도에 나오는 모두 (보스가 부르는 졸개까지) */

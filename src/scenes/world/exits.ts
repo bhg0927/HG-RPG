@@ -61,7 +61,8 @@ export function blockExit(world: WorldScene, to: MapId, requires: BossFlag, cell
     .setResolution(6)
     .setDepth(9000);
   world.tweens.add({ targets: lock, y: lock.y - 3, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
-  world.blocked.push({ to, requires, cells: cells.map(([x, y]) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 })), cx, top, near: false, bubble: null });
+  const parts: Phaser.GameObjects.GameObject[] = [lock];
+  world.blocked.push({ to, requires, parts, cells: cells.map(([x, y]) => ({ x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 })), cx, top, near: false, bubble: null });
   for (const [x, y] of cells) {
     const px = x * TILE;
     const py = y * TILE;
@@ -70,13 +71,26 @@ export function blockExit(world: WorldScene, to: MapId, requires: BossFlag, cell
       const key = to === 'swamp' ? `water${(x + y) % 2}` : `lava${(x * 3 + y) % 2}`;
       const img = world.add.image(px, py, world.lpc ? tidyKey(world, to === 'swamp' ? 'lpc-water' : 'lpc-lava') : key).setOrigin(0, 0).setDepth(1.1);
       img.setDisplaySize(TILE, TILE);
+      parts.push(img);
       if (world.map.tint) img.setTint(world.map.tint);
     } else {
       const img = world.add.image(px + TILE / 2, py + TILE, world.lpc ? tidyKey(world, 'lpc-boulder', true) : to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
       img.setDisplaySize(TILE, TILE);
+      parts.push(img);
       if (world.map.tint) img.setTint(world.map.tint);
     }
   }
+}
+
+/** 막힌 길이 열렸다: 자물쇠와 바위를 치운다 */
+export function unblock(world: WorldScene, requires: BossFlag) {
+  world.blocked = world.blocked.filter((b) => {
+    if (b.requires !== requires) return true;
+    world.tweens.killTweensOf(b.parts);
+    for (const p of b.parts) p.destroy();
+    b.bubble?.destroy();
+    return false;
+  });
 }
 
 export function signExit(world: WorldScene, to: MapId, depth: number | undefined, cells: [number, number][], W: number, H: number) {
