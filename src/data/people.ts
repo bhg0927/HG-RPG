@@ -8,7 +8,9 @@ import type { Materials } from './crafting';
 import type { NormalKind } from './foes';
 import type { RegionId } from './items';
 
-export type PersonId = 'farmer' | 'hunter' | 'charcoal' | 'peddler' | 'miner' | 'apprentice' | 'fisher' | 'monk' | 'artisan' | 'archivist';
+export type PersonId = 'farmer' | 'hunter' | 'charcoal' | 'peddler' | 'miner' | 'apprentice' | 'fisher' | 'monk' | 'artisan' | 'archivist' | 'sledder' | 'herbalist' | 'ringer' | 'runner';
+/** 사람이 사는 넓은 지도: 다섯 지역과 얼어붙은 호수 */
+export type FolkMap = RegionId | 'lake';
 type Pt = readonly [number, number];
 
 export interface Reward {
@@ -49,7 +51,7 @@ export interface Decor {
 
 export interface Errand {
   title: string;
-  map: RegionId;
+  map: FolkMap;
   place: string;
   /** 찾는 자리 (칸) */
   x: number;
@@ -76,7 +78,7 @@ export interface Errand {
 export interface PersonDef {
   id: PersonId;
   name: string;
-  map: RegionId;
+  map: FolkMap;
   place: string;
   x: number;
   y: number;
@@ -114,6 +116,10 @@ const U = '낚시꾼 울라프';
 const N = '수도사 엘리안';
 const B = '장인 발렌';
 const I = '기록관 이졸데';
+const L = '썰매꾼 아르네';
+const G = '약초꾼 시그리드';
+const O = '종지기 오스발';
+const R = '심부름꾼 베른트';
 /** 돌받침 */
 const BASE: Piece = { tex: 'lpc-dungeon', frame: 'pillar1' };
 
@@ -525,6 +531,162 @@ export const PEOPLE: PersonDef[] = [
     chat: {
       day: ['지금 이야기도 적어 둘까요? 백 년 뒤엔 다 귀한 기록이에요.', '당번표에 「막내」가 열두 번이나 나와요. 늘 설거지였네요.'],
       night: ['한 장만 더 쓰고 잘 거예요. 세 장 전에도 그랬지만요.', '촌장님이 당번표를 보시더니 한참 말씀이 없으셨어요.'],
+    },
+  },
+  // ---- 얼어붙은 호수 (긴 겨울) ----
+  {
+    id: 'sledder', name: L, map: 'lake', place: 'wreck', x: 88, y: 114,
+    ring: ['fox', 'fox', 'fox', 'bear'],
+    cry: '여우다! 여우가 짐을 다 물어 간다!',
+    rumor: '얼어붙은 호수 「뒤집힌 썰매」 쪽에서 고함 소리가 들린다고 한다.',
+    hello: [
+      { who: L, mood: 'shock', text: '휴, 짐보다 내가 먼저 털릴 뻔했네! 북쪽 마을로 소금을 나르던 길이야.' },
+      { who: L, mood: 'sad', text: '마을은 비었더군, 다들 남쪽으로 떠난 게지. 나도 요새로 가겠네.' },
+    ],
+    reward: { materials: { pelt: 6, rime: 2 } },
+    errand: {
+      title: '아르네의 썰매 방울', map: 'lake', place: 'nets', x: 107, y: 108, name: '썰매 방울',
+      waves: [['fox', 'fox'], ['fox', 'fox', 'bear']],
+      ask: [
+        { who: L, text: '썰매에 달던 방울을 잃어버렸네. 눈보라 속에서는 그 소리로 길을 찾거든.' },
+        { who: L, text: '호수 기슭 「언 그물 말리는 터」에 걸어 둔 것 같아. 여우들이 반짝이는 걸 좋아하니 조심하게.' },
+      ],
+      remind: '방울은 기슭의 「언 그물 말리는 터」에 있을 거야. 여우보다 먼저 찾아 주게.',
+      found: [{ text: '그물 끝에 작은 놋쇠 방울이 얼어붙어 있습니다. 흔들자 맑은 소리가 멀리까지 퍼집니다.' }],
+      back: [
+        { who: L, mood: 'happy', text: '이 소리야! 이제 앞이 안 보여도 돌아올 수 있어.' },
+        { who: L, text: '썰매를 새로 짜는데 말이야. 짐칸에 무얼 먼저 실어 둘까?' },
+      ],
+      picks: [
+        { id: 'wood', label: '장작', reply: '그래, 길에서 얼어 죽는 사람이 없어야지. 가득 실어 두겠네.' },
+        { id: 'salt', label: '소금 통', reply: '하하, 장사꾼 마음을 아는군! 봄이 오면 제일 먼저 떠나겠네.' },
+      ],
+      again: '썰매의 짐을 바꾸자고 한다',
+      reward: { materials: { rime: 4, pelt: 6 }, gems: ['ruby3'] },
+    },
+    day: [3.2, 15.6], night: [12.9, 21.4],
+    decor: { x: 3.6, y: 17.2, picks: { wood: [{ tex: 'lpc-town', frame: 'logs' }], salt: [{ tex: 'lpc-town', frame: 'barrels' }] } },
+    chat: {
+      day: ['얼음은 소리로 알아. 쩍 하고 울면 아직 괜찮고, 조용하면 뛰어야 해.', '방울 소리가 들리면 비켜 주게. 썰매는 멈추는 게 제일 어렵거든.'],
+      night: ['북쪽 밤은 여기보다 두 배는 길어. 이야깃거리도 두 배고.', '빈 마을을 지나올 때는 방울도 울리지 않더군. 기분 탓이겠지.'],
+    },
+  },
+  {
+    id: 'herbalist', name: G, map: 'lake', place: 'sleigh', x: 76, y: 77,
+    trail: [[46, 86], [55, 88], [64, 89], [71, 83]],
+    bring: { x: 38, y: 80, name: '얼음 낚시터' },
+    told: '가늘고 급한 발자국', hide: '곰이에요? 곰이죠?',
+    cry: '여기 사람 있어요!',
+    rumor: '얼어붙은 호수 「낚시터 화톳불」 옆에서 가는 발자국이 동쪽으로 이어진다고 한다.',
+    hello: [
+      { who: G, mood: 'shock', text: '사람이다! 곰을 피해 나룻배 밑에 숨었는데 얼음이 자꾸 울어서 나갈 수가 없었어요.' },
+      { who: G, text: '서쪽 「얼음 낚시터」 돌까지만 데려다주세요. 거기서부터는 단단한 길을 알아요.' },
+    ],
+    thanks: [
+      { who: G, mood: 'happy', text: '살았어요. 얼음 밑에 피는 꽃을 따러 왔다가 제가 얼음 밑에 갈 뻔했네요.' },
+      { who: G, text: '요새에 기침하는 사람이 많다면서요? 약은 제가 달일게요.' },
+    ],
+    reward: { materials: { jelly: 6, rime: 2 } },
+    errand: {
+      title: '시그리드의 얼음꽃', map: 'lake', place: 'holes', x: 104, y: 86, name: '얼음꽃',
+      ask: [
+        { who: G, text: '눈이 안 그치면서 기침병이 돌아요. 얼음꽃 뿌리면 금방 낫는데 제가 바구니를 두고 왔어요.' },
+        { who: G, text: '호수 동쪽 「숨구멍 낚시터」 물가에 피어요. 살얼음이 많으니 오래 서 있지 마세요.' },
+      ],
+      remind: '얼음꽃은 「숨구멍 낚시터」 물가에 있어요. 금이 간 얼음은 빨리 지나가시고요.',
+      found: [{ text: '숨구멍 가장자리에 투명한 꽃이 한 줄로 피어 있습니다. 뿌리는 뜻밖에 따뜻합니다.' }],
+      back: [
+        { who: G, mood: 'happy', text: '이렇게 많이요? 겨우내 쓰고도 남겠어요.' },
+        { who: G, text: '다 달이기엔 아까운데, 남은 건 어떻게 할까요?' },
+      ],
+      picks: [
+        { id: 'pot', label: '약으로 달이자', reply: '큰 솥을 걸게요. 냄새는 조금 참아 주세요.' },
+        { id: 'grow', label: '화분에 심자', reply: '눈 속에서도 피는 꽃이니까요. 보는 사람도 힘이 날 거예요.' },
+      ],
+      again: '얼음꽃을 다르게 쓰자고 한다',
+      reward: { materials: { rime: 4, jelly: 8 }, gems: ['emerald3'] },
+    },
+    day: [9.4, 14.7], night: [9.6, 20.4],
+    decor: { x: 7.9, y: 14.7, picks: { pot: [{ tex: 'lpc-town', frame: 'fire', frames: 5, glow: 0xffa050 }], grow: [{ tex: 'lpc-mine', frame: 'crystal2', glow: 0x9fe8ff, tint: 0xd8f4ff }] } },
+    chat: {
+      day: ['단맛이 나는 약은 없냐고요? 그건 약이 아니라 사탕이에요.', '서리 결정은 핥지 마세요. 벌써 두 명이나 혀가 붙었어요.'],
+      night: ['기침 소리가 줄었어요. 이런 밤엔 제가 제일 먼저 알아채요.', '곰은 겨울잠을 자야 하는데 다들 깨어 있어요. 곰도 피곤할 거예요.'],
+    },
+  },
+  {
+    id: 'ringer', name: O, map: 'lake', place: 'mast', x: 20, y: 52,
+    ring: ['spirit', 'spirit', 'skeleton', 'skeleton'],
+    cry: '물러가라, 이 불귀신들아!',
+    rumor: '얼어붙은 호수 「갇힌 배의 돛대」 둘레에 푸른 불빛이 모여든다고 한다.',
+    hello: [
+      { who: O, text: '고맙네. 저 서릿불은 종소리를 싫어하는데, 정작 내 종이 가라앉아 버렸지.' },
+      { who: O, mood: 'sad', text: '초소의 종지기였네. 종 없는 종지기라도 받아 준다면 요새로 가겠네.' },
+    ],
+    reward: { materials: { bone: 6, rime: 2 } },
+    errand: {
+      title: '오스발의 종 방망이', map: 'lake', place: 'belfry', x: 108, y: 19, name: '종 방망이',
+      waves: [['skeleton', 'skeleton'], ['spirit', 'spirit', 'skeleton']],
+      ask: [
+        { who: O, text: '종은 호수 밑에 있지만 종 방망이는 「기울어진 종탑」에 남아 있네. 여든 해 된 참나무지.' },
+        { who: O, text: '손을 대면 가라앉은 파수꾼들이 깰지도 모르네. 교대 종인 줄 알고 말일세.' },
+      ],
+      remind: '「기울어진 종탑」은 호수 북쪽 끝, 가라앉은 초소의 동쪽에 있네.',
+      found: [{ text: '종탑 기둥에 묵직한 방망이가 묶여 있습니다. 손잡이에 당번 이름이 빼곡히 새겨져 있습니다.' }],
+      back: [
+        { who: O, mood: 'happy', text: '이 손때를 보게. 부단장님도 젊을 때는 당번이셨지.' },
+        { who: O, text: '요새에 새 종을 달아 볼까 하네. 어떤 소리가 좋겠나?' },
+      ],
+      picks: [
+        { id: 'bell', label: '멀리 가는 큰 종', reply: '길 잃은 사람은 모두 듣겠군. 새벽잠은 포기하게.' },
+        { id: 'lamp', label: '소리 대신 등불', reply: '조용한 신호로군. 눈 오는 밤에는 그쪽이 나을지도 모르지.' },
+      ],
+      again: '신호를 바꾸자고 한다',
+      reward: { materials: { rime: 5, bone: 6 }, gems: ['topaz3'] },
+    },
+    day: [14.6, 7.6], night: [13.6, 3.4],
+    decor: { x: 16.4, y: 7.9, picks: { bell: [BASE, { tex: 'lpc-mine', frame: 'helm', up: 18, tint: 0xffd27a }], lamp: [BASE, { tex: 'lpc-mine', frame: 'lamp0', up: 18, glow: 0xffc060 }] } },
+    chat: {
+      day: ['종은 세게 친다고 멀리 가지 않네. 기다렸다 쳐야 멀리 가지.', '하루 세 번 울리면 사람들이 시간을 믿게 된다네.'],
+      night: ['밤 종은 한 번만. 두 번 치면 모두 칼을 들고 뛰어나오거든.', '호수 밑의 종이 울렸다고? …나도 들은 것 같네.'],
+    },
+  },
+  {
+    id: 'runner', name: R, map: 'lake', place: 'grave', x: 40, y: 31,
+    cry: '…누구신가. 교대인가?',
+    rumor: '얼어붙은 호수 「이름 새긴 얼음」 앞에 한 노인이 앉아 있다고 한다.',
+    hello: [
+      { who: R, text: '아니, 교대일 리가 없지. 나는 40년 전 교대를 부르러 떠났던 심부름꾼일세.' },
+      { who: R, mood: 'sad', text: '눈보라에 길을 잃어 봄에야 요새에 닿았네. 원정대가 전멸했다기에 말도 못 꺼냈지.' },
+      { who: R, mood: 'sad', text: '해마다 여기 와서 이름을 닦는다네. 다리가 말을 안 들으니, 같이 내려가도 되겠나?' },
+    ],
+    reward: { materials: { rime: 4 } },
+    errand: {
+      title: '베른트의 못 전한 편지', map: 'lake', place: 'camp-post', x: 24, y: 19, name: '부단장의 일지',
+      ask: [
+        { who: R, text: '부단장님이 쓰시던 일지가 「얼음 속의 막사」에 있을 걸세. 차마 들어가 보지 못했네.' },
+        { who: R, mood: 'sad', text: '무어라고 적으셨는지 알고 싶네. 나를 원망하셨대도 괜찮으이.' },
+      ],
+      remind: '「얼음 속의 막사」는 초소의 서쪽에 있네. 급할 것 없네, 40년을 기다렸으니.',
+      found: [
+        { text: '얼음 속에서 일지를 꺼냅니다. 마지막 장만 글씨가 또렷합니다.' },
+        { text: '「심부름 보낸 아이가 돌아오지 않는다. 부디 따뜻한 곳에 닿았기를.」' },
+      ],
+      back: [
+        { who: R, mood: 'sad', text: '…원망이 아니라 걱정을 하셨구먼. 이 늙은이를 아이라고 부르시다니.' },
+        { who: R, text: '이 일지를 어찌하면 좋겠나?' },
+      ],
+      picks: [
+        { id: 'keep', label: '간직하세요', reply: '그러겠네. 밤마다 한 장씩, 답장을 써 볼까 하네.' },
+        { id: 'show', label: '모두 볼 수 있게 두죠', reply: '그래, 북쪽을 지킨 사람이 있었다는 걸 모두 알아야지.' },
+      ],
+      again: '일지를 다르게 두자고 한다',
+      reward: { materials: { rime: 8 }, gems: ['sapphire3'] },
+    },
+    day: [17.5, 15.8], night: [10.4, 17.6],
+    decor: { x: 16.9, y: 16.8, picks: { keep: [{ tex: 'lpc-mine', frame: 'box0' }], show: [BASE, { tex: 'lpc-mine', frame: 'box0', up: 18 }] } },
+    chat: {
+      day: ['에드릭도 40년을 숨겼다더군. 늙은이 둘이 요즘 자주 걷는다네.', '발은 느려도 심부름은 지금도 할 수 있네. 이번엔 늦지 않을 걸세.'],
+      night: ['눈 오는 밤에는 아직도 뛰는 꿈을 꾼다네. 요즘은 도착하는 꿈이야.', '불가가 따뜻하구먼. 그분도 여기 앉으셨으면 좋았을 텐데.'],
     },
   },
 ];

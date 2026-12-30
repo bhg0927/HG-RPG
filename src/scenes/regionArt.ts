@@ -25,7 +25,10 @@ let softFor = '';
 /** 켤 때: 파일만 받아 둔다. 새 그림이 있으면 예전 몬스터 그림은 받지 않는다 (새 그림을 못 받았을 때만 그 자리에서 받는다) */
 export function preloadRegionFiles(scene: Phaser.Scene) {
   if (!HAS_CUTE) for (const n of Object.keys(REGION_SHEETS)) scene.load.binary(fileKey(n), url(n));
-  else for (const n of Object.keys(CUTE_REGION)) scene.load.binary(fileKey(`cute-${n}`), urlOf(n));
+  else {
+    for (const n of Object.keys(CUTE_REGION)) scene.load.binary(fileKey(`cute-${n}`), urlOf(n));
+    for (const n of ['stag', 'vice', 'nameless', 'bear', 'fox', 'merc-lancer']) scene.load.binary(fileKey(n), url(n)); // 긴 겨울의 것은 공개 그림뿐이다
+  }
 }
 
 /** 올리고 내릴 그림 하나 */

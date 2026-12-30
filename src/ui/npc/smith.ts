@@ -7,11 +7,11 @@ import { type MaterialId, MATERIALS, RECIPES, REROLL, REROLL_LOCK } from '../../
 import { SWAP_RATE, SWAP_RATE_ORE } from '../../data/services';
 import { failRefund, knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/services';
 import { GEMS, GEM_MAX_GRADE, GEM_TYPES, mergeGold } from '../../data/gems';
-import { OWN_RARITY, RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
+import { OWN_RARITY, RARITIES, SLOTS, SLOT_LABEL, STAT_LABEL, type Item, type Slot } from '../../data/items';
 import { INVENTORY_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
 import { addMaterials, canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
-import { bulkSellable, canTransfer, enhanceChance, enhanceCost, itemName, itemStats, transferCost, transferPlus } from '../../systems/items';
+import { bulkSellable, canRise, riseCost, canTransfer, enhanceChance, enhanceCost, itemName, itemStats, transferCost, transferPlus } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { GIANTS, HEART_COST } from '../../data/giants';
 import { POWER_BY_ID } from '../../data/powers';
@@ -76,9 +76,39 @@ export function renderSmith() {
         return itemCard(to, `가방의 <b class="r${from.rarity}">${esc(itemName(from))}</b> 에서<br>+${to.plus} → <b class="up">+${from.plus}</b> (원래 장비는 +0)`, `<button class="price ${armed ? 'danger' : ''}" data-act="move" data-slot="${slot}" ${s.gold < cost ? 'disabled' : ''}>${armed ? '한 번 더' : '옮기기'}<small>${goldHtml(cost)}</small></button>`);
       })
       .join('');
-    const head = moves ? `<h4 class="sect">강화 옮기기 <small>가방에서 가져오기, 실패 없음</small></h4>${moves}<h4 class="sect">강화하기</h4>` : '';
+    // 승급: 8단계 장비 → 9단계. 서리 결정을 얻어 본 다음부터
+    const rising = s.materials.rime === undefined ? [] : SLOTS.flatMap((slot) => (s.equip[slot] && canRise(s.equip[slot]!) ? [s.equip[slot]!] : []));
+    const rises = rising
+      .map((it) => {
+        const cost = riseCost(it);
+        const now = itemStats(it);
+        const up = itemStats({ ...it, up: true });
+        const diff = (Object.keys(now) as (keyof typeof now)[]).filter((k) => now[k] !== up[k]).map((k) => `${STAT_LABEL[k]} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
+        const armed = view.confirm === `rise:${it.uid}`;
+        return itemCard(it, `${diff}<br>${costHtml(cost)}`, `<button class="price ${armed ? 'danger' : ''}" data-act="rise" data-uid="${esc(it.uid)}" ${canAfford(s, cost) ? '' : 'disabled'}>${armed ? '한 번 더' : '승급'}</button>`);
+      })
+      .join('');
+    const riseHead = rises ? `<h4 class="sect">승급 <small>옵션 · 강화 · 보석은 그대로, 되돌리기 불가</small></h4>${rises}` : '';
+    acts.rise = (el) => {
+      const it = rising.find((x) => x.uid === el.dataset.uid);
+      if (!it || !canAfford(s, riseCost(it))) return;
+      if (view.confirm !== `rise:${it.uid}`) {
+        view.confirm = `rise:${it.uid}`;
+        renderSmith();
+        return;
+      }
+      view.confirm = null;
+      if (!pay(s, riseCost(it))) return;
+      it.up = true;
+      changed();
+      persist();
+      sfx('legend');
+      ui.toast(`승급 완료: ${itemName(it)}`, 'good');
+      renderSmith();
+    };
+    const head = moves ? `<h4 class="sect">강화 옮기기 <small>가방에서 가져오기, 실패 없음</small></h4>${moves}` : '';
     body = `<p class="note">장착 중인 장비 강화. 실패해도 단계 유지${refund ? ', <b>골드 절반 환급</b>' : ', 비용은 소모'}.${head ? '' : ' 벗은 장비의 강화가 더 높으면 여기서 옮기기 가능.'}</p>
-      <div class="ui-scroll list">${head}${rows}</div>`;
+      <div class="ui-scroll list">${riseHead}${head}${head || riseHead ? '<h4 class="sect">강화하기</h4>' : ''}${rows}</div>`;
     acts.move = (el) => {
       const p = pairs.find((x) => x.slot === el.dataset.slot);
       if (!p || s.gold < p.cost) return;
@@ -118,14 +148,14 @@ export function renderSmith() {
       renderSmith();
     };
   } else if (view.smithTab === 'craft') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated);
+    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated, !!s.flags.stagDefeated);
     const rows = RECIPES.map((r) => {
       const full = s.inventory.length >= INVENTORY_MAX;
       const art = iconHtml(CRAFT_ART[r.id] ?? 'copper_ring');
       return `<div class="card"><span class="gem-box r1">${art}</span><div class="c-main"><div class="c-title">${esc(r.name)}<small>${tier}단계</small></div><p>${esc(r.desc)}</p><div class="cost">${costHtml(r)}</div></div>
         <div class="c-side"><button data-act="craft" data-id="${r.id}" class="${canAfford(s, r) && !full ? 'primary' : ''}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div></div>`;
     }).join('');
-    body = `<p class="note">몬스터가 떨어뜨린 재료로 제작. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 상승.</p>
+    body = `<p class="note">몬스터가 떨어뜨린 재료로 제작. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 상승.${s.flags.dragonDefeated && !s.flags.stagDefeated ? ' 9단계는 고개의 우두머리를 쓰러뜨린 뒤.' : ''}</p>
       <div class="ui-scroll list">${rows}</div>`;
     acts.craft = (el) => {
       const r = RECIPES.find((x) => x.id === el.dataset.id);

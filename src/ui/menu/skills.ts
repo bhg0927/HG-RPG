@@ -5,7 +5,7 @@
 import { view, esc, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
 import { MAINS, SIG_MAIN, MAINS_OF, type MainId } from '../../data/mains';
-import { activeBuff, BUFF_IDS, BUFFS, buffUnlocked, type BuffId } from '../../data/buffs';
+import { activeBuff, activeBuffs, BUFF2_LEVEL, BUFF_IDS, BUFFS, buffUnlocked, type BuffId } from '../../data/buffs';
 import { SIG_STAGE } from '../../data/techs';
 import { ULT_FX, ULTS, ULTS_OF, type UltId, ultUnlocked, type WeaponUltId } from '../../data/ult';
 import { currentMain, currentMasteryLevel, currentUlt, persist, run, stats, ultNow } from '../../state/game';
@@ -78,6 +78,8 @@ function techPart(acts: Actions): string {
   const slot = view.skillSlot;
   const main = currentMain();
   const buff = activeBuff(s.buff, s.level);
+  const buffsNow = activeBuffs(s.buff, s.buff2, s.level);
+  const two = s.level >= BUFF2_LEVEL;
   const ultId = currentUlt();
   const ultOpen = ultUnlocked(s.level, ultId);
   const mLv = currentMasteryLevel();
@@ -109,7 +111,7 @@ function techPart(acts: Actions): string {
     BUFF_IDS.map((id) => {
       const d = BUFFS[id];
       const ok = buffUnlocked(id, s.level);
-      return { id, icon: techIcon(d.icon, 'green', ok ? '' : 'dim'), name: d.name, tag: `대기 ${sec(d.cooldown)}`, desc: d.desc, on: id === buff, lock: ok ? '' : `레벨 ${d.level}에 열림` };
+      return { id, icon: techIcon(d.icon, 'green', ok ? '' : 'dim'), name: d.name, tag: `대기 ${sec(d.cooldown)}`, desc: d.desc, on: buffsNow.includes(id), lock: ok ? '' : `레벨 ${d.level}에 열림` };
     });
   const ults = (): Pick[] =>
     ([...ULTS_OF[wt], ...(sig ? [sig.tech] : [])] as UltId[]).map((id) => {
@@ -123,7 +125,7 @@ function techPart(acts: Actions): string {
   const cur = list.find((p) => p.id === view.skillPick) ?? list.find((p) => p.on) ?? list[0];
   const hint = {
     main: '공격 버튼을 누르고 있으면 연속 발동',
-    buff: '켜진 동안 묵직한 한 방을 먹이면 가득 찬 상태가 가장 세게 폭발',
+    buff: `${two ? '버튼 한 번에 둘 다 발동, 대기시간은 긴 쪽. ' : ''}켜진 동안 묵직한 한 방을 먹이면 가득 찬 상태가 가장 세게 폭발`,
     ult: '쓰는 동안 무적',
   }[slot];
 
@@ -173,9 +175,20 @@ function techPart(acts: Actions): string {
   acts.buff = (el) => {
     const id = el.dataset.id as BuffId;
     if (!buffUnlocked(id, s.level)) return;
+    if (id === s.buff2) s.buff2 = buff;
     s.buff = id;
     persist();
     ui.toast(`버프 「${BUFFS[id].name}」`, 'good');
+    renderMenu();
+  };
+  /** 둘째 칸 (이미 첫째 칸에 있으면 자리를 바꾼다) */
+  acts.buff2 = (el) => {
+    const id = el.dataset.id as BuffId | '';
+    if (!two || (id && !buffUnlocked(id, s.level))) return;
+    if (id && id === buff) s.buff = buffsNow[1] ?? BUFF_IDS.find((b) => b !== id)!;
+    s.buff2 = id;
+    persist();
+    ui.toast(id ? `둘째 버프 「${BUFFS[id].name}」` : '둘째 버프 비움', 'good');
     renderMenu();
   };
   acts.ult = (el) => {
@@ -189,19 +202,24 @@ function techPart(acts: Actions): string {
     renderMenu();
   };
 
+  const buffButtons = (id: BuffId) => {
+    const at = buffsNow.indexOf(id);
+    const btn = (act: string, n: number, label: string) => (at === n ? `<div class="d-state">✓ ${label}</div>` : `<button class="primary" data-act="${act}" data-id="${id}">${label}에 넣기</button>`);
+    return `<div class="btns">${btn('buff', 0, '첫째 칸')}${btn('buff2', 1, '둘째 칸')}</div>`;
+  };
   const load = (id: typeof slot, icon: string, kind: string, name: string) => `<button class="${id === slot ? 'on' : ''}" data-act="slot" data-id="${id}">${icon}<small>${kind}</small><b>${esc(name)}</b></button>`;
   const gems = slot === 'main' ? (main ? mainRunes(s.techs, main, s.level) : []) : slot === 'ult' ? s.techs.runes.slice(0, runeSlots(s.level)) : [];
   const runeRow = gems.length ? `<button class="go-rune" data-act="torune"><span>끼운 룬</span>${gems.map((k) => (k ? runeGem(k) : '<span class="rune none"></span>')).join('')}<i>바꾸기 ›</i></button>` : '';
   const nr = nextReward(s.level);
   return `<div class="loadout">
       ${load('main', mainIcon(main), '주공격', main ? MAINS[main].name : '평타')}
-      ${load('buff', techIcon(BUFFS[buff].icon, 'green'), '버프', BUFFS[buff].name)}
+      ${load('buff', techIcon(BUFFS[buff].icon, 'green'), '버프', buffsNow.map((id) => BUFFS[id].name).join(' + '))}
       ${load('ult', techIcon(ULTS[ultId].icon, 'fire', ultOpen ? '' : 'dim'), '궁극기', ultOpen ? ULTS[ultId].name : `레벨 ${ULT_FX.level}에 열림`)}
     </div>
     <div class="ui-scroll" data-slot="${slot}">
       <div class="picks" style="--n:${Math.max(4, list.length)}">${list.map((p) => `<button class="${p === cur ? 'look' : ''} ${p.on ? 'on' : ''} ${p.lock ? 'lock' : ''}" data-act="look" data-id="${p.id}">${p.icon}<b>${esc(p.name)}</b></button>`).join('')}</div>
       <div class="detail"><div class="d-head"><b>${esc(cur.name)}</b><small>${esc(cur.tag)}</small></div><p>${esc(cur.desc)}</p>
-        ${cur.on ? '<div class="d-state">✓ 사용 중</div>' : cur.lock ? `<div class="d-state off">🔒 ${esc(cur.lock)}</div>` : `<button class="primary wide-btn" data-act="${slot}" data-id="${cur.id}">이 기술 쓰기</button>`}
+        ${slot === 'buff' && two && !cur.lock ? buffButtons(cur.id as BuffId) : cur.on ? '<div class="d-state">✓ 사용 중</div>' : cur.lock ? `<div class="d-state off">🔒 ${esc(cur.lock)}</div>` : `<button class="primary wide-btn" data-act="${slot}" data-id="${cur.id}">이 기술 쓰기</button>`}
         ${cur.extra ?? ''}</div>
       ${runeRow}${cur.evo ?? ''}
       <p class="note">${hint}${nr ? `<br>다음 보상 <b>레벨 ${nr.level}</b> ${esc(nr.text)}` : ''}</p></div>`;

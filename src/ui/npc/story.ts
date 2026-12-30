@@ -3,7 +3,10 @@
  */
 import { sfx } from '../../audio/sfx';
 import { type Answer, ANSWERS, type Chapter, type ClueId, CLUES, ECHOES, type Line, ME } from '../../data/chapters';
+import { NAME_IDS, type NamePiece } from '../../data/names';
 import { persist, run } from '../../state/game';
+import { nameAt, nameSoFar } from '../../systems/names';
+import { earnedTitles, titleName } from '../../systems/titles';
 import { chapterLines, clueAt, cluesFound, findClue, nextEcho } from '../../systems/story';
 import { face } from '../parts';
 import { esc, show } from '../panel';
@@ -49,7 +52,7 @@ export function playLines(title: string, lines: Line[], onDone: () => void, choi
 /** 한 장. 처음 보면 기록하고, 촌장의 물음에 아직 답하지 않았으면 고르게 한다 */
 export function playChapter(c: Chapter, onDone: () => void) {
   const st = run.save.story;
-  const lines = chapterLines(c, st.clues);
+  const lines = chapterLines(c, st.clues, st.forgave);
   const seen = () => {
     if (!st.seen.includes(c.id)) st.seen.push(c.id);
     persist();
@@ -73,8 +76,27 @@ export function readClue(id: ClueId, onDone: () => void) {
   playLines(c.name, c.lines, onDone);
 }
 
+/** 겨울의 이름이 새겨진 선돌 */
+function readName(n: NamePiece) {
+  playLines('이름 조각', n.lines, () => {
+    const { names } = run.save.winter;
+    if (names.includes(n.id)) return;
+    const before = earnedTitles(run.save);
+    names.push(n.id);
+    names.sort((a, b) => NAME_IDS.indexOf(a) - NAME_IDS.indexOf(b));
+    persist();
+    sfx('legend');
+    ui.banner(`이름 조각 「${n.letter}」`, `겨울의 이름 「${nameSoFar(names)}」 · ${n.move}: ${n.weak}`, '#9fe0ff');
+    for (const t of earnedTitles(run.save)) if (!before.includes(t)) ui.toast(`🏅 새 칭호 「${titleName(t)}」 (메뉴 → 능력에서 달기)`, 'item', '#ffd27a');
+    ui.hooks.nameFound(n.id);
+  });
+}
+
 /** 명소에서 살펴보기 · 균열에 귀 기울이기 */
 export function lookClue() {
+  // 이름을 새긴 선돌이면 그것부터
+  const stone = ui.hereAt && nameAt(ui.here, ui.hereAt.x, ui.hereAt.y);
+  if (stone) return readName(stone);
   const echo = ui.here === 'deep';
   const c = echo ? nextEcho(run.save) : ui.hereAt && clueAt(ui.here, ui.hereAt.x, ui.hereAt.y);
   if (!c) return;

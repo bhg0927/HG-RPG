@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const URL_ = process.env.SMOKE_URL ?? 'http://localhost:4199/';
 const OUT = process.argv[2];
 if (OUT) mkdirSync(OUT, { recursive: true });
-const MAPS = ['town', 'field', 'dungeon', 'forest', 'den', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'mine', 'quarry', 'deep'];
+const MAPS = ['town', 'field', 'dungeon', 'forest', 'den', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'mine', 'quarry', 'deep'];
 const BUFFS = ['cry', 'guard', 'gale', 'infuse', 'counter'];
 const TABS = ['bag', 'skills', 'journal', 'stats', 'codex', 'settings'];
 const problems = [];
@@ -30,8 +30,8 @@ async function open(label, ctx) {
     window.__spawn = await import('/src/scenes/world/spawns.ts');
     const s = window.rpg.run.save;
     s.level = 60; s.gold = 9999; s.potions = 5;
-    for (const k of Object.keys(s.flags)) s.flags[k] = true;
-    s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5', 'w1']; s.story.forgave = 'yes'; // 요새의 이야기 장면은 story 에서 따로 본다
+    for (const k of Object.keys(s.flags)) s.flags[k] = k !== 'namelessDefeated'; // 결말은 nameless 에서 따로 본다
+    s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5', 'w1', 'w2', 'w3']; s.winter.asked = true; s.story.forgave = 'yes'; // 요새의 이야기 장면은 story 에서 따로 본다
     for (const w of ['sword', 'axe', 'staff']) s.mastery[w] = 20000;
     window.rpg.run.version++;
   });
@@ -96,7 +96,7 @@ async function buffs() {
       }
       if (id === 'counter') { const n = []; for (let i = 0; i < 4; i++) n.push(hurt()); out.n = n; out.ok = n.slice(0, 3).every((h) => h.lost === 0 && h.back > 0) && n[3].lost > 0; }
       // 저절로 꺼지고, 대기가 끝나기 전에는 다시 켜지지 않는다
-      p.buffUntil = w.time.now + 60; await until(120); out.off = !p.buffOn();
+      for (const k in p.buffEnds) p.buffEnds[k] = w.time.now + 60; await until(120); out.off = !p.buffOn();
       window.rpg.controls.buffQueued = true; await until(120); out.wait = !p.buffOn();
       return out;
     }, id);
@@ -217,7 +217,9 @@ async function evos(part) {
       for (let i = 0; i < 3; i++) { C.hitEnemy(e, 0.01, { heavy: false, knock: 0, fromX: p.x, fromY: p.y }); await window.__wait(270); }
       C.burstAgain.delete(e); C.wave15At = 1e12; p.endBuff();
       const h = e.hp;
+      const luck = Math.random; Math.random = () => 0.99; // 치명타 운을 뺀다
       C.hitEnemy(e, 0.01, { heavy: true, finisher: true, knock: 0, fromX: p.x, fromY: p.y });
+      Math.random = luck;
       await window.__wait(200);
       out[`det_${!!power}`] = [Math.round(h - e.hp), C.statesOf(e).length];
     }
@@ -1024,7 +1026,7 @@ async function regionArt() {
   const page = await open('지역 그림');
   await page.evaluate(() => { const m = window.rpg.run.save.mercs; m.owned = ['archer', 'mage']; m.party = ['archer', 'mage']; });
   await page.context().setOffline(true); // 켠 뒤로는 인터넷 없이
-  const tour = ['town', 'field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'deep'];
+  const tour = ['town', 'field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'deep'];
   const sums = [];
   const slow = [];
   for (const round of [1, 2]) {
@@ -1183,7 +1185,7 @@ async function options() {
     const pain = () => G.stats().def + 60;
     out.trapRes = near(await ratio('trapRes', 25, () => sturdy(() => p.hurtTrap(pain() * 4, p.x, p.y))), 0.75) && near(await ratio('trapRes', 25, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y))), 1);
     out.guard = Math.abs((await ratio('guard', 8, () => sturdy(() => p.hurt(pain() * 4, p.x, p.y)))) - 0.92) < 0.02;
-    const buff = async (what) => { p.endBuff(); p.useBuff(w.time.now); return (what === 'ms' ? p.buffUntil : p.buffReadyAt) - w.time.now; };
+    const buff = async (what) => { p.endBuff(); p.useBuff(w.time.now); return (what === 'ms' ? Math.max(...Object.values(p.buffEnds)) : p.buffReadyAt) - w.time.now; };
     out.buffMs = near(await ratio('buffMs', 15, () => buff('ms')), 1.15);
     out.buffCd = near(await ratio('buffCd', 10, () => buff('cd')), 0.9);
     out.potion = near(await ratio('potion', 25, async () => { run.save.potions = 5; p.potionReadyAt = 0; p.hp = 10; p.drinkPotion(w.time.now); return p.hp - 10; }), 1.25);
@@ -1947,7 +1949,7 @@ async function story() {
   const wait = (f) => page.waitForFunction(f, null, { timeout: 8000 }).then(() => true, () => false);
   const isScene = () => wait(() => !!document.querySelector('.ui-modal:not(.hidden) .ui-panel.scene'));
   const FLAGS = ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated'];
-  await save(() => { const s = window.rpg.run.save; s.story = { seen: [], clues: [], forgave: '' }; for (const k of ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated']) s.flags[k] = false; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
+  await save(() => { const s = window.rpg.run.save; s.story = { seen: [], clues: [], forgave: '' }; for (const k of ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated', 'stagDefeated', 'namelessDefeated', 'viceDefeated']) s.flags[k] = false; s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
   // 단서: 실제로 그 자리에 서서 버튼으로 읽는다
   const clues = await page.evaluate(async () => (await import('/src/data/chapters.ts')).CLUES.map(({ id, map, x, y }) => ({ id, map, x, y })));
   let at = '';
@@ -2155,7 +2157,7 @@ async function people2(part) {
   const page = await open(`사람 ${part}`);
   const bad = (t) => problems.push(`[사람 ${part}] ${t}`);
   const defs = await page.evaluate(async () => JSON.parse(JSON.stringify((await import('/src/data/people.ts')).PEOPLE)));
-  const list = defs.filter((p) => (part === 1 ? ['forest', 'mine'] : ['swamp', 'volcano']).includes(p.map));
+  const list = defs.filter((p) => [['forest', 'mine'], ['swamp', 'volcano'], ['lake']][part - 1].includes(p.map));
   const at = (id) => page.evaluate((id) => window.rpg.run.save.people[id].at, id);
   const near = () => page.evaluate(() => window.rpg.controls.interact);
   const stand = (x, y) => page.evaluate(([x, y]) => { const w = window.game.scene.getScene('world'); w.player.hurt = () => false; w.player.body.reset((x + 0.5) * 16, (y + 0.5) * 16); }, [x, y]);
@@ -2173,7 +2175,7 @@ async function people2(part) {
     await clear(); await stand(x, y + 1); await page.waitForTimeout(500); await shot(page, name);
     return beat(npc);
   };
-  await page.evaluate(() => { window.rpg.run.save.clock = 0; window.rpg.run.save.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; });
+  await page.evaluate(() => { window.rpg.run.save.clock = 0; window.rpg.run.save.visited = ['field', 'forest', 'mine', 'swamp', 'volcano']; window.rpg.run.save.winter.lake = ['shore', 'angler', 'isle', 'post']; });
   for (const p of list) {
     if (!(await walkTo(p.map, p.x, p.y, p.id, `folk-${p.id}-1`))) continue;
     await talk(p.id); await read(p.bring && 'c0', `folk-${p.id}-2`);
@@ -2274,7 +2276,8 @@ async function practice(ids) {
   const entries = () => page.evaluate(() => window.game.scene.getScene('world').entryCount);
   await page.evaluate(() => {
     const s = window.rpg.run.save;
-    s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano', 'den', 'quarry', 'lair', 'peak', 'dungeon']; s.potions = 5; s.ultCd = 7000; s.portal = { map: 'field', x: 400, y: 400, rev: 1 };
+    s.flags.namelessDefeated = true; s.story.seen.push('w4');
+    s.visited = ['field', 'forest', 'mine', 'swamp', 'volcano', 'den', 'quarry', 'lair', 'peak', 'dungeon', 'antler', 'watch', 'throne']; s.potions = 5; s.ultCd = 7000; s.portal = { map: 'field', x: 400, y: 400, rev: 1 };
     for (const k of Object.keys(s.awaken)) s.awaken[k] = { unlocked: 4, pick: 2 };
   });
   await go(page, 'town');
@@ -2303,7 +2306,8 @@ async function practice(ids) {
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); for (const e of w.livingEnemies()) if (e !== w.boss) e.takeHit(1e9, false, 0, false); });
     // 이기기 → 다시 → 쓰러지기 → 요새로
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.player.invulnUntil = Infinity; const hit = () => { if (!w.boss.alive) return; w.boss.takeHit(1e9, false, 0, true); setTimeout(hit, 150); }; hit(); });
-    await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: 15000 }).catch(() => {});
+    // 이름 없는 겨울은 긴 밤 두 번을 지나야 쓰러진다
+    await page.waitForFunction(() => window.rpg.ui.isOpen(), null, { timeout: id === 'nameless' ? 90000 : 15000 }).catch(() => {});
     if (!(await text()).includes('연습 종료: 승리')) { bad(`${id}: 이긴 창이 안 뜸 ${(await text()).slice(0, 40)}`); }
     if (id === ids[0]) await shot(page, 'practice-win');
     n = await entries();
@@ -2364,7 +2368,7 @@ async function echo() {
     if (!(await text()).includes('금 안의 사람')) bad('다른 장면');
     for (let k = 0; k < 4; k++) { await insides(page, `echo-scene-${k}`); await shot(page, `echo-scene-${k}`); await click('[data-act=next]'); }
     if (!(await page.evaluate(() => window.rpg.run.save.story.seen.includes('c6')))) bad('장면이 기록되지 않음');
-    await page.evaluate(() => window.rpg.ui.talk('elder'));
+    await page.evaluate(() => { window.rpg.run.save.flags.namelessDefeated = false; window.rpg.ui.talk('elder'); });
     if (!(await text()).includes('버티고 계시네')) bad('촌장의 말이 그대로');
   }
   await page.close();
@@ -2380,7 +2384,7 @@ async function winter() {
   for (let i = 0; i < 6; i++) { await page.evaluate(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
   if (!(await page.evaluate(() => window.rpg.run.save.story.seen.includes('w1')))) problems.push(`[${label}] 첫눈 장면이 끝나지 않음`);
   await go(page, 'pass');
-  for (const [i, id] of ['foot', 'wind', 'ridge'].entries()) {
+  for (const [i, id] of ['foot', 'wind', 'ridge', 'cliff', 'brink'].entries()) {
     await page.evaluate((i) => {
       const w = window.game.scene.getScene('world');
       w.open.paused = true;
@@ -2390,6 +2394,20 @@ async function winter() {
       window.rpg.ui.talk('beacon');
     }, i);
     await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('지핀다'))?.click());
+    // 벼랑: 장작을 실제로 날라 본다. 끝: 돌풍이 부는 순간을 찍는다
+    if (id === 'cliff') {
+      await page.evaluate(() => { const w = window.game.scene.getScene('world'); const o = w.winter.vigil.piles[0]; w.player.body.reset(o.x, o.y); });
+      await page.waitForFunction(() => window.game.scene.getScene('world').winter.vigil.load, null, { timeout: 4000 });
+      await shot(page, 'winter-logs');
+      const cap = await page.evaluate(() => { const w = window.game.scene.getScene('world'); const v = w.winter.vigil; w.player.body.reset(v.b.x, v.b.y + 26); return v.cap; });
+      await page.waitForFunction((cap) => window.game.scene.getScene('world').winter.vigil.cap > cap, cap, { timeout: 4000 });
+      await page.evaluate(() => { window.game.scene.getScene('world').winter.vigil.cap = 1; });
+    }
+    if (id === 'brink') {
+      await page.evaluate(() => { window.game.scene.getScene('world').winter.vigil.ms = 4900; });
+      await page.waitForFunction(() => window.game.scene.getScene('world').winter.vigil.wind === 'blow', null, { timeout: 4000 });
+      await shot(page, 'winter-gust');
+    }
     await page.waitForFunction(() => window.game.scene.getScene('world').livingEnemies().filter((e) => e.horde).length >= 3, null, { timeout: 8000 });
     await shot(page, `winter-vigil-${id}`);
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.winter.vigil.wave = 9; w.winter.vigil.heat = 0.999; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); } });
@@ -2398,13 +2416,308 @@ async function winter() {
     await shot(page, `winter-lit-${id}`);
   }
   const r = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return { stones: w.npcs.filter((n) => n.id === 'waypoint').length, ice: w.map.rows.join('').includes('IIIII'), storm: w.winter.storm }; });
-  if (r.stones !== 3 || r.ice) problems.push(`[${label}] 다 살린 뒤의 고개가 다름: ${JSON.stringify(r)}`);
+  if (r.stones !== 5 || r.ice) problems.push(`[${label}] 다 살린 뒤의 고개가 다름: ${JSON.stringify(r)}`);
   await page.waitForFunction(() => document.body.textContent.includes('큰 뿔의 그림자') || document.body.textContent.includes('눈보라가 물러갑니다'), null, { timeout: 12000 });
+  for (let i = 0; i < 4; i++) { await page.evaluate(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
+  await stag(page, label);
+  await page.close();
+}
+/** 큰사슴: 돌진이 기둥에 막히면 멍해지고, 쓰러뜨리면 기록 · 장비 · 새 장면. 대장간의 승급까지 */
+async function stag(page, label) {
+  const bad = (t) => problems.push(`[${label}] 큰사슴: ${t}`);
+  await page.evaluate(() => { const s = window.rpg.run.save; s.level = 62; s.flags.stagDefeated = false; s.story.seen = s.story.seen.filter((c) => c !== 'w2'); });
+  await go(page, 'antler');
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss?.kind === 'stag', null, { timeout: 8000 });
+  await page.waitForTimeout(900);
+  await shot(page, 'stag-room');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); const b = w.boss; w.player.hurt = () => false; const p = b.pillars[0]; const a = Math.atan2(p.y - b.y, p.x - b.x); w.player.body.reset(p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24); b.notice(); b.chargesLeft = 1; b.halt(); b.nextAttackAt = Infinity; b.charge(w.time.now, w.player); });
+  await page.waitForTimeout(500);
+  await shot(page, 'stag-charge');
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.exposed, null, { timeout: 4000 }).catch(() => bad('기둥에 부딪혀도 멍해지지 않음'));
+  await shot(page, 'stag-stunned');
+  await page.evaluate(() => { const b = window.game.scene.getScene('world').boss; b.hp = b.maxHp * 0.49; });
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.raging, null, { timeout: 9000 }).catch(() => bad('2단계가 안 됨'));
+  await page.waitForTimeout(1500);
+  await shot(page, 'stag-rage');
+  await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.boss.hp = 1; });
+  await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); if (w.boss?.alive) { w.boss.hp = 1; w.playerBlast(w.boss.x, w.boss.y, 60, { mult: 9, heavy: true, knock: 0, proc: false }); } return window.rpg.run.save.flags.stagDefeated; }, null, { timeout: 8000, polling: 200 }).catch(() => bad('쓰러뜨려도 기록이 없음'));
+  await page.waitForFunction(() => document.body.textContent.includes('낡은 매듭'), null, { timeout: 8000 }).catch(() => bad('처치 장면이 없음'));
+  await shot(page, 'stag-down');
+  await page.evaluate(() => window.rpg.ui.close());
+  await go(page, 'town');
+  await page.waitForFunction(() => document.body.textContent.includes('겨울의 문지기'), null, { timeout: 8000 }).catch(() => bad('요새 장면이 없음'));
+  for (let i = 0; i < 7; i++) { await page.evaluate(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
+  await page.evaluate(() => {
+    const { run, ui } = window.rpg; const s = run.save;
+    s.equip.weapon = { uid: 'r1', base: 'obsidian_sword', rarity: 2, tier: 8, affixes: [{ stat: 'atk', value: 5 }], plus: 6 };
+    s.equip.ring = { uid: 'r2', base: 'drakefire_ring', rarity: 2, tier: 8, affixes: [], plus: 3 };
+    s.materials.rime = 12; s.materials.ore = 20; s.gold = 90000; run.version++;
+    ui.talk('smith');
+  });
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('대장간 열기'))?.click());
+  await page.waitForTimeout(300);
+  await shot(page, 'smith-rise');
+  await page.evaluate(() => document.querySelector('[data-act=rise]')?.click());
+  if (await page.evaluate(() => window.rpg.run.save.equip.weapon.up)) bad('한 번 눌러 승급됨');
+  await page.evaluate(() => document.querySelector('[data-act=rise]')?.click());
+  const it = await page.evaluate(() => { const s = window.rpg.run.save; return [s.equip.weapon.up, s.equip.weapon.plus, s.equip.weapon.affixes.length, s.materials.rime, s.gold]; });
+  if (it.join() !== 'true,6,1,2,85000') bad(`승급 결과가 다름 ${it}`);
+  await shot(page, 'smith-rose');
+  // 버프 둘째 칸 (레벨 65): 메뉴에서 고르고, 버튼 한 번에 둘 다 켜진다
+  await page.evaluate(() => { const { run, ui } = window.rpg; ui.close(); run.save.level = 70; run.save.buff = 'cry'; run.save.buff2 = ''; run.version++; ui.openMenu('skills'); document.querySelector('[data-act=slot][data-id=buff]')?.click(); document.querySelector('[data-act=look][data-id=guard]')?.click(); document.querySelector('[data-act=buff2][data-id=guard]')?.click(); });
+  await page.waitForTimeout(400);
+  await shot(page, 'buff-two');
+  await page.evaluate(() => { window.rpg.ui.close(); window.rpg.controls.buffQueued = true; });
+  await page.waitForFunction(() => { const p = window.game.scene.getScene('world').player; return p.buffOn('cry') && p.buffOn('guard'); }, null, { timeout: 4000 }).catch(() => bad('버프 둘이 함께 켜지지 않음'));
+  // 처음 고개에 들어갈 때 겨울의 세기를 묻는다
+  await page.evaluate(() => { window.rpg.run.save.winter = { fires: [], lake: [], hard: false, asked: false, names: [] }; });
+  await go(page, 'pass');
+  await page.waitForFunction(() => document.body.textContent.includes('북쪽의 겨울'), null, { timeout: 6000 }).catch(() => bad('겨울 고르기 창이 없음'));
+  await shot(page, 'winter-ask');
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '혹한')?.click());
+  await page.waitForTimeout(1500);
+  const lv = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return [w.map.id, 0, w.map.open.areaAt(w.player.x / 16, w.player.y / 16).level, window.rpg.ui.isOpen()]; });
+  if (lv[2] < 60 || lv[3]) bad(`혹한으로 바뀌지 않음 ${lv}`);
+}
+/** 긴 겨울 2막: 호수의 화톳불(곰 · 갈라지는 얼음) · 살얼음 · 몬스터 */
+async function lake() {
+  const label = '호수';
+  const bad = (t) => problems.push(`[${label}] ${t}`);
+  const page = await open(label);
+  await page.evaluate(() => { const s = window.rpg.run.save; s.level = 70; s.flags.stagDefeated = true; s.winter.fires = ['foot', 'wind', 'ridge', 'cliff', 'brink']; s.winter.lake = []; s.winter.asked = true; });
+  await go(page, 'lake');
+  const kinds = await page.evaluate(() => { const o = window.game.scene.getScene('world').map.open; return [...new Set(o.spawns.map((s) => s.variant ?? s.kind))]; });
+  for (const k of ['fox', 'bear', 'frostwisp', 'drowned', 'oldbear']) if (!kinds.includes(k)) bad(`${k} 가 없음`);
+  // 여우 · 곰 · 늙은 곰: 공격까지 실제로 돌려 본다
+  await page.evaluate(async () => {
+    const { makeEnemy } = window.__spawn; const w = window.game.scene.getScene('world'); const p = w.player;
+    w.open.paused = true; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
+    p.body.reset(64.5 * 16, 104 * 16); window.__hits = 0; p.hurt = () => { window.__hits++; return true; };
+    window.__foes = [makeEnemy(w, 'fox', p.x + 50, p.y - 26), makeEnemy(w, 'fox', p.x - 54, p.y - 20), makeEnemy(w, 'bear', p.x + 40, p.y + 34), makeEnemy(w, 'bear', p.x - 60, p.y + 50, false, undefined, 'oldbear')];
+    for (const e of window.__foes) e.notice();
+  });
+  await page.waitForTimeout(900);
+  await shot(page, 'lake-foes');
+  await page.waitForFunction(() => window.__hits >= 2, null, { timeout: 12000 }).catch(() => bad('여우와 곰이 때리지 못함'));
+  await shot(page, 'lake-foes2');
+  // 살얼음: 서 있으면 깨지고, 단단한 얼음에서는 아무 일도 없다
+  const thin = await page.evaluate(async () => {
+    const { lakeIce } = await import('/src/data/lakeMap.ts'); const w = window.game.scene.getScene('world'); const p = w.player;
+    for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
+    let best = null; for (let y = 72; y < 95; y++) for (let x = 20; x < 100; x++) if ([-1, 0, 1].every((i) => [-1, 0, 1].every((j) => lakeIce(x + i, y + j) === 2)) && !w.solidAt(x * 16 + 8, y * 16 + 8)) best ??= [x, y];
+    if (!best) return false; window.__hits = 0; p.body.reset(best[0] * 16 + 8, best[1] * 16 + 8); return best;
+  });
+  if (!thin) bad('살얼음이 없음');
+  await page.waitForTimeout(1250);
+  await shot(page, 'lake-thin');
+  await page.waitForFunction(() => window.__hits === 1, null, { timeout: 4000 }).catch(() => bad('살얼음이 깨지지 않음'));
+  await shot(page, 'lake-broke');
+  for (const [i, id] of ['shore', 'angler', 'isle', 'post'].entries()) {
+    await page.evaluate((i) => {
+      const w = window.game.scene.getScene('world'); w.open.paused = true;
+      for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
+      const f = w.winter.beacons[i]; window.__hits = 0;
+      w.player.body.reset(f.x, f.y + 26); window.rpg.ui.talk('beacon');
+    }, i);
+    await shot(page, `lake-ask-${id}`);
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('지핀다'))?.click());
+    if (id === 'shore' || id === 'post') {
+      await page.evaluate(() => { window.game.scene.getScene('world').winter.vigil.heat = 0.36; });
+      await page.waitForFunction(() => window.game.scene.getScene('world').winter.vigil?.brute, null, { timeout: 5000 }).catch(() => bad('큰 곰이 오지 않음'));
+      await page.evaluate(() => { const w = window.game.scene.getScene('world'); const v = w.winter.vigil; for (const e of v.foes) if (e !== v.brute) { e.alive = false; e.destroy(); } });
+      await page.waitForFunction(() => { const v = window.game.scene.getScene('world').winter.vigil; const b = v.brute; return b && Math.hypot(b.x - v.b.x, b.y - v.b.y) < 34; }, null, { timeout: 9000 }).catch(() => bad('곰이 불까지 오지 않음'));
+      const h0 = await page.evaluate(() => window.game.scene.getScene('world').winter.vigil.heat);
+      await page.waitForTimeout(700);
+      await shot(page, `lake-brute-${id}`);
+      if ((await page.evaluate(() => window.game.scene.getScene('world').winter.vigil.heat)) >= h0) bad('곰이 짓밟아도 불길이 줄지 않음');
+    }
+    if (id === 'angler' || id === 'post') {
+      await page.evaluate(() => { const v = window.game.scene.getScene('world').winter.vigil; v.nextCrack = 0; });
+      await page.waitForTimeout(500);
+      await shot(page, `lake-crack-${id}`);
+      await page.waitForFunction(() => window.__hits > 0, null, { timeout: 5000 }).catch(() => bad('갈라지는 얼음에 맞지 않음'));
+    }
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.winter.vigil.cap = 1; w.winter.vigil.wave = 9; w.winter.vigil.heat = 0.999; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); } });
+    await page.waitForFunction((id) => window.rpg.run.save.winter.lake.includes(id), id, { timeout: 5000 });
+    await page.waitForTimeout(1200);
+    await shot(page, `lake-lit-${id}`);
+  }
+  if (await page.evaluate(() => window.game.scene.getScene('world').npcs.filter((n) => n.id === 'waypoint').length) !== 4) bad('길잡이 돌이 넷이 아님');
+  await page.waitForFunction(() => document.body.textContent.includes('종소리가 한 번'), null, { timeout: 12000 }).catch(() => bad('마지막 장면이 없음'));
+  await shot(page, 'lake-end');
+  await page.close();
+}
+/** 얼어붙은 부단장: 때리면 되갚고, 기다리면 무너진다 · 2단계 · 졸개 · 처치 장면 · 요새의 장 · 창병 */
+/** 긴 겨울 종막: 이름 돌 · 겨울의 왕좌 · 긴 밤 · 용의 불 · 결말 · 각성 */
+async function nameless() {
+  const page = await open('겨울의 왕좌');
+  const st = (f, a) => page.evaluate(f, a);
+  const bad = (m) => problems.push(`[nameless] ${m}`);
+  await st(() => { const s = window.rpg.run.save; s.level = 80; s.met = ['stag', 'vice', 'nameless']; for (const k of ['chiefDefeated', 'wolfDefeated', 'golemDefeated', 'hydraDefeated', 'dragonDefeated', 'stagDefeated', 'viceDefeated']) s.flags[k] = true; s.flags.namelessDefeated = false; for (const k in s.awaken) if (!['stag', 'vice', 'nameless'].includes(k)) s.awaken[k] = { unlocked: 1, pick: 1 }; s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'w1', 'w2', 'w3']; s.story.forgave = 'yes'; s.winter = { fires: ['foot', 'wind', 'ridge', 'cliff', 'brink'], lake: [], hard: false, asked: true, names: [] }; window.rpg.run.hp = 99999; });
+  // 이름 돌 넷
+  for (const [map, x, y, letter] of [['pass', 17, 84, '하'], ['pass', 112, 38, '얀'], ['lake', 45, 32, '고'], ['lake', 111, 16, '요']]) {
+    await go(page, map);
+    await st(([x, y]) => window.game.scene.getScene('world').player.body.reset(x * 16 + 8, y * 16 + 24), [x, y]);
+    await page.waitForTimeout(700);
+    if (letter !== '얀') await shot(page, `nameless-stone-${letter}`);
+    await st(([x, y]) => { const { ui } = window.rpg; ui.close(); ui.hereAt = { x: x + 0.5, y: y + 1 }; ui.talk('clue'); }, [x, y]);
+    await page.waitForTimeout(150);
+    if (!(await st(() => document.body.textContent)).includes(`「${letter}」`)) bad(`${letter} 돌의 글이 안 나옴`);
+    for (let i = 0; i < 3; i++) { await st(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(100); }
+  }
+  const got = await st(() => window.rpg.run.save.winter.names.join());
+  if (got !== 'ring,spear,breath,gust') bad(`이름 조각 ${got}`);
+  await st(() => { window.rpg.run.save.winter.names = []; });
+  await go(page, 'throne');
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss?.kind === 'nameless', null, { timeout: 8000 });
+  await page.waitForTimeout(900);
+  await shot(page, 'nameless-room');
+  await st(() => { const w = window.game.scene.getScene('world'); const b = w.boss, p = w.player; window.__hits = 0; p.hurt = (a) => { if (Math.abs(a - b.stats.atk * 0.55) < 0.01) window.__hits++; return true; }; b.maxHp = b.hp = 1e7; b.notice(); p.body.reset(b.x, b.y + 40); });
+  for (const [name, s, ms, y] of [['claw', 'claw', 400, 34], ['ring', 'ringWind', 1500, 90], ['spear', 'spearWind', 1700, 80], ['breath', 'breathWind', 1200, 80], ['gust', 'gustWind', 1700, 80]]) {
+    await st(([name, y]) => { const w = window.game.scene.getScene('world'); const b = w.boss, p = w.player; const t = w.time.now; p.body.reset(b.x, b.y + y); const r = Math.random; const pool = y < 60 ? ['claw', 'claw', 'ring', 'breath', 'gust'] : ['ring', 'spear', 'breath', 'gust', 'spear']; b.lastMove = ''; Math.random = () => (pool.indexOf(name) + 0.5) / pool.length; b.choose(t, y, p); Math.random = r; }, [name, y]);
+    const now = await st(() => window.game.scene.getScene('world').boss.s);
+    if (now !== s) bad(`${name}: ${now}`);
+    await page.waitForTimeout(ms);
+    await shot(page, `nameless-${name}`);
+    await page.waitForFunction(() => ['chase', 'recover'].includes(window.game.scene.getScene('world').boss.s), null, { timeout: 8000 }).catch(() => bad(`${name} 가 끝나지 않음`));
+  }
+  // 밤을 건너뛰고 쓰러지지 않는다
+  await st(() => { const b = window.game.scene.getScene('world').boss; b.exposed = false; b.takeHit(9.9e6, false, 0, false); });
+  const kept = await st(() => { const b = window.game.scene.getScene('world').boss; return b.hp / b.maxHp; });
+  if (kept < 0.6 || kept > 0.66) bad(`첫 밤 앞의 체력 ${kept}`);
+  const night = async (n) => {
+    await page.waitForFunction(() => window.game.scene.getScene('world').boss.haven, null, { timeout: 14000 }).catch(() => bad(`${n}째 밤이 안 옴`));
+    await st(() => { const w = window.game.scene.getScene('world'); w.time.paused = false; const h = w.boss.haven; w.player.body.reset(h.x, h.y + 18); window.__hits = 0; });
+    await page.waitForTimeout(2300);
+    const warm = await st(() => window.__hits);
+    if (warm) bad(`불 곁에서 ${warm}번 얼었다`);
+    await shot(page, `nameless-night${n}`);
+    await st(() => { const w = window.game.scene.getScene('world'); window.__stay = setInterval(() => { const h = w.boss?.haven; if (h) w.player.body.reset(h.x, h.y + 18); }, 60); });
+  };
+  await night(1);
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.exposed, null, { timeout: 30000 }).catch(() => bad('밤이 끝나도 빈틈이 없음'));
+  await st(() => clearInterval(window.__stay));
+  await st(() => { const b = window.game.scene.getScene('world').boss; b.hp = b.maxHp * 0.32; });
+  await night(2);
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.s === 'call', null, { timeout: 30000 }).catch(() => bad('이름을 부르지 않음'));
+  await page.waitForTimeout(700);
+  await shot(page, 'nameless-call');
+  await st(() => clearInterval(window.__stay));
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.exposed, null, { timeout: 4000 }).catch(() => bad('용의 불이 안 옴'));
+  await shot(page, 'nameless-dragon');
+  await st(() => { window.game.scene.getScene('world').boss.brightAt = 0; });
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.beacon, null, { timeout: 14000 }).catch(() => bad('밝게 타는 화로가 없음'));
+  await page.waitForTimeout(600);
+  await shot(page, 'nameless-ready');
+  await st(() => { const w = window.game.scene.getScene('world'); const f = w.boss.beacon; w.player.body.reset(f.x, f.y + 18); });
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.exposed, null, { timeout: 3000 }).catch(() => bad('화로에 서도 불이 안 옴'));
+  await st(() => { window.rpg.run.save.winter.names = ['ring', 'spear', 'breath', 'gust']; });
+  await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); if (w.boss?.alive) { w.boss.hp = 1; w.playerBlast(w.boss.x, w.boss.y, 60, { mult: 9, heavy: true, knock: 0, proc: false }); } return window.rpg.run.save.flags.namelessDefeated; }, null, { timeout: 8000 }).catch(() => bad('쓰러지지 않음'));
+  await page.waitForTimeout(900);
+  await shot(page, 'nameless-down');
+  for (let i = 0; i < 4; i++) {
+    await page.waitForFunction((t) => document.body.textContent.includes(t), ['얼음 관이 물처럼', '하얀 고요', '대가', '단장의 손'][i], { timeout: 8000 }).catch(() => bad(`결말 ${i + 1}쪽이 없음`));
+    await shot(page, `nameless-end${i + 1}`);
+    await st(() => document.querySelector('.btns .primary')?.click());
+    await page.waitForTimeout(150);
+  }
+  if (!(await st(() => document.body.textContent)).includes('긴 겨울, 끝')) bad('기록 화면이 없음');
+  await shot(page, 'nameless-credits');
+  await st(() => document.querySelector('[data-act=done]')?.click());
+  await page.waitForFunction(() => window.game.scene.getScene('world').map?.id === 'town' && document.body.textContent.includes('돌아온 이름'), null, { timeout: 9000 }).catch(() => bad('재회 장면이 없음'));
+  await page.waitForTimeout(500);
+  await shot(page, 'nameless-w4');
+  for (let i = 0; i < 6; i++) { await st(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); if (i === 0 || i === 2) await shot(page, `nameless-w4-${i}`); }
+  await st(() => window.rpg.ui.close());
+  await shot(page, 'nameless-town');
+  await st(() => window.rpg.ui.talk('elder'));
+  await page.waitForTimeout(200);
+  await st(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('각성 단계'))?.click());
+  await page.waitForTimeout(200);
+  if (!(await st(() => document.body.textContent)).includes('이름 없는 겨울')) bad('각성 목록에 없음');
+  await shot(page, 'nameless-awaken');
+  await st(() => { window.rpg.ui.close(); window.rpg.ui.talk('hall'); });
+  await page.waitForTimeout(200);
+  await shot(page, 'nameless-hall');
+  // 각성한 겨울, 이름 넷을 아는 채로
+  await go(page, 'throne');
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss?.awaken === 1, null, { timeout: 8000 }).catch(() => bad('각성한 모습이 아님'));
+  await page.waitForTimeout(700);
+  await shot(page, 'nameless-awake');
+  await page.close();
+}
+
+async function vice() {
+  const label = '부단장';
+  const bad = (t) => problems.push(`[${label}] ${t}`);
+  const page = await open(label);
+  const st = (f) => page.evaluate(f);
+  await st(() => { const s = window.rpg.run.save; s.level = 76; s.flags.stagDefeated = true; s.flags.viceDefeated = false; s.mercs.owned = ['lancer']; s.mercs.party = ['lancer']; s.mercs.train.lancer = 6; s.story.seen = s.story.seen.filter((c) => c !== 'w3'); });
+  // 북쪽에서 들어온 벌판에는 큰사슴이 없다
+  await st(() => { window.rpg.ui.hooks.restartWorld({ map: 'antler', arrive: 'c' }); window.rpg.ui.close(); });
+  await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); return w.map?.id === 'antler' && w.player?.active && window.game.scene.isActive('world'); }, null, { timeout: 9000 });
+  if (await st(() => !!window.game.scene.getScene('world').boss)) bad('북쪽에서 온 벌판에 큰사슴이 있음');
+  await go(page, 'watch');
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss?.kind === 'vice', null, { timeout: 8000 });
+  await page.waitForTimeout(900);
+  await shot(page, 'vice-room');
+  await st(() => { const w = window.game.scene.getScene('world'); const b = w.boss, p = w.player; window.__hits = 0; p.hurt = () => { window.__hits++; return true; }; b.maxHp = b.hp = 1e7; b.notice(); p.body.reset(b.x, b.y + 34); });
+  const seen = {};
+  // 하는 짓을 하나씩 시켜 본다
+  for (const [name, s, ms] of [['combo', 'combo', 300], ['wave', 'waveWind', 1500], ['thrust', 'thrustWind', 500]]) {
+    await page.evaluate(([name]) => { const w = window.game.scene.getScene('world'); const b = w.boss, p = w.player; const t = w.time.now; p.body.reset(b.x, b.y + (name === 'combo' ? 30 : 90)); const r = Math.random; const c = b.choose; b.rollAt = 1e12; b.guardAt = 1e12; b.s = 'chase'; b.last = name === 'wave' ? 'thrust' : 'wave'; if (name === 'combo') Math.random = () => 0; c.call(b, t, name === 'combo' ? 30 : 90, p); Math.random = r; }, [name]);
+    const now = await st(() => window.game.scene.getScene('world').boss.s);
+    if (now !== s) bad(`${name}: ${now}`);
+    seen[name] = now;
+    await page.waitForTimeout(ms);
+    await shot(page, `vice-${name}`);
+    await page.waitForFunction(() => ['chase', 'recover'].includes(window.game.scene.getScene('world').boss.s), null, { timeout: 6000 }).catch(() => bad(`${name} 가 끝나지 않음`));
+  }
+  const guard = () => st(() => { const w = window.game.scene.getScene('world'); const b = w.boss; w.companions.forEach((c) => c.destroy()); w.companions = []; b.nextAttackAt = 1e12; b.s = 'guardIn'; b.stateUntil = w.time.now + 300; w.player.lastAttackAt = -1e9; });
+  await guard();
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.guarding, null, { timeout: 4000 });
+  await shot(page, 'vice-guard');
+  await st(() => { const w = window.game.scene.getScene('world'); w.player.lastAttackAt = w.time.now; w.boss.takeHit(10, false, 0, false); });
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.s === 'counter', null, { timeout: 2000 }).catch(() => bad('때려도 되갚지 않음'));
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.s !== 'counter', null, { timeout: 3000 });
+  await guard();
+  await page.waitForFunction(() => window.game.scene.getScene('world').boss.exposed, null, { timeout: 5000 }).catch(() => bad('기다려도 빈틈이 없음'));
+  await shot(page, 'vice-open');
+  await st(() => { const b = window.game.scene.getScene('world').boss; b.hp = b.maxHp * 0.49; b.nextAttackAt = 0; });
+  await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); return w.boss.raging && w.livingEnemies().some((e) => e.variant === 'drowned'); }, null, { timeout: 14000 }).catch(() => bad('2단계나 졸개가 안 나옴'));
+  await page.waitForTimeout(1200);
+  await shot(page, 'vice-rage');
+  await page.waitForFunction(() => { const w = window.game.scene.getScene('world'); if (w.boss?.alive) { w.boss.hp = 1; w.playerBlast(w.boss.x, w.boss.y, 60, { mult: 9, heavy: true, knock: 0, proc: false }); } return window.rpg.run.save.flags.viceDefeated; }, null, { timeout: 9000, polling: 200 }).catch(() => bad('처치가 기록되지 않음'));
+  await page.waitForFunction(() => document.body.textContent.includes('뒤를 보아라'), null, { timeout: 8000 }).catch(() => bad('처치 장면이 없음'));
+  await shot(page, 'vice-down');
+  await st(() => window.rpg.ui.close());
+  await go(page, 'town');
+  await page.waitForFunction(() => document.body.textContent.includes('마지막 교대'), null, { timeout: 8000 }).catch(() => bad('요새 장면이 없음'));
+  await shot(page, 'vice-chapter');
+  for (let i = 0; i < 7; i++) { await st(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
+  // 세트: 굴러서 흘리면 받아치기
+  await st(() => { const { run, ui } = window.rpg; ui.close(); const s = run.save; const it = (base) => ({ uid: base, base, rarity: 3, tier: 9, affixes: [], plus: 0 }); s.equip.weapon = it('vice_blade'); s.equip.armor = it('watch_coat'); s.equip.accessory = it('watch_bell'); run.version++; ui.openMenu('bag'); });
+  await page.waitForTimeout(300);
+  await shot(page, 'vice-set');
+  const buff = await st(() => { window.rpg.ui.close(); const p = window.game.scene.getScene('world').player; const a = p.dmgBuff(); p.pstate = 'dodge'; p.perfectDodge(p.scene.time.now); p.pstate = 'normal'; return p.dmgBuff() / a; });
+  if (Math.abs(buff - 1.3) > 0.01) bad(`받아치기 세트 배율 ${buff}`);
+  await st(() => window.rpg.ui.talk('captain'));
+  await page.waitForTimeout(200);
+  await st(() => [...document.querySelectorAll('button')].find((b) => /용병/.test(b.textContent))?.click());
+  await page.waitForTimeout(300);
+  await st(() => [...document.querySelectorAll('.merc')].at(-1)?.scrollIntoView());
+  await shot(page, 'lancer-card');
+  // 창병이 줄지어 선 적을 한꺼번에 찌른다
+  await go(page, 'lake');
+  const n = await st(async () => { const { makeEnemy } = window.__spawn; const w = window.game.scene.getScene('world'); const p = w.player; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); } w.open.paused = true; const es = [30, 46, 62].map((d) => makeEnemy(w, 'bear', p.x + d, p.y - 40)); return w.mercLine('lancer', p.x, p.y - 40, 0, 62, 9, 1) + '/' + es.filter((e) => e.hp < e.maxHp).length; });
+  if (n !== '3/3') bad(`창이 꿰뚫은 수 ${n}`);
+  await page.waitForTimeout(1100);
+  await shot(page, 'lancer-fight');
   await page.close();
 }
 const jobs = {
-  winter,
-  final, practice1: () => practice(['chief', 'bigwolf', 'golem']), practice2: () => practice(['hydra', 'dragon']), echo,
+  winter, lake, vice, nameless, people4: () => people2(3),
+  final, practice1: () => practice(['chief', 'bigwolf', 'golem']), practice2: () => practice(['hydra', 'dragon']), practice3: () => practice(['stag', 'vice', 'nameless']), echo,
   people, people2: () => people2(1), people3: () => people2(2),
   story,
   services,

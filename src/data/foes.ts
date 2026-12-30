@@ -6,21 +6,27 @@ import type { MapDef } from './maps';
 import type { MercId } from './mercs';
 import { NIGHT_FOES, VARIANTS, type VariantId } from './variants';
 
-export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake';
+export type NormalKind = 'slime' | 'goblin' | 'bat' | 'wolf' | 'slinger' | 'skeleton' | 'kobold' | 'toad' | 'witch' | 'spirit' | 'drake' | 'fox' | 'bear';
+
+/** 방에서 기다리는 우두머리. 긴 겨울의 셋은 9단계 전리품을 주고 레벨 80으로 각성한다 */
+export type LairBoss = BossId;
 
 /** 지도 글자 → 몬스터 */
 export const FOE_CHARS: Record<string, NormalKind> = { s: 'slime', g: 'goblin', b: 'bat', f: 'wolf', k: 'slinger', z: 'skeleton', o: 'kobold', t: 'toad', m: 'witch', i: 'spirit', y: 'drake' };
 
 /** 지도 글자 → 보스 */
-export const BOSS_CHARS: Record<string, BossId> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon' };
+export const BOSS_CHARS: Record<string, LairBoss> = { C: 'chief', A: 'bigwolf', L: 'golem', V: 'hydra', D: 'dragon', l: 'stag', ';': 'vice', '?': 'nameless' };
 
 /** 보스가 부르는 졸개 */
-export const MINIONS: Record<BossId, NormalKind[]> = {
+export const MINIONS: Record<LairBoss, NormalKind[]> = {
   chief: ['goblin', 'goblin', 'slime'],
   bigwolf: ['wolf', 'wolf', 'wolf'],
   golem: ['skeleton', 'kobold', 'skeleton'],
   hydra: ['toad', 'toad', 'toad'],
   dragon: ['drake', 'spirit', 'drake'],
+  stag: ['wolf', 'wolf', 'wolf'],
+  vice: ['skeleton', 'skeleton', 'skeleton'],
+  nameless: ['wolf', 'skeleton', 'wolf'],
 };
 
 /** 지역에 들어갈 때만 올리는 큰 그림: 파일 이름 → 한 칸 크기 */
@@ -36,6 +42,11 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   witch: [128, 128],
   hydra: [192, 176],
   dragon: [205, 161],
+  stag: [224, 224],
+  vice: [128, 128],
+  nameless: [192, 192],
+  bear: [64, 64],
+  fox: [64, 64],
   moonwolf: [192, 240],
   crystalgiant: [192, 228],
   mirehydra: [192, 176],
@@ -48,11 +59,12 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   'merc-warden': [96, 96],
   'merc-healer': [96, 96],
   'merc-mage': [96, 96],
+  'merc-lancer': [96, 96],
 };
 
 /** 이 지도에 나오는 모두 (보스가 부르는 졸개까지) */
-export function castOf(map: Pick<MapDef, 'rows' | 'exits' | 'open'>): Set<NormalKind | BossId> {
-  const out = new Set<NormalKind | BossId>();
+export function castOf(map: Pick<MapDef, 'rows' | 'exits' | 'open'>): Set<NormalKind | LairBoss> {
+  const out = new Set<NormalKind | LairBoss>();
   for (const ch of new Set(map.rows.join(''))) {
     if (map.exits[ch]) continue; // 출구 글자가 몬스터 글자와 겹쳐도 출구가 먼저
     if (FOE_CHARS[ch]) out.add(FOE_CHARS[ch]);

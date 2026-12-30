@@ -74,7 +74,7 @@ describe('잿불 화산 · 용의 둥지', () => {
 
 describe('8단계 장비 · 제작', () => {
   it('8단계 무기 세 종류와 보스 전용 장비가 있다', () => {
-    expect(MAX_BASE_TIER).toBe(8);
+    expect(MAX_BASE_TIER).toBe(9);
     const t8 = ITEM_BASES.filter((b) => b.tier === 8);
     for (const w of ['sword', 'axe', 'staff'] as const) expect(t8.some((b) => (b.weapon ?? 'sword') === w)).toBe(true);
     expect(t8.filter((b) => b.bossOnly).length).toBeGreaterThanOrEqual(3);
@@ -89,6 +89,7 @@ describe('8단계 장비 · 제작', () => {
     const after = craftTier(true, 12, true, true, true, true);
     expect(after).toBe(Math.min(8, before + 1));
     expect(craftTier(true, 40, true, true, true, true)).toBe(8);
+    expect(craftTier(true, 0, true, true, true, true, true)).toBe(9); // 큰사슴을 잡은 뒤
   });
 });
 

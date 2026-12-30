@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { FIRES, lightPass } from '../src/data/passMap';
+import { LAKE } from '../src/data/lakeMap';
 import { ARRIVALS, GATES, MAPS, NPC_CHARS, SOLID } from '../src/data/maps';
+
+lightPass(MAPS.pass, FIRES.map((f) => f.id));
+LAKE.light(MAPS.lake, LAKE.fires.map((f) => f.id)); // 고개와 호수의 길은 화톳불을 다 살려야 이어진다
 
 /** 출구 글자가 벽 · 통 같은 막힌 칸 글자와 겹치면 문이 열려도 지나갈 수 없다 (검은 숲 입구가 그랬다) */
 describe('모든 지도의 출구', () => {

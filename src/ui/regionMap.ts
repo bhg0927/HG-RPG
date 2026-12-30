@@ -2,6 +2,7 @@
  * 넓은 지역의 지도 그림: 가 본 곳만 밝히고, 출구 · 명소 · 길잡이 돌을 표시한다.
  * 작은 지도, 큰 지도, 길잡이 돌 화면이 함께 쓴다. 게임이 돌고 있지 않은 지역도 그릴 수 있다.
  */
+import { isFrozen, litFires } from '../data/winterMaps';
 import { MAPS, type MapDef } from '../data/maps';
 import { GIANTS, tellLevel } from '../data/giants';
 import type { RegionId } from '../data/items';
@@ -84,9 +85,10 @@ export function marks(m: MapDef, log: RegionLog): Mark[] {
   const here = giant && log.seen.includes(Math.floor(giant.y / SEEN_CELL) * Math.ceil(m.rows[0].length / SEEN_CELL) + Math.floor(giant.x / SEEN_CELL));
   if (giant && state !== 'gone' && (here || (state === 'awake' && s.level >= tellLevel(giant)))) out.push({ kind: 'giant', icon: state === 'awake' ? 'giant' : 'asleep', x: giant.x, y: giant.y + 8, color: state === 'awake' ? '#a6f04a' : '#c2cca6', r: state === 'awake' ? 3.2 : 2.2, label: `${giant.name}${state === 'awake' ? ` Lv ${giant.level}` : ' (잠듦)'}` });
   // 화톳불: 다음에 살릴 것은 화면 밖에 있어도 가리킨다
-  const next = m.open!.fires?.find((f) => !s.winter.fires.includes(f.id));
+  const kept = isFrozen(m.id) ? litFires(s.winter, m.id) : [];
+  const next = m.open!.fires?.find((f) => !kept.includes(f.id));
   for (const f of m.open!.fires ?? []) {
-    const lit = s.winter.fires.includes(f.id);
+    const lit = kept.includes(f.id);
     if (lit || f === next) out.push({ kind: 'place', icon: lit ? 'fire' : 'cold', x: f.x, y: f.y, color: lit ? '#ffa040' : '#5ab4ff', r: 3.2, pin: !lit, label: lit ? f.name : `꺼진 ${f.name}` });
   }
   for (const [ch, ex] of Object.entries(m.exits)) {

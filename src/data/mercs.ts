@@ -5,9 +5,9 @@
  */
 import type { WeaponType } from './items';
 
-export type MercId = 'archer' | 'warden' | 'healer' | 'mage';
+export type MercId = 'archer' | 'warden' | 'healer' | 'mage' | 'lancer';
 
-export type MercUnlock = 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated';
+export type MercUnlock = 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated' | 'stagDefeated';
 
 export interface MercSkill {
   name: string;
@@ -33,6 +33,8 @@ export interface MercDef {
   stunMs?: number;
   /** 평타가 주변까지 터지는 반경 (마법사) */
   splash?: number;
+  /** 한 줄로 꿰뚫는 길이 (창병) */
+  pierce?: number;
   /** 고유 기술 (훈련 5단계에 열림) */
   skill: MercSkill;
 }
@@ -88,6 +90,19 @@ export const MERCS: Record<MercId, MercDef> = {
     splash: 18,
     skill: { name: '얼음 고리', desc: '적이 모인 곳에 얼음 고리를 터뜨려 0.9초 빙결 (용병 피해 250%)', cooldown: 12000 },
   },
+  lancer: {
+    id: 'lancer',
+    name: '창병 하랄',
+    desc: '긴 창으로 앞에 늘어선 적을 한꺼번에 찌름',
+    ranged: false,
+    unlock: 'stagDefeated',
+    hire: 6000,
+    range: 34,
+    interval: 1250,
+    power: 0.62,
+    pierce: 62,
+    skill: { name: '꿰뚫는 돌격', desc: '창을 겨누고 곧장 내달아 길 위의 적을 모두 꿰뚫음 (용병 피해 260%, 0.6초 기절)', cooldown: 11000 },
+  },
 };
 export const MERC_IDS = Object.keys(MERCS) as MercId[];
 export const MERC_TRAIN_MAX = 20;
@@ -99,16 +114,20 @@ export const MERC_PARTY2_LEVEL = 30;
 export const MERC_PARTY2_MULT = 0.5;
 /** 이 레벨부터 용병 고유 기술 대기 −30% */
 export const MERC_SKILL_CD_LEVEL = 55;
+/** 이 레벨부터 용병 고유 기술의 피해 · 치료 +50% */
+export const MERC_SKILL_POWER_LEVEL = 75;
+export const MERC_SKILL_POWER = 1.5;
 
 export const MERC_UNLOCK_TEXT: Record<MercUnlock, string> = {
   wolfDefeated: '거대 늑대를 쓰러뜨리면',
   golemDefeated: '광산의 골렘을 쓰러뜨리면',
   hydraDefeated: '늪의 히드라를 쓰러뜨리면',
   dragonDefeated: '흑요 드래곤을 쓰러뜨리면',
+  stagDefeated: '큰사슴을 쓰러뜨리면',
 };
 
 // ---- 조합 효과 ----
-export type ComboId = 'hammer' | 'icearrow' | 'cover' | 'resonance' | 'formation' | 'vanguard';
+export type ComboId = 'hammer' | 'icearrow' | 'cover' | 'resonance' | 'formation' | 'vanguard' | 'opening';
 
 export interface MercCombo {
   id: ComboId;
@@ -127,4 +146,5 @@ export const MERC_COMBOS: MercCombo[] = [
   { id: 'resonance', name: '마력 공명', desc: '내 궁극기 대기 −10%', mercs: ['mage'], weapon: 'staff' },
   { id: 'formation', name: '수호 진형', desc: '받는 피해 −10%', mercs: ['warden', 'healer'] },
   { id: 'vanguard', name: '전열과 후열', desc: '두 용병의 피해 +10%', mercs: ['archer', 'warden'] },
+  { id: 'opening', name: '틈새 찌르기', desc: '기절했거나 빈틈이 드러난 적에게 하랄의 피해 +60%', mercs: ['lancer'] },
 ];

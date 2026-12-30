@@ -276,3 +276,23 @@
 - `folk.png`(행상 · 견습 · 기록관): `merc-healer.png` 의 걷는 동작만 잘라 머리와 옷 색을 바꾼 것입니다. 작가와 라이선스는 위 「용병」의 merc-healer 와 같습니다 (**CC-BY-SA 3.0** 으로 공개).
 - `dog.png`: `wolf.png` 의 걷는 동작만 잘라 갈색으로 바꾼 것입니다. 작가와 라이선스는 위 「검은 숲」의 wolf 와 같습니다.
 - `portraits.png` 의 넷째 줄 여섯째 칸부터(농부 · 사냥꾼 · 사냥개와 나머지 여덟 사람)는 상인 · 궁수 · 늑대 · 대장장이 · 용병대장 · 촌장 · 치유사 칸의 색을 바꾼 것입니다.
+
+## 큰사슴의 벌판
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| stag · stag-face | tapatilorenzo (2022) | 사슴은 작가가 CC0 로 밝힘 (페이지 전체 표시는 CC-BY 4.0) | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) | 2배로 키우고 털빛을 바꿈. 얼음 뿔을 새로 그리고, 들이받기와 쓰러지는 동작을 만들어 붙임 |
+
+눈은 게임 코드로 그린 것이고, 얼음 기둥 · 화톳불 · 석상 · 수레(`winter.png`)는 이 게임을 위해 AI 이미지 도구로 만들어 고친 것입니다.
+
+## 얼어붙은 호수
+
+| 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
+|---|---|---|---|---|
+| bear · bear-face | tapatilorenzo (2022) | 위 「큰사슴의 벌판」과 같은 묶음 · 같은 조건 | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) 의 `bear, black` | 푸른 겨울 털빛으로 바꿈 |
+| fox · fox-face | tapatilorenzo (2022) | 위와 같음 | 같은 묶음의 `fox, woods` | 푸른 털빛과 둘레선. 걷는 동작으로 덮치기를 만듦 |
+| vice · vice-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-sword.png` | 갑옷 · 망토 · 살빛을 바꾸고 얼음을 덧그림 |
+| nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 |
+| merc-lancer · lancer-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-bare.png` | 옷 색을 바꾸고 창과 두건을 새로 그림 |
+
+썰매꾼 · 약초꾼 · 종지기 · 심부름꾼은 이 문서에 이미 적힌 사람 그림의 옷 색을 게임이 실행 중에 바꾼 것입니다. 파일은 늘지 않았습니다.

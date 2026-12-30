@@ -90,7 +90,7 @@ describe('막힌 길 안내 · 보석 돌려받기 · 넘친 가방', () => {
     const { lockedExitHint } = await import('../src/systems/travel');
     const all = Object.values(MAPS).flatMap((m) => Object.values(m.exits)).filter((e) => e.requires);
     expect(all.length).toBeGreaterThan(0);
-    const boss = { chiefDefeated: '고블린 족장', wolfDefeated: '거대 늑대', golemDefeated: '골렘', hydraDefeated: '히드라', dragonDefeated: '드래곤' } as const;
+    const boss = { chiefDefeated: '고블린 족장', wolfDefeated: '거대 늑대', golemDefeated: '골렘', hydraDefeated: '히드라', dragonDefeated: '드래곤', stagDefeated: '큰사슴', viceDefeated: '부단장' } as const;
     for (const e of all) expect(lockedExitHint(e), `${e.to}`).toContain(boss[e.requires!]);
     expect(lockedExitHint({ to: 'swamp', arrive: 'a', requires: 'golemDefeated' })).not.toContain('족장');
   });

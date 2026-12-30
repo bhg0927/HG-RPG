@@ -6,7 +6,7 @@ import { WEAPON_LABEL } from '../../data/items';
 import { MERCS, MERC_COMBOS, MERC_IDS, MERC_PARTY2_LEVEL, MERC_SKILL_TRAIN, MERC_TRAIN_MAX, MERC_UNLOCK_TEXT, type MercId } from '../../data/mercs';
 import { INVENTORY_MAX, persist, run, stats, weaponType } from '../../state/game';
 import { getBase, itemName } from '../../systems/items';
-import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, partyMax, toggleParty, trainCost } from '../../systems/mercs';
+import { activeCombos, gearBonus, mercDamage, mercInterval, mercSkillCooldown, mercSkillPower, partyMax, toggleParty, trainCost } from '../../systems/mercs';
 import { trainBones } from '../../systems/services';
 import { ui } from '../ui';
 import { itemBox, itemCard } from '../items';
@@ -26,7 +26,7 @@ export function renderCaptain(pickFor: MercId | null = null) {
     const lv = m.train[id] ?? 0;
     const skillOn = lv >= MERC_SKILL_TRAIN && owned;
     const card = (cls: string, lines: string, foot: string) => `<div class="merc ${cls}"><div class="m-top">${face(id, unlocked ? '' : 'unknown')}<div class="c-main"><div class="c-title">${unlocked ? esc(d.name) : '???'}<small>${d.ranged ? '원거리' : '근접'}</small></div>${lines}</div></div>${foot}</div>`;
-    const skillLine = `<div class="m-skill ${skillOn ? 'on' : ''}"><b>${esc(d.skill.name)}</b><small>${skillOn ? `대기 ${(mercSkillCooldown(id, s.level) / 1000).toFixed(0)}초` : `훈련 ${MERC_SKILL_TRAIN}단계에 열림`}</small><p>${esc(d.skill.desc)}</p></div>`;
+    const skillLine = `<div class="m-skill ${skillOn ? 'on' : ''}"><b>${esc(d.skill.name)}</b><small>${skillOn ? `대기 ${(mercSkillCooldown(id, s.level) / 1000).toFixed(0)}초${mercSkillPower(s.level) > 1 ? ' · 위력 +50%' : ''}` : `훈련 ${MERC_SKILL_TRAIN}단계에 열림`}</small><p>${esc(d.skill.desc)}</p></div>`;
     if (!unlocked) return card('lock', `<p>${MERC_UNLOCK_TEXT[d.unlock]} 합류</p>`, '');
     if (!owned) {
       return card('', `<p>${esc(d.desc)}</p><p>피해 ${mercDamage(atk, id, 0)}, ${(mercInterval(id, 0) / 1000).toFixed(1)}초마다</p>`, `${skillLine}<div class="btns"><button class="primary" data-act="hire" data-id="${id}" ${s.gold < d.hire ? 'disabled' : ''}>고용 ${goldHtml(d.hire)}</button></div>`);

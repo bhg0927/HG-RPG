@@ -39,7 +39,8 @@ export function rerollAffixes(item: Item, rng: Rng, lock: number | null = null):
   return rollItemAffixes(BASE_BY_ID[item.base].slot, item.rarity, item.tier, rng, affix && { affix, index: lock! });
 }
 
-/** 대장간에서 만드는 장비의 단계: 2에서 시작해 보스 다섯을 잡을 때마다 +1, 시련의 굴 4층마다 +1 (최대 8) */
-export function craftTier(chiefDefeated: boolean, deepest: number, wolfDefeated = false, golemDefeated = false, hydraDefeated = false, dragonDefeated = false): number {
+/** 대장간에서 만드는 장비의 단계: 2에서 시작해 보스 다섯을 잡을 때마다 +1, 시련의 굴 4층마다 +1 (최대 8). 9단계는 큰사슴을 잡은 뒤 */
+export function craftTier(chiefDefeated: boolean, deepest: number, wolfDefeated = false, golemDefeated = false, hydraDefeated = false, dragonDefeated = false, stagDefeated = false): number {
+  if (stagDefeated) return 9;
   return Math.min(8, 2 + (chiefDefeated ? 1 : 0) + (wolfDefeated ? 1 : 0) + (golemDefeated ? 1 : 0) + (hydraDefeated ? 1 : 0) + (dragonDefeated ? 1 : 0) + Math.floor(deepest / 4));
 }

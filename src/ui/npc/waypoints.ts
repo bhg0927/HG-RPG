@@ -2,6 +2,7 @@
  * 길잡이 돌: 지도를 보고 가본 곳으로 바로 이동한다.
  * 첫 화면은 지역이 이어진 모습 그대로의 세계 지도, 넓은 지역을 누르면 그 지역 지도에서 돌을 고른다.
  */
+import { FROZEN, isFrozen, litFires } from '../../data/winterMaps';
 import { themeHtml } from '../runeArt';
 import { findChar, MAPS, type FixedMapId, type MapId } from '../../data/maps';
 import type { RegionId } from '../../data/items';
@@ -31,13 +32,17 @@ const SPOTS: Record<MapId, [number, number]> = {
   lair: [87, 60],
   volcano: [83, 36],
   peak: [87, 12],
-  pass: [46, 9],
+  pass: [48, 14],
+  antler: [37, 8],
+  lake: [14, 21],
+  watch: [8, 6],
+  throne: [22, 4],
 };
 /** 그곳을 대표하는 얼굴 */
-const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake', pass: 'wolf' };
+const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake', pass: 'wolf', antler: 'stag', lake: 'fox', watch: 'vice', throne: 'nameless' };
 const LINKS: [MapId, MapId][] = [
   ['town', 'field'], ['field', 'dungeon'], ['field', 'deep'], ['field', 'forest'], ['field', 'swamp'], ['field', 'volcano'], ['field', 'pass'],
-  ['forest', 'den'], ['forest', 'mine'], ['mine', 'quarry'], ['swamp', 'lair'], ['volcano', 'peak'],
+  ['forest', 'den'], ['forest', 'mine'], ['mine', 'quarry'], ['swamp', 'lair'], ['volcano', 'peak'], ['pass', 'antler'], ['antler', 'lake'], ['lake', 'watch'], ['watch', 'throne'],
 ];
 
 /** 세계 지도에서는 짧게 */
@@ -67,7 +72,7 @@ function card(id: MapId): string {
   }
   const m = MAPS[id];
   const log = s.explore[id];
-  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${(m.open.buried ?? m.open.stones).length} · ${id === 'pass' ? `화톳불 ${s.winter.fires.length} / 3` : `지역 장비 ${regionalFound(id as RegionId, s.codex.items)} / 5`}` : (m.level ?? '');
+  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${(m.open.buried ?? m.open.stones).length} · ${isFrozen(id) ? `화톳불 ${litFires(s.winter, id).length} / ${FROZEN[id].fires.length}${s.winter.hard ? ' · 혹한' : ''}` : `지역 장비 ${regionalFound(id as RegionId, s.codex.items)} / 5`}` : (m.level ?? '');
   const act = id === ui.here && !m.open ? '<span class="muted">지금 있는 곳</span>' : m.open ? `<button class="primary" data-act="open" data-id="${id}">지도 펼치기</button>` : `<button class="primary" data-act="go" data-id="${id}">이동</button>`;
   return `<div class="card">${face(LOCALS[id] ?? { field: 'slime', forest: 'slinger', mine: 'kobold', swamp: 'witch', volcano: 'spirit' }[id as string] ?? 'goblin')}<div class="c-main"><div class="c-title">${esc(m.name)}</div><p>${esc(about)}</p></div><div class="c-side">${act}</div></div>`;
 }

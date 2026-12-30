@@ -12,7 +12,7 @@ const mb = (n: string) => {
 
 describe('지역마다 필요한 그림', () => {
   it('보스 방에는 보스와 부하의 그림이 모두 있다', () => {
-    const rooms = { dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon' } as const;
+    const rooms = { dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', antler: 'stag' } as const;
     for (const [id, boss] of Object.entries(rooms)) {
       const cast = castOf(MAPS[id as keyof typeof rooms]);
       for (const k of [boss, ...MINIONS[boss]]) expect(cast.has(k), `${id}: ${k}`).toBe(true);

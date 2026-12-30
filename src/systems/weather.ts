@@ -16,6 +16,10 @@ const SKY: Partial<Record<MapId, [Weather, number][]>> = {
   forest: [['clear', 0.67], ['fog', 0.2], ['rain', 0.13]],
   swamp: [['clear', 0.6], ['downpour', 0.4]], // 맑아도 늪의 안개는 늘 있다
   volcano: [['clear', 0.62], ['ash', 0.24], ['cinder', 0.14]],
+  antler: [['snow', 1]],
+  watch: [['snow', 1]],
+  throne: [['snow', 1]],
+  lake: [['snow', 1]],
   pass: [['snow', 1]], // 눈보라는 화톳불이 꺼진 구역에만 (scenes/world/winter.ts)
 };
 const skyOf = (map: MapId): MapId => (map === 'town' ? 'field' : map);

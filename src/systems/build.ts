@@ -50,6 +50,8 @@ export interface BuildFx {
   blast: boolean;
   techPct: number;
   sealWave: boolean;
+  riposte: boolean;
+  kindle: boolean;
 }
 
 export function buildFx(equipped: Item[], ember: EmberState, skillTaken = 0): BuildFx {
@@ -68,6 +70,8 @@ export function buildFx(equipped: Item[], ember: EmberState, skillTaken = 0): Bu
     blast: !!sb.blast,
     techPct: sb.techPct ?? 0,
     sealWave: !!sb.sealWave,
+    riposte: !!sb.riposte,
+    kindle: !!sb.kindle,
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type Affix,
   MINUS_STATS,
   PERCENT_STATS,
+  RISE_MULT,
   RARITIES,
   STAT_LABEL,
   type Item,
@@ -18,6 +19,7 @@ import {
   type WeaponType,
 } from '../data/items';
 
+import type { Recipe } from '../data/crafting';
 import { SET_OF_BASE } from '../data/sets';
 import { gemStat } from './gems';
 
@@ -32,9 +34,20 @@ export function getBase(item: Item): ItemBase {
 /** 강화 1단계당 기본 능력치 +10% */
 export const PLUS_BONUS = 0.1;
 
-/** 각성한 세트 조각의 기본 능력치 배율 */
+/** 각성 · 승급한 장비의 기본 능력치 배율 */
 function awkMult(item: Item): number {
-  return item.awk ? (AWK_MULT[getBase(item).tier] ?? 1) : 1;
+  return (item.awk ? (AWK_MULT[getBase(item).tier] ?? 1) : 1) * (item.up ? RISE_MULT : 1);
+}
+
+/** 승급할 수 있는 장비: 8단계이거나, 각성해서 8단계만큼 강한 것 */
+export function canRise(item: Item): boolean {
+  return !item.up && (getBase(item).tier === 8 || !!item.awk);
+}
+
+/** 승급 비용 (무기 · 갑옷 · 장신구 / 나머지 부위) */
+export function riseCost(item: Item): Recipe {
+  const small = EXTRA_SLOTS.includes(getBase(item).slot);
+  return { id: 'rise', name: '승급', desc: '8단계 장비를 9단계로', kind: 'rise', cost: small ? { rime: 6, ore: 3 } : { rime: 10, ore: 6 }, gold: small ? 2500 : 5000 };
 }
 
 /** 아이템 하나가 주는 능력치 합계 */
@@ -55,7 +68,7 @@ export function itemStats(item: Item): StatMap {
 
 export function itemName(item: Item): string {
   const plus = item.plus > 0 ? `+${item.plus} ` : '';
-  return `${plus}${item.awk ? '각성한 ' : ''}${getBase(item).name}`;
+  return `${plus}${item.up ? '서리 벼린 ' : ''}${item.awk ? '각성한 ' : ''}${getBase(item).name}`;
 }
 
 export function formatStat(stat: StatKey, value: number): string {
@@ -86,7 +99,7 @@ export function sellPrice(item: Item): number {
 
 /** 한 번에 팔아도 되는 장비인지: 전설 · 세트 · 지역 한정 · 강화 · 보석 · 지금보다 강한 장비(gain > 0)는 남긴다 */
 export function bulkSellable(item: Item, gain: number): boolean {
-  return item.rarity < 3 && item.plus === 0 && !item.awk && !item.gems?.length && !SET_OF_BASE[item.base] && !getBase(item).region && gain <= 0;
+  return item.rarity < 3 && item.plus === 0 && !item.awk && !item.up && !item.gems?.length && !SET_OF_BASE[item.base] && !getBase(item).region && gain <= 0;
 }
 
 /** 강화 비용 (현재 +n → +n+1). 새 부위 넷은 절반 */

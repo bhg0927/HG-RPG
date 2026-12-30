@@ -7,7 +7,7 @@ import { BLESSINGS } from '../src/data/blessings';
 import { seededRng } from '../src/systems/loot';
 import { bestPowers, blessGain, buildGain, fight, gauge, mainGain, mainRatio, modernGain, powerGain, refStats, linkShare, type RefPlayer } from '../src/systems/balance';
 import { bossStats, isBossRoom, zoneScale, ZONE_LEVEL, type ZoneId } from '../src/systems/levels';
-import { awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
+import { AWAKEN_LEVEL, awakenedBoss, BOSSES, isRift, riftStage } from '../src/systems/awaken';
 import { type Slot, SLOTS } from '../src/data/items';
 import { MAINS } from '../src/data/mains';
 import { RUNE_TYPES, RUNES } from '../src/data/techs';
@@ -99,6 +99,16 @@ for (const d of [20, 25, 28, 30, 35, 40, 45, 50, 60]) {
   const r = fight(endSt, 60, deepLevel(d), m);
   lines.push(`| ${d}층 | ${z.level} | ${f1(r.hitsToKill)} | ${f1(r.hitsToDie)} | ${f1(z.exp / r.hitsToKill)} | ${isRift(d) ? `각성 ${riftStage(d)}단계급` : '-'} |`);
 }
+// 긴 겨울 뒤: 80레벨 · 9단계 장비로 같은 굴과 각성을
+const END80 = refStats({ ...END, level: 80, gearTier: 9 });
+lines.push('', `Lv80 9단계 전설 +8: 공격 ${END80.atk} · 체력 ${END80.maxHp}`, '', '| 시련의 굴 (Lv80) | 몹 Lv | 몹 처치 타수 | 버티는 타수 |', '|---|---|---|---|');
+for (const d of [20, 30, 40, 50, 60, 70, 80]) {
+  const z = zoneScale('deep', d);
+  const r = fight(END80, 80, deepLevel(d), { hp: ((GOBLIN.stats.hp + BAT.stats.hp) / 2) * z.hp, atk: ((GOBLIN.stats.atk + BAT.stats.atk) / 2) * z.atk, def: 2 });
+  lines.push(`| ${d}층 | ${z.level} | ${f1(r.hitsToKill)} | ${f1(r.hitsToDie)} |`);
+}
+lines.push('', '| 각성 보스 (Lv80) 시간(초) / 한 방 | ' + BOSSES.map((b) => b.short).join(' | ') + ' |', `|---|${BOSSES.map(() => '---').join('|')}|`);
+for (const aw of [1, 8, 12, 16, 20]) lines.push(`| ${aw}단계 | ${BOSSES.map((b) => { const r = fight(END80, 80, AWAKEN_LEVEL, mob44, awakenedBoss(b.id, aw)); return `${Math.round(r.bossSec!)} / ${pct(r.bossHitPct)}`; }).join(' | ')} |`);
 const OLD: Slot[] = ['weapon', 'armor', 'accessory'];
 lines.push('', '| 전설 효과 최고 조합 (초당 피해 추정) | 예전 세 칸 | 일곱 칸 | 일곱 칸 조합 |', '|---|---|---|---|');
 for (const [name, o] of [['보스 하나', { targets: 1 }], ['무리 넷', { targets: 4 }], ['보스 하나 · 체력 35% 이하(배수진)', { targets: 1, danger: true }]] as const) {

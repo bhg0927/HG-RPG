@@ -7,7 +7,11 @@ import { sfx } from '../../audio/sfx';
 import { settings } from '../../input/controls';
 import { run } from '../../state/game';
 import { hasSky, RAIN_SOUND, type Weather, WEATHER_NEWS, WEATHER_TINT, weatherAt } from '../../systems/weather';
-import { winterCame } from '../../systems/story';
+import type { Stag } from '../../entities/Stag';
+import { isWinterBoss } from '../../systems/awaken';
+import type { Nameless } from '../../entities/Nameless';
+import type { Vice } from '../../entities/Vice';
+import { winterHere } from '../../systems/story';
 import { mix } from '../../systems/daytime';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
@@ -128,7 +132,8 @@ function textures(scene: Phaser.Scene) {
 function skyNow(world: WorldScene): { kind: Weather; power: number } {
   const { winter } = world;
   if (winter) return winter.storm > 0.5 ? { kind: 'blizzard', power: winter.storm * 2 - 1 } : { kind: 'snow', power: 1 - winter.storm * 2 };
-  if (world.map.id === 'town' && winterCame(run.save)) return { kind: 'snow', power: 1 };
+  if (world.boss && isWinterBoss(world.boss.kind) && (world.boss as Stag | Vice | Nameless).raging) return { kind: 'blizzard', power: 0.7 };
+  if (world.map.id === 'town' && winterHere(run.save)) return { kind: 'snow', power: 1 };
   return weatherAt(run.save.clock, world.map.id);
 }
 

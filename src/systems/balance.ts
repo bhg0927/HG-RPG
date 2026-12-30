@@ -352,19 +352,31 @@ function powerDps(st: DerivedStats, has: ReadonlySet<PowerId>, o: { targets: num
   if (has.has('flametrail')) out += (F.flametrail.mult * F.flametrail.lifeMs) / F.flametrail.tickMs / 2 / roll;
   if (has.has('laststand') && o.danger) out *= F.laststand.dmg;
   if (has.has('execute')) out /= 1 - F.execute.below + F.execute.below / F.execute.mult;
+  if (has.has('firstsnow')) out /= F.firstsnow.above + (1 - F.firstsnow.above) / F.firstsnow.mult;
+  // 보스전 100초의 평균 (무리와 싸울 때는 쌓이지 않는다)
+  if (has.has('longnight') && n === 1) out *= 1 + F.longnight.per * F.longnight.max * (1 - (F.longnight.everyMs * (F.longnight.max + 1)) / 2 / 100000);
   return out;
 }
 
 /** 부위마다 하나씩 골라 가장 센 조합 (slots 에 있는 부위만) */
 export function bestPowers(st: DerivedStats, slots: readonly Slot[], o: { targets: number; danger?: boolean }): { powers: PowerId[]; gain: number } {
   let best: { powers: PowerId[]; gain: number } = { powers: [], gain: 1 };
+  // 피해와 상관없는 효과(방어 · 이동)는 혼자 있어도, 다른 효과가 다 있어도 값이 그대로다. 부위마다 하나만 남겨 조합 수를 줄인다
+  const every = POWERS.map((p) => p.id);
+  const all = powerGain(st, every, o);
+  const inert = (id: PowerId) => powerGain(st, [id], o) === 1 && powerGain(st, every.filter((p) => p !== id), o) === all;
+  const pool = slots.map((slot) => {
+    const list = POWERS.filter((p) => p.slot === slot).map((p) => p.id);
+    const live = list.filter((id) => !inert(id));
+    return live.length < list.length ? [...live, list.find((id) => !live.includes(id))!] : live;
+  });
   const walk = (i: number, picked: PowerId[]) => {
     if (i === slots.length) {
       const gain = powerGain(st, picked, o);
       if (gain > best.gain) best = { powers: picked, gain };
       return;
     }
-    for (const p of POWERS) if (p.slot === slots[i]) walk(i + 1, [...picked, p.id]);
+    for (const id of pool[i]) walk(i + 1, [...picked, id]);
   };
   walk(0, []);
   return best;

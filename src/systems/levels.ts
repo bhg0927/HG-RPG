@@ -25,8 +25,22 @@ export function deepLevel(depth: number): number {
   return Math.min(199, 4 + 2 * Math.max(1, Math.floor(depth)));
 }
 
+/** 긴 겨울의 세기: 혹한이면 지역과 큰사슴의 레벨이 오른다 (저장의 winter.hard. 화톳불과 같은 때에 옮긴다) */
+let hard = false;
+export const winterHard = () => hard;
+export const setWinterHard = (on: boolean) => (hard = on);
+/** 서리뿔 큰사슴의 레벨 */
+export const STAG_LEVEL = { normal: 62, hard: 68 };
+/** 얼어붙은 부단장의 레벨 */
+export const VICE_LEVEL = { normal: 76, hard: 78 };
+/** 이름 없는 겨울의 레벨. 혹한은 만렙보다 높다 */
+export const THRONE_LEVEL = { normal: 80, hard: 83 };
+
 export function zoneLevelOf(mapId: string, depth = 0): number {
   if (depth > 0) return deepLevel(depth);
+  if (mapId === 'antler') return hard ? STAG_LEVEL.hard : STAG_LEVEL.normal;
+  if (mapId === 'watch') return hard ? VICE_LEVEL.hard : VICE_LEVEL.normal;
+  if (mapId === 'throne') return hard ? THRONE_LEVEL.hard : THRONE_LEVEL.normal;
   return ZONE_LEVEL[mapId as ZoneId] ?? 1;
 }
 
@@ -46,7 +60,7 @@ export const GAP = {
  * 첫 보스(족장)는 배우는 곳이라 뺀다. 측정: scripts/boss-bot.mjs
  */
 export const BOSS_GAP = { underPer: 0.08, underMax: 8 };
-const BOSS_ROOMS: readonly string[] = ['den', 'quarry', 'lair', 'peak'];
+const BOSS_ROOMS: readonly string[] = ['den', 'quarry', 'lair', 'peak', 'antler', 'watch', 'throne'];
 export const isBossRoom = (mapId: string) => BOSS_ROOMS.includes(mapId);
 
 export function levelGap(playerLv: number, zoneLv: number, bossRoom = false): { dealt: number; taken: number; exp: number } {
@@ -144,6 +158,9 @@ function deepCurve(level: number): { hp: number; atk: number } {
   return { hp: h0 + (h1 - h0) * t, atk: a0 + (a1 - a0) * t };
 }
 
+/** 그 레벨 지역의 보통 몬스터 한 마리의 경험치 (rewardScale 을 곱하기 전). 필요한 경험치도, 긴 겨울 몬스터가 주는 경험치도 이것으로 셈한다 */
+export const mobExp = (level: number) => 7 + 0.6 * level;
+
 /** 경험치 · 골드 배율 (레벨만 보고 정한다) */
 export function rewardScale(level: number): { exp: number; gold: number } {
   const L = Math.min(60, Math.max(1, level)) - 1;
@@ -165,7 +182,7 @@ const NEXT_ZONE: Partial<Record<ZoneId, ZoneId>> = { field: 'dungeon', forest: '
 
 /** 넓은 지역의 몬스터 경험치 배율: 늪 · 화산은 몬스터가 적어 한 바퀴 돌아도 보스 권장 레벨에 못 미쳤다 */
 /** 이야기 지역의 배율표를 쓰지 않고 레벨만으로 정하는 새 지역 (시련의 굴과 같은 곡선, MapDef.body) */
-const BY_LEVEL: readonly string[] = ['pass'];
+const BY_LEVEL: readonly string[] = ['pass', 'antler', 'lake', 'watch', 'throne'];
 
 const EXP_BOOST: Partial<Record<string, number>> = { swamp: 1.4, volcano: 1.4 };
 
@@ -187,15 +204,15 @@ export function openScale(level: number, mapId: string = 'field'): ZoneScale {
 }
 
 /** 지금 지도의 몬스터 배율 */
-export function zoneScale(mapId: string, depth = 0): ZoneScale {
-  const level = zoneLevelOf(mapId, depth);
-  const base = depth > 0 ? deepCurve(level) : (ZONE_SCALE[mapId as ZoneId] ?? { hp: 1, atk: 1 });
+export function zoneScale(mapId: string, depth = 0, at?: number): ZoneScale {
+  const level = at ?? zoneLevelOf(mapId, depth);
+  const base = depth > 0 || BY_LEVEL.includes(mapId) ? deepCurve(level) : (ZONE_SCALE[mapId as ZoneId] ?? { hp: 1, atk: 1 });
   return { level, hp: base.hp * (level > 1 ? hpPush(level) : 1), atk: base.atk, ...rewardScale(level) };
 }
 
 /** 보스 수치: 기본 수치 × 보스 지역 배율 (보스 기본 수치는 config 에 1배 기준으로) */
-export function bossStats<T extends { hp: number; atk: number }>(base: T, mapId: string): T {
-  const sc = zoneScale(mapId);
+export function bossStats<T extends { hp: number; atk: number }>(base: T, mapId: string, at?: number): T {
+  const sc = zoneScale(mapId, 0, at);
   const hp = (sc.hp / hpPush(sc.level)) * hpPush(sc.level, true);
   return { ...base, hp: Math.round(base.hp * hp), atk: Math.round(base.atk * sc.atk) };
 }

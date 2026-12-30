@@ -9,7 +9,7 @@ import { shopNews } from '../../data/shop';
 import { firstText, STORY } from '../../data/story';
 import { SIG_OF_SET, SIG_STAGE } from '../../data/techs';
 import { persist, run } from '../../state/game';
-import { type BossId, onBossKill } from '../../systems/awaken';
+import { BOSS_INFO, type BossId, onBossKill } from '../../systems/awaken';
 import { type BossFlag, UNLOCK_NEWS } from '../../systems/journal';
 import { makeItem } from '../../systems/loot';
 import { earnedTitles, titleName } from '../../systems/titles';
@@ -18,6 +18,7 @@ import { MAINS, SIG_MAIN } from '../../data/mains';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
 import { placeEcho } from './clues';
+import { unblock } from './exits';
 import { spawnPickup } from './loot';
 
 /** 각성 단계가 열리면 알린다 */
@@ -25,9 +26,9 @@ export function stageUp(world: WorldScene, id: BossId, foughtLv: number): number
   const opened = onBossKill(run.save.awaken, id, foughtLv);
   persist();
   if (opened) {
-    const sig = Object.values(SIG_OF_SET).find((d) => d!.boss === id)!;
-    world.time.delayedCall(1800, () => ui.banner(`${sig.who} 각성 ${opened}단계 개방`, '다음 만남은 더 강하게. 단계 변경은 촌장에게서', '#d8b0ff'));
-    if (foughtLv === SIG_STAGE) {
+    const sig = Object.values(SIG_OF_SET).find((d) => d!.boss === id);
+    world.time.delayedCall(1800, () => ui.banner(`${BOSS_INFO[id].short} 각성 ${opened}단계 개방`, '다음 만남은 더 강하게. 단계 변경은 촌장에게서', '#d8b0ff'));
+    if (sig && foughtLv === SIG_STAGE) {
       world.time.delayedCall(6500, () => ui.banner(`궁극기 「${ULTS[sig.tech].name}」 · 주력 「${MAINS[SIG_MAIN[sig.tech]].name}」 해금!`, `${sig.who}의 무기를 들고 메뉴 → 스킬에서 선택`, '#ffb43a'));
     }
   }
@@ -133,6 +134,63 @@ export function onDragonDefeated(world: WorldScene, x: number, y: number, fought
   world.time.delayedCall(2200, () => {
     if (first) ui.ending(() => world.travel('town', 'a'));
     else if (!opened) ui.toast('드래곤 토벌. 푸른 문으로 요새 귀환 가능', 'good');
+  });
+}
+
+/** 서리뿔 큰사슴: 긴 겨울 1막의 끝 */
+export function onStagDefeated(world: WorldScene, x: number, y: number) {
+  const s = run.save;
+  const first = !s.flags.stagDefeated;
+  s.flags.stagDefeated = true;
+  if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
+  persist();
+  if (first) unblock(world, 'stagDefeated');
+  world.cameras.main.flash(700, 220, 236, 255);
+  openPortal(world, x, y);
+  world.time.delayedCall(1700, () => {
+    if (first) {
+      ui.dialog({
+        title: STORY.stag.pages[0].title,
+        text: firstText(STORY.stag),
+        choices: [{ label: '확인', action: () => ui.toast('벌판 북쪽에 호수로 내려가는 길이 열렸다. 푸른 문으로 요새 귀환 가능', 'good') }],
+      });
+    } else ui.toast('큰사슴 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
+  });
+}
+
+export function onViceDefeated(world: WorldScene, x: number, y: number) {
+  const s = run.save;
+  const first = !s.flags.viceDefeated;
+  s.flags.viceDefeated = true;
+  if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
+  persist();
+  if (first) unblock(world, 'viceDefeated');
+  world.cameras.main.flash(700, 220, 236, 255);
+  openPortal(world, x, y);
+  world.time.delayedCall(1700, () => {
+    if (first) {
+      ui.dialog({
+        title: STORY.vice.pages[0].title,
+        text: firstText(STORY.vice),
+        choices: [{ label: '확인', action: () => ui.toast('망루 북쪽에 길이 열렸다. 촌장도 이야기를 기다린다', 'good') }],
+      });
+    } else ui.toast('부단장 재토벌. 푸른 문으로 요새 귀환 가능', 'good');
+  });
+}
+
+/** 이름 없는 겨울: 긴 겨울의 끝. 처음이면 결말 */
+export function onNamelessDefeated(world: WorldScene, x: number, y: number, foughtLv: number) {
+  const s = run.save;
+  const first = !s.flags.namelessDefeated;
+  s.flags.namelessDefeated = true;
+  const opened = first ? onBossKill(s.awaken, 'nameless', foughtLv) : foughtLv > 0 ? stageUp(world, 'nameless', foughtLv) : null;
+  if (first) spawnPickup(world, 'item', x, y, 1, makeItem(9, Math.random, { minRarity: 3 }));
+  persist();
+  world.cameras.main.flash(1100, 255, 240, 220);
+  openPortal(world, x, y);
+  world.time.delayedCall(first ? 2600 : 1700, () => {
+    if (first) ui.winterEnding(() => world.travel('town', 'a'));
+    else if (!opened) ui.toast('겨울을 다시 재웠다. 푸른 문으로 요새 귀환 가능', 'good');
   });
 }
 

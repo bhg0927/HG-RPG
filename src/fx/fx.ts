@@ -35,12 +35,21 @@ export const KIND_COLOR: Record<string, number> = {
   spirit: 0xff8a3a,
   drake: 0xd0503a,
   dragon: 0x5a4060,
+  stag: 0xbfe4ff,
+  vice: 0x8fc0f0,
+  nameless: 0xe6f6ff,
+  bear: 0x8aa8cc,
+  fox: 0x9ccbe8,
 };
 
 /** 지역별 발밑 먼지 색 */
 const DUST_COLOR: Record<string, number> = {
   swamp: 0x7a9a6a,
   pass: 0xeaf2fc,
+  antler: 0xeaf2fc,
+  lake: 0xeaf6ff,
+  watch: 0xeaf2fc,
+  throne: 0xeaf2fc,
   lair: 0x7a9a6a,
   volcano: 0x6a5048,
   peak: 0x6a5048,

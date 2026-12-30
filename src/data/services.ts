@@ -9,7 +9,7 @@ import type { RegionId } from './items';
 /** 분해: 장비 등급마다 돌려받는 지역 재료 · 철광석. 만드는 데 든 것보다 늘 적다 */
 export const SALVAGE: { mat: number; ore: number }[] = [{ mat: 1, ore: 0 }, { mat: 2, ore: 0 }, { mat: 2, ore: 1 }, { mat: 3, ore: 3 }];
 /** 장비 단계마다 나오는 지역 재료 */
-export const SALVAGE_MAT: MaterialId[] = ['jelly', 'jelly', 'fang', 'fang', 'pelt', 'pelt', 'bone', 'venom', 'scale'];
+export const SALVAGE_MAT: MaterialId[] = ['jelly', 'jelly', 'fang', 'fang', 'pelt', 'pelt', 'bone', 'venom', 'scale', 'rime'];
 /** 재료 바꾸기: 몇 개를 내고 하나를 받나. 철광석은 귀해서 더 든다 */
 export const SWAP_RATE = 3;
 export const SWAP_RATE_ORE = 5;
@@ -40,4 +40,4 @@ export const INN_REST = 40;
 export const DUMMY_MS = 10000;
 
 /** 재료가 나는 지역 (가 본 뒤에야 바꿀 수 있다). 박쥐 날개는 광산과 시련의 굴 */
-export const MATERIAL_HOME: Partial<Record<MaterialId, RegionId | (RegionId | 'deep')[]>> = { jelly: 'field', fang: 'field', pelt: 'forest', bone: 'mine', venom: 'swamp', scale: 'volcano', wing: ['mine', 'deep'] };
+export const MATERIAL_HOME: Partial<Record<MaterialId, RegionId | 'pass' | (RegionId | 'deep')[]>> = { jelly: 'field', fang: 'field', pelt: 'forest', bone: 'mine', venom: 'swamp', scale: 'volcano', rime: 'pass', wing: ['mine', 'deep'] };

@@ -3,7 +3,7 @@
  * 난수는 정해진 씨앗 값에서 뽑으므로 늘 같은 지도가 나온다.
  */
 import type { NormalKind } from './foes';
-import type { OpenFire } from './passMap';
+import type { OpenFire } from './frozen';
 import type { VariantId } from './variants';
 
 export const N = 128;
@@ -75,8 +75,8 @@ export interface OpenInfo {
   chests: OpenChest[];
   stones: OpenStone[];
   areaAt(tx: number, ty: number): OpenArea;
-  /** 눈 덮인 고개의 화톳불 · 살아난 불이 녹인 자리 (칸) */
-  fires?: OpenFire[];
+  /** 화톳불 · 살아난 불이 녹인 자리 (칸) */
+  fires?: readonly OpenFire[];
   /** 아직 눈에 묻힌 것까지 모든 길잡이 돌 */
   buried?: OpenStone[];
   heat?: { x: number; y: number; r: number }[];

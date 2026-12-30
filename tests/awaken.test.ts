@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DRAGON } from '../src/config';
 import {
-  AWAKEN_MAX, awakenedBoss, awakenedExp, awakenScale, BOSS_IDS, clearedStage, isRift, maxPick, newAwaken, onBossKill, riftStage, sanitizeAwaken, sealedChance,
+  AWAKEN_MAX, awakenedBoss, awakenedExp, awakenScale, BOSS_INFO, clearedStage, isRift, maxPick, newAwaken, onBossKill, riftStage, sanitizeAwaken, sealedChance, CORE_IDS, WINTER_IDS,
 } from '../src/systems/awaken';
 import { bossStats, levelGap, zoneScale } from '../src/systems/levels';
 import { generateRift, RIFT_BOSSES } from '../src/systems/dungeonGen';
@@ -21,11 +21,11 @@ describe('보스 각성', () => {
   it('각성하면 초반 보스도 드래곤 급이 된다', () => {
     const dragon = bossStats(DRAGON.stats, 'peak');
     expect(awakenedBoss('dragon', 1).hp).toBe(Math.round(dragon.hp * 2.6));
-    for (const id of BOSS_IDS) expect(awakenedBoss(id, 1).hp).toBeGreaterThan(dragon.hp * 1.3);
+    for (const id of [...CORE_IDS, ...WINTER_IDS]) expect(awakenedBoss(id, 1).hp).toBeGreaterThan(dragon.hp * 1.3);
   });
 
   it('단계가 오를수록 강해진다', () => {
-    for (const id of BOSS_IDS) {
+    for (const id of [...CORE_IDS, ...WINTER_IDS]) {
       for (let lv = 2; lv <= AWAKEN_MAX; lv++) {
         const a = awakenedBoss(id, lv - 1);
         const b = awakenedBoss(id, lv);
@@ -37,17 +37,35 @@ describe('보스 각성', () => {
     expect(awakenScale(AWAKEN_MAX).pace).toBeLessThanOrEqual(1.4);
   });
 
-  it('드래곤을 처음 잡으면 다섯 모두 1단계, 그 뒤 보스마다 따로 오른다', () => {
+  it('드래곤을 처음 잡으면 봉인의 다섯이 모두 1단계, 그 뒤 보스마다 따로 오른다', () => {
     const st = newAwaken();
     expect(onBossKill(st, 'chief', 0)).toBeNull(); // 엔딩 전
     expect(st.chief.unlocked).toBe(0);
     expect(onBossKill(st, 'dragon', 0)).toBe(1);
-    for (const id of BOSS_IDS) expect(st[id]).toEqual({ unlocked: 1, pick: 1 });
+    for (const id of CORE_IDS) expect(st[id]).toEqual({ unlocked: 1, pick: 1 });
+    for (const id of WINTER_IDS) expect(st[id]).toEqual({ unlocked: 0, pick: 0 });
     expect(onBossKill(st, 'chief', 1)).toBe(2);
     expect(st.dragon.unlocked).toBe(1);
     expect(clearedStage(st, 'chief')).toBe(1);
     expect(onBossKill(st, 'chief', 1)).toBeNull(); // 낮은 단계
     expect(onBossKill(st, 'chief', 0)).toBeNull(); // 원래 모습
+  });
+
+  it('긴 겨울의 셋은 겨울이 끝나면 1단계. 큰사슴 · 부단장만 잡아서는 열리지 않는다', () => {
+    const st = newAwaken();
+    onBossKill(st, 'dragon', 0);
+    expect(onBossKill(st, 'stag', 0)).toBeNull();
+    expect(onBossKill(st, 'vice', 0)).toBeNull();
+    expect(st.stag.unlocked).toBe(0);
+    expect(onBossKill(st, 'nameless', 0)).toBe(1);
+    for (const id of WINTER_IDS) expect(st[id]).toEqual({ unlocked: 1, pick: 1 });
+    expect(onBossKill(st, 'stag', 1)).toBe(2);
+    expect(st.vice.unlocked).toBe(1);
+    // 저장: 겨울이 끝나기 전이면 열린 단계를 믿지 않는다
+    expect(sanitizeAwaken(st, true, false).stag.unlocked).toBe(0);
+    expect(sanitizeAwaken(st, true, true).stag.unlocked).toBe(2);
+    // 각성한 겨울 보스는 이야기의 겨울 보스보다 약하지 않다
+    for (const id of WINTER_IDS) expect(awakenedBoss(id, 1).hp).toBeGreaterThan(bossStats(BOSS_INFO[id].base, id === 'stag' ? 'antler' : id === 'vice' ? 'watch' : 'throne').hp);
   });
 
   it('마지막 단계를 잡으면 정복으로 남고, 고르는 단계는 20까지', () => {

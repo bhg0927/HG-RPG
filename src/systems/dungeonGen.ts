@@ -200,12 +200,14 @@ export function generateDungeon(depth: number, rng: Rng): GenResult {
 
 /** 균열 층의 보스 글자 (maps.ts 표시와 같음) */
 export const RIFT_BOSSES = ['C', 'A', 'L', 'V', 'D'];
+/** 긴 겨울이 끝난 뒤 함께 나오는 보스 (이름 없는 겨울은 왕좌의 화로가 있어야 해서 뺀다) */
+export const RIFT_WINTER = ['l', ';'];
 
 /**
  * 봉인의 균열: 큰 방 하나에 무작위 보스 하나.
  * 위쪽 창살('1') 뒤에 계단과 상자가 있고, 보스를 쓰러뜨려야 열린다. 아래쪽 문('Z')으로는 언제든 나갈 수 있다.
  */
-export function generateRift(rng: Rng): { rows: string[]; boss: string } {
+export function generateRift(rng: Rng, winterEnded = false): { rows: string[]; boss: string } {
   const W = 26;
   const H = 28;
   const g: string[][] = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x < 2 || x >= W - 2 || y < 6 || y >= H - 2 ? 'X' : 'w')));
@@ -217,7 +219,8 @@ export function generateRift(rng: Rng): { rows: string[]; boss: string } {
   g[2][15] = '$';
   // 기둥: 몸을 숨길 곳 (자리는 조금씩 달라진다)
   for (const [bx, by] of [[5, 10], [19, 10], [5, 19], [19, 19]]) g[by + randInt(rng, 0, 2)][bx + randInt(rng, 0, 1)] = 'P';
-  const boss = RIFT_BOSSES[Math.floor(rng() * RIFT_BOSSES.length)];
+  const pool = winterEnded ? [...RIFT_BOSSES, ...RIFT_WINTER] : RIFT_BOSSES;
+  const boss = pool[Math.floor(rng() * pool.length)];
   g[12][13] = boss;
   g[H - 5][13] = 'a';
   g[H - 3][3] = 'Z';

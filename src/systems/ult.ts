@@ -24,7 +24,7 @@ export function activeUlt(st: TechState, weapon: WeaponType, level: number, sig:
 }
 
 /** extraCd = 용병 조합 · 축복이 줄이는 비율 */
-export function ultNumbers(id: UltId, o: { fx: SkillEffects; rune: RuneFx; mastery: MasteryTechFx; techPct: number; extraCd?: number }): UltNumbers {
+export function ultNumbers(id: UltId, o: { fx: SkillEffects; rune: RuneFx; mastery: MasteryTechFx; techPct: number; level?: number; extraCd?: number }): UltNumbers {
   const u = ULTS[id];
   const { fx, rune, mastery } = o;
   // 화면 전체형은 더 넓힐 데가 없으니 확장의 룬이 절반만큼 피해로 바뀐다
@@ -33,7 +33,7 @@ export function ultNumbers(id: UltId, o: { fx: SkillEffects; rune: RuneFx; maste
   return {
     dmg,
     cap: Math.min(ULT_FX.capMax, u.cap * (1 + Math.max(0, dmg - 1) / 2)),
-    cooldownMs: Math.max(ULT_FX.minMs, Math.round(ULT_FX.cooldownMs * (1 - rune.cdPct - mastery.cdPct - (o.extraCd ?? 0)) - fx.ultCdMs)),
+    cooldownMs: Math.max(ULT_FX.minMs, Math.round(((o.level ?? 1) >= ULT_FX.fastLevel ? ULT_FX.fastMs : ULT_FX.cooldownMs) * (1 - rune.cdPct - mastery.cdPct - (o.extraCd ?? 0)) - fx.ultCdMs)),
     range: 1 + rune.rangePct,
   };
 }

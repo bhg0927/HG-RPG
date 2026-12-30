@@ -6,12 +6,13 @@
  *        I  얼음 (화톳불을 살리면 녹는다)
  *        R  바위   B  덤불   W  우물   P  돌기둥   Y  소품 (자리와 모습은 data/town.ts)
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
- * 표시   a c d e 5 6 7  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
+ * 표시   a c d e 5 6 7 8 9  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
  *        f 늑대   k 고블린 투석병   A 거대 늑대
  *        z 해골 병사   o 코볼트 광부   L 광산의 골렘   x 가시 함정 (밟을 수 있음)
  *        r h  광차 선로 (세로/가로, 바닥)   N 용병대장
  *        t 독두꺼비   m 늪 마녀   V 늪의 히드라   % 독 웅덩이 (밟을 수 있지만 독)
  *        i 화염 정령   y 드레이크   D 흑요 드래곤   & 용암 (막힘)   * 분화구 (주기적으로 불기둥)
+ *        l 서리뿔 큰사슴
  *        $  보물 상자
  *        M 상인   K 대장장이   E 촌장   ! 의뢰 게시판
  * 출구   지도마다 exits 에 정한 글자
@@ -21,11 +22,12 @@ import { buildField } from './fieldMap';
 import { buildForest } from './forestMap';
 import { buildMine } from './mineMap';
 import { buildSwamp } from './swampMap';
+import { LAKE } from './lakeMap';
 import { buildPass } from './passMap';
 import { buildVolcano } from './volcanoMap';
 import type { OpenInfo } from './openKit';
 import type { PersonId } from './people';
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'antler' | 'lake' | 'watch' | 'throne' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -35,7 +37,7 @@ export interface ExitDef {
   /** 시련의 굴 층 */
   depth?: number;
   /** 열리는 조건 (보스 처치 플래그) */
-  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated';
+  requires?: 'chiefDefeated' | 'wolfDefeated' | 'golemDefeated' | 'hydraDefeated' | 'dragonDefeated' | 'stagDefeated' | 'viceDefeated';
 }
 
 export interface MapDef {
@@ -381,23 +383,153 @@ export const MAPS: Record<FixedMapId, MapDef> = {
     id: 'pass',
     name: '눈 덮인 고개',
     floor: '.',
-    tier: 8,
-    level: '긴 겨울 (맛보기) · 권장 Lv 48~54',
+    tier: 9,
+    level: '긴 겨울 · 권장 Lv 48~61',
     art: 'lpc',
     bg: 0x9fb2cc,
     body: true,
-    exits: { v: { to: 'field', arrive: 'p' } },
-    ...buildPass(), // 80×80 (data/passMap.ts)
+    exits: { v: { to: 'field', arrive: 'p' }, '^': { to: 'antler', arrive: 'a' } },
+    ...buildPass(), // 128×128 (data/passMap.ts)
+  },
+  antler: {
+    id: 'antler',
+    name: '큰사슴의 벌판',
+    floor: '.',
+    tier: 9,
+    level: '보스 · 권장 Lv 62+',
+    art: 'lpc',
+    bg: 0x9fb2cc,
+    body: true,
+    exits: { v: { to: 'pass', arrive: 'c' }, '^': { to: 'lake', arrive: 'a', requires: 'stagDefeated' } },
+    // 얼음 기둥은 큰사슴이 세운다 (entities/Stag.ts)
+    rows: [
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
+      'II..........................II',
+      'II............c.............II',
+      'II..R....................R..II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II............l.............II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..........................II',
+      'II..R....................R..II',
+      'II..........................II',
+      'II.............a............II',
+      'II..........................II',
+      'IIIIIIIIIIIIIIvvIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+    ],
+  },
+  lake: {
+    id: 'lake',
+    name: '얼어붙은 호수',
+    floor: '.',
+    tier: 9,
+    level: '권장 Lv 64~74',
+    art: 'lpc',
+    bg: 0x8fb0cc,
+    body: true,
+    exits: { v: { to: 'antler', arrive: 'c' }, '^': { to: 'watch', arrive: 'a' } },
+    ...LAKE.fresh(), // 128×128 (data/lakeMap.ts)
+  },
+  watch: {
+    id: 'watch',
+    name: '북쪽 망루',
+    floor: '.',
+    tier: 9,
+    level: '보스 · 권장 Lv 76+',
+    art: 'lpc',
+    bg: 0x8fa4c0,
+    body: true,
+    exits: { v: { to: 'lake', arrive: 'c' }, '^': { to: 'throne', arrive: 'a', requires: 'viceDefeated' } },
+    rows: [
+      'IIIIIIIIIIIIII^^IIIIIIIIIIIIII',
+      'IIIRRRRRRRRRRR^^RRRRRRRRRRRIII',
+      'IIR........................RII',
+      'IIR...........c............RII',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR............;.............RI',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..R....................R..RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..........................RI',
+      'IR..R....................R..RI',
+      'IIR........................RII',
+      'IIR............a...........RII',
+      'IIIRRRRRRRRRRR::RRRRRRRRRRRIII',
+      'IIIIIIIIIIIIIIvvIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+    ],
+  },
+  throne: {
+    id: 'throne',
+    name: '겨울의 왕좌',
+    floor: '.',
+    tier: 9,
+    level: '보스 · 권장 Lv 80',
+    art: 'lpc',
+    bg: 0x7d90b4,
+    body: true,
+    exits: { v: { to: 'watch', arrive: 'c' } },
+    // 화로 넷은 보스가 놓는다 (entities/Nameless.ts)
+    rows: [
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+      'IIIIII..I..............I..IIIIII',
+      'IIII........................IIII',
+      'IIII...I................I...IIII',
+      'III..........................III',
+      'III..........................III',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II.............?..............II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'II............................II',
+      'III..........................III',
+      'III..........................III',
+      'IIII...I................I...IIII',
+      'IIII........................IIII',
+      'IIIIII.........a..........IIIIII',
+      'IIIIIIIII..............IIIIIIIII',
+      'IIIIIIIIIIIIIIIvvIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII',
+    ],
   },
 };
 
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&', 'I']);
 export const GATES = ['1', '2', '3'];
-export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7'];
+export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7', '8', '9'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
 export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'beacon' | 'errand' | 'dog' | PersonId;
 /** 바닥으로 그리는 표시 글자 */
-export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
+export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', 'l', ';', '?', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);
 
 export function tileAt(map: MapDef, tx: number, ty: number): string {

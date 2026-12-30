@@ -3,7 +3,7 @@
  */
 import type { Slot, WeaponType } from './items';
 
-export type MaterialId = 'jelly' | 'fang' | 'wing' | 'pelt' | 'bone' | 'venom' | 'scale' | 'ore';
+export type MaterialId = 'jelly' | 'fang' | 'wing' | 'pelt' | 'bone' | 'venom' | 'scale' | 'ore' | 'rime';
 
 export const MATERIALS: Record<MaterialId, { name: string; color: string; from: string }> = {
   jelly: { name: '슬라임 젤리', color: '#6fe0a0', from: '슬라임' },
@@ -14,6 +14,7 @@ export const MATERIALS: Record<MaterialId, { name: string; color: string; from: 
   venom: { name: '독샘', color: '#9ad04a', from: '독두꺼비 · 늪 마녀 (안개 늪)' },
   scale: { name: '용비늘', color: '#e0603a', from: '드레이크 · 화염 정령 (잿불 화산)' },
   ore: { name: '철광석', color: '#a8b5c8', from: '보물 상자 · 정예 · 족장' },
+  rime: { name: '서리 결정', color: '#9fe4ff', from: '눈 덮인 고개의 몬스터 · 얼음 상자 · 큰사슴' },
 };
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
 
@@ -25,8 +26,8 @@ export interface Recipe {
   desc: string;
   cost: Materials;
   gold: number;
-  /** item = 해당 칸 장비 (고급 이상), reroll = 장착 장비의 옵션 다시 뽑기 */
-  kind: 'item' | 'reroll';
+  /** item = 해당 칸 장비 (고급 이상), reroll = 장착 장비의 옵션 다시 뽑기, rise = 승급 */
+  kind: 'item' | 'reroll' | 'rise';
   slot?: Slot;
   /** 무기 종류 고정 (도끼 제작) */
   weapon?: WeaponType;

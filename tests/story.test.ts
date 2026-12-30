@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ANSWERS, CHAPTERS, CLUES, ECHOES, ME, type Line } from '../src/data/chapters';
+import { ANSWERS, CHAPTERS, CLUES, ECHOES, LEADER, ME, type Line } from '../src/data/chapters';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION } from '../src/state/save';
 import { chapterLines, clueAt, clueNotes, cluesFound, findClue, newStory, nextEcho, passedChapters, pendingChapter, sanitizeStory, unanswered } from '../src/systems/story';
 
 const ALL = [...CLUES, ...ECHOES].map((c) => c.id);
 const MAIN = CHAPTERS.filter((c) => !c.when);
-const PEOPLE = [ME, '촌장 에드릭', '상인 브람', '대장장이 고른', '용병대장 하르크'];
+const PEOPLE = [ME, '촌장 에드릭', '상인 브람', '대장장이 고른', '용병대장 하르크', LEADER];
 const sentences = (t: string) => (t.replace(/[「」…]/g, '').match(/[.!?]+/g) ?? []).length;
 
 describe('글', () => {
@@ -27,7 +27,7 @@ describe('글', () => {
     for (const a of Object.values(ANSWERS)) check([a.line], 'answer');
   });
   it('단서를 찾으면 장마다 한 줄이 더 나오고, 없어도 큰 줄기는 같다', () => {
-    for (const c of CHAPTERS) {
+    for (const c of CHAPTERS.filter((x) => x.lines.some((l) => l.clue))) {
       const base = chapterLines(c, []);
       const more = chapterLines(c, ALL);
       expect(more.length).toBe(base.length + 1);
@@ -35,6 +35,18 @@ describe('글', () => {
     }
     expect(chapterLines(CHAPTERS[4], ['helm']).some((l) => l.text.includes('투구'))).toBe(true);
     expect(new Set(CHAPTERS.flatMap((c) => c.lines.flatMap((l) => l.clue ?? [])))).toEqual(new Set(ALL.filter((id) => id !== 'echo1')));
+  });
+});
+
+describe('긴 겨울의 결말', () => {
+  it('재회는 겨울이 끝나야 열리고, 5장의 물음에 한 대답이 단장의 말에 비친다', () => {
+    const c = CHAPTERS.find((x) => x.id === 'w4')!;
+    const yes = chapterLines(c, [], 'yes').map((l) => l.text);
+    const no = chapterLines(c, [], 'no').map((l) => l.text);
+    expect(yes).toHaveLength(no.length);
+    expect(yes.filter((t) => !no.includes(t))).toHaveLength(1);
+    expect(chapterLines(c, []).map((l) => l.text)).toEqual(no);
+    expect(c.after).toBe('namelessDefeated');
   });
 });
 

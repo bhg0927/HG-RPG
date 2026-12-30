@@ -12,16 +12,16 @@ const item = (base: string, over: Partial<Item> = {}): Item => ({ uid: base.repl
 const oldSave = (over: Record<string, unknown> = {}) => JSON.parse(JSON.stringify({ ...newSave(), rules: 3, ...over })) as Record<string, unknown>;
 
 describe('장비 일곱 칸', () => {
-  it('새 부위마다 1 · 2 · 4~8단계 장비가 하나씩 있고, 제작할 수 있다', () => {
+  it('새 부위마다 1 · 2 · 4~9단계 장비가 하나씩 있고, 제작할 수 있다', () => {
     for (const slot of EXTRA_SLOTS) {
-      expect(ITEM_BASES.filter((b) => b.slot === slot && !b.region).map((b) => b.tier)).toEqual([1, 2, 4, 5, 6, 7, 8]);
+      expect(ITEM_BASES.filter((b) => b.slot === slot && !b.region).map((b) => b.tier)).toEqual([1, 2, 4, 5, 6, 7, 8, 9]);
       expect(RECIPES.some((r) => r.slot === slot)).toBe(true);
     }
     expect(SLOTS).toHaveLength(7);
   });
   it('어느 단계에서 어느 부위를 뽑아도 그 부위 장비가 나온다', () => {
     const rng = seededRng(3);
-    for (let tier = 1; tier <= 8; tier++) for (const slot of SLOTS) for (const allowBoss of [false, true]) expect(BASE_BY_ID[makeItem(tier, rng, { slot, allowBoss }).base].slot).toBe(slot);
+    for (let tier = 1; tier <= 9; tier++) for (const slot of SLOTS) for (const allowBoss of [false, true]) expect(BASE_BY_ID[makeItem(tier, rng, { slot, allowBoss }).base].slot).toBe(slot);
   });
   it('4단계부터 무기 비중이 지켜지고 나머지는 고르다', () => {
     const rng = seededRng(5);

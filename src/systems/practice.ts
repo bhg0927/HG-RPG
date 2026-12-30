@@ -19,8 +19,11 @@ const ARENA: Record<BossId, { map: FixedMapId; at?: { x: number; y: number } }> 
   golem: { map: 'quarry' },
   hydra: { map: 'lair' },
   dragon: { map: 'peak' },
+  stag: { map: 'antler' },
+  vice: { map: 'watch' },
+  nameless: { map: 'throne' },
 };
-const FLAG = { chief: 'chiefDefeated', bigwolf: 'wolfDefeated', golem: 'golemDefeated', hydra: 'hydraDefeated', dragon: 'dragonDefeated' } as const;
+const FLAG = { chief: 'chiefDefeated', bigwolf: 'wolfDefeated', golem: 'golemDefeated', hydra: 'hydraDefeated', dragon: 'dragonDefeated', stag: 'stagDefeated', vice: 'viceDefeated', nameless: 'namelessDefeated' } as const;
 
 export const arenaOf = (id: BossId) => ARENA[id];
 

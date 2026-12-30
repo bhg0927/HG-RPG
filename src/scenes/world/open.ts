@@ -8,7 +8,7 @@ import { BLAST, HORN, OPEN, PLAYER, TILE, TRAP, VENT } from '../../config';
 import { FOE_CHARS, type NormalKind, castOf, variantsOf } from '../../data/foes';
 import type { OpenArea, OpenChest, OpenSpawn, OpenStone } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
-import { iced, MELT_R } from '../../data/passMap';
+import { iced, MELT_R } from '../../data/frozen';
 import { WINTER } from '../lpcPass';
 import type { RegionId } from '../../data/items';
 import { dayIndex, isOutdoor, NIGHT_SHARE, nightHere } from '../../systems/daytime';
