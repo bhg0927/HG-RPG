@@ -5,14 +5,16 @@ python3 art/stag/build.py   (Pillow · numpy 필요) → art/stag/stag.png
   0~3째 줄: 걷기 다섯 · 돌진 다섯(겨눔 둘, 달리기 둘, 멈춤)
   4~7째 줄: 쓰러짐 다섯 · 발 구르기 다섯(섬, 들기, 높이, 내려찍기, 섬)
 """
+import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent))
+from bake import INK, biggest, lay, mask, move, outline, over, squash
 DOT = 14 / 3      # 받은 그림의 도트 하나 (px)
 C, FOOT = 132, 126  # 한 칸과 발끝 높이 (도트)
 BASE = 602        # 받은 그림의 발끝 (px)
-INK = (14, 7, 27)
 
 def load(name):
     a = np.asarray(Image.open(HERE / f'{name}.webp').convert('RGB')).astype(int)
@@ -23,20 +25,6 @@ def load(name):
         a[near & (a.sum(2) > fur.sum() + 12)] = fur
     return a
 SRC = {n: load(n) for n in ('views', 'walk', 'charge')}
-
-def biggest(p):
-    """가장 큰 덩어리만 남긴다 (옆 사슴의 조각 · 별 표시를 지운다)"""
-    left = {(int(y), int(x)) for y, x in np.argwhere(p[..., 3])}; best = set()
-    while left:
-        part, todo = set(), [left.pop()]
-        while todo:
-            y, x = todo.pop(); part.add((y, x))
-            for q in ((y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
-                if q in left: left.remove(q); todo.append(q)
-        if len(part) > len(best): best = part
-    out = np.zeros_like(p)
-    for q in best: out[q] = p[q]
-    return out
 
 def cut(name, x0, x1, right=None, left=None):
     """x0~x1 의 사슴 하나를 칸에 놓는다. left/right: 원본의 이 x 가 칸의 몇째 도트인가 (x, 도트)"""
@@ -68,16 +56,6 @@ front = cut('views', 25, 440, left=(229, C / 2))
 back = cut('views', 1060, 1465, left=(1264.5, C / 2))
 # 뒷모습 곁의 별 표시: 몸과 떨어진 것은 배경으로 이미 지워진다
 
-def move(p, dx=0, dy=0):
-    out = np.zeros_like(p); h, w = p.shape[:2]
-    out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = p[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
-    return out
-def over(*ls):
-    out = np.zeros_like(ls[0])
-    for l in ls: m = l[..., 3] > 0; out[m] = l[m]
-    return out
-def mask(p, m):
-    q = p.copy(); q[~m] = 0; return q
 Y, X = np.mgrid[:C, :C]
 def shear(p, top, k, lift=0):
     """top 아래를 아래로 갈수록 k 도트까지 옆으로 민다"""
@@ -107,14 +85,6 @@ def hoof(p, side, up):
     leg = (Y >= fy(500)) & ((X < C / 2) if side < 0 else (X >= C / 2))
     keep = mask(p, ~leg); l = mask(p, leg)
     return over(move(l, 0, -up), keep)
-def squash(p, a, b, n):
-    """a~b 사이에서 n 줄을 빼어 내려앉힌다 (n < 0 이면 늘인다)"""
-    rows = np.linspace(a, b, b - a - n, endpoint=False).round().astype(int)
-    q = np.concatenate([p[:a], p[rows], p[b:]])
-    out = np.zeros_like(p)
-    if n >= 0: out[n:] = q
-    else: out[:] = q[-n:]
-    return out
 FX = lambda px: C / 2 + (px - 229) / DOT
 face = (Y < fy(268)) | ((Y < fy(346)) & (abs(X - C / 2) < 12.5) & (Y < fy(346) - np.maximum(0, abs(X - C / 2) - 6) * 1.3))
 def nod(p, d, eyes=True):
@@ -163,14 +133,10 @@ n = len(al) // 400
 pal = Image.fromarray(al[:n * 400].reshape(n, 400, 3)).quantize(22, method=Image.Quantize.MEDIANCUT, dither=0)
 def finish(p):
     on = p[..., 3] > 0; q = np.array(Image.fromarray(p[..., :3]).quantize(palette=pal, dither=0).convert('RGB'))
-    P = np.pad(on, 1); rim = on & ~(P[:-2, 1:-1] & P[2:, 1:-1] & P[1:-1, :-2] & P[1:-1, 2:])
-    q[rim] = INK
-    return np.dstack([q, on * np.uint8(255)]) * on[..., None]
-sheet = np.zeros((C * 8, C * 10, 4), np.uint8)
-for half, (a, c) in enumerate(((0, 1), (2, 3))):
-    flip = lambda l: [p[:, ::-1] for p in l]
+    return outline(q, on)
+sheet = []
+for a, c in ((0, 1), (2, 3)):
     for d, rows in enumerate((back_rows, side_rows, front_rows, side_rows)):
         cells = rows[a] + rows[c]
-        if d == 3: cells = flip(cells)
-        for i, p in enumerate(cells): sheet[(half * 4 + d) * C:(half * 4 + d + 1) * C, i * C:(i + 1) * C] = finish(p)
-Image.fromarray(sheet).resize((C * 20, C * 16), 0).save(HERE / 'stag.png', optimize=True)
+        sheet.append([finish(p[:, ::-1] if d == 3 else p) for p in cells])
+lay(sheet).save(HERE / 'stag.png', optimize=True)

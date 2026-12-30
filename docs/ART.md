@@ -46,4 +46,9 @@
 첫 화면(`src/ui/titleArt.ts`), 지역 · 세계 지도(`src/ui/mapArt.ts`)는 코드로 직접 그린다. 앱 아이콘(`public/icons`)은 직접 그린 주인공 큰 얼굴로 만들었다. 셋 다 받은 그림을 쓰지 않아 이 저장소에 두어도 된다.
 
 ## 만들어 받은 그림 (아직 게임에 안 넣음)
-서리뿔 큰사슴은 `art/stag/` 에 있다. 제미나이로 만든 그림 세 장(`*.webp`)을 `python3 art/stag/build.py` 가 `stag.png` 로 굽는다. 줄 · 칸의 순서는 `build.py` 맨 위에 적혀 있다. Cute Fantasy 그림이 섞이지 않아 이 저장소에 둔다.
+| 무엇 | 어디 | 굽기 |
+| --- | --- | --- |
+| 서리뿔 큰사슴 | `art/stag/` | `python3 art/stag/build.py` |
+| 얼어붙은 부단장 | `art/knight/` | `python3 art/knight/build.py` |
+
+제미나이로 만든 그림(`*.webp`, 자주색 배경)을 게임이 읽는 한 벌(`*.png`)로 굽는다. 줄 · 칸의 순서는 각 `build.py` 맨 위에, 함께 쓰는 것은 `art/bake.py` 에 있다. Cute Fantasy 그림이 섞이지 않아 이 저장소에 둔다.
