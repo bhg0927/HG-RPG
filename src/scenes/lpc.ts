@@ -438,7 +438,7 @@ const SKINS = {
   // 울부짖는 줄: 구르기. 받아치는 자세 · 찌르기는 공격 줄의 한 장면에 멈춘다 (Vice.ts)
   vice: { tex: 'lpc-vice', cols: 10, crisp: true, zoom: 0.75, foot: 220, mid: 160, head: 60, shadow: 1.6, walk: { row: 0, from: 0, n: 5, fps: 8 }, idle: { row: 0, from: 4, n: 2, fps: 2 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0, pace: 1 } },
   // 발 없이 떠 있다
-  nameless: { tex: 'lpc-nameless', cols: 8, zoom: 0.9, foot: 186, mid: 120, head: 14, shadow: 2.6, walk: { row: 0, from: 0, n: 8, fps: 8 }, idle: { row: 0, from: 0, n: 8, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 3 }, dieByDir: true },
+  nameless: { tex: 'lpc-nameless', cols: 8, crisp: true, zoom: 0.9, foot: 186, mid: 120, head: 14, shadow: 2.6, walk: { row: 0, from: 0, n: 8, fps: 8 }, idle: { row: 0, from: 0, n: 8, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 3 }, dieByDir: true },
   // 울부짖는 줄: 앞발을 들어 구르기 (섬, 들기, 높이, 내려찍기, 섬)
   stag: { tex: 'lpc-stag', cols: 10, crisp: true, foot: 252, mid: 184, head: 112, shadow: 3, walk: { row: 0, from: 0, n: 5, fps: 7 }, run: { row: 0, from: 7, n: 2, fps: 9 }, idle: { row: 0, from: 4, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0, pace: 1 } },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },

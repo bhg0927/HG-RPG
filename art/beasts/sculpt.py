@@ -44,6 +44,18 @@ class Clay:
             side = np.maximum(a, a * .5 + b * .866); wide = r * np.where(t < .62, 1 - t * .22, .864 * (1 - t) / .38)
             return np.maximum(side - wide, -q @ w - 3) * .72
         self.add(f, mat, 0, 9, at, np.eye(3))
+    def robe(self, top, low, mat, shape, k=0, part=0, folds=9, deep=.1, phase=0, drift=lambda t: (0, 0), span=(0, 1), grow=0, gap=0, rag=3, flat=.86):
+        """주름진 천. shape(t) 는 위(0)에서 밑단(1)까지의 반지름, drift(t) 는 끌리는 만큼, gap 은 앞이 벌어진 각도, rag 는 밑단이 찢어진 정도"""
+        def f(p):
+            t = (top - p[:, 1]) / (top - low); u = np.clip(t, 0, 1.1); dx, dz = drift(u)
+            x, z = (p[:, 0] - dx) / flat, p[:, 2] - dz; th = np.arctan2(z, x); r = np.sqrt(x * x + z * z)
+            wave = np.sin(th * folds + phase + u * 1.4) * .65 + np.sin(th * (folds * 2 - 5) - phase + 2) * .35
+            R = shape(u) * (1 + deep * u * wave) + grow
+            edge = low + rag * (np.abs(((th * 11 / pi + phase * .1) % 2) - 1) * 2 - 1 + np.sin(th * 5 + 1) * .8)
+            d = np.maximum(r - R, np.maximum(p[:, 1] - top + span[0] * (top - low), edge + (1 - span[1]) * (top - low) - p[:, 1]))
+            if gap: d = np.maximum(d, (gap * (.35 + .65 * u) - np.abs(th)) * np.maximum(r, 4) * .8)
+            return d * .6
+        self.add(f, mat, k, part, (0, low, 0), rot(pi / 2))
     def mark(self, at, face, kind): self.marks.append((np.asarray(at, float) * (1, 1, self.wide), unit(face), kind))
 
     def field(self, p, full=False):
@@ -57,9 +69,9 @@ class Clay:
         d = np.maximum(d, ground)  # 땅 밑으로는 내려가지 않는다
         return (d, who) if full else d
 
-    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5)):
+    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5), views=VIEW):
         """view 쪽에서 본 도트 그림. ramps[재질] = 어두운 색부터 밝은 색까지"""
-        o = np.asarray(VIEW[view], float); y = np.array([0, 1., 0]); back = o * cos(tilt) + y * sin(tilt)
+        o = unit(views[view]); y = np.array([0, 1., 0]); back = o * cos(tilt) + y * sin(tilt)
         up = y * cos(tilt) - o * sin(tilt); right = np.cross(y, o)
         base = foot - mid * abs(o[0]) * o[0] * sin(tilt)  # 앞뒤로 긴 몸을 칸 가운데로
         gy, gx = np.mgrid[:h * SS, :w * SS]; sx = ((gx + .5) / SS - w / 2).ravel(); sy = (base - (gy + .5) / SS).ravel()
