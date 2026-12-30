@@ -369,6 +369,8 @@ interface Clip {
   from: number;
   n: number;
   fps: number;
+  /** 울부짖는 동작을 넘기는 빠르기 (없으면 빨리 들고 오래 버틴다) */
+  pace?: number;
 }
 
 interface SkinDef {
@@ -394,6 +396,8 @@ interface SkinDef {
   side?: number;
   /** 원래 크기의 몇 배로 그리나 */
   zoom?: number;
+  /** 새 그림 풍으로 만든 것이라 다듬지 않는다 */
+  crisp?: boolean;
 }
 
 const SKINS = {
@@ -427,10 +431,12 @@ const SKINS = {
   mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
   bear: { tex: 'lpc-bear', cols: 4, zoom: 1.35, foot: 61, mid: 40, head: 40, shadow: 1.7, walk: { row: 0, from: 0, n: 4, fps: 6 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 4, fps: 0 }, die: { row: 8, from: 0, n: 4, fps: 8 }, dieByDir: true },
   fox: { tex: 'lpc-fox', cols: 4, foot: 54, mid: 36, head: 21, shadow: 1.1, walk: { row: 0, from: 0, n: 4, fps: 11 }, idle: { row: 0, from: 1, n: 1, fps: 1 }, attack: { row: 0, from: 0, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 4, fps: 12 }, dieByDir: true },
-  vice: { tex: 'lpc-vice', cols: 9, zoom: 1.5, foot: 94, mid: 72, head: 42, shadow: 1.5, walk: { row: 0, from: 1, n: 8, fps: 11 }, idle: { row: 8, from: 0, n: 2, fps: 2 }, attack: { row: 4, from: 0, n: 6, fps: 0 }, die: { row: 12, from: 0, n: 6, fps: 5 } },
+  // 울부짖는 줄: 구르기. 받아치는 자세 · 찌르기는 공격 줄의 한 장면에 멈춘다 (Vice.ts)
+  vice: { tex: 'lpc-vice', cols: 10, crisp: true, zoom: 0.75, foot: 220, mid: 160, head: 60, shadow: 1.6, walk: { row: 0, from: 0, n: 5, fps: 8 }, idle: { row: 0, from: 4, n: 2, fps: 2 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0, pace: 1 } },
   // 발 없이 떠 있다
   nameless: { tex: 'lpc-nameless', cols: 8, zoom: 0.9, foot: 186, mid: 120, head: 14, shadow: 2.6, walk: { row: 0, from: 0, n: 8, fps: 8 }, idle: { row: 0, from: 0, n: 8, fps: 6 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 3 }, dieByDir: true },
-  stag: { tex: 'lpc-stag', cols: 5, foot: 220, mid: 160, head: 78, shadow: 2.4, walk: { row: 0, from: 0, n: 4, fps: 7 }, run: { row: 0, from: 0, n: 4, fps: 16 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 5 }, dieByDir: true },
+  // 울부짖는 줄: 앞발을 들어 구르기 (섬, 들기, 높이, 내려찍기, 섬)
+  stag: { tex: 'lpc-stag', cols: 10, crisp: true, foot: 252, mid: 184, head: 112, shadow: 3, walk: { row: 0, from: 0, n: 5, fps: 7 }, run: { row: 0, from: 7, n: 2, fps: 9 }, idle: { row: 0, from: 4, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0, pace: 1 } },
   dragon: { tex: 'lpc-dragon', cols: 8, foot: 144, mid: 100, head: 54, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   treasuregob: { tex: 'lpc-goblin-treasure', cols: 7, foot: 60, mid: 38, head: 23, shadow: 1.1, walk: { row: 0, from: 0, n: 7, fps: 15 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 5, fps: 0 }, die: { row: 8, from: 0, n: 5, fps: 12 } },
   slime: { tex: 'lpc-slime', cols: 8, foot: 45, mid: 34, head: 13, shadow: 0.95, walk: { row: 0, from: 0, n: 3, fps: 8 }, idle: { row: 0, from: 0, n: 3, fps: 4 }, attack: { row: 0, from: 3, n: 3, fps: 0 } },
@@ -586,7 +592,7 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
     const name = lookName(host.scene, texture) as keyof typeof SKINS;
     if (!host.scene.textures.exists(SKINS[name].tex)) return null; // 이 그림만 못 받았으면 예전 그림으로
     const skin = new LpcSkin(host, name);
-    if (isCute(map) && !name.startsWith('cute-')) skin.soft();
+    if (isCute(map) && !name.startsWith('cute-') && !skin.def.crisp) skin.soft();
     return skin;
   }
 
@@ -729,7 +735,7 @@ export class LpcSkin extends Phaser.GameObjects.Sprite {
       } else {
         const c = this.howling && d.howl ? d.howl : d.attack;
         // 울부짖을 때는 고개를 빨리 들고 오래 버틴다
-        this.show(c, Math.min(c.n - 1, Math.floor(p * c.n * (this.howling ? 2.2 : 1))));
+        this.show(c, Math.min(c.n - 1, Math.floor(p * c.n * (this.howling ? (c.pace ?? 2.2) : 1))));
       }
     } else {
       if (angle !== null) this.dir = dirOf(angle);

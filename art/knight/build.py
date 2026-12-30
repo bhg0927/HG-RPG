@@ -1,7 +1,7 @@
 """얼어붙은 부단장: 받은 그림 세 장(자주색 배경)을 게임이 읽는 한 벌로 굽는다.
 
-python3 art/knight/build.py   (Pillow · numpy 필요) → art/knight/knight.png
-한 칸 248, 한 줄에 10칸. 줄은 방향(위 · 왼쪽 · 아래 · 오른쪽) 순서.
+python3 art/knight/build.py   (Pillow · numpy 필요) → public/assets/lpc/vice.png · vice-face.png
+한 칸 248×224, 한 줄에 10칸. 줄은 방향(위 · 왼쪽 · 아래 · 오른쪽) 순서.
   0~3째 줄: 걷기 다섯 · 베기 다섯(섬, 들기 둘, 내려벤 자세 둘)
   4~7째 줄: 쓰러짐 다섯 · 구르기 다섯
 """
@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
-from bake import biggest, lay, mask, move, over, paint, palette, squash
+from bake import biggest, lay, mask, move, over, paint, palette, save, squash
 DOT = 490 / 80      # 키 80도트
 C, FOOT = 124, 118  # 한 칸과 발끝 높이 (도트)
 Y, X = np.mgrid[:C, :C]
@@ -117,4 +117,7 @@ sheet = []
 for a, c in ((0, 1), (2, 3)):
     for d, rows in enumerate((back_rows, side_rows, front_rows, side_rows)):
         sheet.append([finish(p[:, ::-1] if d == 3 else p) for p in rows[a] + rows[c]])
-lay(sheet).save(HERE / 'knight.png', optimize=True)
+# 칼을 치켜든 끝(위)과 발끝(아래)까지만 남긴다
+assert not any(p[:8].any() or p[120:].any() for r in sheet for p in r)
+save(lay([[p[8:120] for p in r] for r in sheet]), 'vice.png')
+save(lay([[finish(front)[36:68, 46:78]]]), 'vice-face.png')

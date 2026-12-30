@@ -113,7 +113,7 @@ export class Stag extends Enemy {
         if (--this.hitsLeft > 0) {
           this.turn(player);
           this.enter('gore', time, total * 0.8);
-          this.skin?.attack(total, this.aim);
+          this.skin?.attack(total, this.aim, { hitAt: total * 0.8 });
         } else this.enter('recover', time, STAG.recover / this.pace);
         break;
       }
@@ -123,6 +123,7 @@ export class Stag extends Enemy {
         this.drawLineTelegraph(this.aim, this.reach, STAG.charge.width, 1 - (this.stateUntil - time) / total);
         this.halt();
         this.x += Math.sin(time * 0.09) * 0.4;
+        if (this.skin) this.skin.pose = Math.floor(time / 140) % 2; // 고개를 숙이고 앞발로 땅을 긁는다
         if (time < this.stateUntil) break;
         this.telegraph.clear();
         this.from = { x: this.x, y: this.y };
@@ -196,7 +197,11 @@ export class Stag extends Enemy {
   private enter(s: St, time: number, ms: number) {
     this.s = s;
     this.stateUntil = time + ms;
-    if (this.skin) this.skin.running = s === 'charging';
+    if (this.skin) {
+      this.skin.running = s === 'charging';
+      this.skin.pose = null;
+      this.skin.slump = s === 'stunned' ? 3 : null; // 주저앉아 있다
+    }
     if (s === 'chase' && !Number.isFinite(this.nextAttackAt)) this.nextAttackAt = time + Phaser.Math.Between(350, 750) / this.pace;
   }
 
@@ -215,10 +220,10 @@ export class Stag extends Enemy {
     this.turn(player);
     if (pick === 'gore') {
       this.hitsLeft = this.phase === 2 ? 2 : 1;
-      this.skin?.attack((STAG.gore.windup / this.pace) * 1.3, this.aim);
+      this.skin?.attack((STAG.gore.windup / this.pace) * 1.3, this.aim, { hitAt: STAG.gore.windup / this.pace });
       this.enter('gore', time, STAG.gore.windup / this.pace);
     } else if (pick === 'stomp') {
-      this.skin?.attack((STAG.stomp.windup / this.pace) * 1.2, this.aim);
+      this.skin?.howl(STAG.stomp.windup / this.pace / 0.6, this.aim); // 다섯 장 가운데 넷째가 내려찍기
       this.enter('stompWind', time, STAG.stomp.windup / this.pace);
     } else {
       this.chargesLeft = this.phase === 2 ? 2 : 1;
@@ -240,7 +245,7 @@ export class Stag extends Enemy {
     this.shatter(p);
     this.chargesLeft = 0;
     this.exposed = true;
-    this.setBaseTint(0xffe0a0);
+    this.setBaseTint(0xffe4d4); // 푸른 털에 노란색을 입히면 녹색이 된다
     this.skin?.cancel();
     this.scene.cameras.main.shake(300, 0.012);
     this.bossHost.onBossPhase(-1);

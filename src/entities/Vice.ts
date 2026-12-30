@@ -10,6 +10,10 @@ import type { Player } from './Player';
 
 type St = 'chase' | 'combo' | 'thrustWind' | 'thrust' | 'guardIn' | 'guard' | 'counter' | 'waveWind' | 'roll' | 'call' | 'open' | 'recover';
 type Move = 'combo' | 'thrust' | 'guard' | 'wave';
+/** 멈춰 있는 자세: 베기 다섯 장 가운데 1 = 칼을 치켜듦, 3 = 칼을 앞으로 뻗음 */
+const POSE: Partial<Record<St, number>> = { thrustWind: 1, thrust: 3, guardIn: 1, guard: 1, call: 1 };
+/** 베기 그림에서 칼을 든 마지막 장이 지나가는 시간 */
+const LIFT = 45;
 
 /**
  * 얼어붙은 부단장 (긴 겨울 2막 보스). 사람의 검술로 싸운다.
@@ -80,7 +84,7 @@ export class Vice extends Enemy {
     if (calm && this.calls < VICE.callAt.length && ratio <= VICE.callAt[this.calls]) {
       this.calls++;
       this.enter('call', time, 950);
-      this.skin?.attack(900, Math.PI / 2);
+      this.skin?.face(Math.PI / 2);
       this.scene.cameras.main.shake(350, 0.006);
       sfx('phase');
     }
@@ -123,7 +127,7 @@ export class Vice extends Enemy {
           this.body2().setVelocity(Math.cos(this.aim) * VICE.combo.step, Math.sin(this.aim) * VICE.combo.step);
           const ms = (VICE.combo.next * (this.cut === 2 ? 1.35 : 1)) / this.pace;
           this.enter('combo', time, ms);
-          this.skin?.attack(ms * 1.3, this.aim);
+          this.skin?.attack(ms * 1.3, this.aim, { hitAt: ms - LIFT });
           this.scene.time.delayedCall(90, () => this.alive && this.s === 'combo' && this.halt());
         }
         break;
@@ -139,7 +143,6 @@ export class Vice extends Enemy {
         this.struck = false;
         sfx('dodge');
         this.enter('thrust', time, (this.reach / VICE.thrust.speed) * 1000 + 60);
-        this.skin?.attack(420, this.aim);
         break;
       }
 
@@ -258,6 +261,10 @@ export class Vice extends Enemy {
   private enter(s: St, time: number, ms: number) {
     this.s = s;
     this.stateUntil = time + ms;
+    if (this.skin) {
+      this.skin.pose = POSE[s] ?? null;
+      this.skin.slump = s === 'open' ? 2 : null; // 칼을 짚고 무릎을 꿇는다
+    }
     if (s === 'chase' && !Number.isFinite(this.nextAttackAt)) this.nextAttackAt = time + Phaser.Math.Between(350, 750) / this.pace;
   }
 
@@ -288,7 +295,7 @@ export class Vice extends Enemy {
     if (pick === 'combo') {
       this.cut = 0;
       this.enter('combo', time, VICE.combo.windup / this.pace);
-      this.skin?.attack((VICE.combo.windup / this.pace) * 1.3, this.aim);
+      this.skin?.attack((VICE.combo.windup / this.pace) * 1.3, this.aim, { hitAt: VICE.combo.windup / this.pace - LIFT });
     } else if (pick === 'thrust') {
       this.thrusts = this.phase === 2 ? 2 : 1;
       this.thrust(time, player);
@@ -299,7 +306,7 @@ export class Vice extends Enemy {
       this.bossHost.onBossPhase(-2);
     } else {
       this.enter('waveWind', time, VICE.wave.windup / this.pace);
-      this.skin?.attack((VICE.wave.windup / this.pace) * 1.2, this.aim);
+      this.skin?.attack((VICE.wave.windup / this.pace) * 1.2, this.aim, { hitAt: VICE.wave.windup / this.pace - LIFT });
     }
   }
 
@@ -318,6 +325,7 @@ export class Vice extends Enemy {
     this.untargetable = true;
     sfx('dodge');
     this.enter('roll', time, VICE.roll.ms);
+    this.skin?.howl(VICE.roll.ms + 40, this.aim);
   }
 
   /** 앞으로 뻗는 얼음 가시 줄. 한 번의 물결에는 한 번만 맞는다 */

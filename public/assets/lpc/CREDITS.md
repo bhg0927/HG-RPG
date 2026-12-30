@@ -281,7 +281,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| stag · stag-face | tapatilorenzo (2022) | 사슴은 작가가 CC0 로 밝힘 (페이지 전체 표시는 CC-BY 4.0) | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) | 2배로 키우고 털빛을 바꿈. 얼음 뿔을 새로 그리고, 들이받기와 쓰러지는 동작을 만들어 붙임 |
+| stag · stag-face | 이 게임을 위해 AI 이미지 도구로 만듦 | 받아 온 그림 없음 | 없음 | 도트로 다시 찍고 걷기 · 돌진 · 발 구르기 · 쓰러짐을 만들어 붙임 (`art/stag/`) |
 
 눈은 게임 코드로 그린 것이고, 얼음 기둥 · 화톳불 · 석상 · 수레(`winter.png`)는 이 게임을 위해 AI 이미지 도구로 만들어 고친 것입니다.
 
@@ -289,9 +289,9 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| bear · bear-face | tapatilorenzo (2022) | 위 「큰사슴의 벌판」과 같은 묶음 · 같은 조건 | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) 의 `bear, black` | 푸른 겨울 털빛으로 바꿈 |
+| bear · bear-face | tapatilorenzo (2022) | CC-BY 4.0 (페이지 전체 표시) | [[LPC] bears, deer, lions and more](https://opengameart.org/content/lpc-bears-deer-lions-and-more) 의 `bear, black` | 푸른 겨울 털빛으로 바꿈 |
 | fox · fox-face | tapatilorenzo (2022) | 위와 같음 | 같은 묶음의 `fox, woods` | 푸른 털빛과 둘레선. 걷는 동작으로 덮치기를 만듦 |
-| vice · vice-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-sword.png` | 갑옷 · 망토 · 살빛을 바꾸고 얼음을 덧그림 |
+| vice · vice-face | 이 게임을 위해 AI 이미지 도구로 만듦 | 받아 온 그림 없음 | 없음 | 도트로 다시 찍고 걷기 · 베기 · 구르기 · 무릎 꿇기를 만들어 붙임 (`art/knight/`) |
 | nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 |
 | merc-lancer · lancer-face | 위 「주인공(knight) 부위별」의 작가들 | 주인공과 같음 | `knight-bare.png` | 옷 색을 바꾸고 창과 두건을 새로 그림 |
 

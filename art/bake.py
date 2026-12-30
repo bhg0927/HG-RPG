@@ -1,4 +1,5 @@
 """받은 그림(자주색 배경)을 게임 그림으로 굽는 데 함께 쓰는 것들. 그림은 (세로, 가로, RGBA) 배열이다."""
+from pathlib import Path
 import numpy as np
 from PIL import Image
 INK = (14, 7, 27)
@@ -67,3 +68,13 @@ def paint(p, pal, line=True):
     mid, rgb = pal; on = p[..., 3] > 0; q = np.zeros((*on.shape, 3), np.uint8)
     q[on] = rgb[(((p[on][:, None, :3] @ K.T) - mid) ** 2).sum(2).argmin(1)]
     return outline(q, on) if line else np.dstack([q, on * np.uint8(255)])
+
+def save(img, name):
+    """게임 폴더에 둔다. 색이 몇십 가지뿐이라 색표로 줄여도 그림은 그대로다"""
+    out = Path(__file__).parents[1] / 'public/assets/lpc' / name
+    a = np.asarray(img); flat = a.reshape(-1, 4); key = flat.astype(np.uint32) @ np.array([1 << 24, 1 << 16, 1 << 8, 1], np.uint32)
+    key[flat[:, 3] == 0] = 0
+    u, at = np.unique(key, return_inverse=True); assert len(u) <= 256 and u[0] == 0
+    p = Image.fromarray(at.reshape(a.shape[:2]).astype(np.uint8), 'P')
+    p.putpalette(b''.join(bytes((int(c) >> 24, int(c) >> 16 & 255, int(c) >> 8 & 255)) for c in u))
+    p.save(out, optimize=True, transparency=0)

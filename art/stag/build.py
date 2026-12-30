@@ -1,6 +1,6 @@
 """서리뿔 큰사슴: 받은 그림 세 장(자주색 배경)을 게임이 읽는 한 벌로 굽는다.
 
-python3 art/stag/build.py   (Pillow · numpy 필요) → art/stag/stag.png
+python3 art/stag/build.py   (Pillow · numpy 필요) → public/assets/lpc/stag.png · stag-face.png
 한 칸 264, 한 줄에 10칸. 줄은 방향(위 · 왼쪽 · 아래 · 오른쪽) 순서로 moonwolf 와 같다.
   0~3째 줄: 걷기 다섯 · 돌진 다섯(겨눔 둘, 달리기 둘, 멈춤)
   4~7째 줄: 쓰러짐 다섯 · 발 구르기 다섯(섬, 들기, 높이, 내려찍기, 섬)
@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
-from bake import INK, biggest, lay, mask, move, outline, over, squash
+from bake import INK, biggest, lay, mask, move, outline, over, save, squash
 DOT = 14 / 3      # 받은 그림의 도트 하나 (px)
 C, FOOT = 132, 126  # 한 칸과 발끝 높이 (도트)
 BASE = 602        # 받은 그림의 발끝 (px)
@@ -139,4 +139,5 @@ for a, c in ((0, 1), (2, 3)):
     for d, rows in enumerate((back_rows, side_rows, front_rows, side_rows)):
         cells = rows[a] + rows[c]
         sheet.append([finish(p[:, ::-1] if d == 3 else p) for p in cells])
-lay(sheet).save(HERE / 'stag.png', optimize=True)
+save(lay(sheet), 'stag.png')
+save(lay([[finish(front)[24:80, 38:94]]]), 'stag-face.png')
