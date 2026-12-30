@@ -39,7 +39,7 @@ export function playLines(title: string, lines: Line[], onDone: () => void, choi
     : `<div class="sc-foot">${last ? '<span></span>' : '<button class="sc-skip" data-act="skip">건너뛰기</button>'}<button class="primary" data-act="next">${last ? '확인' : '다음'}</button></div>`;
   show(
     `<div class="sc-top"><small>${esc(title)}</small><span class="sc-dots">${dots}</span></div>
-     <div class="sc-body ${who === ME ? 'me' : who ? '' : 'tell'}">${SPEAKER_FACE[who] ? face(SPEAKER_FACE[who]) : ''}<div>${who ? `<b>${esc(who)}</b>` : ''}<p>${esc(line.text)}</p></div></div>
+     <div class="sc-body ${who === ME ? 'me' : who ? '' : 'tell'}">${SPEAKER_FACE[who] ? face(SPEAKER_FACE[who], '', line.mood) : ''}<div>${who ? `<b>${esc(who)}</b>` : ''}<p>${esc(line.text)}</p></div></div>
      ${buttons}`,
     acts,
     { cls: 'dialog scene' },

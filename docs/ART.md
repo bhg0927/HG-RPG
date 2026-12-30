@@ -31,7 +31,7 @@
 - `src/scenes/lpcOpenForestCute.ts`: 검은 숲의 나무 · 버섯 · 밤빛, 늑대 굴
 - `src/scenes/lpcSwampCute.ts`: 안개 늪과 히드라의 둥지 (바닥 조각을 늪 색으로 물들이고 널빤지 다리 · 독 웅덩이는 직접 그림)
 - `src/ui/parts.ts` 의 `face()`: 메뉴 얼굴. 새 그림을 쓰면 `pack/portraits.png` (칸의 순서는 `FACES`), 아니면 `assets/lpc/portraits.png`
-- 사람의 큰 얼굴(대화창 · 이야기 · 용병 목록)은 `pack/busts.png` 가 따로 있다. 그림 저장소의 `tools/busts.py` 가 그리고, 순서는 `parts.ts` 의 `BUSTS`
+- 사람의 큰 얼굴(대화창 · 이야기 · 용병 목록)은 `pack/busts.png` 가 따로 있다. 그림 저장소의 `tools/busts.py` 가 그리고, 순서는 `parts.ts` 의 `BUSTS`. 표정(보통 · 기쁨 · 슬픔 · 놀람)은 네 줄씩 아래로 이어지고, 대사의 `mood` 로 고른다
 - `src/entities/Folk.ts`: 구해 온 사람 (`npc.png` 의 5~14째 줄) 과 사냥개 (`dog.png`)
 - `src/scenes/lpcDeepCute.ts`: 시련의 굴 · 봉인의 균열 (바위는 광산 조각에 깊이별 색을 입히고, 판돌 · 화로 · 계단 · 봉인진은 코드로 그림)
 - `src/scenes/lpcVolcanoCute.ts`: 잿불 화산과 용의 둥지 (용암 · 돌다리 · 흑요석 · 불 · 금화 더미를 모두 코드로 그림)

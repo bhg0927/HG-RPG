@@ -44,7 +44,7 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 /* 얼굴 */
 .face { --f: 52px; flex: none; position: relative; width: var(--f); height: var(--f); overflow: hidden; border-radius: 8px; border: 1.5px solid var(--brass-dk); background: radial-gradient(circle at 50% 36%, #5c4832, #1b130d 85%); box-shadow: 0 0 0 1px var(--bg-0), inset 0 0 10px rgba(0, 0, 0, 0.6); box-sizing: border-box; }
 .face i { position: absolute; inset: 0; background: var(--faces, url(/assets/lpc/portraits.png)) no-repeat; background-size: 900% 500%; background-position: calc(var(--c) * 12.5%) calc(var(--r) * 25%); image-rendering: pixelated; }
-.face.bust i { background-image: var(--busts); background-size: 600% 400%; background-position: calc(var(--c) * 20%) calc(var(--r) * 100% / 3); }
+.face.bust i { background-image: var(--busts); background-size: 600% 1600%; background-position: calc(var(--c) * 20%) calc(var(--r) * 100% / 15); }
 .face.unknown { border-color: rgba(255, 220, 150, 0.2); background: radial-gradient(circle at 50% 40%, #5a4a36, #2a1f15 85%); }
 .face.unknown i { filter: brightness(0) opacity(0.8); }
 .face.huge { --f: 84px; }
@@ -66,6 +66,7 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .npc-head.talk { padding-right: 0; }
 .npc-head .bust { --f: 63px; }
 .npc-head.talk .bust { --f: 99px; } /* 테두리를 뺀 96px 안에 48도트가 딱 두 배로 */
+.npc-head.talk.small .bust { --f: 60px; } /* 말이 길면 글에 자리를 내준다 */
 .purse { flex: none; padding: 4px 11px; border-radius: 14px; background: rgba(0, 0, 0, 0.42); box-shadow: inset 0 0 0 1px var(--brass-dk); color: var(--gold); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
 .npc-head + .head { padding-right: 0; }
 .gain-tag { color: var(--ink-3); font-weight: 700; }

@@ -74,7 +74,7 @@ function pickOne(p: PersonDef) {
       if (first) giveReward(run.save, e.reward);
       persist();
       ui.hooks.folkHome();
-      playLines(e.title, [{ who: p.name, text: o.reply }], () => {
+      playLines(e.title, [{ who: p.name, text: o.reply, mood: 'happy' }], () => {
         if (!first) return;
         sfx('success');
         ui.banner(`${e.title} 끝`, rewardText(e.reward), '#ffb0e0');

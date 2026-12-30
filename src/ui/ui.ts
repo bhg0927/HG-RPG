@@ -139,6 +139,9 @@ export const ui = {
       acts,
       { cls: 'dialog' },
     );
+    // 말이 길어 글이 잘리면 얼굴을 줄여 자리를 내준다
+    const text = root.querySelector('.ui-panel .ui-scroll.text');
+    if (text && text.scrollHeight > text.clientHeight + 1) root.querySelector('.npc-head.talk')?.classList.add('small');
   },
 
   /** 데려오던 사람과 다 왔다 */

@@ -3,6 +3,7 @@
  */
 import type { NpcId } from '../data/maps';
 import type { MercId } from '../data/mercs';
+import type { Mood } from '../data/chapters';
 import { settings } from '../input/controls';
 import { HAS_CUTE, urlOf } from '../scenes/cute';
 import { run } from '../state/game';
@@ -26,6 +27,9 @@ const BUSTS = [
   'hero',
 ];
 const BUST_COLS = 6;
+/** 표정 하나가 네 줄. 보통 표정이 맨 위이고 그 아래로 이 순서 */
+const BUST_ROWS = 4;
+const MOODS: Mood[] = ['happy', 'sad', 'shock'];
 if (typeof Image !== 'undefined') for (const src of ['assets/lpc/portraits.png', ...(HAS_CUTE ? [urlOf('portraits'), urlOf('busts')] : [])]) if (src) new Image().src = src;
 
 /** 새 그림을 쓰는 동안에는 얼굴도 새 그림판으로 (칸의 순서는 같다) */
@@ -42,10 +46,10 @@ function syncFaces() {
 }
 
 /** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
-export function face(id: string | MercId | NpcId, cls = ''): string {
+export function face(id: string | MercId | NpcId, cls = '', mood?: Mood): string {
   syncFaces();
   const b = facesCute ? BUSTS.indexOf(id) : -1;
-  if (b >= 0) return `<span class="face bust ${cls}"><i style="--c:${b % BUST_COLS};--r:${Math.floor(b / BUST_COLS)}"></i></span>`;
+  if (b >= 0) return `<span class="face bust ${cls}"><i style="--c:${b % BUST_COLS};--r:${Math.floor(b / BUST_COLS) + BUST_ROWS * (mood ? MOODS.indexOf(mood) + 1 : 0)}"></i></span>`;
   if (id === 'hero') return ''; // 예전 그림에는 주인공 얼굴이 없다
   const i = FACES.indexOf(id as (typeof FACES)[number]);
   if (i < 0) return `<span class="face ${cls}"></span>`;

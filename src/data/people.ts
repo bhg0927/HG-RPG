@@ -124,20 +124,20 @@ export const PEOPLE: PersonDef[] = [
     cry: '여기요! 도와주세요!',
     rumor: '변경 초원 「버려진 농장」에서 도와 달라는 소리가 들린다고 한다.',
     hello: [
-      { who: F, text: '살았다! 두고 온 농기구를 챙기러 왔다가 이 꼴이 됐지 뭔가.' },
-      { who: F, text: '이 밭은 이제 틀렸네. 요새에 빈 땅이 있다면 거기서 다시 갈아 보겠네.' },
+      { who: F, mood: 'shock', text: '살았다! 두고 온 농기구를 챙기러 왔다가 이 꼴이 됐지 뭔가.' },
+      { who: F, mood: 'sad', text: '이 밭은 이제 틀렸네. 요새에 빈 땅이 있다면 거기서 다시 갈아 보겠네.' },
     ],
     reward: { materials: { jelly: 6, fang: 2 } },
     errand: {
       title: '마로의 씨앗 주머니', map: 'field', place: 'flowers', x: 42, y: 114, name: '씨앗 주머니',
       ask: [
-        { who: F, text: '밭은 갈아 놨는데 심을 씨앗이 없네. 도망치다 주머니를 떨어뜨렸거든.' },
+        { who: F, mood: 'sad', text: '밭은 갈아 놨는데 심을 씨앗이 없네. 도망치다 주머니를 떨어뜨렸거든.' },
         { who: F, text: '초원 남쪽 「들꽃 언덕」 꽃밭 어디쯤일 걸세. 지나는 길에 찾아봐 주겠나?' },
       ],
       remind: '씨앗 주머니는 초원 「들꽃 언덕」에 있을 걸세. 급할 것 없으니 지나는 길에 봐 주게.',
       found: [{ text: '꽃 사이에 낡은 주머니가 떨어져 있습니다. 씨앗은 젖지 않았습니다.' }],
       back: [
-        { who: F, text: '이거야! 할머니 때부터 내려온 씨앗이라네.' },
+        { who: F, mood: 'happy', text: '이거야! 할머니 때부터 내려온 씨앗이라네.' },
         { who: F, text: '밭은 하나뿐인데 씨앗은 두 가지야. 무얼 심으면 좋겠나?' },
       ],
       picks: [
@@ -162,11 +162,11 @@ export const PEOPLE: PersonDef[] = [
     rumor: '변경 초원 「남쪽 갈림길」 길잡이 돌 옆에서 다리를 저는 발자국이 서쪽으로 이어진다고 한다.',
     hello: [
       { who: H, text: '발자국을 따라왔군. 눈이 좋소.' },
-      { who: H, text: '덫에 발목을 다쳐 길을 못 찾겠소. 「남쪽 갈림길」 비석까지만 같이 가 주시오.' },
+      { who: H, mood: 'sad', text: '덫에 발목을 다쳐 길을 못 찾겠소. 「남쪽 갈림길」 비석까지만 같이 가 주시오.' },
     ],
     thanks: [
       { who: H, text: '여기부터는 길을 아오. 신세를 졌소.' },
-      { who: H, text: '검은 숲의 내 오두막은 늑대 차지가 됐소. 당분간 요새에서 지내야겠군.' },
+      { who: H, mood: 'sad', text: '검은 숲의 내 오두막은 늑대 차지가 됐소. 당분간 요새에서 지내야겠군.' },
     ],
     reward: { materials: { fang: 8 } },
     errand: {
@@ -179,7 +179,7 @@ export const PEOPLE: PersonDef[] = [
       remind: '녀석은 초원 「옛 우물」 근처에 있을 거요. 고블린이 꼬일 테니 조심하시오.',
       found: [{ text: '사냥개가 손을 핥더니 요새 쪽으로 달려갑니다. 길을 아는 모양입니다.' }],
       back: [
-        { who: H, text: '녀석이 먼저 와서 꼬리를 흔들더군. 고맙소.' },
+        { who: H, mood: 'happy', text: '녀석이 먼저 와서 꼬리를 흔들더군. 고맙소.' },
         { who: H, text: '실은 아직 이름이 없소. 구해 준 사람이 지어 주는 게 좋겠지.' },
       ],
       picks: [
@@ -202,20 +202,20 @@ export const PEOPLE: PersonDef[] = [
     cry: '이놈들, 저리 가!',
     rumor: '검은 숲 「숯가마터」에서 연기가 다시 오르는데, 늑대 소리도 함께 들린다고 한다.',
     hello: [
-      { who: C, text: '휴, 부지깽이 하나로 버티는 것도 한계였어. 고맙네.' },
-      { who: C, text: '숯은 다 탔고 늑대는 또 올 테지. 요새 화덕이나 봐 주며 살아야겠어.' },
+      { who: C, mood: 'shock', text: '휴, 부지깽이 하나로 버티는 것도 한계였어. 고맙네.' },
+      { who: C, mood: 'sad', text: '숯은 다 탔고 늑대는 또 올 테지. 요새 화덕이나 봐 주며 살아야겠어.' },
     ],
     reward: { materials: { pelt: 6 } },
     errand: {
       title: '도르간의 도끼', map: 'forest', place: 'biglog', x: 42, y: 65, name: '낡은 도끼',
       ask: [
-        { who: C, text: '숯을 구우려면 도끼가 있어야 하는데 숲에 두고 왔지 뭔가.' },
+        { who: C, mood: 'sad', text: '숯을 구우려면 도끼가 있어야 하는데 숲에 두고 왔지 뭔가.' },
         { who: C, text: '검은 숲 「쓰러진 거목」에 박아 뒀을 거야. 지나는 길에 가져다주겠나?' },
       ],
       remind: '도끼는 검은 숲 「쓰러진 거목」 둘레에 있을 거야. 천천히 봐 주게.',
       found: [{ text: '이끼 낀 통나무 곁에 자루가 반들반들한 도끼가 박혀 있습니다.' }],
       back: [
-        { who: C, text: '이 자루, 아버지가 깎은 거라네. 답례로 마당에 화로를 하나 놓지.' },
+        { who: C, mood: 'happy', text: '이 자루, 아버지가 깎은 거라네. 답례로 마당에 화로를 하나 놓지.' },
         { who: C, text: '소금을 뿌리면 불이 푸르게 타거든. 어느 쪽이 좋겠나?' },
       ],
       picks: [
@@ -245,21 +245,21 @@ export const PEOPLE: PersonDef[] = [
     cry: '누구 없어요?',
     rumor: '검은 숲 「숲속 갈림길」에서 동쪽으로 짐을 끌고 간 자국이 나 있다고 한다.',
     hello: [
-      { who: P, text: '어머, 사람이다! 바퀴가 부러져서 꼼짝도 못 하고 있었어요.' },
-      { who: P, text: '길은 알아요, 혼자 갈 용기가 없었을 뿐이죠. 요새에서 만나요!' },
+      { who: P, mood: 'shock', text: '어머, 사람이다! 바퀴가 부러져서 꼼짝도 못 하고 있었어요.' },
+      { who: P, mood: 'happy', text: '길은 알아요, 혼자 갈 용기가 없었을 뿐이죠. 요새에서 만나요!' },
     ],
     reward: { materials: { pelt: 4, fang: 6 } },
     errand: {
       title: '타냐의 짐 꾸러미', map: 'forest', place: 'ring', x: 80, y: 65, name: '짐 꾸러미', thing: { tex: 'lpc-mine', frame: 'box1' },
       waves: [['wolf', 'wolf'], ['wolf', 'wolf', 'slinger']],
       ask: [
-        { who: P, text: '급히 숨느라 짐 하나를 버섯 옆에 묻어 뒀어요. 육포가 들었는데…' },
+        { who: P, mood: 'sad', text: '급히 숨느라 짐 하나를 버섯 옆에 묻어 뒀어요. 육포가 들었는데…' },
         { who: P, text: '검은 숲 「버섯 고리」예요. 꺼내면 늑대가 냄새를 맡을 테니 조심하세요.' },
       ],
       remind: '짐은 검은 숲 「버섯 고리」에 있어요. 늑대가 올 테니 준비하고 가세요!',
       found: [{ text: '꾸러미를 챙겼습니다. 육포는 몇 조각 줄어 있습니다.' }],
       back: [
-        { who: P, text: '제 짐! 육포는… 뭐, 늑대도 먹고살아야죠.' },
+        { who: P, mood: 'happy', text: '제 짐! 육포는… 뭐, 늑대도 먹고살아야죠.' },
         { who: P, text: '이제 여기서 장사를 해 볼까 해요. 수레에 어떤 깃발을 달까요?' },
       ],
       picks: [
@@ -288,20 +288,20 @@ export const PEOPLE: PersonDef[] = [
     cry: '여기 사람 있다!',
     rumor: '버려진 광산 「버려진 식당」에서 누군가 냄비를 두드린다고 한다.',
     hello: [
-      { who: M, text: '냄비를 두드린 보람이 있군! 사흘째 콩 통조림만 먹었어.' },
+      { who: M, mood: 'happy', text: '냄비를 두드린 보람이 있군! 사흘째 콩 통조림만 먹었어.' },
       { who: M, text: '갱도는 눈 감고도 나가지. 저 코볼트 놈들만 아니었으면 말이야.' },
     ],
     reward: { materials: { bone: 8 } },
     errand: {
       title: '하겐의 등잔', map: 'mine', place: 'lamp', x: 72, y: 23, name: '하겐의 등잔', thing: { tex: 'lpc-mine', frame: 'lampoff' },
       ask: [
-        { who: M, text: '쫓기다가 등잔을 놓고 왔어. 동료들 이름을 새겨 둔 물건이야.' },
+        { who: M, mood: 'sad', text: '쫓기다가 등잔을 놓고 왔어. 동료들 이름을 새겨 둔 물건이야.' },
         { who: M, text: '광산 「등불 쉼터」에 있을 거야. 거기서 다들 쉬곤 했거든.' },
       ],
       remind: '등잔은 광산 「등불 쉼터」에 있을 거야. 서두를 것 없네.',
       found: [{ text: '꺼진 등잔 바닥에 이름 여섯이 새겨져 있습니다. 맨 끝이 하겐입니다.' }],
       back: [
-        { who: M, text: '그대로군. 다들 먼저 빠져나갔으니 어딘가에서 잘 지낼 거야.' },
+        { who: M, mood: 'happy', text: '그대로군. 다들 먼저 빠져나갔으니 어딘가에서 잘 지낼 거야.' },
         { who: M, text: '캐 두었던 돌이 있는데 요새에 놓고 싶어. 무얼 놓을까?' },
       ],
       picks: [
@@ -326,25 +326,25 @@ export const PEOPLE: PersonDef[] = [
     cry: '여기가 어디지…',
     rumor: '버려진 광산 「아래층 갈림길」 길잡이 돌에서 작은 발자국이 동쪽으로 헤매고 있다고 한다.',
     hello: [
-      { who: A, text: '으악, 사람이네요! 좋은 쇠를 찾다가 길을 잃었어요.' },
+      { who: A, mood: 'shock', text: '으악, 사람이네요! 좋은 쇠를 찾다가 길을 잃었어요.' },
       { who: A, text: '「아래층 갈림길」 비석까지만 가면 돼요. 거기부턴 길을 외웠거든요.' },
     ],
     thanks: [
-      { who: A, text: '비석이다! 이제 혼자 갈 수 있어요.' },
-      { who: A, text: '변경 요새에 고른 아저씨 대장간이 있다죠? 거기서 일을 배울래요.' },
+      { who: A, mood: 'happy', text: '비석이다! 이제 혼자 갈 수 있어요.' },
+      { who: A, mood: 'happy', text: '변경 요새에 고른 아저씨 대장간이 있다죠? 거기서 일을 배울래요.' },
     ],
     reward: { materials: { ore: 4 } },
     errand: {
       title: '미카의 망치', map: 'mine', place: 'crypt', x: 15, y: 67, name: '스승의 망치', thing: { tex: 'lpc-mine', frame: 'pickl' },
       waves: [['skeleton'], ['skeleton']],
       ask: [
-        { who: A, text: '스승님 망치를 잃어버렸어요. 해골한테 던지고 도망쳤거든요.' },
-        { who: A, text: '광산 「광부들의 납골당」이에요. 해골들이 화가 많이 났을 텐데…' },
+        { who: A, mood: 'sad', text: '스승님 망치를 잃어버렸어요. 해골한테 던지고 도망쳤거든요.' },
+        { who: A, mood: 'shock', text: '광산 「광부들의 납골당」이에요. 해골들이 화가 많이 났을 텐데…' },
       ],
       remind: '망치는 광산 「광부들의 납골당」에 있어요. 해골이 또 일어날 거예요!',
       found: [{ text: '망치를 주웠습니다. 자루에 「던지지 말 것」이라고 적혀 있습니다.' }],
       back: [
-        { who: A, text: '찾았다! 던진 건 스승님께 비밀이에요.' },
+        { who: A, mood: 'happy', text: '찾았다! 던진 건 스승님께 비밀이에요.' },
         { who: A, text: '고른 아저씨가 제 자리를 내준대요. 무얼 먼저 놓을까요?' },
       ],
       picks: [
@@ -367,20 +367,20 @@ export const PEOPLE: PersonDef[] = [
     cry: '두꺼비는 안 잡아!',
     rumor: '안개 늪 「낚시꾼의 움막」에 아직 사람이 산다고 한다. 두꺼비가 더 많다고도 한다.',
     hello: [
-      { who: U, text: '낚으려던 건 메기였는데, 두꺼비가 나를 낚을 뻔했구먼.' },
+      { who: U, mood: 'shock', text: '낚으려던 건 메기였는데, 두꺼비가 나를 낚을 뻔했구먼.' },
       { who: U, text: '물 있는 데면 어디든 좋아. 자네 요새에 물 한 바가지는 있겠지?' },
     ],
     reward: { materials: { venom: 6 } },
     errand: {
       title: '울라프의 낚싯대', map: 'swamp', place: 'raft', x: 60, y: 113, name: '낚싯대', thing: { tex: 'lpc-forest', frame: 'stick1' },
       ask: [
-        { who: U, text: '낚싯대 없는 낚시꾼은 그냥 물가에 앉은 사람이지.' },
+        { who: U, mood: 'sad', text: '낚싯대 없는 낚시꾼은 그냥 물가에 앉은 사람이지.' },
         { who: U, text: '안개 늪 「부서진 뗏목」에 두고 왔어. 물에 안 떠내려갔으면 좋겠는데.' },
       ],
       remind: '낚싯대는 안개 늪 「부서진 뗏목」에 있을 거야. 물고기는 기다려 준다네.',
       found: [{ text: '부러진 널빤지 사이에 낚싯대가 끼어 있습니다. 줄 끝에 장화가 걸려 있습니다.' }],
       back: [
-        { who: U, text: '장화까지! 짝을 잃어버린 지 오 년 된 놈이야.' },
+        { who: U, mood: 'happy', text: '장화까지! 짝을 잃어버린 지 오 년 된 놈이야.' },
         { who: U, text: '회관 앞에 작은 못을 팠어. 물가에 무얼 심을까?' },
       ],
       picks: [
@@ -410,7 +410,7 @@ export const PEOPLE: PersonDef[] = [
     cry: '길 잃은 분입니까?',
     rumor: '안개 늪 「가운데 섬」에서 맨발 자국이 「가라앉은 예배당」 쪽으로 이어진다고 한다.',
     hello: [
-      { who: N, text: '이곳을 지키던 이들은 모두 떠났습니다. 저도 이제 떠날 때가 됐군요.' },
+      { who: N, mood: 'sad', text: '이곳을 지키던 이들은 모두 떠났습니다. 저도 이제 떠날 때가 됐군요.' },
       { who: N, text: '산 사람이 있는 곳에 불을 켜는 것이 제 일이지요. 요새로 가겠습니다.' },
     ],
     reward: { materials: { venom: 6 } },
@@ -424,7 +424,7 @@ export const PEOPLE: PersonDef[] = [
       remind: '종은 안개 늪 「이끼 낀 제단」에 있습니다. 부디 몸조심하십시오.',
       found: [{ text: '종을 거두자 안개가 잠깐 옅어집니다. 멀리서 낮은 소리가 한 번 울립니다.' }],
       back: [
-        { who: N, text: '이 소리를 다시 들을 줄은 몰랐습니다. 감사합니다.' },
+        { who: N, mood: 'happy', text: '이 소리를 다시 들을 줄은 몰랐습니다. 감사합니다.' },
         { who: N, text: '요새에 작은 제단을 두려 합니다. 무엇으로 밝히면 좋을까요?' },
       ],
       picks: [
@@ -460,13 +460,13 @@ export const PEOPLE: PersonDef[] = [
     errand: {
       title: '발렌의 조각칼', map: 'volcano', place: 'spring', x: 84, y: 99, name: '조각칼', thing: { tex: 'lpc-mine', frame: 'pick1' },
       ask: [
-        { who: B, text: '무기는 평생 만들었네. 이제 다른 걸 새겨 보고 싶은데 연장이 없어.' },
+        { who: B, mood: 'sad', text: '무기는 평생 만들었네. 이제 다른 걸 새겨 보고 싶은데 연장이 없어.' },
         { who: B, text: '잿불 화산 「끓는 웅덩이」에 조각칼을 담가 두었지. 날을 식히려다 잊었네.' },
       ],
       remind: '조각칼은 잿불 화산 「끓는 웅덩이」 가에 있네. 손을 데지 않게 하게.',
       found: [{ text: '웅덩이 가에 조각칼이 놓여 있습니다. 날이 새것처럼 빛납니다.' }],
       back: [
-        { who: B, text: '날이 살아 있군! 요새에 첫 작품을 세우겠네.' },
+        { who: B, mood: 'happy', text: '날이 살아 있군! 요새에 첫 작품을 세우겠네.' },
         { who: B, text: '두 가지를 생각해 두었어. 자네라면 무얼 세우겠나?' },
       ],
       picks: [
@@ -490,7 +490,7 @@ export const PEOPLE: PersonDef[] = [
     cry: '밟지 마세요, 기록이에요!',
     rumor: '잿불 화산 「기슭 갈림길」에서 「기사단 전초기지 잔해」 쪽으로 종이 조각이 흩어져 있다고 한다.',
     hello: [
-      { who: I, text: '기사단의 마지막 기록을 찾고 있었어요. 여기 있는 건 거의 다 탔네요.' },
+      { who: I, mood: 'sad', text: '기사단의 마지막 기록을 찾고 있었어요. 여기 있는 건 거의 다 탔네요.' },
       { who: I, text: '남은 것만이라도 옮겨 적어야 해요. 요새에 책상을 빌릴 수 있을까요?' },
     ],
     reward: { materials: { scale: 4, ore: 2 } },
@@ -498,13 +498,13 @@ export const PEOPLE: PersonDef[] = [
       title: '이졸데의 기록 상자', map: 'volcano', place: 'tower', x: 16, y: 109, name: '기록 상자', thing: { tex: 'lpc-mine', frame: 'box0' },
       waves: [['spirit'], ['spirit', 'drake']],
       ask: [
-        { who: I, text: '망루에 기록 상자가 하나 더 있어요. 불 정령들이 종이 냄새를 좋아해서…' },
+        { who: I, mood: 'shock', text: '망루에 기록 상자가 하나 더 있어요. 불 정령들이 종이 냄새를 좋아해서…' },
         { who: I, text: '잿불 화산 「그을린 망루」예요. 타기 전에 지켜 주시겠어요?' },
       ],
       remind: '기록 상자는 잿불 화산 「그을린 망루」에 있어요. 불만 안 붙게 해 주세요!',
       found: [{ text: '상자는 무사합니다. 안에는 원정대 서른한 명의 식사 당번표가 들어 있습니다.' }],
       back: [
-        { who: I, text: '당번표라니, 최고예요! 영웅담에는 이런 게 안 나오거든요.' },
+        { who: I, mood: 'happy', text: '당번표라니, 최고예요! 영웅담에는 이런 게 안 나오거든요.' },
         { who: I, text: '이제 회관 옆에 자리를 잡을게요. 책상에 무얼 올려 둘까요?' },
       ],
       picks: [

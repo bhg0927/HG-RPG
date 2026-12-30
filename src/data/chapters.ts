@@ -6,9 +6,12 @@ import type { BossFlag } from '../systems/journal';
 import type { RegionId } from './items';
 
 /** 말하는 사람이 없으면 지문 */
+export type Mood = 'happy' | 'sad' | 'shock';
 export interface Line {
   who?: string;
   text: string;
+  /** 큰 얼굴의 표정 (없으면 평소 얼굴) */
+  mood?: Mood;
 }
 export const ME = '나';
 const E = '촌장 에드릭';
@@ -118,21 +121,21 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'c1', name: '1장 · 초소에 남은 갑옷', after: 'chiefDefeated', face: 'elder',
     lines: [
-      { who: E, text: '무사히 돌아왔구먼! 그 검은 돌은 봉인석 파편이 틀림없네.' },
+      { who: E, mood: 'happy', text: '무사히 돌아왔구먼! 그 검은 돌은 봉인석 파편이 틀림없네.' },
       { who: ME, text: '초소에서 기사단 갑옷을 봤습니다. 백 년 전 것치고는 너무 멀쩡하던데요.' },
       { clue: 'shrine', text: '위령비에서 깎여 나간 이름 이야기를 꺼내자, 촌장이 말없이 화산 쪽 하늘을 봅니다.' },
-      { who: E, text: '…40년 전 것일세. 마지막 원정대가 화산으로 가다 그 초소에 묵었지.' },
-      { who: E, text: '아무도 돌아오지 못했다네. 오늘은 그만 쉬게.' },
+      { who: E, mood: 'sad', text: '…40년 전 것일세. 마지막 원정대가 화산으로 가다 그 초소에 묵었지.' },
+      { who: E, mood: 'sad', text: '아무도 돌아오지 못했다네. 오늘은 그만 쉬게.' },
     ],
   },
   {
     id: 'c2', name: '2장 · 갈라진 깃발', after: 'wolfDefeated', face: 'captain',
     lines: [
       { who: '용병대장 하르크', text: '숲에서 낡은 기사단 깃발 둘을 주웠네. 하나는 화산, 하나는 광산 쪽에 꽂혀 있더군.' },
-      { who: ME, text: '원정대가 숲에서 둘로 갈라진 겁니까?' },
+      { who: ME, mood: 'shock', text: '원정대가 숲에서 둘로 갈라진 겁니까?' },
       { who: E, text: '단장의 계획에 반대한 사람들이 있었네. 그들은 단장을 떠나 광산으로 갔지.' },
       { clue: 'tower', who: ME, text: '파수탑 벽에 단장을 따라간 막내 기사 이야기가 있었습니다. 아는 사람입니까?' },
-      { who: E, text: '…오래된 일일세. 세 번째 파편도 광산에 있으니 조심하게.' },
+      { who: E, mood: 'sad', text: '…오래된 일일세. 세 번째 파편도 광산에 있으니 조심하게.' },
     ],
   },
   {
@@ -149,29 +152,29 @@ export const CHAPTERS: Chapter[] = [
     id: 'c4', name: '4장 · 부러진 문장', after: 'hydraDefeated', face: 'merchant',
     lines: [
       { who: '상인 브람', text: '늪에서 건진 짐에 이런 게 있더군. 부러진 기사단 문장일세.' },
-      { who: ME, text: '원정대에서 살아 돌아온 사람이 있었군요.' },
+      { who: ME, mood: 'shock', text: '원정대에서 살아 돌아온 사람이 있었군요.' },
       { clue: 'chapel', who: ME, text: '예배당 일지에도 있었습니다. 젊은 기사가 변경 요새 쪽으로 떠났다고요.' },
       { text: '촌장이 문장을 받아 듭니다. 손이 떨립니다.' },
-      { who: E, text: '…드래곤을 재우고 돌아오게. 그때 모두 말하겠네.' },
+      { who: E, mood: 'sad', text: '…드래곤을 재우고 돌아오게. 그때 모두 말하겠네.' },
     ],
   },
   {
     id: 'c5', name: '5장 · 막내 기사', after: 'dragonDefeated', face: 'elder',
     lines: [
-      { who: E, text: '그 막내 기사가 날세. 혼자 살아 돌아와 40년을 숨겼네.' },
+      { who: E, mood: 'sad', text: '그 막내 기사가 날세. 혼자 살아 돌아와 40년을 숨겼네.' },
       { who: E, text: '단장은 변경을 지킬 힘을 얻으려고 봉인석에 손을 댔네. 그때 금이 간 게야.' },
       { clue: 'altar', who: ME, text: '제단에 손자국이 겹쳐 있었습니다. 단장은 마지막에 그 금을 막으려 했습니다.' },
-      { clue: 'helm', who: ME, text: '투구 곁에 글이 있었습니다. 뒤돌아보지 말고 내려가라고요.' },
-      { who: E, text: '그래, 나를 내려보내고 제 몸으로 금을 막았네. 그 덕에 봉인이 40년을 더 버텼지.' },
-      { who: E, text: '봉인을 깬 게 기사단이라고 차마 말하지 못해, 그 짐을 자네에게 지웠네. 나를 용서하겠나?' },
+      { clue: 'helm', who: ME, mood: 'sad', text: '투구 곁에 글이 있었습니다. 뒤돌아보지 말고 내려가라고요.' },
+      { who: E, mood: 'sad', text: '그래, 나를 내려보내고 제 몸으로 금을 막았네. 그 덕에 봉인이 40년을 더 버텼지.' },
+      { who: E, mood: 'sad', text: '봉인을 깬 게 기사단이라고 차마 말하지 못해, 그 짐을 자네에게 지웠네. 나를 용서하겠나?' },
     ],
   },
   {
     id: 'c6', name: '뒷이야기 · 금 안의 사람', after: 'dragonDefeated', when: 'echo', face: 'elder', hint: '시련의 굴 30층부터 5층마다 있는 「봉인의 균열」을 닫아 보세요',
     lines: [
-      { who: ME, text: '균열이 닫힐 때 사람 목소리를 들었습니다. 아직 싸우는 이가 있느냐고 묻더군요.' },
-      { who: E, text: '…단장의 목소리일세. 40년을 그 금 안에서 버티고 계셨구먼.' },
-      { clue: 'echo2', who: ME, text: '막내에게 전해 달라고 했습니다. 내려보낸 것을 한 번도 후회하지 않았다고요.' },
+      { who: ME, mood: 'shock', text: '균열이 닫힐 때 사람 목소리를 들었습니다. 아직 싸우는 이가 있느냐고 묻더군요.' },
+      { who: E, mood: 'sad', text: '…단장의 목소리일세. 40년을 그 금 안에서 버티고 계셨구먼.' },
+      { clue: 'echo2', who: ME, mood: 'sad', text: '막내에게 전해 달라고 했습니다. 내려보낸 것을 한 번도 후회하지 않았다고요.' },
       { who: E, text: '우두머리들은 모두 파편을 품었던 것들일세. 용이 잠결에 뒤척이면, 그 꿈을 따라 다시 일어나는 게야.' },
       { who: E, text: '꿈은 진 싸움을 기억해 더 세져서 돌아오지. 그래도 자네가 쓰러뜨릴 때마다 단장의 짐이 가벼워진다네.' },
     ],
@@ -183,12 +186,12 @@ export type Answer = 'yes' | 'no';
 export const ANSWERS: Record<Answer, { label: string; line: Line; after: string }> = {
   yes: {
     label: '용서합니다',
-    line: { who: E, text: '고맙네. 위령비에 내 이름을 다시 새기고, 모두에게 사실대로 말하겠네.' },
+    line: { who: E, mood: 'happy', text: '고맙네. 위령비에 내 이름을 다시 새기고, 모두에게 사실대로 말하겠네.' },
     after: '위령비 맨 아래에 내 이름을 다시 새겼다네. 40년 만에 고개를 들고 다니는구먼.',
   },
   no: {
     label: '아직은 못 하겠습니다',
-    line: { who: E, text: '그래야지. 용서받자고 한 말이 아니라, 자네는 알아야 했네.' },
+    line: { who: E, mood: 'sad', text: '그래야지. 용서받자고 한 말이 아니라, 자네는 알아야 했네.' },
     after: '자네 마음이 풀리지 않은 것은 아네. 그래도 요새 사람들에게 모두 사실대로 말했다네.',
   },
 };
