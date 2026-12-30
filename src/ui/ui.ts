@@ -240,7 +240,7 @@ export const ui = {
         .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
         .join('');
       show(
-        `<h3>용의 잔불, 끝</h3>
+        `<h3>이그나르드, 끝</h3>
          <div class="ui-scroll"><div class="trail">${['chief', 'bigwolf', 'golem', 'hydra', 'dragon'].map((b) => `<div class="done">${face(b)}</div>`).join('')}</div><table class="stats">${rows}</table>
          <p class="muted small">여기까지 함께한 여정에 감사를.<br>계속되는 모험: 「시련의 굴」을 더 깊이, 도감을 끝까지, 전설 장비를 모두.</p></div>
          <div class="btns col"><button class="primary big" data-act="done">요새로 돌아가기</button></div>`,
@@ -297,8 +297,8 @@ export const ui = {
         : '';
       const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator as Navigator & { standalone?: boolean }).standalone;
       show(
-        `<div class="title-logo">용의 잔불</div>
-         <div class="title-sub">Embers of the Wyrm</div>
+        `<div class="title-logo">이그나르드</div>
+         <div class="title-sub">IGNARD · 용의 잔불</div>
          <div class="btns col">${cont}
            <button class="${saved ? (armed ? 'danger' : '') : 'primary big'}" data-act="new">${armed ? '기존 저장을 지우고 새로 시작' : '새로 시작'}</button>
          </div>

@@ -33,7 +33,7 @@ function paintSky(g: Ctx, W: number, H: number, base: number) {
   }
   // 초승달
   const mx = Math.round(W * 0.14);
-  for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (Math.hypot(x, y) < 7.3 && Math.hypot(x - 3.4, y + 2) > 6.2) p.r(mx + x, 20 + y, 1, 1, '#ffe9b8');
+  for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (Math.hypot(x, y) < 7.3 && Math.hypot(x - 3.4, y + 2) > 6.2) p.r(mx + x, 13 + y, 1, 1, '#ffe9b8');
 }
 
 function paintLand(g: Ctx, W: number, H: number, base: number) {
