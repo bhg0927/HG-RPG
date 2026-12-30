@@ -27,7 +27,7 @@ const dot = (g: G, c: string, x: number, y: number, w = 1, h = 1) => {
 // ---------------------------------------------------------------------------
 
 /** 도트 불꽃: (cx, by) 가 밑동 */
-function flame(g: G, cx: number, by: number, w: number, h: number, ph: number) {
+export function flame(g: G, cx: number, by: number, w: number, h: number, ph: number, tone: readonly string[] = FIRE) {
   const half = (t: number) => (t < 0.25 ? 0.75 + t : Math.max(0, 1 - ((t - 0.25) / 0.75) ** 1.25)) * w * 0.5;
   const mid = (t: number) => cx + Math.sin(ph + t * 4.5) * w * 0.16 * t;
   for (let y = -1; y <= h; y++) {
@@ -36,7 +36,7 @@ function flame(g: G, cx: number, by: number, w: number, h: number, ph: number) {
     for (let x = -Math.ceil(k) - 1; x <= k + 1; x++) {
       const q = 1 - Math.abs(x) / Math.max(0.5, k);
       const inside = y >= 0 && y < h && q > 0;
-      const c = !inside ? null : t > 0.8 || q < 0.22 ? FIRE[1] : q < 0.5 || t > 0.6 ? FIRE[2] : q < 0.78 || t > 0.36 ? FIRE[3] : FIRE[4];
+      const c = !inside ? null : t > 0.8 || q < 0.22 ? tone[1] : q < 0.5 || t > 0.6 ? tone[2] : q < 0.78 || t > 0.36 ? tone[3] : tone[4];
       if (c) dot(g, c, mid(t) + x, by - y);
     }
   }
@@ -216,7 +216,7 @@ function causeway(g: G, at: At, area: Area, Y: (y: number) => number, rndAt: (x:
 }
 
 /** 벌겋게 갈라진 틈. (x, y) 는 그림 픽셀 */
-function crack(g: G, x: number, y: number, r: Rnd) {
+export function crack(g: G, x: number, y: number, r: Rnd, edge = FIRE[0], core = FIRE[2]) {
   let [px, py] = [x / 2, y / 2];
   let a = r() * Math.PI * 2;
   const n = 7 + Math.floor(r() * 6);
@@ -228,7 +228,7 @@ function crack(g: G, x: number, y: number, r: Rnd) {
     py += Math.sin(a);
   }
   for (const [u, v] of pts) dot(g, '#3a2432', u - 1, v, 3, 1), dot(g, '#3a2432', u, v - 1, 1, 3);
-  pts.forEach(([u, v], i) => i > 0 && i < n - 1 && dot(g, i > 2 && i < n - 3 ? FIRE[2] : FIRE[0], u, v));
+  pts.forEach(([u, v], i) => i > 0 && i < n - 1 && dot(g, i > 2 && i < n - 3 ? core : edge, u, v));
 }
 
 function pebbles(g: G, x: number, y: number, r: Rnd) {

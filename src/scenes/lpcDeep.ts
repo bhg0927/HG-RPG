@@ -18,7 +18,7 @@ const WOOD = 'lpc-forest';
 
 type CanvasTex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => unknown;
 
-interface Theme {
+export interface Theme {
   key: string;
   /** 바위 색 (회색조에 입힌다) · 어둡기 */
   rock: string;
@@ -88,24 +88,24 @@ export class DeepDecor {
   private readonly fires: { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image | null; seed: number }[] = [];
   private readonly soft: { glow: Phaser.GameObjects.Image; seed: number }[] = [];
   /** 불빛 자리 (그림 px) */
-  private readonly lights: { x: number; y: number; r: number; rgb: string }[] = [];
-  private readonly faces = new Set<string>();
-  private readonly W: number;
-  private readonly H: number;
-  private readonly t: Theme;
-  private readonly seed: number;
+  protected readonly lights: { x: number; y: number; r: number; rgb: string }[] = [];
+  protected readonly faces = new Set<string>();
+  protected readonly W: number;
+  protected readonly H: number;
+  protected readonly t: Theme;
+  protected readonly seed: number;
 
   constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly map: MapDef,
-    private readonly pad: { top: number; bottom: number },
+    protected readonly scene: Phaser.Scene,
+    protected readonly map: MapDef,
+    protected readonly pad: { top: number; bottom: number },
     canvas: CanvasTex,
-    private readonly spikes: HTMLImageElement,
+    protected readonly spikes: HTMLImageElement,
     private readonly fade: (img: Phaser.GameObjects.Image, half: number, tall: number) => void,
   ) {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
-    this.t = deepTheme(map);
+    this.t = this.theme(map);
     // 지도마다 다른 무늬 (같은 지도면 같은 무늬)
     let h = map.depth ?? 1;
     for (const c of map.rows.join('')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -118,14 +118,32 @@ export class DeepDecor {
     scene.add.image(0, -pad.top * TILE, 'lpc-ground-deep').setOrigin(0, 0).setScale(K).setDepth(0);
   }
 
-  private at = (x: number, y: number) => tileAt(this.map, x, y);
-  private solid = (x: number, y: number) => {
+  /** 분위기 (새 그림은 색이 다르다). 만드는 중에 부르므로 하위 클래스의 필드를 쓰면 안 된다 */
+  protected theme(map: MapDef): Theme {
+    return deepTheme(map);
+  }
+
+  /** 바위 조각 · 화로 그림의 이름 */
+  protected get rockTex() {
+    return MINE;
+  }
+  protected get fireTex() {
+    return 'lpc-brazier-';
+  }
+
+  /** 소품 그림 (새 그림은 다듬어서 돌려준다) */
+  protected piece(atlas: string, frame: string): [string, string?] {
+    return [atlas, frame];
+  }
+
+  protected at = (x: number, y: number) => tileAt(this.map, x, y);
+  protected solid = (x: number, y: number) => {
     const c = this.map.rows[y]?.[x];
     return c === undefined || c === 'X';
   };
 
   /** 아래가 트인 벽의 앞면 높이(칸). 앞면이 아니면 0 */
-  private tall(x: number, y: number): number {
+  protected tall(x: number, y: number): number {
     if (this.at(x, y) !== 'X' || y + 1 >= this.H || this.solid(x, y + 1)) return 0;
     let run = 1;
     while (run < 5 && this.solid(x, y - run)) run++;
@@ -143,8 +161,8 @@ export class DeepDecor {
     return this.scene.add.image(x, y, 'glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(scale).setAlpha(alpha).setDepth(depth);
   }
 
-  private brazier(cx: number, bottom: number, depth: number) {
-    const img = this.scene.add.image(cx, bottom, `lpc-brazier-${this.t.key}0`).setOrigin(0.5, 1).setScale(K).setDepth(depth);
+  protected brazier(cx: number, bottom: number, depth: number) {
+    const img = this.scene.add.image(cx, bottom, `${this.fireTex}${this.t.key}0`).setOrigin(0.5, 1).setScale(K).setDepth(depth);
     this.fires.push({ img, glow: this.glow(cx, bottom - 14, 1.7, 0.3, depth + 0.1), seed: cx * 0.7 + bottom });
     this.lights.push({ x: cx / K, y: bottom / K + 6, r: 175, rgb: this.t.rgb });
   }
@@ -173,10 +191,10 @@ export class DeepDecor {
         if (since < 1) continue;
         let img: Phaser.GameObjects.Image | null = null;
         const kind = r < t.shroom ? 'shroom' : r < t.shroom + (t.key === 'crystal' ? 0.2 : 0.07) ? 'gem' : r < 0.34 ? 'rock' : r < 0.38 && h > 1 ? 'chain' : '';
-        if (kind === 'shroom') img = this.scene.add.image(cx, bottom + 2, WOOD, `shroom${Math.floor(pick * 6)}`).setTint(t.gem);
-        else if (kind === 'gem') img = this.scene.add.image(cx, bottom + 1, MINE, ['crystal0', 'crystal1', 'crystal2'][Math.floor(pick * 3)]).setTint(t.gem);
-        else if (kind === 'rock') img = this.scene.add.image(cx, bottom + 2, MINE, `rock${Math.floor(pick * 6)}`).setTint(Phaser.Display.Color.HexStringToColor(t.shade).color);
-        else if (kind === 'chain') img = this.scene.add.image(cx, bottom - 4, DUN, 'hanging');
+        if (kind === 'shroom') img = this.scene.add.image(cx, bottom + 2, ...this.piece(WOOD, `shroom${Math.floor(pick * 6)}`)).setTint(t.gem);
+        else if (kind === 'gem') img = this.scene.add.image(cx, bottom + 1, ...this.piece(MINE, ['crystal0', 'crystal1', 'crystal2'][Math.floor(pick * 3)])).setTint(t.gem);
+        else if (kind === 'rock') img = this.scene.add.image(cx, bottom + 2, ...this.piece(MINE, `rock${Math.floor(pick * 6)}`)).setTint(Phaser.Display.Color.HexStringToColor(t.shade).color);
+        else if (kind === 'chain') img = this.scene.add.image(cx, bottom - 4, ...this.piece(DUN, 'hanging'));
         if (!img) continue;
         img.setOrigin(0.5, 1).setScale(K).setDepth(0.8);
         if ((kind === 'gem' || kind === 'shroom') && last !== `${x - 1},${y}`) {
@@ -198,7 +216,7 @@ export class DeepDecor {
         const bottom = (y + 1) * TILE;
         if (c === 'P') {
           const broken = (x * 7 + y * 5) % 3 === 0;
-          const img = this.scene.add.image(cx, bottom + 3, DUN, broken ? 'pillar1' : 'pillar0').setOrigin(0.5, 1).setScale(K).setDepth(bottom).setTint(shade);
+          const img = this.scene.add.image(cx, bottom + 3, ...this.piece(DUN, broken ? 'pillar1' : 'pillar0')).setOrigin(0.5, 1).setScale(K).setDepth(bottom).setTint(shade);
           this.fade(img, 9, img.displayHeight);
         } else if (c === 'Z') {
           // 요새로 가는 푸른 문
@@ -238,7 +256,7 @@ export class DeepDecor {
       g.fillRect(cx - r, cy - r, r * 2, r * 2);
     };
     const open = (x: number, y: number) => !this.solid(x, y);
-    cells((x, y) => open(x, y) && this.put(g, MINE, 'floor', x * PX, Y(y)));
+    cells((x, y) => open(x, y) && this.put(g, this.rockTex, 'floor', x * PX, Y(y)));
     this.slabs(g, Y, rnd);
     for (let i = 0; i < (W * H) / 10; i++) {
       const dark = rnd() < 0.6;
@@ -247,7 +265,7 @@ export class DeepDecor {
     // 벽 앞면
     cells((x, y) => {
       const h = this.tall(x, y);
-      if (h) this.put(g, MINE, open(x - 1, y) ? 'wall0' : open(x + 1, y) ? 'wall2' : 'wall1', x * PX, Y(y - h + 1), (3 - h) * PX, h * PX);
+      if (h) this.put(g, this.rockTex, open(x - 1, y) ? 'wall0' : open(x + 1, y) ? 'wall2' : 'wall1', x * PX, Y(y - h + 1), (3 - h) * PX, h * PX);
     });
     this.dye(g, w, full);
     this.litter(g, Y, rnd);
@@ -283,7 +301,7 @@ export class DeepDecor {
   }
 
   /** 갈색 바위를 분위기 색으로 (투명한 곳은 그대로) */
-  private dye(g: CanvasRenderingContext2D, w: number, h: number) {
+  protected dye(g: CanvasRenderingContext2D, w: number, h: number) {
     const copy = document.createElement('canvas');
     copy.width = w;
     copy.height = h;
@@ -301,7 +319,7 @@ export class DeepDecor {
   }
 
   /** 방 가운데에 남은 옛 신전의 판돌 바닥 (가장자리로 갈수록 깨져 있다) */
-  private slabs(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
+  protected slabs(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
     const inner = (x: number, y: number, r: number) => {
       for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (this.solid(x + a, y + b)) return false;
       return true;
@@ -356,7 +374,7 @@ export class DeepDecor {
   }
 
   /** 밟을 수 있는 자국: 틈 · 뼈 · 돌순 · 이끼 */
-  private litter(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
+  protected litter(g: CanvasRenderingContext2D, Y: (y: number) => number, rnd: () => number) {
     const { t } = this;
     for (let y = 0; y < this.H; y++) {
       for (let x = 0; x < this.W; x++) {
@@ -417,7 +435,7 @@ export class DeepDecor {
   }
 
   /** 바닥에 새긴 봉인진 */
-  private seal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number) {
+  protected seal(g: CanvasRenderingContext2D, cx: number, cy: number, R: number) {
     const dot = (x: number, y: number, s: number, c: string) => {
       g.fillStyle = c;
       g.fillRect(Math.round(x), Math.round(y), s, s);
@@ -466,20 +484,23 @@ export class DeepDecor {
         const px = x * PX;
         const py = Y(y);
         if (c === '>') this.down(g, px + 16, py + 16);
-        else if (c === 'Z') {
-          for (const [r, col] of [[17, 'rgba(8,14,30,.7)'], [16, '#3a80cc'], [14, 'rgba(8,14,30,.6)']] as const) {
-            g.fillStyle = col;
-            g.beginPath();
-            g.ellipse(px + 16, py + 20, r, r * 0.6, 0, 0, Math.PI * 2);
-            g.fill();
-          }
-        }
+        else if (c === 'Z') this.portal(g, px, py);
       }
     }
   }
 
+  /** 요새로 가는 푸른 문 자리 */
+  protected portal(g: CanvasRenderingContext2D, px: number, py: number) {
+    for (const [r, col] of [[17, 'rgba(8,14,30,.7)'], [16, '#3a80cc'], [14, 'rgba(8,14,30,.6)']] as const) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.ellipse(px + 16, py + 20, r, r * 0.6, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
   /** 더 깊은 층으로: 돌테를 두른 내려가는 계단 */
-  private down(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  protected down(g: CanvasRenderingContext2D, cx: number, cy: number) {
     const w = 44;
     const h = 46;
     const x = cx - w / 2;
@@ -516,7 +537,7 @@ export class DeepDecor {
   }
 
   /** 바깥으로: 벽에 난 문과 햇빛이 드는 돌계단 (벽이 낮으면 바닥에서 올라가는 짧은 계단) */
-  private up(g: CanvasRenderingContext2D, px: number, py: number, door: boolean) {
+  protected up(g: CanvasRenderingContext2D, px: number, py: number, door: boolean) {
     const x = px + 2;
     const w = 28;
     const rise = door ? 40 : 6;
@@ -583,7 +604,7 @@ export class DeepDecor {
 
   update(time: number) {
     for (const f of this.fires) {
-      const key = `lpc-brazier-${this.t.key}${Math.floor(time / 130 + f.seed) % 3}`;
+      const key = `${this.fireTex}${this.t.key}${Math.floor(time / 130 + f.seed) % 3}`;
       if (f.img.texture.key !== key) f.img.setTexture(key);
       f.glow?.setAlpha(0.28 + 0.05 * Math.sin(time * 0.006 + f.seed) + 0.03 * Math.sin(time * 0.019 + f.seed));
     }

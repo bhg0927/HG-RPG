@@ -50,7 +50,7 @@ export function spawnMarkers(world: WorldScene) {
       } else if (ch === 'G') {
         makeElite(world, x, y);
       } else if (ch === '$') {
-        const img = (world.lpc ? world.add.image(x, ty * TILE + TILE, 'lpc-forest', 'chest').setScale(0.55) : world.add.image(x, ty * TILE + TILE, 'chest')).setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
+        const img = (world.lpc ? world.add.image(x, ty * TILE + TILE, isCute(world.map) ? 'cute-props' : 'lpc-forest', 'chest').setScale(isCute(world.map) ? 0.5 : 0.55) : world.add.image(x, ty * TILE + TILE, 'chest')).setOrigin(0.5, 1).setDepth(ty * TILE + TILE);
         addSolid(world, tx * TILE + 2, ty * TILE + 6, TILE - 4, TILE - 6);
         world.chests.push({ x, y: ty * TILE + 10, img, open: false });
       } else if (BOSS_CHARS[ch]) {

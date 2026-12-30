@@ -17,6 +17,7 @@ import { isCute, preloadCute, softSheet } from './cute';
 import { freeOpenGround, OpenWorld } from './lpcOpen';
 import { OpenCute } from './lpcOpenCute';
 import { DenCute, OpenForestCute } from './lpcOpenForestCute';
+import { DeepCute, makeCuteBraziers } from './lpcDeepCute';
 import { DungeonCute } from './lpcDungeonCute';
 import { cuteTownGround, cuteTownPlants } from './lpcTownCute';
 import { OpenMine, OpenVolcano } from './lpcOpenCaves';
@@ -285,6 +286,7 @@ export function makeLpcTextures(scene: Phaser.Scene) {
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
   makeDeepTextures((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   makeVolcanoTextures((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
+  makeCuteBraziers((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   makeCuteFire((key, w, h, draw) => canvasTex(scene, key, w, h, draw));
   goldSlimeSheet(scene);
   treasureGoblinSheet(scene);
@@ -449,6 +451,9 @@ const SKINS = {
   'cute-drake': { tex: 'cute-drake', cols: 8, foot: 108, mid: 78, head: 40, shadow: 1.3, walk: { row: 0, from: 0, n: 8, fps: 12 }, idle: { row: 0, from: 0, n: 8, fps: 9 }, attack: { row: 4, from: 1, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 11 } },
   'cute-dragon': { tex: 'cute-dragon', cols: 8, foot: 268, mid: 205, head: 88, shadow: 3, walk: { row: 0, from: 0, n: 8, fps: 10 }, idle: { row: 0, from: 0, n: 8, fps: 8 }, attack: { row: 4, from: 0, n: 8, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 5 } },
   'cute-lavagiant': { tex: 'cute-lavagiant', cols: 7, foot: 260, mid: 184, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  'cute-giant': { tex: 'cute-giant', cols: 7, foot: 260, mid: 184, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  'cute-crystalgiant': { tex: 'cute-crystalgiant', cols: 7, foot: 260, mid: 184, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
+  'cute-moonwolf': { tex: 'cute-moonwolf', cols: 10, foot: 252, mid: 205, head: 63, shadow: 3.8, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
   'cute-bat': { tex: 'cute-bat', cols: 6, foot: 76, mid: 46, head: 26, shadow: 0.95, walk: { row: 0, from: 0, n: 4, fps: 13 }, idle: { row: 0, from: 0, n: 4, fps: 11 }, attack: { row: 0, from: 4, n: 2, fps: 0 }, die: { row: 4, from: 0, n: 1, fps: 3 } },
   'cute-skeleton': { tex: 'cute-skeleton', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 11 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
   'cute-kobold': { tex: 'cute-kobold', cols: 6, foot: 58, mid: 42, head: 21, shadow: 0.9, walk: { row: 0, from: 0, n: 6, fps: 14 }, idle: { row: 4, from: 0, n: 6, fps: 6 }, attack: { row: 8, from: 0, n: 5, fps: 0 }, die: { row: 12, from: 0, n: 4, fps: 11 } },
@@ -858,7 +863,7 @@ export class LpcWorld {
       return;
     }
     if (isDeep(map)) {
-      this.deep = new DeepDecor(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), src(scene, 'mountains'), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
+      this.deep = new (isCute(map) ? DeepCute : DeepDecor)(scene, map, PAD, (key, w, h, draw) => canvasTex(scene, key, w, h, draw), src(scene, 'mountains'), (img, half, tall) => this.trees.push({ img, cx: img.x, half, tall }));
       return;
     }
     if (isVolcano(map)) {
