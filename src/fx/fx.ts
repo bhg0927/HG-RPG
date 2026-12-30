@@ -40,6 +40,7 @@ export const KIND_COLOR: Record<string, number> = {
 /** 지역별 발밑 먼지 색 */
 const DUST_COLOR: Record<string, number> = {
   swamp: 0x7a9a6a,
+  pass: 0xeaf2fc,
   lair: 0x7a9a6a,
   volcano: 0x6a5048,
   peak: 0x6a5048,

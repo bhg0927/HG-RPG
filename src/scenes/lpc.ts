@@ -1,3 +1,4 @@
+import { isPass, OpenPass, PassCute } from './lpcPass';
 import Phaser from 'phaser';
 import { TILE } from '../config';
 import { SOLID, tileAt, type MapDef } from '../data/maps';
@@ -851,7 +852,7 @@ export class LpcWorld {
     this.H = map.rows.length;
     this.W = map.rows[0].length;
     if (map.open) {
-      const Look = isMine(map) ? OpenMine : isVolcano(map) ? (isCute(map) ? VolcanoCute : OpenVolcano) : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? (isCute(map) ? SwampCute : OpenSwamp) : isCute(map) ? OpenCute : OpenWorld;
+      const Look = isPass(map) ? (isCute(map) ? PassCute : OpenPass) : isMine(map) ? OpenMine : isVolcano(map) ? (isCute(map) ? VolcanoCute : OpenVolcano) : isForest(map) ? (isCute(map) ? OpenForestCute : OpenForest) : isSwamp(map) ? (isCute(map) ? SwampCute : OpenSwamp) : isCute(map) ? OpenCute : OpenWorld;
       this.open = new Look(scene, map, { src: (n) => src(scene, n), autoTile }, map.floor === 'w' ? [] : this.cliffs()).setup();
       return;
     }

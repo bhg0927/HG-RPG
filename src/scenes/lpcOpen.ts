@@ -190,10 +190,12 @@ export class OpenWorld {
 
   private fillMasks() {
     const { map, W, H } = this;
+    this.dirt.fill(0);
+    this.water.fill(0);
     for (let y = -12; y < H + 12; y++) {
       for (let x = -2; x < W + 2; x++) {
         const c = this.at(x, y);
-        const near = '5670'.includes(c) || 'acdenq'.includes(c) ? [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':') : false;
+        const near = '5670'.includes(c) || 'acdenqp'.includes(c) ? [this.at(x - 1, y), this.at(x + 1, y), this.at(x, y - 1)].includes(':') : false;
         const atCave = y > 0 && !'OQ'.includes(c) && 'OQ'.includes(this.at(x, y - 1));
         if (c === ':' || near || atCave || (map.exits[c] && !'OQ'.includes(c))) this.dirt[this.idx(x, y)] = 1;
         else if (this.mud(x, y)) this.dirt[this.idx(x, y)] = 1;
@@ -271,6 +273,13 @@ export class OpenWorld {
     this.props(c);
     c.job = this.paint(c);
     this.onLoad(c);
+  }
+
+  /** 지도의 글자가 바뀌었다 (눈이 녹았다): 그 둘레의 구역을 새로 만든다 */
+  remake(x: number, y: number, r: number, px: number, py: number) {
+    this.fillMasks();
+    for (const [k, c] of this.chunks) if ((c.cx + 1) * CHUNK >= x - r && c.cx * CHUNK <= x + r && (c.cy + 1) * CHUNK >= y - r && c.cy * CHUNK <= y + r) this.drop(k, c);
+    this.sync(px, py, true);
   }
 
   private drop(key: string, c: Chunk) {

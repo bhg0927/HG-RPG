@@ -82,13 +82,13 @@ describe('진행', () => {
     const s = newSave();
     expect(nextEcho(s)).toBeNull();
     for (const c of MAIN) s.flags[c.after] = true;
-    s.story.seen = MAIN.map((c) => c.id);
+    s.story.seen = [...MAIN.map((c) => c.id), 'w1']; // 첫눈은 tests/winter.test.ts
     expect(pendingChapter(s)).toBeNull();
     expect(nextEcho(s)!.id).toBe('echo1');
     findClue(s.story, 'echo1');
     expect(nextEcho(s)!.id).toBe('echo2');
     expect(pendingChapter(s)!.id).toBe('c6');
-    s.story.seen.push('c6');
+    s.story.seen.splice(-1, 0, 'c6'); // 저장은 장의 순서대로 적힌다
     findClue(s.story, 'echo2');
     expect(nextEcho(s)).toBeNull();
     expect(cluesFound(s.story)).toBe(0);

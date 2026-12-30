@@ -7,7 +7,7 @@
 import { Builder, N, noiseOf, type OpenArea, type OpenInfo, type Pt } from './openKit';
 import type { VariantId } from './variants';
 
-export const FIELD_REV = 3;
+export const FIELD_REV = 4;
 const SOUTH: OpenArea = { id: 'south', name: '강 남쪽 초원', level: 2 };
 const NORTH: OpenArea = { id: 'north', name: '강 북쪽 들판', level: 5 };
 
@@ -226,6 +226,10 @@ export function buildField(): { rows: string[]; open: OpenInfo } {
   for (let x = 58; x < 70; x++) for (let y = 122; y < N; y++) if (g[y][x] !== ':') set(x, y, x < 61 || x > 66 || y === N - 1 ? 'T' : '.');
   exit([[63, N - 1], [64, N - 1]], 'v');
   set(63, N - 4, 'a');
+  // 위령비 곁의 산길 (긴 겨울)
+  for (let y = 0; y < 7; y++) for (let x = 89; x < 95; x++) set(x, y, x === 91 || x === 92 ? ':' : y < 5 ? 'T' : '.');
+  exit([[91, 0], [92, 0], [91, 1], [92, 1]], 'S');
+  set(91, 5, 'p');
   side(0, 47, -1, '<', 'e');
   side(N - 1, 15, 1, 'U', 'n');
   side(N - 1, 90, 1, 'J', 'q');

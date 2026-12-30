@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const URL_ = process.env.SMOKE_URL ?? 'http://localhost:4199/';
 const OUT = process.argv[2];
 if (OUT) mkdirSync(OUT, { recursive: true });
-const MAPS = ['town', 'field', 'dungeon', 'forest', 'den', 'swamp', 'lair', 'volcano', 'peak', 'mine', 'quarry', 'deep'];
+const MAPS = ['town', 'field', 'dungeon', 'forest', 'den', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'mine', 'quarry', 'deep'];
 const BUFFS = ['cry', 'guard', 'gale', 'infuse', 'counter'];
 const TABS = ['bag', 'skills', 'journal', 'stats', 'codex', 'settings'];
 const problems = [];
@@ -31,7 +31,7 @@ async function open(label, ctx) {
     const s = window.rpg.run.save;
     s.level = 60; s.gold = 9999; s.potions = 5;
     for (const k of Object.keys(s.flags)) s.flags[k] = true;
-    s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5']; s.story.forgave = 'yes'; // 요새의 이야기 장면은 story 에서 따로 본다
+    s.story.seen = ['c1', 'c2', 'c3', 'c4', 'c5', 'w1']; s.story.forgave = 'yes'; // 요새의 이야기 장면은 story 에서 따로 본다
     for (const w of ['sword', 'axe', 'staff']) s.mastery[w] = 20000;
     window.rpg.run.version++;
   });
@@ -1631,6 +1631,8 @@ async function night(map) {
 /** 날씨: 곳마다 무늬 · 색 · 빗소리가 나오고, 땅속과 맑은 날에는 없어지는지 */
 async function weather() {
   const page = await open('날씨');
+  // 드래곤을 재운 뒤의 요새에는 늘 눈이 온다 (winter 에서 본다)
+  await page.evaluate(() => { const s = window.rpg.run.save; s.flags.dragonDefeated = false; s.story.seen = ['c1', 'c2', 'c3', 'c4']; });
   const check = async (map, kind, low = false) => {
     const clock = await page.evaluate(async ([m, k]) => { const W = await import('/src/systems/weather.ts'); for (let n = 1; n < 999; n++) { const c = n * W.SPELL_MS + W.SPELL_MS * 0.4; if (W.weatherAt(c, m).kind === k) return c; } }, [map, kind]);
     await page.evaluate(async ([c, low]) => { window.rpg.run.save.clock = c; (await import('/src/input/controls.ts')).settings.lowFx = low; }, [clock, low]);
@@ -1991,6 +1993,10 @@ async function story() {
   }
   const st = await save(() => window.rpg.run.save.story);
   if (st.seen.join() !== 'c1,c2,c3,c4,c5' || st.forgave !== 'no' || st.clues.length !== 6) bad(`기록이 다름: ${JSON.stringify(st)}`);
+  // 5장 다음은 긴 겨울의 첫눈
+  await go(page, 'town');
+  if (!(await isScene()) || !(await text()).includes('첫눈')) bad('5장 뒤에 첫눈이 안 나옴');
+  for (let i = 0; i < 4; i++) await click('[data-act=next]');
   await go(page, 'town'); await page.waitForTimeout(1500);
   if (await page.evaluate(() => window.rpg.ui.isOpen())) bad('본 장면이 되풀이됨');
   // 마음을 바꾸면 촌장의 말도 바뀐다
@@ -2364,7 +2370,41 @@ async function echo() {
   }
   await page.close();
 }
+/** 긴 겨울: 첫눈 장면 → 요새의 눈 → 화톳불 지피기 · 지키기 → 녹은 땅과 돌 → 마지막 장면. 두 그림 모두 */
+async function winter(newArt) {
+  const label = `긴 겨울 ${newArt ? '새' : '예전'} 그림`;
+  const page = await open(label);
+  await page.evaluate((a) => { const s = window.rpg.run.save; s.settings.newArt = a; s.story.seen = s.story.seen.filter((c) => c !== 'w1'); }, newArt);
+  await go(page, 'town');
+  await page.waitForFunction(() => document.body.textContent.includes('긴 겨울 · 첫눈'), null, { timeout: 8000 });
+  await shot(page, `winter-snow-${newArt}`);
+  for (let i = 0; i < 6; i++) { await page.evaluate(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
+  if (!(await page.evaluate(() => window.rpg.run.save.story.seen.includes('w1')))) problems.push(`[${label}] 첫눈 장면이 끝나지 않음`);
+  await go(page, 'pass');
+  for (const [i, id] of ['foot', 'wind', 'ridge'].entries()) {
+    await page.evaluate((i) => {
+      const w = window.game.scene.getScene('world');
+      w.open.paused = true;
+      for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); }
+      const f = w.winter.beacons[i];
+      w.player.body.reset(f.x, f.y + 26); w.player.hurt = () => false;
+      window.rpg.ui.talk('beacon');
+    }, i);
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('지핀다'))?.click());
+    await page.waitForFunction(() => window.game.scene.getScene('world').livingEnemies().filter((e) => e.horde).length >= 3, null, { timeout: 8000 });
+    await shot(page, `winter-vigil-${id}-${newArt}`);
+    await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.winter.vigil.wave = 9; w.winter.vigil.heat = 0.999; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); } });
+    await page.waitForFunction((id) => window.rpg.run.save.winter.fires.includes(id), id, { timeout: 5000 });
+    await page.waitForTimeout(1200);
+    await shot(page, `winter-lit-${id}-${newArt}`);
+  }
+  const r = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return { stones: w.npcs.filter((n) => n.id === 'waypoint').length, ice: w.map.rows.join('').includes('IIIII'), storm: w.winter.storm }; });
+  if (r.stones !== 3 || r.ice) problems.push(`[${label}] 다 살린 뒤의 고개가 다름: ${JSON.stringify(r)}`);
+  await page.waitForFunction(() => document.body.textContent.includes('큰 뿔의 그림자') || document.body.textContent.includes('눈보라가 물러갑니다'), null, { timeout: 12000 });
+  await page.close();
+}
 const jobs = {
+  winterNew: () => winter(true), winterOld: () => winter(false),
   final, practice1: () => practice(['chief', 'bigwolf', 'golem']), practice2: () => practice(['hydra', 'dragon']), echo,
   people, people2: () => people2(1), people3: () => people2(2),
   story,

@@ -26,6 +26,7 @@ interface Ground {
 const WOOD: Ground = { base: '#5fa84a', speck: '#4c923f', path: '#e3b27a', pathEdge: '#b9824f', water: '#3f86d6', waterEdge: '#2a5f9e', under: '#2f6e3a', tree: 'round' };
 const GROUNDS: Partial<Record<MapId, Ground>> = {
   forest: { ...WOOD, base: '#3f8458', speck: '#33724c', path: '#c9a27a', pathEdge: '#94704e', water: '#2f6fb4', waterEdge: '#234f86', under: '#1c4a3a', tree: 'pine' },
+  pass: { ...WOOD, base: '#e4ecf6', speck: '#c6d3e6', path: '#b4bccf', pathEdge: '#97a2ba', under: '#5f7f92', tree: 'pine' },
   swamp: { ...WOOD, base: '#6b9450', speck: '#587f43', path: '#c79a66', pathEdge: '#90693f', water: '#2d5a5c', waterEdge: '#1f4145', under: '#2f5434' },
   mine: { ...WOOD, base: '#a27a62', speck: '#8b6552', path: '#b98d70', pathEdge: '#8b6552', under: '#1b1316', tree: 'none', wall: '#6d4a40' },
   volcano: { ...WOOD, base: '#8d6f7c', speck: '#775b69', path: '#b0929c', pathEdge: '#775b69', water: '#ff7a28', waterEdge: '#ffc65a', under: '#1f151d', tree: 'none', wall: '#5a414f' },
@@ -34,7 +35,9 @@ const GROUNDS: Partial<Record<MapId, Ground>> = {
 const full = new Map<string, HTMLCanvasElement>();
 /** 지역 전체를 한 번 그려 둔다. 가 본 곳만 오려 쓴다 (regionMap.ts) */
 export function groundOf(m: MapDef): HTMLCanvasElement {
-  const old = full.get(m.id);
+  // 고개는 화톳불을 살릴 때마다 다시 그린다
+  const stamp = `${m.id}${m.open?.heat?.length ?? ''}`;
+  const old = full.get(stamp);
   if (old) return old;
   const k = GROUNDS[m.id] ?? WOOD;
   const W = m.rows[0].length;
@@ -62,6 +65,7 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
       }
     }
   }
+  const warm = (x: number, y: number) => !!m.open?.heat?.some((o) => Math.hypot(x - o.x - 0.5, y - o.y - 0.5) + (noise(x * 0.9, y * 0.9, 5) - 0.5) * 3 < o.r);
   const kd = (x: number, y: number) => kinds[lim(y, h) * w + lim(x, w)];
   const img = g.createImageData(w, h);
   const C = Object.fromEntries(Object.entries({ ...k, plank: '#b0763f', plankDark: '#7a4c28', bog: '#b4dc3c', bogEdge: '#7fa82c', rail: '#6b4a38', wall: k.wall ?? k.under, foam: k.wall ? '#ffe08a' : '#6fb0ee' }).filter(([, v]) => typeof v === 'string' && v.startsWith('#')).map(([n, v]) => [n, rgb(v as string)]));
@@ -70,8 +74,9 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
       const t = kd(x, y);
       const edge = kd(x - 1, y) !== t || kd(x + 1, y) !== t || kd(x, y - 1) !== t || kd(x, y + 1) !== t;
       let col = hash(x >> 1, y) < 0.045 ? C.speck : C.base;
-      if (t === 0 && (kd(x, y - 1) === 3 || kd(x, y - 2) === 3)) col = C.speck;
-      if (t === 1) col = edge ? C.pathEdge : C.path;
+      if (m.open?.heat?.length && (t === 0 || t === 1) && warm(x / DOTS, y / DOTS)) col = t === 1 ? [227, 178, 122] : hash(x >> 1, y) < 0.045 ? [76, 146, 63] : [95, 168, 74];
+      else if (t === 0 && (kd(x, y - 1) === 3 || kd(x, y - 2) === 3)) col = C.speck;
+      if (t === 1 && !(m.open?.heat?.length && warm(x / DOTS, y / DOTS))) col = edge ? C.pathEdge : C.path;
       if (t === 2) col = edge ? C.waterEdge : hash(x >> 2, y, 3) < 0.03 ? C.foam : C.water;
       if (t === 3) col = k.wall && [1, 2, 3, 4].some((d) => kd(x, y + d) !== 3) ? (kd(x, y + 1) !== 3 || (y & 1 && (x >> 1) % 3 === 0) ? C.under : C.wall) : C.under;
       if (t === 4) col = (x + y) % 3 === 0 ? C.plankDark : C.plank;
@@ -86,8 +91,9 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
   }
   g.putImageData(img, 0, 0);
   // 세워 놓은 것: 위에서 아래로 겹친다
-  const trees = k.tree === 'none' ? [] : k.tree === 'pine' ? [pine(9, '#1d5a48', '#2f7f5c', '#0f3230'), pine(7, '#1f6248', '#35875f', '#0f3230'), roundTree(3, '#23684a', '#3a8f58', '#58ac66', '#123c34')] : m.id === 'swamp' ? [roundTree(3, '#2f6238', '#467f42', '#669c4e', '#1a3d2c'), roundTree(3, '#3a6636', '#52803e', '#72984a', '#1a3d2c')] : [roundTree(3, '#2f8040', '#4cab4a', '#7fd05c', '#1d5236'), roundTree(4, '#2f8040', '#4aa548', '#78ca58', '#1d5236')];
+  const trees = k.tree === 'none' ? [] : m.id === 'pass' ? [pine(9, '#5d8296', '#e8f1fa', '#34505f'), pine(7, '#6a8fa2', '#f4f9ff', '#34505f')] : k.tree === 'pine' ? [pine(9, '#1d5a48', '#2f7f5c', '#0f3230'), pine(7, '#1f6248', '#35875f', '#0f3230'), roundTree(3, '#23684a', '#3a8f58', '#58ac66', '#123c34')] : m.id === 'swamp' ? [roundTree(3, '#2f6238', '#467f42', '#669c4e', '#1a3d2c'), roundTree(3, '#3a6636', '#52803e', '#72984a', '#1a3d2c')] : [roundTree(3, '#2f8040', '#4cab4a', '#7fd05c', '#1d5236'), roundTree(4, '#2f8040', '#4aa548', '#78ca58', '#1d5236')];
   const rock = sprite(7, 6, '#3c3f4c', (p) => p.disc(3, 3, 2, 1.6, '#7d8496').r(2, 2, 2, 1, '#aab2c0'));
+  const icicle = sprite(6, 7, '#4a7fae', (p) => p.r(1, 2, 4, 4, '#a8dcf4').r(2, 1, 2, 4, '#e4f8ff'));
   const stump = sprite(6, 6, '#3a2418', (p) => p.r(2, 1, 2, 4, '#7d5638').r(1, 2, 1, 1, '#7d5638'));
   const bush = sprite(8, 7, '#1d5236', (p) => p.disc(3.5, 3, 2.4, 2, '#4a9a48'));
   const lamp = sprite(5, 6, '#3a2418', (p) => p.r(1, 1, 3, 3, '#ffd25a').r(2, 2, 1, 1, '#fff6c8'));
@@ -102,6 +108,7 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
         const rim = at(x - 1, y) !== 'T' || at(x + 1, y) !== 'T' || at(x, y + 1) !== 'T';
         if ((x + (y & 1)) % 2 === 0 || (rim && hash(x, y, 4) < 0.35)) put(trees[Math.floor(hash(x, y, 5) * trees.length)], Math.round((hash(x, y, 6) - 0.5) * 3), Math.round((hash(x, y, 7) - 0.5) * 2));
       } else if (ch === 'R') put(rock);
+      else if (ch === 'I') put(icicle);
       else if (ch === 'Y') put(stump);
       else if (ch === 'B') put(bush);
       else if (ch === 'P') put(m.id === 'mine' ? lamp : pillar);
@@ -109,7 +116,7 @@ export function groundOf(m: MapDef): HTMLCanvasElement {
       else if (ch === ',' && !k.wall && hash(x, y, 8) < 0.5) new Pen(g).r(cx - 1, by - 3, 1, 2, k.speck).r(cx + 1, by - 2, 1, 1, m.id === 'field' ? '#ffd86a' : k.speck);
     }
   }
-  full.set(m.id, c);
+  full.set(stamp, c);
   return c;
 }
 
@@ -119,6 +126,8 @@ const ICONS = {
   stone: letters(['..#####..', '.#wwwgg#.', '.#wbbgg#.', '.#gbbgd#.', '..#ggd#..', '..#wgd#..', '.#wwggd#.', '.#gggdd#.', '.#######.'], { ...INK, w: '#dff2f6', g: '#a9bcc6', d: '#74889a', b: '#4fd0ff' }),
   door: letters(['..#####..', '.#ooooo#.', '#oobbboo#', '#obbbbbo#', '#obbbbbo#', '#obbbybo#', '#obbbbbo#', '#obbbbbo#', '#########'], { ...INK, o: '#c9b08a', b: '#8a5230', y: '#ffd25a' }),
   camp: letters(['...###...', '..#rl#...', '..#rll#..', '.#rrdll#.', '.#rddll#.', '#rrdddll#', '#########'], { ...INK, r: '#c2402e', l: '#f07850', d: '#4a1c18' }),
+  fire: letters(['....#....', '...#o#...', '..#oo##..', '.#ooyo#..', '.#oyyoo#.', '#ooywyoo#', '#ooywyoo#', '.#ooyoo#.', '..#####..'], { ...INK, o: '#ff8a2c', y: '#ffd25a', w: '#fff6c8' }),
+  cold: letters(['....#....', '...#o#...', '..#oo##..', '.#ooyo#..', '.#oyyoo#.', '#ooywyoo#', '#ooywyoo#', '.#ooyoo#.', '..#####..'], { ...INK, o: '#5f93c8', y: '#a8d4f4', w: '#f0faff' }),
   place: letters(['..#..', '.#p#.', '#ppp#', '.#p#.', '..#..'], { ...INK, p: '#fff0c4' }),
   chest: letters(['.#####.', '#ooooo#', '#yyyyy#', '#ooyoo#', '#ooooo#', '#######'], { ...INK, o: '#c47a34', y: '#ffd85a' }),
   folk: letters(['..#####..', '.#ppppp#.', '#ppppppp#', '#pwpppwp#', '#ppppppp#', '.#ppppp#.', '..#pp##..', '..#p#....', '..##.....'], { ...INK, p: '#ffa8e0', w: '#5a2048' }),
@@ -196,6 +205,10 @@ const LANDMARK: Record<MapId, () => HTMLCanvasElement> = {
     p.disc(17, 21, 14, 5, '#4b8f86').r(9, 21, 6, 1, '#86c4b4');
     for (const [x, t] of [[9, 9], [17, 4], [25, 8]] as const) p.r(x - 1, t + 2, 3, 19 - t, '#4f9a4a').r(x + 1, t + 2, 1, 19 - t, '#34743c').disc(x, t + 1, 3, 2, '#62b256').r(x - 2, t, 1, 1, '#ffe05a').r(x + 2, t, 1, 1, '#ffe05a');
   }),
+  pass: () => sprite(46, 32, '#3f5a74', (p) => {
+    p.hill(12, 9, 22, 11, '#dfe9f5', '#a4b7cf', 6).hill(34, 11, 21, 10, '#d6e2f0', '#9aaec8', 7).hill(23, 2, 30, 15, '#f2f7fd', '#b4c5da', 8);
+    p.r(20, 24, 7, 3, '#6a4a34').r(21, 20, 5, 4, '#ff9a3a').r(22, 18, 3, 3, '#ffd25a').r(23, 21, 1, 2, '#fff6c8');
+  }),
   peak: () => sprite(40, 34, '#2a141a', (p) => {
     p.hill(20, 8, 24, 16, '#7c5058', '#4e313c', 8, 5).r(15, 8, 11, 2, '#ffc24a').r(18, 10, 3, 7, '#ff7a28').r(22, 10, 1, 9, '#ff7a28');
     // 분화구 위의 날개
@@ -210,7 +223,7 @@ function scene(w: number, h: number, draw: (put: (s: HTMLCanvasElement, x: numbe
 }
 
 /** 넓은 지역의 땅 색과 크기 */
-const LANDS: Partial<Record<MapId, [string, number, number]>> = { field: ['#b4cc74', 44, 36], forest: ['#86ad72', 36, 32], mine: ['#c9ab86', 30, 40], swamp: ['#9db488', 32, 32], volcano: ['#c79a80', 36, 44] };
+const LANDS: Partial<Record<MapId, [string, number, number]>> = { field: ['#b4cc74', 44, 36], forest: ['#86ad72', 36, 32], mine: ['#c9ab86', 30, 40], swamp: ['#9db488', 32, 32], volcano: ['#c79a80', 36, 44], pass: ['#dbe5ee', 32, 24] };
 
 /** spots: 자리(%), known: 가 본 곳, links: 이어진 길 */
 export function paintWorld(c: HTMLCanvasElement, spots: Record<MapId, [number, number]>, known: (id: MapId) => boolean, links: [MapId, MapId][]) {
@@ -278,7 +291,7 @@ export function paintWorld(c: HTMLCanvasElement, spots: Record<MapId, [number, n
   }
   // 드문드문 놓는 풀 · 나무
   const near = (x: number, y: number) => (Object.keys(spots) as MapId[]).some((id) => Math.abs(pos(id)[0] - x) < 30 && y > pos(id)[1] - 24 && y < pos(id)[1] + 26);
-  const bits: Partial<Record<MapId, HTMLCanvasElement>> = { field: roundTree(3, '#4a9448', '#6cbc58', '#9cdc70', '#2f6440'), forest: pine(9, '#2a6a50', '#449a74', '#1c4238'), mine: sprite(12, 9, OUT, (p) => p.hill(6, 1, 7, 4, '#b0957e', '#84695a', 1)), swamp: roundTree(3, '#4a7444', '#64904e', '#86ac60', '#2c4a34'), volcano: sprite(12, 9, '#3c2428', (p) => p.hill(6, 1, 7, 4, '#96706e', '#68484e', 2)) };
+  const bits: Partial<Record<MapId, HTMLCanvasElement>> = { field: roundTree(3, '#4a9448', '#6cbc58', '#9cdc70', '#2f6440'), forest: pine(9, '#2a6a50', '#449a74', '#1c4238'), mine: sprite(12, 9, OUT, (p) => p.hill(6, 1, 7, 4, '#b0957e', '#84695a', 1)), swamp: roundTree(3, '#4a7444', '#64904e', '#86ac60', '#2c4a34'), pass: pine(9, '#6a8fa2', '#f0f6fc', '#4a6678'), volcano: sprite(12, 9, '#3c2428', (p) => p.hill(6, 1, 7, 4, '#96706e', '#68484e', 2)) };
   for (let y = 8; y < WORLD_H - 14; y += 9) {
     for (let x = 8; x < WORLD_W - 12; x += 10) {
       const w = who[(y + 6) * WORLD_W + x + 4];

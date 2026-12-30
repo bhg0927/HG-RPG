@@ -3,6 +3,7 @@
  * 난수는 정해진 씨앗 값에서 뽑으므로 늘 같은 지도가 나온다.
  */
 import type { NormalKind } from './foes';
+import type { OpenFire } from './passMap';
 import type { VariantId } from './variants';
 
 export const N = 128;
@@ -74,6 +75,11 @@ export interface OpenInfo {
   chests: OpenChest[];
   stones: OpenStone[];
   areaAt(tx: number, ty: number): OpenArea;
+  /** 눈 덮인 고개의 화톳불 · 살아난 불이 녹인 자리 (칸) */
+  fires?: OpenFire[];
+  /** 아직 눈에 묻힌 것까지 모든 길잡이 돌 */
+  buried?: OpenStone[];
+  heat?: { x: number; y: number; r: number }[];
 }
 
 export function rngOf(seed: number) {
@@ -104,6 +110,7 @@ export function noiseOf(seed: number) {
 }
 
 
+/** size: 한 변의 칸 수 (16의 배수) */
 export class Builder {
   readonly g: string[][];
   readonly rnd: () => number;
@@ -113,24 +120,26 @@ export class Builder {
   readonly chests: OpenChest[] = [];
   readonly stones: OpenStone[] = [];
   /** 손댄 칸: 나무 · 바위 · 몬스터를 두지 않는다 */
-  private readonly kept = new Uint8Array(N * N);
-  private seen = new Uint8Array(N * N);
+  private kept = new Uint8Array(0);
+  private seen = new Uint8Array(0);
 
   /** base: 밑바탕 글자, floor: 빈터의 바닥 글자, solid: clear 가 덮지 않는 칸 */
-  constructor(seed: number, readonly base: string, readonly floor: string, private readonly path = ':=~') {
-    this.g = Array.from({ length: N }, () => Array<string>(N).fill(base));
+  constructor(seed: number, readonly base: string, readonly floor: string, private readonly path = ':=~', readonly size = N) {
+    this.g = Array.from({ length: size }, () => Array<string>(size).fill(base));
+    this.kept = new Uint8Array(size * size);
+    this.seen = new Uint8Array(size * size);
     this.rnd = rngOf(seed);
   }
 
-  inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N;
+  inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < this.size && y < this.size;
   at = (x: number, y: number) => this.g[y]?.[x] ?? '';
   set = (x: number, y: number, c: string) => {
     if (this.inMap(x, y)) this.g[y][x] = c;
   };
   keep = (x: number, y: number) => {
-    if (this.inMap(x, y)) this.kept[y * N + x] = 1;
+    if (this.inMap(x, y)) this.kept[y * this.size + x] = 1;
   };
-  isKept = (x: number, y: number) => !this.inMap(x, y) || this.kept[y * N + x] === 1;
+  isKept = (x: number, y: number) => !this.inMap(x, y) || this.kept[y * this.size + x] === 1;
 
   /** 꺾은선을 조금 휘어 칸으로 옮긴다 (폭 2칸의 왼쪽 위) */
   trace(lines: Pt[][]): Pt[] {
@@ -208,7 +217,7 @@ export class Builder {
 
   /** 걸어서 못 가는 자투리 땅을 메운다 */
   seal(sx: number, sy: number, floors: string, fill: string) {
-    const { g, chests } = this;
+    const { g, chests, size: N } = this;
     const solid = new Set(['T', '~', 'R', 'B', 'Y', '@', 'X', 'P', '&']);
     for (const c of chests) this.set(c.x, c.y, this.floor);
     const block = new Set(chests.map((c) => `${c.x},${c.y}`));
@@ -225,11 +234,11 @@ export class Builder {
     }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!seen[y * N + x] && floors.includes(g[y][x]) && !block.has(`${x},${y}`)) this.set(x, y, fill);
   }
-  reach = (x: number, y: number) => this.inMap(x, y) && this.seen[y * N + x] === 1;
+  reach = (x: number, y: number) => this.inMap(x, y) && this.seen[y * this.size + x] === 1;
 
   /** 들판의 몬스터 무리: CELL 칸마다 한 무리. pick 이 한 마리씩 정한다 */
   herds(entry: Pt, ok: (c: string) => boolean, pack: (x: number, y: number, roll: number) => { n: number; pick: (i: number, v: number) => { kind: NormalKind; variant?: VariantId } }, CELL = 10) {
-    const { rnd, reach, g } = this;
+    const { rnd, reach, g, size: N } = this;
     const near = (x: number, y: number, list: { x: number; y: number }[], d: number) => list.some((o) => Math.hypot(o.x - x, o.y - y) < d);
     const fixed = this.spawns.slice();
     for (let cy = 0; cy < N / CELL; cy++) {

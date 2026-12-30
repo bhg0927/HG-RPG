@@ -23,6 +23,7 @@ export const NIGHT_COLOR: Partial<Record<MapId, number>> = {
   forest: 0x6070ac, // 숲은 원래 어두워서 조금 밝게
   swamp: 0x586e98,
   volcano: 0x84648a,
+  pass: 0x6478b8, // 눈빛이 밝혀 준다
 };
 const DUSK = 0xffb48c;
 const DAWN = 0xb4bce8;

@@ -106,13 +106,14 @@ export function goalExit(from: MapId, goalId: string): string | null {
 }
 
 /** 곁가지 소문 (지금 해 볼 만한 것) */
-export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number }): string[] {
+export function sideNotes(f: Flags, o: { mercOwned: boolean; level: number; fires?: number }): string[] {
   const out: string[] = [];
   if (f.wolfDefeated && !o.mercOwned) out.push('용병대장 하르크가 요새에 와 있다. 돈을 내면 사냥터까지 함께 간다.');
   if (f.golemDefeated && !f.staffFound) out.push('안개 늪의 마녀들이 묘한 지팡이를 쓴다고 한다. 하나 빼앗아 볼까?');
   if (f.chiefDefeated && o.level < 40) out.push('시련의 굴은 깊이 내려갈수록 좋은 장비가 나온다고 한다.');
   if (o.level >= 25 && !f.dragonDefeated) out.push('버프 전부 해금. 메뉴 → 스킬에서 싸우는 방식에 맞게 선택.');
   if (f.dragonDefeated) out.push('각성한 우두머리를 3단계까지 쓰러뜨리면, 그 우두머리의 무기에 잠든 고유 기술이 깨어난다고 한다.');
+  if (f.dragonDefeated && o.fires !== undefined && o.fires < 3) out.push(`초원 북쪽, 위령비 곁의 산길이 눈 덮인 고개로 이어진다. 살려 낸 화톳불 ${o.fires} / 3.`);
   return out;
 }
 
@@ -122,6 +123,7 @@ export const UNLOCK_NEWS: Partial<Record<BossFlag, string>> = {
   wolfDefeated: '검은 숲 서쪽 끝, 무너졌던 갱도 입구가 드러났다는 소식.',
   golemDefeated: '초원 남동쪽 강 아래에서 물이 빠지는 소리가 들린다는 소식.',
   hydraDefeated: '초원 북동쪽 끝의 용암이 식어 화산으로 오를 수 있게 되었다는 소식.',
+  dragonDefeated: '초원 북쪽, 위령비 곁의 막혀 있던 산길이 드러났다는 소식.',
 };
 
 const BOSS_NAME: Record<BossFlag, string> = {

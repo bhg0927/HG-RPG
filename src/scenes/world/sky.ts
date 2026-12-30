@@ -7,6 +7,7 @@ import { sfx } from '../../audio/sfx';
 import { settings } from '../../input/controls';
 import { run } from '../../state/game';
 import { hasSky, RAIN_SOUND, type Weather, WEATHER_NEWS, WEATHER_TINT, weatherAt } from '../../systems/weather';
+import { winterCame } from '../../systems/story';
 import { mix } from '../../systems/daytime';
 import { ui } from '../../ui/ui';
 import type { WorldScene } from '../WorldScene';
@@ -32,6 +33,8 @@ const LAYERS: Record<Weather, Layer[]> = {
   fog: [{ tex: 'wx-fog', alpha: 0.62, vx: 9, vy: 2, scale: 3 }, { tex: 'wx-fog', alpha: 0.42, vx: -6, vy: 3, scale: 2 }],
   ash: [{ tex: 'wx-ash', alpha: 0.95, vx: 16, vy: 26, scale: 1 }, { tex: 'wx-ash', alpha: 0.65, vx: 9, vy: 17, scale: 0.7 }],
   cinder: [{ tex: 'wx-cinder', alpha: 0.9, vx: 190, vy: 46, scale: 1, add: true, above: true }, { tex: 'wx-cinder', alpha: 0.55, vx: 130, vy: 30, scale: 0.7, add: true, above: true }],
+  snow: [{ tex: 'wx-snow', alpha: 0.9, vx: 10, vy: 30, scale: 1 }, { tex: 'wx-snow', alpha: 0.6, vx: 5, vy: 19, scale: 0.65 }],
+  blizzard: [{ tex: 'wx-snow', alpha: 1, vx: -210, vy: 95, scale: 1.15, above: true }, { tex: 'wx-snow', alpha: 0.8, vx: -150, vy: 60, scale: 0.75, above: true }, { tex: 'wx-fog', alpha: 0.5, vx: -90, vy: 12, scale: 3 }],
 };
 
 /** 되풀이해도 이음새가 없는 무늬 (가장자리에 걸친 것은 반대쪽에도 그린다) */
@@ -86,6 +89,13 @@ function textures(scene: Phaser.Scene) {
       });
     }
   });
+  pattern(scene, 'wx-snow', 128, (g, rnd) => {
+    for (let i = 0; i < 54; i++) {
+      const [x, y, r] = [Math.floor(rnd() * 128), Math.floor(rnd() * 128), rnd() < 0.3 ? 2 : 1];
+      g.fillStyle = `rgba(255,255,255,${0.7 + rnd() * 0.3})`;
+      g.fillRect(x, y, r, r);
+    }
+  });
   pattern(scene, 'wx-cinder', 128, (g, rnd) => {
     for (let i = 0; i < 26; i++) {
       const [x, y, len] = [rnd() * 128, rnd() * 128, 2 + rnd() * 5];
@@ -114,6 +124,14 @@ function textures(scene: Phaser.Scene) {
   }, true);
 }
 
+/** 지금 하늘. 긴 겨울이 오면 요새에는 늘 눈이 내리고, 고개에서는 화톳불이 꺼진 구역에 눈보라가 친다 */
+function skyNow(world: WorldScene): { kind: Weather; power: number } {
+  const { winter } = world;
+  if (winter) return winter.storm > 0.5 ? { kind: 'blizzard', power: winter.storm * 2 - 1 } : { kind: 'snow', power: 1 - winter.storm * 2 };
+  if (world.map.id === 'town' && winterCame(run.save)) return { kind: 'snow', power: 1 };
+  return weatherAt(run.save.clock, world.map.id);
+}
+
 export class Sky {
   private layers: { img: Phaser.GameObjects.TileSprite; def: Layer; ox: number; oy: number }[] = [];
   private kind: Weather = 'clear';
@@ -128,7 +146,7 @@ export class Sky {
 
   constructor(private readonly world: WorldScene) {
     // 들어올 때 이미 내리던 날씨는 따로 알리지 않는다
-    this.told = { kind: hasSky(world.map.id) ? weatherAt(run.save.clock, world.map.id).kind : 'clear' };
+    this.told = { kind: hasSky(world.map.id) ? skyNow(world).kind : 'clear' };
     if (hasSky(world.map.id)) textures(world);
   }
 
@@ -171,7 +189,7 @@ export class Sky {
       setRain(0);
       return;
     }
-    const { kind, power } = weatherAt(run.save.clock, world.map.id);
+    const { kind, power } = skyNow(world);
     if (kind !== this.told.kind) {
       this.told.kind = kind;
       if (kind !== 'clear') ui.toast(WEATHER_NEWS[kind], 'info');

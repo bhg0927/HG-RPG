@@ -68,6 +68,8 @@ export const ui = {
     practice: (_id: BossId, _lv: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */
     clueFound: (_id: ClueId) => {},
+    /** 화톳불 앞에서 (눈 덮인 고개) */
+    beacon: () => {},
     /** 사람을 따라오게 했다 · 구했다 · 부탁한 것을 찾았다 (넓은 지역) */
     folk: (_id: PersonId, _what: 'follow' | 'saved' | 'found') => {},
     /** 요새의 사람 · 밭 · 사냥개를 다시 놓는다 · 쓰다듬기 */
@@ -159,6 +161,8 @@ export const ui = {
       renderInn();
     } else if (npc === 'clue') {
       lookClue();
+    } else if (npc === 'beacon') {
+      ui.hooks.beacon();
     } else if (npc === 'errand') {
       lookErrand();
     } else if (npc === 'dog') {

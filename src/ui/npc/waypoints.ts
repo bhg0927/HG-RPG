@@ -31,11 +31,12 @@ const SPOTS: Record<MapId, [number, number]> = {
   lair: [87, 60],
   volcano: [83, 36],
   peak: [87, 12],
+  pass: [46, 9],
 };
 /** 그곳을 대표하는 얼굴 */
-const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake' };
+const LOCALS: Partial<Record<MapId, string>> = { town: 'elder', dungeon: 'chief', den: 'bigwolf', quarry: 'golem', lair: 'hydra', peak: 'dragon', deep: 'drake', pass: 'wolf' };
 const LINKS: [MapId, MapId][] = [
-  ['town', 'field'], ['field', 'dungeon'], ['field', 'deep'], ['field', 'forest'], ['field', 'swamp'], ['field', 'volcano'],
+  ['town', 'field'], ['field', 'dungeon'], ['field', 'deep'], ['field', 'forest'], ['field', 'swamp'], ['field', 'volcano'], ['field', 'pass'],
   ['forest', 'den'], ['forest', 'mine'], ['mine', 'quarry'], ['swamp', 'lair'], ['volcano', 'peak'],
 ];
 
@@ -66,7 +67,7 @@ function card(id: MapId): string {
   }
   const m = MAPS[id];
   const log = s.explore[id];
-  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${m.open.stones.length} · 지역 장비 ${regionalFound(id as RegionId, s.codex.items)} / 5` : (m.level ?? '');
+  const about = id === 'town' ? '상점 · 대장간 · 의뢰 게시판' : m.open ? `${m.level ?? ''} · 길잡이 돌 ${log?.stones.length ?? 0} / ${(m.open.buried ?? m.open.stones).length} · ${id === 'pass' ? `화톳불 ${s.winter.fires.length} / 3` : `지역 장비 ${regionalFound(id as RegionId, s.codex.items)} / 5`}` : (m.level ?? '');
   const act = id === ui.here && !m.open ? '<span class="muted">지금 있는 곳</span>' : m.open ? `<button class="primary" data-act="open" data-id="${id}">지도 펼치기</button>` : `<button class="primary" data-act="go" data-id="${id}">이동</button>`;
   return `<div class="card">${face(LOCALS[id] ?? { field: 'slime', forest: 'slinger', mine: 'kobold', swamp: 'witch', volcano: 'spirit' }[id as string] ?? 'goblin')}<div class="c-main"><div class="c-title">${esc(m.name)}</div><p>${esc(about)}</p></div><div class="c-side">${act}</div></div>`;
 }
@@ -125,7 +126,7 @@ function region(id: FixedMapId) {
     const side = p.x < N * 0.2 ? 'l' : p.x > N * 0.8 ? 'r' : '';
     return `<button class="pin ${side} ${p.y > N * 0.85 ? 'up' : ''} ${near(p) ? 'me' : ''}" style="left:${((p.x + 0.5) / N) * 100}%;top:${((p.y + 0.5) / N) * 100}%" data-act="stone" data-at="${p.at}" ${near(p) ? 'disabled' : ''}><i>${p.icon}</i><small>${near(p) ? '지금 여기' : esc(p.name)}</small></button>`;
   });
-  const left = o.stones.length - pins.length + 1;
+  const left = (o.buried ?? o.stones).length - pins.length + 1;
   show(
     `<h3>${esc(m.name)}</h3>
      <p class="note">가고 싶은 곳의 <b>${iconImg('stone', 1.5)} 돌</b>을 누르면 바로 이동.${left ? ` 아직 못 찾은 돌 <b>${left}개</b>` : ''}</p>

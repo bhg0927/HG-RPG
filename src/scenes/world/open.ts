@@ -6,8 +6,9 @@ import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { BLAST, HORN, OPEN, PLAYER, TILE, TRAP, VENT } from '../../config';
 import { FOE_CHARS, type NormalKind, castOf, variantsOf } from '../../data/foes';
-import type { OpenArea, OpenChest, OpenSpawn } from '../../data/openKit';
+import type { OpenArea, OpenChest, OpenSpawn, OpenStone } from '../../data/openKit';
 import { type FixedMapId, SOLID, tileAt } from '../../data/maps';
+import { MELT_R } from '../../data/passMap';
 import type { RegionId } from '../../data/items';
 import { dayIndex, isOutdoor, NIGHT_SHARE, nightHere } from '../../systems/daytime';
 import { HUNTERS } from '../../data/hunters';
@@ -53,6 +54,7 @@ export class OpenField {
   /** 이미 동료를 부른 · 성난 변종 */
   private readonly rallied = new WeakSet<Enemy>();
   private readonly angry = new WeakSet<Enemy>();
+  private readonly stood = new Set<string>();
   readonly log: RegionLog;
   area: OpenArea;
   /** 지도를 새로 그려야 할 때마다 1씩 (미니맵) */
@@ -76,10 +78,7 @@ export class OpenField {
     if (world.lpc) for (const id of variantsOf(m)) if (!VARIANTS[id].look) dyeSheet(world, sheetOf(world, VARIANTS[id].base), dyeOf(id), VARIANTS[id]);
     this.area = this.areaNow();
     this.eventAt = world.time.now + OPEN.eventMs;
-    for (const s of o.stones) {
-      world.addNpc('waypoint', s.x * TILE + TILE / 2, s.y * TILE + TILE * 0.75);
-      addSolid(world, s.x * TILE + 3, s.y * TILE + 4, TILE - 6, TILE - 4);
-    }
+    for (const s of o.stones) this.setStone(s);
     // 야영지의 모닥불: 무리를 비우면 쉴 수 있다
     if (isOutdoor(m.id)) for (const f of o.props) if (f.tex === 'fire' && this.campAt(f.x, f.y)) world.addNpc('campfire', f.x * TILE + TILE / 2, f.y * TILE + TILE * 0.75);
     placeClues(world);
@@ -98,6 +97,21 @@ export class OpenField {
   private areaNow() {
     const p = this.world.player;
     return this.world.map.open!.areaAt(p.x / TILE, p.y / TILE);
+  }
+
+  private setStone(s: OpenStone) {
+    this.world.addNpc('waypoint', s.x * TILE + TILE / 2, s.y * TILE + TILE * 0.75);
+    addSolid(this.world, s.x * TILE + 3, s.y * TILE + 4, TILE - 6, TILE - 4);
+    this.stood.add(s.id);
+  }
+
+  /** 화톳불이 살아났다: 녹은 땅을 새로 그리고, 눈 밑에 있던 돌을 세운다 */
+  thaw(x: number, y: number) {
+    const { world } = this;
+    world.lpc?.open?.remake(x, y, MELT_R + 2, world.player.x, world.player.y);
+    for (const s of world.map.open!.stones) if (!this.stood.has(s.id)) this.setStone(s);
+    this.version++;
+    this.look();
   }
 
   // ---------- 구역 ----------
@@ -230,7 +244,7 @@ export class OpenField {
     for (const s of posts) {
       if (s.def.camp) continue;
       if (awake >= OPEN.maxAwake) break;
-      if (s.enemy || now < s.readyAt || !inside(near, s.x, s.y) || (!first && inside(see, s.x, s.y)) || (lpc && !lpc.has(s.x, s.y)) || this.giants.blocks(s.x, s.y)) continue;
+      if (s.enemy || now < s.readyAt || !inside(near, s.x, s.y) || (!first && inside(see, s.x, s.y)) || (lpc && !lpc.has(s.x, s.y)) || this.giants.blocks(s.x, s.y) || world.winter?.calm(s.x, s.y)) continue;
       this.wake(s);
       awake++;
     }

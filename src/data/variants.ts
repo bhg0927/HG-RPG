@@ -10,6 +10,7 @@ export type VariantId =
   | 'sapper' | 'knight' | 'foreman' | 'boneking' // 광산
   | 'bloat' | 'leaper' | 'caller' | 'toadking' // 늪
   | 'bluefire' | 'ash' | 'flare' | 'lavadrake' // 화산
+  | 'snowslime' | 'snowmini' | 'frostwolf' | 'frosthowl' | 'icebone' | 'whitemane' // 눈 덮인 고개
   | 'shade' | 'moonwolf' | 'nightwitch' | 'nightdrake' // 밤
   | 'huntgoblin' | 'huntwolf' | 'huntwitch' | 'huntdrake'; // 밤의 사냥꾼
 
@@ -84,6 +85,13 @@ export const VARIANTS: Record<VariantId, Variant> = {
   ash: { base: 'drake', name: '잿빛 드레이크', color: [270, 0.25, 0.95], whole: true, tint: 0xb0a0c0, scale: 1.1, hp: 1.25, atk: 1.1, speed: 1, reward: 1.5, frenzy: 1.5, hint: '잿빛 드레이크: 체력이 절반 아래로 떨어지면 훨씬 빨라짐. 한 번에 몰아치기' },
   flare: { base: 'spirit', name: '봉화 정령', color: [50, 0.95, 1.2], whole: true, tint: 0xffe880, scale: 1, hp: 0.95, atk: 0.9, speed: 0.95, reward: 1.5, rally: true, hint: '샛노란 봉화 정령: 둘레의 몬스터 소집. 최우선 처치' },
   lavadrake: { base: 'drake', name: '용암 드레이크', color: [14, 0.95, 1.1], whole: true, tint: 0xff7040, scale: 1.9, hp: 9, atk: 1.45, speed: 1, reward: 3.5, king: true, rally: true, title: '#ffb080', hint: '화산의 강적, 용암 드레이크! 불을 뿜기 전 부채꼴 옆으로 이동' },
+
+  snowslime: { base: 'slime', name: '눈 슬라임', color: [205, 0.4, 1.7], tint: 0xe4f4ff, scale: 1.3, hp: 1.5, atk: 1.1, speed: 0.9, reward: 1.2, split: [2, 'snowmini'], hint: '하얀 눈 슬라임: 쓰러지면 작은 눈덩이 둘로 분열' },
+  snowmini: { base: 'slime', name: '눈덩이', color: [205, 0.4, 1.7], dye: 'snowslime', tint: 0xe4f4ff, scale: 0.75, hp: 0.4, atk: 0.7, speed: 1.3, reward: 0.25 },
+  frostwolf: { base: 'wolf', name: '서리 늑대', color: [205, 0.35, 1.45], whole: true, tint: 0xd8f0ff, scale: 1.05, hp: 1.15, atk: 1.1, speed: 1.1, reward: 1.3, frenzy: 1.35, hint: '하얀 서리 늑대: 체력이 절반 아래로 떨어지면 빨라짐. 한 번에 몰아치기' },
+  frosthowl: { base: 'wolf', name: '눈보라 울음 늑대', color: [190, 0.75, 1.2], whole: true, tint: 0x90f0ff, scale: 1.05, hp: 1, atk: 0.9, speed: 0.95, reward: 1.5, rally: true, hint: '하늘빛 울음 늑대: 눈보라 속 늑대 소집. 최우선 처치' },
+  icebone: { base: 'skeleton', name: '얼어붙은 기사', color: [200, 0.5, 1.25], whole: true, tint: 0xa8dcff, scale: 1.2, hp: 1.6, atk: 1.2, speed: 0.9, reward: 1.6, hint: '얼어붙은 기사: 느리지만 길고 묵직한 칼. 부채꼴 예고의 옆이나 뒤로 이동' },
+  whitemane: { base: 'wolf', name: '흰 갈기', color: [210, 0.2, 1.6], whole: true, tint: 0xf0f8ff, scale: 1.9, hp: 11, atk: 1.5, speed: 1.05, reward: 3.5, king: true, rally: true, frenzy: 1.25, title: '#e4f4ff', hint: '고개의 강적, 흰 갈기! 달려든 직후가 빈틈' },
 
   shade: { base: 'goblin', name: '그림자 고블린', color: [268, 0.9, 1.1], tint: 0xc09aff, scale: 1, hp: 1.1, atk: 1.15, speed: 1.35, reward: 1.6, night: true, hint: '보랏빛 그림자 고블린: 밤에만 출몰, 빠른 걸음. 등을 보이면 위험' },
   moonwolf: { base: 'wolf', name: '달그림자 늑대', color: [262, 0.5, 1.1], whole: true, tint: 0xc0a8ff, scale: 1.05, hp: 1.15, atk: 1.15, speed: 1.1, reward: 1.6, night: true, frenzy: 1.35, hint: '보랏빛 달그림자 늑대: 체력이 절반 아래로 떨어지면 빨라짐' },

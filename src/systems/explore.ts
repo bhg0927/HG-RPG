@@ -58,7 +58,7 @@ export function sanitizeExplore(raw: unknown): ExploreLog {
     const log = newRegionLog();
     if (Array.isArray(r.seen)) log.seen = [...new Set(r.seen.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < cells))];
     log.places = pick(r.places, m.open.places.map((p) => p.id));
-    log.stones = pick(r.stones, m.open.stones.map((p) => p.id));
+    log.stones = pick(r.stones, (m.open.buried ?? m.open.stones).map((p) => p.id));
     const ch = (r.chests ?? {}) as Record<string, unknown>;
     for (const c of m.open.chests) if (Number.isInteger(ch[c.id])) log.chests[c.id] = ch[c.id] as number;
     out[m.id as FixedMapId] = log;

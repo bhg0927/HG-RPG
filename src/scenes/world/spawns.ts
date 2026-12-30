@@ -155,7 +155,7 @@ export function scaled(world: WorldScene, base: EnemyStats, at?: { x: number; y:
 export function makeEnemy(world: WorldScene, kind: NormalKind, x: number, y: number, canChampion = false, boost?: { hp: number; atk: number }, variant?: VariantId): Enemy {
   // 새 그림에만 있는 모습(닭 · 돼지)은 예전 그림에서는 보통 몬스터로
   if (variant && VARIANTS[variant].look && !isCute(world.map)) variant = undefined;
-  const body = world.map.depth ? DEEP_BODY[kind] : undefined;
+  const body = world.map.depth || world.map.body ? DEEP_BODY[kind] : undefined;
   const base = FOE_STATS[kind];
   // 시련의 굴: 어느 지역 몬스터든 층에 맞는 몸집으로
   let st = scaled(world, body ? { ...base, hp: body.hp, atk: body.atk, def: Math.min(4, base.def) } : base, { x, y });

@@ -4,7 +4,7 @@
  */
 import type { MapId } from '../data/maps';
 
-export type Weather = 'clear' | 'rain' | 'storm' | 'fog' | 'downpour' | 'ash' | 'cinder';
+export type Weather = 'clear' | 'rain' | 'storm' | 'fog' | 'downpour' | 'ash' | 'cinder' | 'snow' | 'blizzard';
 
 /** 한 날씨가 이어지는 시간 · 바뀔 때 스며드는 시간 */
 export const SPELL_MS = 6 * 60000;
@@ -16,6 +16,7 @@ const SKY: Partial<Record<MapId, [Weather, number][]>> = {
   forest: [['clear', 0.67], ['fog', 0.2], ['rain', 0.13]],
   swamp: [['clear', 0.6], ['downpour', 0.4]], // 맑아도 늪의 안개는 늘 있다
   volcano: [['clear', 0.62], ['ash', 0.24], ['cinder', 0.14]],
+  pass: [['snow', 1]], // 눈보라는 화톳불이 꺼진 구역에만 (scenes/world/winter.ts)
 };
 const skyOf = (map: MapId): MapId => (map === 'town' ? 'field' : map);
 export const hasSky = (map: MapId) => !!SKY[skyOf(map)];
@@ -57,7 +58,7 @@ export function forecast(clock: number, map: MapId): { now: Weather; next: Weath
   const n = Math.floor(clock / SPELL_MS);
   return { now: spell(map, n), next: spell(map, n + 1), left: (n + 1) * SPELL_MS - clock };
 }
-export const WEATHER_NAME: Record<Weather, string> = { clear: '맑음', rain: '비', storm: '천둥비', fog: '짙은 안개', downpour: '장대비', ash: '화산재', cinder: '불티 폭풍' };
+export const WEATHER_NAME: Record<Weather, string> = { clear: '맑음', rain: '비', storm: '천둥비', fog: '짙은 안개', downpour: '장대비', ash: '화산재', cinder: '불티 폭풍', snow: '눈', blizzard: '눈보라' };
 
 /** 화면에 곱하는 색 (흐린 하늘) */
 export const WEATHER_TINT: Record<Weather, number> = {
@@ -68,9 +69,11 @@ export const WEATHER_TINT: Record<Weather, number> = {
   downpour: 0xb0c4c0,
   ash: 0xcac0bc,
   cinder: 0xf0b8a0,
+  snow: 0xe6eefa,
+  blizzard: 0xbccbe4,
 };
 /** 빗소리 크기 */
-export const RAIN_SOUND: Record<Weather, number> = { clear: 0, rain: 0.55, storm: 0.9, fog: 0, downpour: 0.9, ash: 0, cinder: 0 };
+export const RAIN_SOUND: Record<Weather, number> = { clear: 0, rain: 0.55, storm: 0.9, fog: 0, downpour: 0.9, ash: 0, cinder: 0, snow: 0, blizzard: 0 };
 
 export const WEATHER_NEWS: Record<Exclude<Weather, 'clear'>, string> = {
   rain: '🌧 내리기 시작한 비',
@@ -79,4 +82,6 @@ export const WEATHER_NEWS: Record<Exclude<Weather, 'clear'>, string> = {
   downpour: '🌧 늪에 쏟아지는 장대비',
   ash: '🌋 흩날리는 화산재',
   cinder: '🔥 몰아치는 불티 폭풍',
+  snow: '❄ 조용히 내리는 눈',
+  blizzard: '❄ 앞을 가리는 눈보라',
 };

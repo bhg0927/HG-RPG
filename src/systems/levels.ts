@@ -164,10 +164,17 @@ export interface ZoneScale {
 const NEXT_ZONE: Partial<Record<ZoneId, ZoneId>> = { field: 'dungeon', forest: 'den', mine: 'quarry', swamp: 'lair', volcano: 'peak' };
 
 /** 넓은 지역의 몬스터 경험치 배율: 늪 · 화산은 몬스터가 적어 한 바퀴 돌아도 보스 권장 레벨에 못 미쳤다 */
+/** 이야기 지역의 배율표를 쓰지 않고 레벨만으로 정하는 새 지역 (시련의 굴과 같은 곡선, MapDef.body) */
+const BY_LEVEL: readonly string[] = ['pass'];
+
 const EXP_BOOST: Partial<Record<string, number>> = { swamp: 1.4, volcano: 1.4 };
 
 /** 넓은 지도 안의 구역 레벨: 그 지역(초원 3)과 다음 보스 지역(초소 7) 사이를 고르게 잇는다 */
 export function openScale(level: number, mapId: string = 'field'): ZoneScale {
+  if (BY_LEVEL.includes(mapId)) {
+    const c = deepCurve(level);
+    return { level, hp: c.hp * hpPush(level), atk: c.atk, ...rewardScale(level) };
+  }
   const from = mapId as ZoneId;
   const to = NEXT_ZONE[from] ?? from;
   const a = ZONE_SCALE[from];

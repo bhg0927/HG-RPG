@@ -3,6 +3,7 @@
  *
  * 바닥   .  풀(던전에선 돌바닥)   ,  꽃   :  흙길   =  다리   w  돌바닥
  * 막힘   #  성벽   X  던전 벽   T  나무   ~  물   H  집   F  울타리
+ *        I  얼음 (화톳불을 살리면 녹는다)
  *        R  바위   B  덤불   W  우물   P  돌기둥   Y  소품 (자리와 모습은 data/town.ts)
  * 문     1 2 3  던전 철창 (앞 방을 비우면 열림)
  * 표시   a c d e 5 6 7  도착 지점    s 슬라임   g 고블린   b 박쥐   G 고블린 정예   C 고블린 족장
@@ -20,10 +21,11 @@ import { buildField } from './fieldMap';
 import { buildForest } from './forestMap';
 import { buildMine } from './mineMap';
 import { buildSwamp } from './swampMap';
+import { buildPass } from './passMap';
 import { buildVolcano } from './volcanoMap';
 import type { OpenInfo } from './openKit';
 import type { PersonId } from './people';
-export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'deep';
+export type MapId = 'town' | 'field' | 'dungeon' | 'forest' | 'den' | 'mine' | 'quarry' | 'swamp' | 'lair' | 'volcano' | 'peak' | 'pass' | 'deep';
 /** 미리 그려 둔 지도 ('deep' 은 들어갈 때마다 만든다) */
 export type FixedMapId = Exclude<MapId, 'deep'>;
 
@@ -60,6 +62,8 @@ export interface MapDef {
   fog?: boolean;
   /** 새 그림(LPC 32×32)으로 그리는 지도 */
   art?: 'lpc';
+  /** 몬스터를 레벨에 맞는 몸집으로 (시련의 굴과 같은 셈). 원래 지역의 배율을 쓰지 않는 새 지역 */
+  body?: boolean;
   /** 넓은 지도: 구역을 나눠 불러온다 (몬스터 · 상자 · 명소는 여기에) */
   open?: OpenInfo;
 }
@@ -114,6 +118,7 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       '<': { to: 'forest', arrive: 'a', requires: 'chiefDefeated' },
       J: { to: 'swamp', arrive: 'a', requires: 'golemDefeated' },
       U: { to: 'volcano', arrive: 'a', requires: 'hydraDefeated' },
+      S: { to: 'pass', arrive: 'a', requires: 'dragonDefeated' },
     },
     ...buildField(), // 128×128 넓은 지도 (data/fieldMap.ts)
   },
@@ -371,15 +376,28 @@ export const MAPS: Record<FixedMapId, MapDef> = {
       'XXXXXXXXXXXuuXXXXXXXXXXX',
     ],
   },
+
+  pass: {
+    id: 'pass',
+    name: '눈 덮인 고개',
+    floor: '.',
+    tier: 8,
+    level: '긴 겨울 (맛보기) · 권장 Lv 48~54',
+    art: 'lpc',
+    bg: 0x9fb2cc,
+    body: true,
+    exits: { v: { to: 'field', arrive: 'p' } },
+    ...buildPass(), // 80×80 (data/passMap.ts)
+  },
 };
 
-export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&']);
+export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&', 'I']);
 export const GATES = ['1', '2', '3'];
-export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', '5', '6', '7'];
+export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7'];
 /** 밟을 수 있는 장식 (선로, 함정) */
 export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
-export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'errand' | 'dog' | PersonId;
+export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'beacon' | 'errand' | 'dog' | PersonId;
 /** 바닥으로 그리는 표시 글자 */
 export const MARKERS = new Set(['s', 'g', 'b', 'f', 'k', 'z', 'o', 't', 'm', 'i', 'y', 'G', 'C', 'A', 'L', 'V', 'D', '$', ...ARRIVALS, ...Object.keys(NPC_CHARS)]);
 export const FLOORS = new Set(['.', ',', ':', '=', 'w', 'r', 'h', 'x', '%', '*']);

@@ -1,0 +1,60 @@
+// 화톳불 지키기 측정: 피하지 않고 불 곁에서 싸우기만 하는 봇. 개발 서버를 4199 로 띄우고:  node scripts/vigil-bot.mjs
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const REPS = +(process.env.REPS ?? 3);
+const b = await chromium.launch();
+const one = async ([lv, fire]) => {
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  p.on('pageerror', (e) => console.log('ERR', e.message));
+  await p.goto('http://localhost:4199/');
+  await p.waitForFunction(() => window.rpg && document.querySelector('.title-logo'), null, { timeout: 20000 });
+  const out = [];
+  for (let i = 0; i < REPS; i++) {
+    await p.evaluate(async ([lv, fire]) => {
+      const bal = await import('/src/systems/balance.ts');
+      const { SLOTS } = await import('/src/data/items.ts');
+      const { newSave } = await import('/src/state/save.ts');
+      const s = (window.rpg.run.save = Object.assign(newSave(), { level: lv }));
+      for (const slot of SLOTS) { const it = bal.refItem(slot, { level: lv, gearTier: 8, rarity: 2, plus: 6, masteryLv: 0, codexAtkPct: 0, gem: 0 }); if (it) s.equip[slot] = it; }
+      s.skills = bal.refSkills(lv);
+      s.mastery.sword = 3000;
+      for (const k of Object.keys(s.flags)) s.flags[k] = true;
+      s.winter.fires = ['foot', 'wind', 'ridge'].slice(0, fire);
+      window.rpg.run.version++;
+      window.rpg.ui.hooks.restartWorld({ map: 'pass', arrive: 'a' });
+      window.rpg.ui.close();
+    }, [lv, fire]);
+    await p.waitForTimeout(900);
+    await p.waitForFunction(() => { const w = window.game.scene.getScene('world'); return w.map?.id === 'pass' && w.winter && w.player?.active && window.game.scene.isActive('world'); });
+    out.push(await p.evaluate((fire) => {
+      const g = window.game, w = g.scene.getScene('world'), pl = w.player, run = window.rpg.run, C = window.rpg.controls;
+      const f = w.winter.beacons[fire];
+      pl.body.reset(f.x, f.y + 26);
+      const cb = g.loop.callback; g.loop.callback = () => {};
+      const render = g.scene.render; g.scene.render = () => {};
+      let now = g.loop.time, ms = 0, hurt = 0, last = null;
+      pl.healFull();
+      const max = run.hp;
+      w.winter.start(f);
+      while (ms < 150000 && !f.lit && w.winter.vigil && !pl.dead) {
+        now += 16.7; ms += 16.7;
+        if (window.rpg.ui.isOpen()) window.rpg.ui.close();
+        const t = w.livingEnemies().filter((e) => Math.hypot(e.x - f.x, e.y - f.y) < 100).sort((a, c) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(c.x - pl.x, c.y - pl.y))[0] ?? { x: f.x, y: f.y + 26, radius: 0, none: true };
+        const dx = t.x - pl.x, dy = t.y - pl.y, d = Math.hypot(dx, dy) || 1, near = d < 22 + t.radius;
+        C.moveX = near ? 0 : dx / d; C.moveY = near ? 0 : dy / d;
+        C.attackHeld = near && !t.none;
+        if (near && !t.none) C.buffQueued = C.ultQueued = true;
+        g.step(now, 16.7);
+        const h = run.hp;
+        if (last !== null && h < last) hurt += last - h;
+        last = h;
+      }
+      g.loop.callback = cb; g.scene.render = render; C.moveX = C.moveY = 0; C.attackHeld = false;
+      return `${f.lit ? '성공' : pl.dead ? '쓰러짐' : '실패'} ${(ms / 1000).toFixed(0)}초 받은 피해 = 체력(${max})의 ${Math.round((hurt / max) * 100)}%`;
+    }, fire));
+  }
+  console.log(`Lv${lv} 화톳불 ${fire + 1}: ${out.join(' · ')}`);
+  await p.close();
+};
+await Promise.all([[48, 0], [52, 1], [56, 2], [60, 2]].map((r) => one(r).catch((e) => console.log(r, e.message.slice(0, 300)))));
+await b.close();

@@ -101,14 +101,14 @@ export const ECHOES: Echo[] = [
   },
 ];
 
-export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
+export type ChapterId = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'w1';
 export interface Chapter {
   id: ChapterId;
   name: string;
   /** 이 우두머리를 쓰러뜨리고 요새에 돌아오면 */
   after: BossFlag;
-  /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 */
-  when?: 'echo';
+  /** 엔딩 뒤의 장: 균열의 목소리를 들은 뒤 · 5장을 본 뒤 (긴 겨울) */
+  when?: 'echo' | 'snow';
   /** 아직 못 본 장에 회관이 보여 줄 말 */
   hint?: string;
   /** 회관 목록의 얼굴 */
@@ -179,6 +179,23 @@ export const CHAPTERS: Chapter[] = [
       { who: E, text: '꿈은 진 싸움을 기억해 더 세져서 돌아오지. 그래도 자네가 쓰러뜨릴 때마다 단장의 짐이 가벼워진다네.' },
     ],
   },
+  {
+    id: 'w1', name: '긴 겨울 · 첫눈', after: 'dragonDefeated', when: 'snow', face: 'elder', hint: '드래곤을 재운 뒤 요새에서',
+    lines: [
+      { text: '요새에 때아닌 첫눈이 내립니다. 불을 피워도 손끝이 시리고, 눈은 그칠 기미가 없습니다.' },
+      { who: E, mood: 'shock', text: '용을 완전히 재운 날부터 내리는구먼. 백 년 전 봉인한 해에도 눈이 왔다고 들었네.' },
+      { clue: 'echo2', text: '균열에서 들은 단장의 목소리를 전하자, 촌장이 북쪽 하늘을 오래 바라봅니다.' },
+      { who: E, mood: 'sad', text: '단장이 늘 「봉인이 단단할수록 북쪽의 겨울이 내려온다」고 하셨지. 이제야 그 뜻을 알겠네.' },
+      { who: E, text: '북쪽 고개에 기사단이 지키던 화톳불이 셋 있네. 위령비 곁 산길로 올라가 불씨를 살려 주게.' },
+    ],
+  },
+];
+
+/** 고개의 화톳불을 모두 살린 뒤 */
+export const PASS_END: Line[] = [
+  { text: '화톳불 셋이 이어지자 고개의 눈보라가 물러갑니다. 북쪽 길만은 아직 하얗게 막혀 있습니다.' },
+  { text: '눈 너머로 큰 뿔의 그림자가 천천히 지나갑니다. 이쪽을 한 번 돌아봅니다.' },
+  { who: ME, mood: 'shock', text: '…저게 겨울을 데려온 건가.' },
 ];
 
 /** 5장의 물음에 답한 뒤. 바뀌는 것은 촌장의 말과 회관의 장면뿐이다 */

@@ -36,7 +36,7 @@ import { MEAL_BY_ID, type MealId } from '../data/services';
 import { arenaOf, type Practice, practiceMap } from '../systems/practice';
 import { mealUntil, restMeal } from '../systems/services';
 import { Dummy } from '../entities/Dummy';
-import { pendingChapter } from '../systems/story';
+import { pendingChapter, winterCame } from '../systems/story';
 import { firstText, STORY } from '../data/story';
 import { NIGHT_BONUS, nightHere, restTo } from '../systems/daytime';
 import { Sky } from './world/sky';
@@ -65,6 +65,8 @@ import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RE
 import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
 import { updatePoison, updateTraps } from './world/hazards';
+import { snowTown, WinterField } from './world/winter';
+import { lightPass } from '../data/passMap';
 import { OpenField } from './world/open';
 import { FieldPeople } from './world/people';
 import { TownPeople } from './world/townPeople';
@@ -151,8 +153,8 @@ interface Trap {
 }
 
 /** 싸우는 동안에는 말을 걸 수 없는 것 */
-const QUIET = new Set<NpcId>(['clue', 'errand', ...PERSON_IDS]);
-const NPC_NAMES: Partial<Record<NpcId, string>> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
+const QUIET = new Set<NpcId>(['clue', 'beacon', 'errand', ...PERSON_IDS]);
+const NPC_NAMES: Partial<Record<NpcId, string>> = { merchant: '상인 브람', smith: '대장장이 고른', elder: '촌장 에드릭', captain: '용병대장 하르크', waypoint: '길잡이 돌', board: '의뢰 게시판', campfire: '모닥불', clue: '', beacon: '', inn: '여관', hall: '기사단 회관', tower: '파수탑' };
 
 /**
  * 지도 하나 (요새·초원·던전). 지도를 옮길 때마다 이 장면을 다시 시작한다.
@@ -194,6 +196,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   chests: { x: number; y: number; img: Phaser.GameObjects.Image; open: boolean; def?: OpenChest }[] = [];
   /** 넓은 지도의 살림 (다른 지도면 null) */
   open: OpenField | null = null;
+  /** 눈 덮인 고개의 화톳불과 눈보라 */
+  winter: WinterField | null = null;
   /** 막힌 출구 (가까이 가면 말풍선) */
   blocked: { to: MapId; requires: BossFlag; cells: { x: number; y: number }[]; cx: number; top: number; near: boolean; bubble: Phaser.GameObjects.Text | null }[] = [];
   lockWarnedAt = 0;
@@ -263,6 +267,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.fog = null;
     this.lpc = null;
     this.open = null;
+    this.winter = null;
+    lightPass(MAPS.pass, run.save.winter.fires);
     this.companions = [];
     this.folk = null;
     this.combos = new Set();
@@ -330,6 +336,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.open = new OpenField(this);
       run.zoneLv = this.open.area.level;
       this.folk = new FieldPeople(this);
+      if (this.map.open.fires) this.winter = new WinterField(this);
     } else spawnMarkers(this);
     markExits(this);
     this.spawnCompanion();
@@ -345,7 +352,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -374,6 +381,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.resting = false;
     if (this.map.id === 'town') {
       this.setupTown();
+      if (winterCame(run.save)) snowTown(this);
       this.folk = new TownPeople(this);
     }
     ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적에게 노려지는 중, 휴식 불가.' : (this.open?.restBlock() ?? null));
@@ -417,6 +425,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.time.delayedCall(800, () => ui.toast('짙은 안개로 좁아진 시야. 초록 독 웅덩이는 밟는 동안 계속 피해', 'warn'));
       this.time.delayedCall(4400, () => ui.toast('늪 마녀는 붙으면 순간이동. 마녀가 마법 지팡이를 갖고 있다는 소문…'));
     }
+    if (this.map.id === 'pass' && !run.save.winter.fires.length) this.time.delayedCall(900, () => ui.toast('앞을 가리는 눈보라. 지도의 하늘빛 표시를 따라 꺼진 화톳불부터 찾기', 'warn'));
     if (this.map.id === 'volcano' && !run.save.flags.volcanoVisited) {
       run.save.flags.volcanoVisited = true;
       this.time.delayedCall(800, () => ui.toast('용암은 통행 불가. 분화구가 붉게 달아오르면 곧 불기둥', 'warn'));
@@ -569,7 +578,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.time.delayedCall(900, () => {
       if (this.leaving || ui.isOpen()) return; // 다음에 들어올 때 다시
       resetControls();
-      ui.chapter(scene, () => {});
+      ui.chapter(scene, () => scene.id === 'c5' && this.townNews()); // 5장이 끝나면 곧 첫눈
     });
   }
 
@@ -721,6 +730,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (this.leaving || this.player.dead) return;
     updateHorde(this, time);
     this.open?.update(time);
+    this.winter?.update(time, delta);
     this.folk?.update(time, delta);
     this.open?.giants.camera();
     this.updateInteract();
@@ -1019,7 +1029,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const bossTier = awakenLv > 0 ? 8 : enemy.kind === 'chief' ? 3 : enemy.kind === 'bigwolf' ? 5 : enemy.kind === 'golem' ? 6 : enemy.kind === 'hydra' ? 7 : enemy.kind === 'dragon' ? 8 : 0;
     const tier = bossTier || (giant ? GIANTS[this.map.id as RegionId]!.tier : Math.max(1, this.map.tier));
     let table: DropTable = DROPS[kind];
-    const body = this.map.depth ? DEEP_BODY[kind] : undefined;
+    const body = this.map.depth || this.map.body ? DEEP_BODY[kind] : undefined;
     if (body) table = { ...table, exp: 10 * body.reward, gold: [4 * body.reward, 8 * body.reward], itemChance: Math.max(0.1, table.itemChance) };
     if (enemy.champion) {
       const k = CHAMPION.rewardMult;

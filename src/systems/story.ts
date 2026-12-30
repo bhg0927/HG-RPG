@@ -15,7 +15,10 @@ export const newStory = (): StoryState => ({ seen: [], clues: [], forgave: '' })
 
 /** 지금 요새에서 보여 줄 장면: 아직 안 본 것 가운데 가장 앞 */
 export const pendingChapter = (s: { flags: Flags; story: StoryState }): Chapter | null =>
-  CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id) && (!c.when || s.story.clues.includes('echo1'))) ?? null;
+  CHAPTERS.find((c) => s.flags[c.after] && !s.story.seen.includes(c.id) && (!c.when || (c.when === 'echo' ? s.story.clues.includes('echo1') : s.story.seen.includes('c5')))) ?? null;
+
+/** 드래곤을 재우고 5장까지 들었다: 요새에 눈이 내린다 */
+export const winterCame = (s: { flags: Flags; story: StoryState }) => !!s.flags.dragonDefeated && s.story.seen.includes('c5');
 
 /** 균열에서 다음에 들릴 목소리 (모두 들었으면 null) */
 export const nextEcho = (s: { flags: Flags; story: StoryState }): Echo | null => (s.flags.dragonDefeated && ECHOES.find((e) => !s.story.clues.includes(e.id))) || null;

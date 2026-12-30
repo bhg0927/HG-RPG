@@ -83,6 +83,12 @@ export function marks(m: MapDef, log: RegionLog): Mark[] {
   const state = giant && giantState(s.clock, s.giants[m.id as RegionId]);
   const here = giant && log.seen.includes(Math.floor(giant.y / SEEN_CELL) * Math.ceil(m.rows[0].length / SEEN_CELL) + Math.floor(giant.x / SEEN_CELL));
   if (giant && state !== 'gone' && (here || (state === 'awake' && s.level >= tellLevel(giant)))) out.push({ kind: 'giant', icon: state === 'awake' ? 'giant' : 'asleep', x: giant.x, y: giant.y + 8, color: state === 'awake' ? '#a6f04a' : '#c2cca6', r: state === 'awake' ? 3.2 : 2.2, label: `${giant.name}${state === 'awake' ? ` Lv ${giant.level}` : ' (잠듦)'}` });
+  // 화톳불: 다음에 살릴 것은 화면 밖에 있어도 가리킨다
+  const next = m.open!.fires?.find((f) => !s.winter.fires.includes(f.id));
+  for (const f of m.open!.fires ?? []) {
+    const lit = s.winter.fires.includes(f.id);
+    if (lit || f === next) out.push({ kind: 'place', icon: lit ? 'fire' : 'cold', x: f.x, y: f.y, color: lit ? '#ffa040' : '#5ab4ff', r: 3.2, pin: !lit, label: lit ? f.name : `꺼진 ${f.name}` });
+  }
   for (const [ch, ex] of Object.entries(m.exits)) {
     const y = m.rows.findIndex((r) => r.includes(ch));
     if (y < 0) continue;
@@ -205,6 +211,6 @@ export function drawRegion(c: HTMLCanvasElement, m: MapDef, log: RegionLog, me?:
   };
 }
 
-const KEY: [IconId, string][] = [['goal', '지금 목표'], ['exit', '길'], ['stone', '길잡이 돌'], ['folk', '사람 · 부탁'], ['giant', '거인'], ['camp', '야영지'], ['place', '명소'], ['chest', '열 수 있는 상자']];
+const KEY: [IconId, string][] = [['goal', '지금 목표'], ['exit', '길'], ['stone', '길잡이 돌'], ['folk', '사람 · 부탁'], ['giant', '거인'], ['fire', '화톳불'], ['cold', '꺼진 화톳불'], ['camp', '야영지'], ['place', '명소'], ['chest', '열 수 있는 상자']];
 /** 표시 설명 */
-export const mapKey = (m: MapDef) => `<div class="bigmap-key">${KEY.filter(([id]) => id !== 'giant' || GIANTS[m.id as RegionId]).map(([id, t]) => `<span>${iconImg(id, 1.5)}${t}</span>`).join('')}</div><p class="muted small map-hint">표시를 누르면 이름</p>`;
+export const mapKey = (m: MapDef) => `<div class="bigmap-key">${KEY.filter(([id]) => (id === 'giant' ? GIANTS[m.id as RegionId] : id === 'fire' || id === 'cold' ? m.open?.fires : true)).map(([id, t]) => `<span>${iconImg(id, 1.5)}${t}</span>`).join('')}</div><p class="muted small map-hint">표시를 누르면 이름</p>`;

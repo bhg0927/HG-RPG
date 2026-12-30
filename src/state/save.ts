@@ -1,6 +1,7 @@
 /**
  * 저장 데이터 형식, 검증, 저장 코드(내보내기/가져오기). 순수 함수 위주.
  */
+import { sanitizeWinter, type WinterSave } from '../systems/winter';
 import { GIANT_DEFS } from '../data/giants';
 import type { RegionId } from '../data/items';
 import { ULT_FX, ULT_LEVEL2, ULTS } from '../data/ult';
@@ -123,6 +124,8 @@ export interface SaveData {
   /** 모닥불에서 마지막으로 쉰 때 (플레이 시간) */
   restAt: number;
   /** 지역마다 「밤의 사냥꾼」을 마지막으로 잡은 날 */
+  /** 긴 겨울: 살려 낸 화톳불 */
+  winter: WinterSave;
   hunted: Partial<Record<RegionId, number>>;
   /** 지역마다 거인을 마지막으로 잡은 날 */
   giants: Partial<Record<RegionId, number>>;
@@ -180,6 +183,7 @@ export function newSave(): SaveData {
     met: [],
     clock: 0,
     restAt: 0,
+    winter: { fires: [] },
     hunted: {},
     giants: {},
     hearts: 0,
@@ -302,6 +306,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.town = sanitizeTown(r.town, sanitizeItem);
   d.story = sanitizeStory(r.story, d.flags);
   d.people = sanitizePeople(r.people);
+  d.winter = sanitizeWinter(r.winter, d.flags);
   if (d.rules < 11) migrateRules11(d);
   if (d.rules < 13) migrateRules13(d);
   if (d.rules < 14) migrateRules14(d);

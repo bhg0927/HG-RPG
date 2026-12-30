@@ -5,7 +5,7 @@ import { TILE } from '../config';
 import { findChar, MAPS, type ExitDef, type FixedMapId, type MapId } from '../data/maps';
 
 /** 길잡이 돌에 나오는 지역 (이야기 순서) */
-export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak'];
+export const WAYPOINT_IDS: FixedMapId[] = ['field', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass'];
 
 /** 시련의 굴은 1층과 5층마다 바로 갈 수 있다 */
 export const DEEP_WAYPOINT_STEP = 5;
@@ -107,7 +107,9 @@ export function blockedLook(to: MapId): string {
           ? '길을 막은 들끓는 용암'
           : to === 'mine'
             ? '막혀 버린 무너진 갱도 입구'
-            : '길을 막은 무너진 돌무더기';
+            : to === 'pass'
+              ? '오래전에 무너진 산길'
+              : '길을 막은 무너진 돌무더기';
 }
 
 /** 아직 막힌 출구에 닿았을 때 안내 문구 (어느 보스를 잡아야 열리는지) */

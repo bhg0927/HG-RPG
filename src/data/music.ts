@@ -34,6 +34,7 @@ export const MAP_TRACK: Record<MapId, TrackId> = {
   lair: 'depths',
   peak: 'depths',
   deep: 'depths',
+  pass: 'forest',
 };
 
 /** 지금 나와야 할 곡. boss = 싸우고 있는 보스 (없으면 null) */
