@@ -30,6 +30,8 @@
 - `src/scenes/lpcDungeonCute.ts`: 초소 지하의 바닥 · 벽 (무료판에 없어 코드로 직접 그린다)
 - `src/scenes/lpcOpenForestCute.ts`: 검은 숲의 나무 · 버섯 · 밤빛, 늑대 굴
 - `src/scenes/lpcSwampCute.ts`: 안개 늪과 히드라의 둥지 (바닥 조각을 늪 색으로 물들이고 널빤지 다리 · 독 웅덩이는 직접 그림)
+- `src/ui/parts.ts` 의 `face()`: 메뉴 얼굴. 새 그림을 쓰면 `pack/portraits.png` (칸의 순서는 `FACES`), 아니면 `assets/lpc/portraits.png`
+- `src/entities/Folk.ts`: 구해 온 사람 (`npc.png` 의 5~14째 줄) 과 사냥개 (`dog.png`)
 - `src/scenes/lpcDeepCute.ts`: 시련의 굴 · 봉인의 균열 (바위는 광산 조각에 깊이별 색을 입히고, 판돌 · 화로 · 계단 · 봉인진은 코드로 그림)
 - `src/scenes/lpcVolcanoCute.ts`: 잿불 화산과 용의 둥지 (용암 · 돌다리 · 흑요석 · 불 · 금화 더미를 모두 코드로 그림)
 - `src/scenes/lpcMineCute.ts`: 광산의 바닥 · 벽(직접 그림)과 다듬은 소품

@@ -41,6 +41,12 @@ const LOOKS: Record<FolkLook, Look> = {
   archivist: walker('lpc-folk', 8),
   dog: { tex: 'lpc-dog', at: (d) => d * 5, idle: [0], walk: range(0, 5), fps: 10, foot: 64 / 80, scale: 0.4, tall: 16 },
 };
+/** 새 그림: 모두 한 장(cute-npc)에 있고, 사냥개만 따로 */
+const CUTE_LOOKS: Record<FolkLook, Look> = {
+  ...LOOKS,
+  ...Object.fromEntries((['farmer', 'charcoal', 'miner', 'fisher', 'monk', 'artisan', 'hunter', 'peddler', 'apprentice', 'archivist'] as const).map((id, i) => [id, { ...still(i + 4), tex: 'cute-npc' }])),
+  dog: { tex: 'cute-dog', at: (d) => d * 5, idle: [0], walk: range(0, 5), fps: 10, foot: 68 / 80, scale: 0.5, tall: 18 },
+};
 const TEXT = { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: '#ffe9b0', stroke: '#000000', strokeThickness: 2 };
 
 export class Folk {
@@ -53,8 +59,7 @@ export class Folk {
   private readonly seed = Math.random() * 1000;
 
   constructor(private readonly scene: Phaser.Scene, id: FolkLook, x: number, y: number, name: string) {
-    this.look = LOOKS[id];
-    if (this.look.tex === 'lpc-npc' && isCute((scene as unknown as { map?: MapDef }).map)) this.look = { ...this.look, tex: 'cute-npc' };
+    this.look = (isCute((scene as unknown as { map?: MapDef }).map) ? CUTE_LOOKS : LOOKS)[id];
     this.fresh = scene.textures.exists(this.look.tex);
     this.shadow = scene.add.image(x, y + 2, scene.textures.exists('lpc-shadow') ? 'lpc-shadow' : 'shadow').setScale(id === 'dog' ? 0.4 : 0.48).setDepth(1);
     // 그림을 못 받았으면 예전 주민 모습으로

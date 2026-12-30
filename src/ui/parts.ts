@@ -3,6 +3,8 @@
  */
 import type { NpcId } from '../data/maps';
 import type { MercId } from '../data/mercs';
+import { settings } from '../input/controls';
+import { HAS_CUTE, urlOf } from '../scenes/cute';
 import { run } from '../state/game';
 import { esc } from './panel';
 import { pixelIcon } from './pixelIcons';
@@ -16,12 +18,24 @@ const FACES = [
   'miner', 'fisher', 'monk', 'artisan', 'peddler', 'apprentice', 'archivist',
 ] as const;
 const FACE_COLS = 9;
-if (typeof Image !== 'undefined') new Image().src = 'assets/lpc/portraits.png';
+if (typeof Image !== 'undefined') for (const src of ['assets/lpc/portraits.png', HAS_CUTE ? urlOf('portraits') : '']) if (src) new Image().src = src;
+
+/** 새 그림을 쓰는 동안에는 얼굴도 새 그림판으로 (칸의 순서는 같다) */
+let facesCute = false;
+function syncFaces() {
+  const cute = HAS_CUTE && settings.newArt;
+  if (cute === facesCute) return;
+  facesCute = cute;
+  const { style } = document.documentElement;
+  if (cute) style.setProperty('--faces', `url("${new URL(urlOf('portraits'), document.baseURI).href}")`);
+  else style.removeProperty('--faces');
+}
 
 /** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
 export function face(id: string | MercId | NpcId, cls = ''): string {
   const i = FACES.indexOf(id as (typeof FACES)[number]);
   if (i < 0) return `<span class="face ${cls}"></span>`;
+  syncFaces();
   return `<span class="face ${cls}"><i style="--c:${i % FACE_COLS};--r:${Math.floor(i / FACE_COLS)}"></i></span>`;
 }
 
