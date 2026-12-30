@@ -1087,7 +1087,6 @@ function swampFolk(scene: Phaser.Scene) {
     '...........OO.',
   ], { b: 0x7a5a3a, O: 0x2a3a6a, c: 0x9fd3ff });
   pixelTexture(scene, 'bolt', ['.cc..', 'cwwcc', 'cwwwc', 'cwwcc', '.cc..'], { c: 0x6aa8ff, w: 0xe6f6ff });
-  pixelTexture(scene, 'bolt-big', ['..ccc...', '.cwwwcc.', 'cwwwwwcc', 'cwwwwwwc', 'cwwwwwcc', '.cwwwcc.', '..ccc...'], { c: 0x6aa8ff, w: 0xe6f6ff });
   pixelTexture(scene, 'spit', ['.gg.', 'glgg', 'gggg', '.gg.'], { g: 0x8ac040, l: 0xd8ff90 });
   pixelTexture(scene, 'mat-venom', ['........', '...OO...', '..OggO..', '.OglggO.', '.OgggdO.', '.OggddO.', '..OOOO..', '........'], { O: 0x1a2814, g: 0x9ad04a, l: 0xe0ffa0, d: 0x5a8a2a });
   // 서리 장판 (64×64, 크기는 쓸 때 맞춘다)

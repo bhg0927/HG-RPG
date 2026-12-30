@@ -71,8 +71,3 @@ export function applyDeadZone(x: number, y: number, deadZone: number): Vec {
   const scaled = (clamped - deadZone) / (1 - deadZone);
   return { x: (x / len) * scaled, y: (y / len) * scaled };
 }
-
-/** 잡은 수에 따른 동시 적 수 */
-export function targetAlive(kills: number, start: number, growEvery: number, max: number): number {
-  return Math.min(max, start + Math.floor(kills / growEvery));
-}

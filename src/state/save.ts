@@ -25,7 +25,6 @@ import { type DeepRun, sanitizeDeepRun } from '../systems/deepRun';
 import { POWER_BY_ID, type PowerId } from '../data/powers';
 import { makeItem, rollPower, seededRng } from '../systems/loot';
 import { newQuestState, sanitizeQuests, type QuestState } from '../systems/quests';
-import { sanitizeBossRanks, type BossRanks } from '../systems/bossRank';
 import { type ExploreLog, sanitizeExplore } from '../systems/explore';
 import { sanitizeBuff, type BuffId } from '../data/buffs';
 import { newTown, rebuildRefund, sanitizeTown, type TownState } from '../systems/services';
@@ -38,7 +37,7 @@ export const SAVE_VERSION = 1;
  * 밸런스 규칙 판. 2 = 만렙 60 · 지역 레벨 (v0.3), 4 = 장비 일곱 칸 (v0.4), 5 = 주력 기술 · 마나, 6 = 주력 룬 (v0.8).
  * 예전 판 저장은 불러올 때 한 번 옮긴다: 레벨은 그대로, 잔불 각인 포인트는 경험치로 돌려받는다.
  */
-export const RULES_VERSION = 19;
+export const RULES_VERSION = 20;
 /** 가방 칸 */
 export const INVENTORY_MAX = 48;
 /** 가방이 넘쳐도 버리지 않고 담아 두는 한계 (저장 검증과 같은 값) */
@@ -107,14 +106,12 @@ export interface SaveData {
   journalSeen: string;
   /** 의뢰 게시판 */
   quests: QuestState;
-  /** 보스 다시 도전 단계 */
-  bossRank: BossRanks;
   /** 고른 버프 */
   buff: BuffId;
   /** 궁극기 남은 대기시간 (ms). 지도를 옮기거나 껐다 켜도 이어진다 */
   ultCd: number;
   stats: { kills: number; deaths: number; playMs: number; bestCombo: number; legendaries: number };
-  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; newArt: boolean; nightLight: number };
+  settings: { autoAttack: boolean; vibrate: boolean; sfx: number; bgm: number; ignoreSilent: boolean; lowFx: boolean; nightLight: number };
   /** 넓은 지도의 탐험 기록 */
   explore: ExploreLog;
   /** 등장 연출을 길게 본 보스 */
@@ -131,7 +128,7 @@ export interface SaveData {
   giants: Partial<Record<RegionId, number>>;
   /** 거인의 심장석 */
   hearts: number;
-  /** 요새: 식사 · 최근에 판 장비 */
+  /** 요새: 최근에 판 장비 */
   town: TownState;
   /** 본 이야기 · 찾은 단서 · 촌장에게 한 대답 */
   story: StoryState;
@@ -174,11 +171,10 @@ export function newSave(): SaveData {
     migrated: '',
     journalSeen: '',
     quests: newQuestState(),
-    bossRank: {},
     buff: 'cry',
     ultCd: 0,
     stats: { kills: 0, deaths: 0, playMs: 0, bestCombo: 0, legendaries: 0 },
-    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, newArt: true, nightLight: 1 },
+    settings: { autoAttack: false, vibrate: true, sfx: 2, bgm: 1, ignoreSilent: false, lowFx: false, nightLight: 1 },
     explore: {},
     met: [],
     clock: 0,
@@ -293,7 +289,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   d.pity = num(r.pity, 0, 0, 999);
   d.techs = sanitizeTechs(r.techs);
   d.rules = num(r.rules, 1, 1, RULES_VERSION);
-  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 6200) : '';
+  d.migrated = typeof r.migrated === 'string' ? r.migrated.slice(0, 6600) : '';
   if (d.rules < 2) migrateRules2(d);
   if (d.rules < 3) migrateRules3(d);
   if (d.rules < 4) migrateRules4(d);
@@ -316,14 +312,6 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.rules < 18) migrateRules18(d);
   d.journalSeen = typeof r.journalSeen === 'string' && /^[a-z]{1,20}$/.test(r.journalSeen) ? r.journalSeen : '';
   d.quests = sanitizeQuests(r.quests);
-  d.bossRank = sanitizeBossRanks(r.bossRank);
-  if (r.bossRank === undefined) {
-    // 다시 도전 단계가 생기기 전 저장: 잡은 횟수로 가볍게 (최대 2단계)
-    for (const k of ['chief', 'bigwolf', 'golem', 'hydra', 'dragon'] as const) {
-      const n = Math.min(2, d.codex.kills[k] ?? 0);
-      if (n > 0) d.bossRank[k] = n;
-    }
-  }
   d.buff = sanitizeBuff(r.buff, r.aux);
   d.ultCd = num(r.ultCd, 0, 0, ULT_FX.cooldownMs);
   const mats = (r.materials ?? {}) as Record<string, unknown>;
@@ -333,6 +321,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     if (n > 0) d.materials[m] = n;
   }
   if (d.rules < 19) migrateRules19(d, r.town); // 재료를 읽은 뒤에 돌려준다
+  if (d.rules < 20) migrateRules20(d);
   d.deepest = num(r.deepest, 0, 0, 999);
   d.deep = sanitizeDeepRun(r.deep, d.deepest);
   const ms = (r.mastery ?? {}) as Record<string, unknown>;
@@ -350,7 +339,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
     legendaries: num(s.legendaries, 0, 0, 1e9),
   };
   const st = (r.settings ?? {}) as Record<string, unknown>;
-  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), newArt: bool(st.newArt, true), nightLight: num(st.nightLight, 1, 0, 2) };
+  d.settings = { autoAttack: bool(st.autoAttack, false), vibrate: bool(st.vibrate, true), sfx: num(st.sfx, 2, 0, 3), bgm: num(st.bgm, 1, 0, 3), ignoreSilent: bool(st.ignoreSilent, false), lowFx: bool(st.lowFx, false), nightLight: num(st.nightLight, 1, 0, 2) };
   d.explore = sanitizeExplore(r.explore);
   d.met = Array.isArray(r.met) ? [...BOSS_IDS, ...GIANT_DEFS.map((g) => g.kind)].filter((b) => (r.met as unknown[]).includes(b)) : [];
   d.clock = num(r.clock, 0, 0, 1e12);
@@ -505,6 +494,16 @@ function migrateRules19(d: SaveData, town: unknown) {
   const text =
     '■ 요새 재건 폐지. 요새는 처음부터 온전한 모습이고, 분해 · 재료 교환 · 되사기 · 여관 · 허수아비 · 파수탑 · 기사단 회관은 바로 이용 가능. 상점의 「귀한 것」과 강화 실패 시 골드 절반 환급은 드래곤을 잡은 뒤부터.' +
     (back.gold ? `\n■ 재건에 쓴 골드와 재료 전부 환급: ${back.gold.toLocaleString('ko-KR')} G · ${mats.map(([m, n]) => `${MATERIALS[m].name} ${n}`).join(' · ')}` : '');
+  d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
+}
+
+/** 겹치는 기능을 없앴다: 보스 다시 도전 단계 · 여관 식사 · 재료 구매 */
+function migrateRules20(d: SaveData) {
+  d.rules = 20;
+  const text =
+    '■ 겹치는 기능 정리: 여관 식사와 상점의 재료 구매 종료. 재료는 대장간 → 재료에서 교환.' +
+    (d.flags.dragonDefeated ? '' : '\n■ 보스 다시 도전 단계(★) 폐지. 드래곤을 잡기 전의 우두머리는 늘 처음 만났을 때의 강함.') +
+    '\n■ 대장간의 강화 옮기기는 「강화」, 분해와 교환은 「재료」 탭으로 이동.';
   d.migrated = d.migrated ? `${d.migrated}\n\n${text}` : text;
 }
 

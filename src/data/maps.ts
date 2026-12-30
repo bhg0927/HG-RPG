@@ -394,8 +394,6 @@ export const MAPS: Record<FixedMapId, MapDef> = {
 export const SOLID = new Set(['#', 'X', 'T', '~', 'H', 'F', 'R', 'B', 'W', 'P', 'Y', '&', 'I']);
 export const GATES = ['1', '2', '3'];
 export const ARRIVALS = ['a', 'c', 'd', 'e', 'q', 'n', 'p', '5', '6', '7'];
-/** 밟을 수 있는 장식 (선로, 함정) */
-export const DECOR_FLOORS = ['r', 'h', 'x', '%', '*'];
 export const NPC_CHARS: Record<string, NpcId> = { M: 'merchant', K: 'smith', E: 'elder', N: 'captain', '@': 'waypoint', '!': 'board' };
 export type NpcId = 'merchant' | 'smith' | 'elder' | 'captain' | 'waypoint' | 'board' | 'campfire' | 'inn' | 'hall' | 'tower' | 'clue' | 'beacon' | 'errand' | 'dog' | PersonId;
 /** 바닥으로 그리는 표시 글자 */

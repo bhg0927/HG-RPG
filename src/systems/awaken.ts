@@ -35,10 +35,6 @@ export const BOSSES: BossInfo[] = [
 export const BOSS_IDS = BOSSES.map((b) => b.id);
 export const BOSS_INFO: Record<BossId, BossInfo> = Object.fromEntries(BOSSES.map((b) => [b.id, b])) as Record<BossId, BossInfo>;
 
-export function isBossId(k: string): k is BossId {
-  return k in BOSS_INFO;
-}
-
 export interface AwakenEntry {
   /** 열린 가장 높은 단계 (0 = 아직 엔딩 전) */
   unlocked: number;

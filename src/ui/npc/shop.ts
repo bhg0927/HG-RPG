@@ -8,13 +8,11 @@ import { BASE_BY_ID, RARITIES, type Item } from '../../data/items';
 import { MAPS } from '../../data/maps';
 import { SHOP_GROUPS, shopGroups } from '../../data/shop';
 import { INVENTORY_MAX, POTION_MAX, addItem, persist, removeItem, run, sellItem } from '../../state/game';
-import { type MaterialId, MATERIALS } from '../../data/crafting';
 import { FINE_ORE, SOLD_KEEP } from '../../data/services';
 import { dayIndex, DAY_MS } from '../../systems/daytime';
 import { gemName } from '../../systems/gems';
 import { runeDesc, runeName } from '../../systems/techs';
-import { craftTier } from '../../systems/crafting';
-import { buyBack, buyFine, buyMaterial, type FineGood, fineOf, knownMaterials, materialPrice } from '../../systems/services';
+import { buyBack, buyFine, type FineGood, fineOf } from '../../systems/services';
 import { bulkSellable, itemName, sellPrice } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
 import { itemMini, gainTag, itemCard, powerGain } from '../items';
@@ -36,7 +34,7 @@ export function renderShop() {
   const ended = s.flags.dragonDefeated; // 귀한 것은 엔딩 뒤에
   if (view.shopTab === 'fine' && !ended) view.shopTab = 'buy';
   const tabs = `<button class="tab ${view.shopTab === 'buy' ? 'on' : ''}" data-act="tab" data-tab="buy">사기</button>
-    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button><button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button><button class="tab ${view.shopTab === 'mat' ? 'on' : ''}" data-act="tab" data-tab="mat">재료</button>${ended ? `<button class="tab ${view.shopTab === 'fine' ? 'on' : ''}" data-act="tab" data-tab="fine">귀한 것</button>` : ''}`;
+    <button class="tab ${view.shopTab === 'sell' ? 'on' : ''}" data-act="tab" data-tab="sell">팔기</button><button class="tab ${view.shopTab === 'back' ? 'on' : ''}" data-act="tab" data-tab="back">되사기</button>${ended ? `<button class="tab ${view.shopTab === 'fine' ? 'on' : ''}" data-act="tab" data-tab="fine">귀한 것</button>` : ''}`;
   const acts: Actions = {
     tab: (el) => {
       view.shopTab = el.dataset.tab as typeof view.shopTab;
@@ -90,22 +88,6 @@ export function renderShop() {
       addItem(it);
       persist();
       ui.toast(`${itemName(it)} 재매입`, 'good');
-      renderShop();
-    };
-  } else if (view.shopTab === 'mat') {
-    const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated);
-    const price = materialPrice(tier);
-    const rows = knownMaterials(s)
-      .filter((m) => m !== 'ore')
-      .map((m) => {
-        const btn = (n: number) => `<button class="price" data-act="mat" data-id="${m}" data-n="${n}" ${s.gold < price * n || (s.materials[m] ?? 0) + n > 999 ? 'disabled' : ''}>${n}개<small>${goldHtml(price * n)}</small></button>`;
-        return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[m].from}</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
-      })
-      .join('');
-    body = `<p class="note">가 본 지역의 재료만 입고. 우두머리를 잡을수록 값 상승. 철광석은 취급하지 않음.</p><div class="ui-scroll list">${rows}</div>`;
-    acts.mat = (el) => {
-      if (!buyMaterial(s, el.dataset.id as MaterialId, Number(el.dataset.n), tier)) return;
-      persist();
       renderShop();
     };
   } else if (view.shopTab === 'fine') {
@@ -177,7 +159,7 @@ export function renderShop() {
     };
   }
   show(
-    `${npcHead('merchant', '상인 브람', { buy: '좋은 물건 들어왔네!', sell: '값은 후하게 쳐 주지.', back: '아직 안 팔고 놔뒀다네.', mat: '필요한 건 다 구해다 주지.', fine: '오늘 딱 하나 구해 왔다네.' }[view.shopTab])}<div class="head">${tabs}</div>${body}`,
+    `${npcHead('merchant', '상인 브람', { buy: '좋은 물건 들어왔네!', sell: '값은 후하게 쳐 주지.', back: '아직 안 팔고 놔뒀다네.', fine: '오늘 딱 하나 구해 왔다네.' }[view.shopTab])}<div class="head">${tabs}</div>${body}`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: `shop:${view.shopTab}` },
   );

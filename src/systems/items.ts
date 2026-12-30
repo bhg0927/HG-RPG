@@ -58,10 +58,6 @@ export function itemName(item: Item): string {
   return `${plus}${item.awk ? '각성한 ' : ''}${getBase(item).name}`;
 }
 
-export function rarityColor(item: Item): string {
-  return RARITIES[item.rarity].color;
-}
-
 export function formatStat(stat: StatKey, value: number): string {
   const sign = MINUS_STATS.has(stat) ? '−' : value >= 0 ? '+' : '';
   return `${STAT_LABEL[stat]} ${sign}${Number(value.toFixed(1))}${PERCENT_STATS.has(stat) ? '%' : ''}`;

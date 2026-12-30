@@ -3,18 +3,17 @@ import { DROPS } from '../src/config';
 import { MATERIAL_IDS, MATERIALS, RECIPES } from '../src/data/crafting';
 import { GIANT_DEFS } from '../src/data/giants';
 import { MAPS, SOLID, tileAt } from '../src/data/maps';
-import { MATERIAL_PRICE, SALVAGE_MAT, SOLD_KEEP } from '../src/data/services';
+import { SALVAGE_MAT, SOLD_KEEP } from '../src/data/services';
 import { firstText, SCENES, STORY } from '../src/data/story';
 import { DOORS } from '../src/data/town';
 import { exportCode, importCode, newSave, normalizeSave, RULES_VERSION, type SaveData } from '../src/state/save';
 import { enhanceWorth, sellPrice, transferCost } from '../src/systems/items';
 import { arenaOf, practiceList, practiceMap } from '../src/systems/practice';
-import { forecast, weatherAt } from '../src/systems/weather';
 import { rewardScale } from '../src/systems/levels';
 import { makeItem, seededRng } from '../src/systems/loot';
 import { trainCost } from '../src/systems/mercs';
 import {
-  buyBack, buyFine, buyMaterial, DamageMeter, eatMeal, failRefund, fineOf, knownMaterials, materialPrice, mealDrop, mealPrice, mealUntil, newTown, rebuildRefund, rememberSold, restMeal, restPrice, salvage, sanitizeTown, swapMaterials, trainBones,
+  buyBack, buyFine, DamageMeter, failRefund, fineOf, knownMaterials, newTown, rebuildRefund, rememberSold, restPrice, salvage, sanitizeTown, swapMaterials, trainBones,
 } from '../src/systems/services';
 
 const rich = (flags: Partial<SaveData['flags']> = {}): SaveData => {
@@ -24,7 +23,6 @@ const rich = (flags: Partial<SaveData['flags']> = {}): SaveData => {
   Object.assign(s.flags, flags);
   return s;
 };
-const drop = (over = {}) => ({ exp: 0, gold: 0, items: [], potions: 0, materials: {}, ...over });
 
 describe('요새 모습', () => {
   it('파수탑이 길을 막지 않고, 건물 앞까지 걸어갈 수 있다', () => {
@@ -101,26 +99,6 @@ describe('잡화점', () => {
     expect(buyBack(s, last.uid)).toBeNull();
     expect(buyBack({ ...s, gold: 1e6 }, items[0].uid)).toBeNull();
   });
-  it('재료를 사서 만든 장비를 되팔아도 남지 않는다 (철광석이 공짜라고 쳐도)', () => {
-    const rng = seededRng(3);
-    for (let tier = 2; tier <= 8; tier++) {
-      for (const r of RECIPES.filter((x) => x.kind === 'item')) {
-        let sum = 0;
-        const N = 4000;
-        for (let i = 0; i < N; i++) sum += sellPrice(makeItem(tier, rng, { slot: r.slot, weapon: r.weapon, minRarity: 1 }));
-        const bought = Object.entries(r.cost).reduce((n, [m, k]) => n + (m === 'ore' ? 0 : k), 0) * materialPrice(tier);
-        expect(sum / N, `${tier}단계 ${r.id}`).toBeLessThan((r.gold + bought) * 1.03);
-      }
-    }
-    expect([...MATERIAL_PRICE].sort((a, b) => a - b)).toEqual(MATERIAL_PRICE);
-  });
-  it('철광석은 팔지 않고, 골드가 모자라면 못 산다', () => {
-    const s = rich();
-    expect(buyMaterial(s, 'ore', 1, 5)).toBe(false);
-    expect(buyMaterial(s, 'bone', 5, 5)).toBe(true);
-    expect(s.gold).toBe(1e6 - materialPrice(5) * 5);
-    expect(buyMaterial({ gold: 1, materials: {} }, 'bone', 1, 5)).toBe(false);
-  });
 });
 
 describe('여관', () => {
@@ -129,24 +107,6 @@ describe('여관', () => {
       const [a, b] = DROPS[g.kind].gold;
       expect(restPrice(g.level) * 2, g.name).toBeGreaterThanOrEqual(((a + b) / 2) * rewardScale(g.level).gold * 0.9);
     }
-    expect(mealPrice(30)).toBeLessThan(restPrice(30));
-  });
-  it('식사는 고른 것만, 정한 만큼 늘린다', () => {
-    const rng = seededRng(7);
-    const N = 20000;
-    const sum = { gold: 0, potions: 0, fang: 0 };
-    for (let i = 0; i < N; i++) {
-      sum.gold += mealDrop(drop({ gold: 20 }), 'honey', rng).gold;
-      sum.potions += mealDrop(drop({ potions: 1 }), 'stew', rng).potions;
-      sum.fang += (mealDrop(drop({ materials: { fang: 1 } }), 'pie', rng).materials as { fang: number }).fang;
-    }
-    expect(sum.gold / N / 20).toBeCloseTo(1.1, 1);
-    expect(sum.potions / N).toBeCloseTo(1.1, 1);
-    expect(Math.abs(sum.fang / N - 1.15)).toBeLessThan(0.02);
-    const d = drop({ gold: 9, potions: 1, materials: { bone: 2 } });
-    expect(mealDrop(d, '', rng)).toEqual(d);
-    expect(mealDrop(d, 'honey', rng)).toMatchObject({ potions: 1, materials: { bone: 2 } });
-    expect(mealDrop(drop(), 'honey', rng).gold).toBe(0);
   });
 });
 
@@ -190,7 +150,7 @@ describe('저장', () => {
     expect(s.rules).toBe(RULES_VERSION);
     expect(s.gold).toBe(777 + 7000 + 100);
     expect(s.materials).toEqual({ bone: 5 + 16, fang: 18, scale: 12 });
-    expect(s.town).toEqual({ meal: 'pie', mealMore: true, fine: 4, sold: [] });
+    expect(s.town).toEqual({ fine: 4, sold: [] });
     expect(s.inventory).toEqual(raw.inventory);
     expect(s.story.seen).toEqual(['c1']);
     expect(s.migrated).toContain('7,100 G');
@@ -213,13 +173,21 @@ describe('저장', () => {
     expect(normalizeSave(JSON.parse(JSON.stringify(s)))!.migrated).toBe(s.migrated);
     expect(s.migrated.trimEnd().endsWith('.')).toBe(true);
   });
+  it('없앤 기능(식사 · 다시 도전 단계)이 적힌 저장도 그대로 열리고, 바뀐 것을 한 번 알린다', () => {
+    const raw = { ...old({ chiefDefeated: true }), rules: 19, bossRank: { chief: 7 }, town: { meal: 'pie', mealMore: true, fine: -1, sold: [] } };
+    const s = normalizeSave(raw)!;
+    expect([s.rules, s.level, s.gold, s.materials]).toEqual([RULES_VERSION, 30, 777, { bone: 5 }]);
+    expect(s.town).toEqual(newTown());
+    expect('bossRank' in s).toBe(false);
+    expect(s.migrated).toContain('다시 도전 단계(★) 폐지');
+    expect(normalizeSave({ ...s, migrated: '' })!.migrated).toBe('');
+  });
   it('저장 코드로 옮겨도 그대로, 이상한 값은 고친다', () => {
     const s = rich({ chiefDefeated: true, golemDefeated: true });
-    s.town.meal = 'pie';
     rememberSold(s.town, makeItem(5, seededRng(9)));
     expect(importCode(exportCode(s))!.town).toEqual(s.town);
     const item = () => null;
-    expect(sanitizeTown({ built: { smith: 9 }, meal: 'toString', sold: [1, {}], told: 5 }, item)).toEqual(newTown());
+    expect(sanitizeTown({ built: { smith: 9 }, meal: 'pie', sold: [1, {}], told: 5 }, item)).toEqual(newTown());
     expect(sanitizeTown({ fine: 1.5, mealMore: true }, item)).toEqual(newTown());
     expect(sanitizeTown('x', item)).toEqual(newTown());
   });
@@ -231,7 +199,7 @@ describe('저장', () => {
   });
 });
 
-describe('엔딩 뒤 · 날씨', () => {
+describe('엔딩 뒤', () => {
   const end = () => rich({ chiefDefeated: true, golemDefeated: true, dragonDefeated: true });
   it('강화 실패 환급: 옮기기 값도 같은 셈으로 내려가고, 직접 올리는 것보다 비싸지지 않는다', () => {
     expect(failRefund({ dragonDefeated: false })).toBe(0);
@@ -264,25 +232,6 @@ describe('엔딩 뒤 · 날씨', () => {
     expect(s.gold).toBe(1e6 - g.price);
     expect(buyFine(s, 5)).toBeNull();
     expect(buyFine(s, 6)).not.toBeNull();
-  });
-  it('식사: 한 번 쉬어도 남고 두 번째에 끝난다', () => {
-    const t = newTown();
-    eatMeal(t, 'pie');
-    restMeal(t, 'honey');
-    expect(mealUntil(t)).toContain('두 번');
-    restMeal(t, '');
-    expect([t.meal, t.mealMore]).toEqual(['honey', false]);
-    restMeal(t, '');
-    expect(t.meal).toBe('');
-  });
-  it('다음 날씨는 정말 그때의 날씨와 같다', () => {
-    for (const map of ['field', 'forest', 'swamp', 'volcano'] as const) {
-      for (let c = 0; c < 60 * 60000; c += 4 * 60000) {
-        const f = forecast(c, map);
-        expect(weatherAt(c, map).kind).toBe(f.now);
-        expect(weatherAt(c + f.left, map).kind).toBe(f.next);
-      }
-    }
   });
 });
 

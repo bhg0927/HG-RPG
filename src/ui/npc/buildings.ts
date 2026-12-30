@@ -5,17 +5,14 @@ import { GIANT_DEFS, GIANTS } from '../../data/giants';
 import { HUNTERS } from '../../data/hunters';
 import type { RegionId } from '../../data/items';
 import { MAPS } from '../../data/maps';
-import { MEAL_BY_ID, MEALS, type MealId } from '../../data/services';
 import { type Chapter, CHAPTERS, type ClueId, CLUES, ECHOES } from '../../data/chapters';
 import { type Scene, SCENES } from '../../data/story';
 import { NIGHT_FOES, VARIANTS } from '../../data/variants';
-import { persist, run } from '../../state/game';
+import { run } from '../../state/game';
 import { dayIndex, isNight, phaseAt, restTo } from '../../systems/daytime';
 import { GIANT_REGIONS, giantGear, giantState } from '../../systems/giants';
-import { eatMeal, mealPrice, mealUntil, restPrice } from '../../systems/services';
-import { forecast, WEATHER_NAME } from '../../systems/weather';
-import { earnedTitles, TITLES } from '../../systems/titles';
-import { iconHtml, lootHtml } from '../icons';
+import { restPrice } from '../../systems/services';
+import { iconHtml } from '../icons';
 import { face, goldHtml, subTabs } from '../parts';
 import { type Actions, esc, show, view } from '../panel';
 import { ui } from '../ui';
@@ -30,37 +27,16 @@ const head = (name: string, line: string) => `<div class="rb-head"><div class="n
 export function renderInn() {
   const s = run.save;
   const rest = restPrice(s.level);
-  const meal = mealPrice(s.level);
   const to = restTo(s.clock).to === 'night' ? '밤' : '아침';
-  const now = s.town.meal ? MEAL_BY_ID[s.town.meal] : null;
-  const price = (n: number, label: string) => `${label}<small>${goldHtml(n)}</small>`;
-  const rows = MEALS.map(
-    (m) => `<div class="card ${now?.id === m.id ? 'on' : ''}"><span class="gem-box">${lootHtml(m.art)}</span><div class="c-main"><div class="c-title">${m.name}${now?.id === m.id ? '<small>지금 듣는 중</small>' : ''}</div><p>${m.desc}</p></div>
-      <div class="c-side"><button class="price" data-act="restMeal" data-id="${m.id}" ${s.gold < rest + meal ? 'disabled' : ''}>${price(rest + meal, '먹고 쉬기')}</button><button class="price" data-act="eat" data-id="${m.id}" ${s.gold < meal || (now?.id === m.id && s.town.mealMore) ? 'disabled' : ''}>${price(meal, '먹기만')}</button></div></div>`,
-  ).join('');
   show(
     `${head('여관', `${to}까지 깊은 휴식`)}
      <div class="ui-scroll list">
-       <div class="card"><div class="c-main"><div class="c-title">${to}까지 쉬기</div><p>10분 대기 없이 휴식 가능. 체력 완전 회복.${now ? (s.town.mealMore ? `<br><b class="up">쉬어도 「${now.name}」 효과 한 번 더 유지.</b>` : `<br><b class="lack">쉬면 「${now.name}」 효과 종료.</b>`) : ''}</p></div><div class="c-side"><button class="price" data-act="rest" ${s.gold < rest ? 'disabled' : ''}>${price(rest, '쉬기')}</button></div></div>
-       <h4 class="sect">식사 <small>한 번에 하나, 두 번 쉴 때까지</small></h4>${rows}
+       <div class="card"><div class="c-main"><div class="c-title">${to}까지 쉬기</div><p>10분 대기 없이 휴식 가능. 체력 완전 회복.</p></div><div class="c-side"><button class="price" data-act="rest" ${s.gold < rest ? 'disabled' : ''}>쉬기<small>${goldHtml(rest)}</small></button></div></div>
      </div>`,
     {
       rest: () => {
         ui.close();
-        ui.hooks.rest('', rest);
-      },
-      restMeal: (el) => {
-        ui.close();
-        ui.hooks.rest(el.dataset.id as MealId, rest + meal);
-      },
-      eat: (el) => {
-        if (s.gold < meal) return;
-        s.gold -= meal;
-        eatMeal(s.town, el.dataset.id as MealId);
-        persist();
-        const m = MEAL_BY_ID[el.dataset.id as MealId];
-        ui.toast(`${m.name}: ${m.desc} (${mealUntil(s.town)})`, 'good');
-        renderInn();
+        ui.hooks.rest(rest);
       },
     },
     { closable: true, wide: true, cls: 'keep', view: 'inn' },
@@ -99,17 +75,10 @@ export function renderTower() {
       return row(r, VARIANTS[id].base, VARIANTS[id].name, state, done || phase === 'dawn' ? 'muted' : 'up', HUNTERS[id]!.tell);
     })
     .join('');
-  const sky = (['field', 'forest', 'swamp', 'volcano'] as const)
-    .filter(known)
-    .map((r) => {
-      const { now, next, left } = forecast(s.clock, r);
-      return `<div class="card"><div class="c-main"><div class="c-title">${esc(MAPS[r].name)}<small>지금 ${WEATHER_NAME[now]}</small></div><p>${now === next ? `${minutes(left)}분 뒤에도 ${WEATHER_NAME[next]}` : `<b class="up">${minutes(left)}분쯤 뒤 ${WEATHER_NAME[next]}</b>`}</p></div></div>`;
-    })
-    .join('');
   const when = { day: `낮. ${minutes(left)}분쯤 뒤 해 질 녘`, dusk: `노을. ${minutes(left)}분쯤 뒤 밤`, night: `밤. ${minutes(left)}분쯤 뒤 동틀 녘`, dawn: `새벽. ${minutes(left)}분쯤 뒤 아침` }[phase];
   show(
     `${head('파수탑', when)}
-     <div class="ui-scroll list"><h4 class="sect">거인</h4>${giants}<h4 class="sect">밤의 사냥꾼</h4>${hunters}${sky ? `<h4 class="sect">하늘 <small>풍경만 바뀌는 날씨</small></h4>${sky}` : ''}</div>`,
+     <div class="ui-scroll list"><h4 class="sect">거인</h4>${giants}<h4 class="sect">밤의 사냥꾼</h4>${hunters}</div>`,
     {},
     { closable: true, wide: true, cls: 'keep', view: 'tower' },
   );
@@ -143,13 +112,7 @@ export function renderHall() {
       if (c) playChapter(c, renderHall);
     },
     clue: (el) => readClue(el.dataset.id as ClueId, renderHall),
-    title: (el) => {
-      s.title = s.title === el.dataset.id ? '' : el.dataset.id!;
-      persist();
-      renderHall();
-    },
   };
-  const got = earnedTitles(s);
   let body: string;
   if (view.hallSub === 'story') {
     const scene = (sc: Scene) =>
@@ -171,11 +134,6 @@ export function renderHall() {
     body += ECHOES.filter((c) => s.story.clues.includes(c.id))
       .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>시련의 굴 · 봉인의 균열</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
       .join('');
-  } else if (view.hallSub === 'title') {
-    body =
-      TITLES.filter((t) => got.includes(t.id))
-        .map((t) => `<div class="card ${s.title === t.id ? 'on' : ''}"><div class="c-main"><div class="c-title gold-t">${esc(t.name)}</div><p>${esc(t.how)}</p></div><div class="c-side"><button data-act="title" data-id="${t.id}">${s.title === t.id ? '떼기' : '달기'}</button></div></div>`)
-        .join('') || '<div class="empty-note">아직 얻은 칭호 없음.<br><small>거인이나 드래곤을 쓰러뜨리면 이곳에 전시.</small></div>';
   } else {
     body = GIANT_DEFS.map((g) => {
       const n = s.codex.kills[g.kind] ?? 0;
@@ -188,7 +146,6 @@ export function renderHall() {
   }
   const tabs = subTabs(view.hallSub, [
     { id: 'story', label: '지난 이야기' },
-    { id: 'title', label: `칭호 ${got.length}/${TITLES.length}` },
     { id: 'giant', label: `거인 전리품 ${GIANT_DEFS.filter((g) => s.codex.kills[g.kind]).length}/${GIANT_DEFS.length}` },
   ]);
   show(`${head('기사단 회관', s.flags.dragonDefeated ? '벽에 걸린 금빛 깃발' : '벽에 걸린 낡은 깃발')}${tabs}<div class="ui-scroll list">${body}</div>`, acts, { closable: true, wide: true, cls: 'keep', view: `hall:${view.hallSub}` });

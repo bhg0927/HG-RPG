@@ -7,7 +7,6 @@ import './theme.css';
 import './ui.css';
 import './menus.css';
 import type { MapId, NpcId } from '../data/maps';
-import type { MealId } from '../data/services';
 import { renderHall, renderInn, renderTower } from './npc/buildings';
 import { broughtHome, lookErrand, talkPerson } from './npc/people';
 import { PEOPLE, PERSON_BY_ID, type PersonId } from '../data/people';
@@ -62,8 +61,8 @@ export const ui = {
     restartWorld: (_start: StartInfo) => {},
     /** 모닥불에서 쉴 수 없는 까닭 (쉴 수 있으면 null) · 쉬기 (WorldScene 이 채운다) */
     restBlock: (): string | null => null,
-    /** 쉬기. 먹은 식사와 여관에 낼 값 */
-    rest: (_meal: MealId | '' = '', _price = 0) => {},
+    /** 쉬기. 여관에 낼 값 */
+    rest: (_price = 0) => {},
     /** 훈련장에서 우두머리와 연습 시작 (WorldScene 이 채운다) */
     practice: (_id: BossId, _lv: number) => {},
     /** 단서를 처음 읽었다 (표시를 거둔다) */

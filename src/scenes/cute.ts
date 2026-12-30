@@ -6,7 +6,6 @@
  */
 import type Phaser from 'phaser';
 import type { MapDef } from '../data/maps';
-import { settings } from '../input/controls';
 
 const PNG = import.meta.glob<string>('../art/cute/*.png', { eager: true, query: '?url', import: 'default' });
 const ATLAS = import.meta.glob<object>('../art/cute/props.json', { eager: true, import: 'default' });
@@ -31,7 +30,7 @@ export function preloadCute(scene: Phaser.Scene) {
 
 let on = false;
 
-const ready = (scene: Phaser.Scene) => HAS_CUTE && settings.newArt && NAMES.every((n) => scene.textures.exists(`cute-${n}`));
+const ready = (scene: Phaser.Scene) => HAS_CUTE && NAMES.every((n) => scene.textures.exists(`cute-${n}`));
 
 /** 이제 들어갈 지도를 새 그림으로 그리게 되나 (그림을 올리기 전에 묻는다) */
 export function willBeCute(scene: Phaser.Scene, map: Pick<MapDef, 'id'>): boolean {
@@ -40,7 +39,7 @@ export function willBeCute(scene: Phaser.Scene, map: Pick<MapDef, 'id'>): boolea
 /** 늘 올라와 있는 새 몬스터 그림인가 */
 export const alwaysCute = (n: string) => n in SHEETS;
 
-/** 지도에 들어갈 때 한 번 정한다. 도중에 설정을 바꿔도 새 그림과 예전 그림이 섞이지 않게 */
+/** 지도에 들어갈 때 한 번 정한다 (그림을 하나라도 못 받았으면 예전 그림) */
 export function chooseArt(scene: Phaser.Scene) {
   on = ready(scene);
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seededRng } from '../src/systems/loot';
 import { fillQuests, isDone, makeQuest, newQuestState, questProgress, questReward, sanitizeQuests, QUEST_SLOTS } from '../src/systems/quests';
-import { bossRankReward, bossRankScale, rankDown, rankUp, sanitizeBossRanks, BOSS_RANK_MAX } from '../src/systems/bossRank';
 import { activeBuff, BUFF_IDS, BUFFS, buffsUnlockedBetween, sanitizeBuff } from '../src/data/buffs';
 import { newSave, normalizeSave } from '../src/state/save';
 
@@ -62,37 +61,6 @@ describe('의뢰 게시판', () => {
     expect(st.list.length).toBe(1);
     expect(st.list[0].have).toBe(20);
     expect(st.done).toBe(3);
-  });
-});
-
-describe('보스 다시 도전 단계', () => {
-  it('잡으면 오르고 쓰러지면 내려간다 (0 ~ 10)', () => {
-    const r = {};
-    for (let i = 0; i < 15; i++) rankUp(r, 'golem');
-    expect(r).toEqual({ golem: BOSS_RANK_MAX });
-    rankDown(r, 'golem');
-    expect(r).toEqual({ golem: BOSS_RANK_MAX - 1 });
-    const z = {};
-    rankDown(z, 'chief');
-    expect(z).toEqual({ chief: 0 });
-    expect(rankUp(z, 'slime')).toBe(0);
-  });
-
-  it('단계가 높을수록 세지고 보상도 커진다', () => {
-    expect(bossRankScale(0)).toEqual({ hp: 1, atk: 1 });
-    expect(bossRankScale(5).hp).toBeGreaterThan(bossRankScale(2).hp);
-    expect(bossRankReward(4).bonusItem).toBe(0);
-    expect(bossRankReward(5).bonusItem).toBe(2);
-    expect(bossRankReward(10).bonusItem).toBe(3);
-  });
-
-  it('예전 저장은 잡은 횟수로 2단계까지 채운다', () => {
-    const old = JSON.parse(JSON.stringify(newSave()));
-    delete old.bossRank;
-    old.codex.kills = { chief: 7, bigwolf: 1 };
-    const d = normalizeSave(old)!;
-    expect(d.bossRank).toEqual({ chief: 2, bigwolf: 1 });
-    expect(sanitizeBossRanks({ chief: 99, hack: 3 })).toEqual({ chief: 10 });
   });
 });
 

@@ -123,7 +123,6 @@ export const POWERS: PowerDef[] = [
 ];
 
 export const POWER_BY_ID: Record<PowerId, PowerDef> = Object.fromEntries(POWERS.map((p) => [p.id, p])) as Record<PowerId, PowerDef>;
-export const POWER_IDS = POWERS.map((p) => p.id);
 
 /** 고유 효과 수치 (조정은 여기서) */
 export const POWER_FX = {

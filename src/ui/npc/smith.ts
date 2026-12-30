@@ -1,5 +1,5 @@
 /**
- * 대장간: 강화 · 강화 옮기기 · 제작 · 재련 · 보석
+ * 대장간: 강화(옮기기) · 제작 · 재련 · 보석 · 거인 · 재료(분해 · 교환)
  */
 import { view, esc, show, type Actions } from '../panel';
 import { sfx } from '../../audio/sfx';
@@ -19,7 +19,7 @@ import { beaten, GIANT_REGIONS, giantGear, tradeHearts } from '../../systems/gia
 import { lootHtml, iconHtml } from '../icons';
 import { affixHtml, STAT_NAMES, costHtml, gainTag, giveBackGems, powerGain, formatStatShort, matsHtml, itemCard } from '../items';
 import { ui } from '../ui';
-import { meter, npcHead, goldHtml } from '../parts';
+import { meter, npcHead, goldHtml, subTabs } from '../parts';
 
 /** 제작 목록에 보일 그림 */
 const CRAFT_ART: Record<string, string> = { weapon: 'iron_sword', armor: 'chain_mail', axe: 'woodsman_axe', staff: 'apprentice_staff', accessory: 'copper_ring', helmet: 'guard_helm', gloves: 'hide_gloves', boots: 'leather_boots', ring: 'copper_band' };
@@ -33,8 +33,8 @@ export function renderSmith() {
   const giant = s.hearts > 0 || Object.keys(s.giants).length > 0;
   if (view.smithTab === 'giant' && !giant) view.smithTab = 'enhance';
   const refund = failRefund(s.flags);
-  const tabs = (['enhance', 'move', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : []), 'break', 'swap'] as const)
-    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', move: '옮기기', craft: '제작', reroll: '재련', gem: '보석', giant: '거인', break: '분해', swap: '교환' }[t]}</button>`)
+  const tabs = (['enhance', 'craft', 'reroll', 'gem', ...(giant ? (['giant'] as const) : []), 'mat'] as const)
+    .map((t) => `<button class="tab ${view.smithTab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${{ enhance: '강화', craft: '제작', reroll: '재련', gem: '보석', giant: '거인', mat: '재료' }[t]}</button>`)
     .join('');
   const acts: Actions = {
     tab: (el) => {
@@ -43,6 +43,13 @@ export function renderSmith() {
       renderSmith();
     },
   };
+  // 「재료」 탭: 분해 · 교환
+  acts.sub = (el) => {
+    view.matSub = el.dataset.id as typeof view.matSub;
+    view.confirm = null;
+    renderSmith();
+  };
+  const matTabs = subTabs(view.matSub, [{ id: 'break', label: '장비 분해' }, { id: 'swap', label: '재료 교환' }]);
   let body = '';
   if (view.smithTab === 'enhance') {
     const rows = SLOTS.map((slot) => {
@@ -56,8 +63,39 @@ export function renderSmith() {
       const diff = maxed ? '' : ([['atk', '공격력'], ['def', '방어력'], ['hp', '체력'], ['mana', '마나'], ['manaRegen', '마나 회복']] as const).filter(([k]) => now[k] !== up[k]).map(([k, label]) => `${label} ${now[k]} → <b class="up">${up[k]}</b>`).join('  ');
       return itemCard(it, maxed ? '최대 강화' : `${diff}<br>${meter(chance, chance >= 0.7 ? '#6fae5c' : chance >= 0.4 ? '#d9a441' : '#d0583f', `성공 ${Math.round(chance * 100)}%`)}`, `<button class="price" data-act="enh" data-slot="${slot}" ${maxed || s.gold < cost ? 'disabled' : ''}>${maxed ? '완료' : `+${it.plus + 1} 강화<small>${goldHtml(cost)}</small>`}</button>`);
     }).join('');
-    body = `<p class="note">장착 중인 장비 강화. 실패해도 단계 유지${refund ? ', <b>골드 절반 환급</b>' : ', 비용은 소모'}.</p>
-      <div class="ui-scroll list">${rows}</div>`;
+    // 끼고 있는 장비마다: 가방에서 같은 부위 중 가장 많이 강화된 것
+    const pairs = SLOTS.flatMap((slot) => {
+      const to = s.equip[slot];
+      if (!to) return [];
+      const from = s.inventory.filter((it) => canTransfer(it, to)).sort((a, b) => b.plus - a.plus || transferCost(a, to, refund) - transferCost(b, to, refund))[0];
+      return from ? [{ slot, from, to, cost: transferCost(from, to, refund) }] : [];
+    });
+    const moves = pairs
+      .map(({ slot, from, to, cost }) => {
+        const armed = view.confirm === `move:${from.uid}`;
+        return itemCard(to, `가방의 <b class="r${from.rarity}">${esc(itemName(from))}</b> 에서<br>+${to.plus} → <b class="up">+${from.plus}</b> (원래 장비는 +0)`, `<button class="price ${armed ? 'danger' : ''}" data-act="move" data-slot="${slot}" ${s.gold < cost ? 'disabled' : ''}>${armed ? '한 번 더' : '옮기기'}<small>${goldHtml(cost)}</small></button>`);
+      })
+      .join('');
+    const head = moves ? `<h4 class="sect">강화 옮기기 <small>가방에서 가져오기, 실패 없음</small></h4>${moves}<h4 class="sect">강화하기</h4>` : '';
+    body = `<p class="note">장착 중인 장비 강화. 실패해도 단계 유지${refund ? ', <b>골드 절반 환급</b>' : ', 비용은 소모'}.${head ? '' : ' 벗은 장비의 강화가 더 높으면 여기서 옮기기 가능.'}</p>
+      <div class="ui-scroll list">${head}${rows}</div>`;
+    acts.move = (el) => {
+      const p = pairs.find((x) => x.slot === el.dataset.slot);
+      if (!p || s.gold < p.cost) return;
+      if (view.confirm !== `move:${p.from.uid}`) {
+        view.confirm = `move:${p.from.uid}`;
+        renderSmith();
+        return;
+      }
+      view.confirm = null;
+      if (!transferPlus(p.from, p.to)) return;
+      s.gold -= p.cost;
+      changed();
+      persist();
+      sfx('success');
+      ui.toast(`강화 이전 완료: ${itemName(p.to)}`, 'good');
+      renderSmith();
+    };
     acts.enh = (el) => {
       const it = s.equip[el.dataset.slot as Slot];
       if (!it) return;
@@ -77,39 +115,6 @@ export function renderSmith() {
         ui.toast(`강화 실패… 쇠가 버티지 못했다${back ? ` (${back.toLocaleString('ko-KR')} G 돌려받음)` : ''}`, 'danger');
       }
       persist();
-      renderSmith();
-    };
-  } else if (view.smithTab === 'move') {
-    // 끼고 있는 장비마다: 가방에서 같은 부위 중 가장 많이 강화된 것
-    const pairs = SLOTS.flatMap((slot) => {
-      const to = s.equip[slot];
-      if (!to) return [];
-      const from = s.inventory.filter((it) => canTransfer(it, to)).sort((a, b) => b.plus - a.plus || transferCost(a, to, refund) - transferCost(b, to, refund))[0];
-      return from ? [{ slot, from, to, cost: transferCost(from, to, refund) }] : [];
-    });
-    const rows = pairs
-      .map(({ slot, from, to, cost }) => {
-        const armed = view.confirm === `move:${from.uid}`;
-        return itemCard(to, `가방의 <b class="r${from.rarity}">${esc(itemName(from))}</b> 에서<br>+${to.plus} → <b class="up">+${from.plus}</b> (원래 장비는 +0)`, `<button class="price ${armed ? 'danger' : ''}" data-act="move" data-slot="${slot}" ${s.gold < cost ? 'disabled' : ''}>${armed ? '한 번 더' : '옮기기'}<small>${goldHtml(cost)}</small></button>`);
-      })
-      .join('');
-    body = `<p class="note">가방에 있는 장비의 강화 단계를, 끼고 있는 같은 부위 장비로 이전. 실패 없음. 단계가 비슷한 장비끼리는 저렴한 비용.</p>
-      <div class="ui-scroll list">${rows || '<div class="empty-note">옮길 수 있는 장비 없음.<br><small>새 장비를 끼면, 벗은 장비의 강화를 여기서 이전 가능.</small></div>'}</div>`;
-    acts.move = (el) => {
-      const p = pairs.find((x) => x.slot === el.dataset.slot);
-      if (!p || s.gold < p.cost) return;
-      if (view.confirm !== `move:${p.from.uid}`) {
-        view.confirm = `move:${p.from.uid}`;
-        renderSmith();
-        return;
-      }
-      view.confirm = null;
-      if (!transferPlus(p.from, p.to)) return;
-      s.gold -= p.cost;
-      changed();
-      persist();
-      sfx('success');
-      ui.toast(`강화 이전 완료: ${itemName(p.to)}`, 'good');
       renderSmith();
     };
   } else if (view.smithTab === 'craft') {
@@ -159,7 +164,7 @@ export function renderSmith() {
       persist();
       renderSmith();
     };
-  } else if (view.smithTab === 'break') {
+  } else if (view.smithTab === 'mat' && view.matSub === 'break') {
     const back = (it: Item) => Object.entries(salvage(it)).map(([m, n]) => `<span class="nw">${lootHtml(m, 'mini-i')}${MATERIALS[m as MaterialId].name} ${n}</span>`).join(' ');
     const take = (it: Item) => {
       if (!removeItem(it.uid)) return;
@@ -176,7 +181,7 @@ export function renderSmith() {
     const bulk = groups.length
       ? `<div class="btns bulk">${groups.map((g) => { const armed = view.confirm === `bulk:${g.r}`; return `<button class="${armed ? 'danger' : ''}" data-act="breakBulk" data-r="${g.r}"><span class="r${g.r}">${RARITIES[g.r].name} ${g.items.length}개</span><small>${armed ? '한 번 더 눌러 분해' : '모두 분해'}</small></button>`; }).join('')}</div>`
       : '';
-    body = `<p class="note">가방의 장비를 재료로 분해. 되돌리기 불가, 골드 없음. 한꺼번에 할 때는 더 강한 장비(▲) · 세트 · 강화한 장비 제외.</p>${bulk}
+    body = `${matTabs}<p class="note">가방의 장비를 재료로 분해. 되돌리기 불가, 골드 없음. 한꺼번에 할 때는 더 강한 장비(▲) · 세트 · 강화한 장비 제외.</p>${bulk}
       <div class="ui-scroll list">${rows || '<div class="empty-note">가방에 장비 없음.</div>'}</div>`;
     acts.break = (el) => {
       const it = s.inventory.find((x) => x.uid === el.dataset.uid);
@@ -203,7 +208,7 @@ export function renderSmith() {
       }
       renderSmith();
     };
-  } else if (view.smithTab === 'swap') {
+  } else if (view.smithTab === 'mat') {
     const known = knownMaterials(s);
     const from = view.swapFrom && known.includes(view.swapFrom) ? view.swapFrom : known.reduce((a, b) => ((s.materials[b] ?? 0) > (s.materials[a] ?? 0) ? b : a));
     const have = s.materials[from] ?? 0;
@@ -216,7 +221,7 @@ export function renderSmith() {
         return `<div class="card"><span class="gem-box">${lootHtml(m)}</span><div class="c-main"><div class="c-title">${MATERIALS[m].name}<small class="nw">${s.materials[m] ?? 0}개</small></div><p>${MATERIALS[from].name} ${rate}개 → 1개</p></div><div class="c-side pair">${btn(1)}${btn(5)}</div></div>`;
       })
       .join('');
-    body = `<p class="note">내놓을 재료 선택. ${SWAP_RATE}개를 다른 재료 하나로 바꾸고, 철광석은 ${SWAP_RATE_ORE}개 필요. 가 본 지역의 재료만 가능.</p>
+    body = `${matTabs}<p class="note">내놓을 재료 선택. ${SWAP_RATE}개를 다른 재료 하나로 바꾸고, 철광석은 ${SWAP_RATE_ORE}개 필요. 가 본 지역의 재료만 가능.</p>
       <div class="swap-row">${chips}</div><div class="ui-scroll list">${rows}</div>`;
     acts.from = (el) => {
       view.swapFrom = el.dataset.id as MaterialId;

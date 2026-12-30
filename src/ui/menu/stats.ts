@@ -6,8 +6,6 @@ import { view, esc, fmtTime, type Actions } from '../panel';
 import { ASPD_CAP } from '../../config';
 import { MINUS_STATS, OPT_CAP, type OptKey, PERCENT_STATS, STAT_LABEL, WEAPON_LABEL, type WeaponType } from '../../data/items';
 import { MERCS } from '../../data/mercs';
-import { mealUntil } from '../../systems/services';
-import { MEAL_BY_ID } from '../../data/services';
 import { SETS } from '../../data/sets';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../../data/skills';
 import { build, equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
@@ -122,7 +120,6 @@ function me(acts: Actions): string {
   };
   const active = [
     ...s.mercs.party.map((id) => `<div class="line"><span>용병 ${esc(MERCS[id].name)}</span><b>피해 ${num(mercDamage(st.atk, id, s.mercs.train[id] ?? 0, { partySize: s.mercs.party.length, gear: s.mercs.gear[id] }))}</b></div>`),
-    ...(s.town.meal ? [`<div class="line"><span>${MEAL_BY_ID[s.town.meal].name} <small>${mealUntil(s.town)}</small></span><b>${MEAL_BY_ID[s.town.meal].desc}</b></div>`] : []),
   ];
   return `<div class="me-top"><div class="me-lv"><small>레벨</small><b>${s.level}</b></div>
       <div class="me-mid">${s.title ? `<div class="me-title">${esc(titleName(s.title))}</div>` : ''}<div class="me-pw"><small>전투력</small><b>${num(powerOf(st))}</b></div>

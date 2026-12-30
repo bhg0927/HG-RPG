@@ -222,17 +222,6 @@ export function makeLpcTextures(scene: Phaser.Scene) {
   }).setFilter(Phaser.Textures.FilterMode.LINEAR);
   // 바닥에 남는 독 웅덩이 (지름에 맞춰 크기를 바꿔 쓴다)
   canvasTex(scene, 'lpc-pool', 64, 64, (g) => drawPoison(g, 32, 32, 28, 22, seededRng(7)));
-  // 휘두른 자국: 끝이 가늘어지는 초승달
-  canvasTex(scene, 'lpc-slash', 80, 80, (g) => {
-    for (let i = 0; i <= 60; i++) {
-      const a = -1.2 + (2.4 * i) / 60;
-      const w = Math.sin((Math.PI * i) / 60) * 9;
-      for (let r = 0; r < w; r++) {
-        g.fillStyle = r < w * 0.35 ? 'rgba(255,255,255,0.95)' : r < w * 0.7 ? 'rgba(214,236,255,0.6)' : 'rgba(150,200,255,0.25)';
-        g.fillRect(Math.round(40 + Math.cos(a) * (33 - r)), Math.round(40 + Math.sin(a) * (33 - r)), 2, 2);
-      }
-    }
-  });
   // 화면 전체에 얹는 빛: 왼쪽 위는 따뜻하게, 가장자리는 어둡게
   canvasTex(scene, 'hud-mood', 180, 320, (g) => {
     const sun = g.createRadialGradient(20, 10, 0, 20, 10, 260);

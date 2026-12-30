@@ -18,7 +18,6 @@ import { Golem } from '../../entities/Golem';
 import { Hydra } from '../../entities/Hydra';
 import { build, run } from '../../state/game';
 import { AWAKEN_LEVEL, type BossId, awakenScale, awakenedBoss, riftStage } from '../../systems/awaken';
-import { bossRankLabel, bossRankReward, bossRankScale, rankOf } from '../../systems/bossRank';
 import { type VariantId, VARIANTS } from '../../data/variants';
 import { bossStats, openScale, zoneScale } from '../../systems/levels';
 import { ui } from '../../ui/ui';
@@ -91,14 +90,12 @@ export function spawnBoss(world: WorldScene, id: BossId, x: number, y: number) {
   const rift = !!world.map.rift;
   const { practice } = world;
   const lv = practice ? practice.lv : rift ? riftStage(world.map.depth!) : run.save.flags.dragonDefeated ? run.save.awaken[id].pick : 0;
-  const rank = practice || rift || run.save.flags.dragonDefeated ? 0 : rankOf(run.save.bossRank, id); // 엔딩 뒤엔 각성이 대신한다
   const base = { chief: CHIEF.stats, bigwolf: BIGWOLF.stats, golem: GOLEM.stats, hydra: HYDRA.stats, dragon: DRAGON.stats }[id];
-  const st = lv > 0 ? awakenedBoss(id, lv, rift ? '균열의' : '') : rankedBoss(bossStats(base, world.map.id), rank); // 보스 수치 = 1배 기준 × 지역 배율
+  const st = lv > 0 ? awakenedBoss(id, lv, rift ? '균열의' : '') : bossStats(base, world.map.id); // 보스 수치 = 1배 기준 × 지역 배율
   const Cls = { chief: GoblinChief, bigwolf: BigWolf, golem: Golem, hydra: Hydra, dragon: Dragon }[id];
   const boss = new Cls(world, x, y, world, st);
   boss.room = -1;
   boss.awaken = lv;
-  boss.rank = rank;
   boss.rift = rift;
   boss.basePace = awakenScale(lv).pace;
   if (id === 'chief' && world.gates.has('3')) boss.aggroRange = practice ? 100 : 0; // 철창이 열리면 깨어난다
@@ -114,28 +111,6 @@ export function spawnBoss(world: WorldScene, id: BossId, x: number, y: number) {
   }
   world.boss = boss;
   world.enemies.add(boss);
-}
-
-/** 보스 수치: 다시 도전 단계만큼 세진다. 이름에 ★단계 */
-export function rankedBoss(base: EnemyStats, rank: number): EnemyStats {
-  const k = bossRankScale(rank);
-  return { ...base, name: rank > 0 ? `${base.name} ${bossRankLabel(rank)}` : base.name, hp: Math.round(base.hp * k.hp), atk: Math.round(base.atk * k.atk) };
-}
-
-/** 보스 지도에 들어오면 지금 단계를 알려 준다 */
-export function announceBossRank(world: WorldScene) {
-  if (!world.boss) return;
-  const rank = world.boss.rank;
-  if (rank <= 0) return;
-  const k = bossRankScale(rank);
-  const rw = bossRankReward(rank);
-  world.time.delayedCall(1800, () =>
-    ui.toast(
-      `다시 도전 ${bossRankLabel(rank)} · 체력 +${Math.round((k.hp - 1) * 100)}% · 공격 +${Math.round((k.atk - 1) * 100)}% · 보상 +${Math.round((rw.exp - 1) * 100)}%${rw.bonusItem === 3 ? ' · 전설 확정' : rw.bonusItem === 2 ? ' · 희귀 장비 덤' : ''}`,
-      'warn',
-      '#ffd27a',
-    ),
-  );
 }
 
 /** 지금 지도의 몬스터 배율 (지역 레벨 기준, systems/levels.ts) */

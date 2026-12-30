@@ -3,8 +3,6 @@ import { sfx } from '../../audio/sfx';
 import { buffsUnlockedBetween } from '../../data/buffs';
 import { RARITIES } from '../../data/items';
 import { POTION_MAX, addItem, changed, gainExp, lastEmberGain, persist, run, stashItem } from '../../state/game';
-import { BOSS_KINDS, bossRankLabel, bossRankReward, bossRankScale } from '../../systems/bossRank';
-import { CODEX_MONSTERS } from '../../systems/codex';
 import { gemName } from '../../systems/gems';
 import { itemName } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
@@ -18,7 +16,7 @@ import { iconHtml, lootHtml } from '../icons';
 /** 대상이 정해지지 않은 의뢰의 그림 */
 const QUEST_FACE: Partial<Record<QuestKind, string>> = { champion: 'elite', horde: 'goblin', treasure: 'treasure' };
 
-/** 의뢰 게시판: 짧은 목표 3개 + 보상, 보스 다시 도전 단계 */
+/** 의뢰 게시판: 짧은 목표 3개 + 보상 */
 export function renderBoard() {
   const s = run.save;
   const qs = s.quests;
@@ -35,15 +33,6 @@ export function renderBoard() {
     })
     .join('');
   const toStreak = QUEST_STREAK - (qs.done % QUEST_STREAK);
-  const ranks = s.flags.dragonDefeated ? '' : BOSS_KINDS.filter((k) => (s.codex.kills[k] ?? 0) > 0)
-    .map((k) => {
-      const r = s.bossRank[k] ?? 0;
-      const sc = bossRankScale(r);
-      const rw = bossRankReward(r);
-      const name = CODEX_MONSTERS.find((m) => m.kind === k)?.name ?? k;
-      return `<div class="card">${face(k)}<div class="c-main"><div class="c-title">${esc(name)}<small>${r > 0 ? bossRankLabel(r) : '기본'}</small></div><p>${r === 0 ? '처음 만났을 때의 강함' : `체력 +${Math.round((sc.hp - 1) * 100)}%, 보상 +${Math.round((rw.exp - 1) * 100)}%`}${rw.bonusItem === 3 ? ', 전설 확정' : rw.bonusItem === 2 ? ', 희귀 장비 덤' : ''}</p></div></div>`;
-    })
-    .join('');
   const acts: Actions = {
     claim: (el) => {
       const i = qs.list.findIndex((q) => q.id === el.dataset.id);
@@ -93,8 +82,7 @@ export function renderBoard() {
   show(
     `<div class="board-head"><h3>의뢰 게시판</h3><div class="purse">${goldHtml(s.gold)}</div></div>
      <div class="streak">${meter((qs.done % QUEST_STREAK) / QUEST_STREAK, '#5a86c4', `희귀 이상 장비까지 ${toStreak}개`)}<small>지금까지 ${qs.done}개 완료</small></div>
-     <div class="ui-scroll list">${rows}
-     ${ranks ? `<h4 class="sect">보스 다시 도전</h4><p class="note">잡을 때마다 한 단계 상승, 적은 강해지고 보상은 증가 (최대 ★10). 그 보스에게 쓰러지면 한 단계 하락.</p>${ranks}` : ''}</div>`,
+     <div class="ui-scroll list">${rows}</div>`,
     acts,
     { closable: true, wide: true, cls: 'keep', view: 'board' },
   );

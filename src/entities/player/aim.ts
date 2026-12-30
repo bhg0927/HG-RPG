@@ -6,12 +6,6 @@ import { fxOf } from '../../fx/fx';
 import type { Enemy } from '../Enemy';
 import type { Player } from '../Player';
 
-export function aimNearest(pl: Player, range: number): Enemy | null {
-  const t = pl.arena.nearestEnemy(pl.x, pl.y, range);
-  if (t) pl.facing = Math.atan2(t.y - pl.y, t.x - pl.x);
-  return t;
-}
-
 export function lockFor(pl: Player, ms: number) {
   const time = pl.scene.time.now;
   pl.attackLockUntil = time + ms;

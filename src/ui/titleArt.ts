@@ -1,5 +1,4 @@
 /** 첫 화면의 밤 풍경: 별하늘, 불을 뿜는 화산, 언덕에서 모닥불을 쬐는 주인공 */
-import { settings } from '../input/controls';
 import { HAS_CUTE, urlOf } from '../scenes/cute';
 import { type Ctx, dither, hash, noise, Pen, pine, rgb, sheet, sprite } from './dots';
 
@@ -116,7 +115,7 @@ export function titleBackdrop(root: HTMLElement, low: boolean): HTMLDivElement {
     const size = Math.random() < 0.7 ? DOT : DOT * 2;
     return `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${size}px;height:${size}px;animation-duration:${dur.toFixed(1)}s;animation-delay:${(-Math.random() * dur).toFixed(1)}s;--dx:${((Math.random() - 0.5) * 60).toFixed(0)}px"></i>`;
   }).join('');
-  const cute = HAS_CUTE && settings.newArt;
+  const cute = HAS_CUTE;
   const px = (n: number) => `${n * DOT}px`;
   const fx = Math.round(W * 0.5);
   bg.innerHTML = `<div class="tb-embers">${embers}</div>

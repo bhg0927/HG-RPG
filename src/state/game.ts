@@ -214,7 +214,6 @@ export function useSave(s: SaveData) {
   settings.autoAttack = s.settings.autoAttack;
   settings.vibrate = s.settings.vibrate;
   settings.lowFx = s.settings.lowFx;
-  settings.newArt = s.settings.newArt;
   settings.nightLight = s.settings.nightLight;
   setSfxLevel(s.settings.sfx);
   setMusicLevel(s.settings.bgm);
@@ -242,7 +241,7 @@ export function persist(): boolean {
   const now = performance.now();
   run.save.stats.playMs += now - lastPersist;
   lastPersist = now;
-  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx, newArt: settings.newArt, nightLight: settings.nightLight };
+  run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx, nightLight: settings.nightLight };
   run.save.savedAt = Date.now();
   try {
     storage()?.setItem(SAVE_KEY, JSON.stringify(run.practice ? { ...run.save, ...run.practice } : run.save)); // 연습하다 꺼도 쓴 물약은 되돌아온다

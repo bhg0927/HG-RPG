@@ -542,7 +542,6 @@ export const RAGE = {
 
 export const POTION = { healRatio: 0.4, cooldownMs: 800, price: 25 };
 /** 검 숙련 30: 치명타 배율 (기본 1.5) */
-export const CRIT_MULT = 1.5;
 export const SWORD_CAP_CRIT = 2.1;
 export const DEATH_GOLD_LOSS = 0.1;
 

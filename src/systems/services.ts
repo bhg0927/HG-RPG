@@ -1,10 +1,10 @@
 /**
- * 요새의 편의 기능 규칙 (순수 함수): 분해 · 바꾸기 · 되사기 · 식사 · 허수아비, 그리고 요새 모습.
+ * 요새의 편의 기능 규칙 (순수 함수): 분해 · 바꾸기 · 되사기 · 여관 · 허수아비, 그리고 요새 모습.
  */
 import { MATERIAL_IDS, type MaterialId, type Materials } from '../data/crafting';
 import type { Item } from '../data/items';
 import {
-  FAIL_REFUND, FINE, FINE_GEM_GRADE, FINE_ORE, FINE_TIER, type FineKind, INN_REST, MATERIAL_HOME, MATERIAL_PRICE, MEAL_BY_ID, MEAL_SHARE, type MealId,
+  FAIL_REFUND, FINE, FINE_GEM_GRADE, FINE_ORE, FINE_TIER, type FineKind, INN_REST, MATERIAL_HOME,
   SALVAGE, SALVAGE_MAT, SOLD_KEEP, SWAP_RATE, SWAP_RATE_ORE,
 } from '../data/services';
 import { addMaterials, type Wallet } from './crafting';
@@ -12,14 +12,10 @@ import { sellPrice } from './items';
 import { GEM_TYPES } from '../data/gems';
 import { gemKey } from './gems';
 import { rewardScale } from './levels';
-import { type Drop, makeItem, type Rng, seededRng } from './loot';
+import { makeItem, seededRng } from './loot';
 import { rollRune } from './techs';
 
 export interface TownState {
-  /** 지금 듣는 식사 ('' = 없음) */
-  meal: MealId | '';
-  /** 그 식사가 한 번 쉬어도 남는가 */
-  mealMore: boolean;
   /** 귀한 물건을 마지막으로 산 날 (-1 = 아직) */
   fine: number;
   /** 최근에 판 장비 (새것이 앞) */
@@ -28,14 +24,12 @@ export interface TownState {
 
 type Flags = { chiefDefeated: boolean; dragonDefeated: boolean };
 
-export const newTown = (): TownState => ({ meal: '', mealMore: false, fine: -1, sold: [] });
+export const newTown = (): TownState => ({ fine: -1, sold: [] });
 
 export function sanitizeTown(raw: unknown, item: (r: unknown) => Item | null): TownState {
   const t = newTown();
   if (!raw || typeof raw !== 'object') return t;
   const r = raw as Record<string, unknown>;
-  if (typeof r.meal === 'string' && Object.hasOwn(MEAL_BY_ID, r.meal)) t.meal = r.meal as MealId;
-  t.mealMore = !!t.meal && r.mealMore === true;
   if (typeof r.fine === 'number' && Number.isInteger(r.fine) && r.fine >= 0) t.fine = r.fine;
   if (Array.isArray(r.sold)) t.sold = r.sold.slice(0, SOLD_KEEP).map(item).filter((i): i is Item => i !== null);
   return t;
@@ -127,16 +121,6 @@ export function buyBack(s: { gold: number; town: TownState }, uid: string): Item
   return it;
 }
 
-export const materialPrice = (craftTier: number) => MATERIAL_PRICE[Math.min(craftTier, MATERIAL_PRICE.length - 1)];
-
-export function buyMaterial(s: Wallet, m: MaterialId, n: number, craftTier: number): boolean {
-  const cost = materialPrice(craftTier) * n;
-  if (m === 'ore' || n < 1 || s.gold < cost || (s.materials[m] ?? 0) + n > 999) return false;
-  s.gold -= cost;
-  addMaterials(s, { [m]: n });
-  return true;
-}
-
 export interface FineGood {
   kind: FineKind;
   price: number;
@@ -172,38 +156,7 @@ export function buyFine(s: Wallet & { town: TownState; flags: { dragonDefeated: 
 
 // ---- 여관 ----
 
-/** 식사를 먹는다. 한 번은 쉬어도 남는다 */
-export function eatMeal(t: TownState, meal: MealId) {
-  t.meal = meal;
-  t.mealMore = true;
-}
-
-/** 쉬었을 때: 새로 먹은 것이 있으면 그것, 없으면 남은 횟수를 하나 쓴다 */
-export function restMeal(t: TownState, meal: MealId | '') {
-  if (meal) return eatMeal(t, meal);
-  if (!t.mealMore) t.meal = '';
-  t.mealMore = false;
-}
-
-/** 식사가 언제까지 가나 */
-export const mealUntil = (t: TownState) => (t.mealMore ? '두 번 쉴 때까지' : '다음에 쉴 때까지');
-
 export const restPrice = (level: number) => Math.round((INN_REST * rewardScale(level).gold) / 5) * 5;
-export const mealPrice = (level: number) => Math.round((restPrice(level) * MEAL_SHARE) / 5) * 5;
-
-/** 식사 효과를 전리품에 더한다. 재료 · 물약은 하나마다 확률로 하나 더 */
-export function mealDrop(drop: Drop, meal: MealId | '', rng: Rng): Drop {
-  if (!meal) return drop;
-  const { kind, bonus } = MEAL_BY_ID[meal];
-  const more = (n: number) => {
-    let k = n;
-    for (let i = 0; i < n; i++) if (rng() < bonus) k++;
-    return k;
-  };
-  if (kind === 'gold') return { ...drop, gold: Math.floor(drop.gold * (1 + bonus) + rng()) };
-  if (kind === 'potion') return { ...drop, potions: more(drop.potions) };
-  return { ...drop, materials: Object.fromEntries(Object.entries(drop.materials).map(([m, n]) => [m, more(n ?? 0)])) };
-}
 
 // ---- 훈련장 ----
 

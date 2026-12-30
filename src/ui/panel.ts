@@ -35,15 +35,16 @@ export const view = {
   confirm: null as string | null,
   /** 보석을 고르는 중인 홈 */
   sock: null as { uid: string; i: number } | null,
-  shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'mat' | 'fine',
+  shopTab: 'buy' as 'buy' | 'sell' | 'back' | 'fine',
   /** 재련에서 잠근 줄 (장비 하나) */
   rerollLock: null as { uid: string; i: number } | null,
-  smithTab: 'enhance' as 'enhance' | 'move' | 'craft' | 'reroll' | 'gem' | 'giant' | 'break' | 'swap',
-  /** 재료 바꾸기: 내놓을 재료 */
+  smithTab: 'enhance' as 'enhance' | 'craft' | 'reroll' | 'gem' | 'giant' | 'mat',
+  /** 「재료」 탭의 갈래 · 바꿀 때 내놓을 재료 */
+  matSub: 'break' as 'break' | 'swap',
   swapFrom: null as MaterialId | null,
   /** 훈련장: 우두머리마다 고른 단계 */
   practice: {} as Partial<Record<BossId, number>>,
-  hallSub: 'story' as 'story' | 'title' | 'giant',
+  hallSub: 'story' as 'story' | 'giant',
   /** 탭 안의 작은 갈래 */
   skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
   /** 스킬 화면에서 고른 칸 */

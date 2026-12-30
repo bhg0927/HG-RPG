@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angleDiff, applyDeadZone, computeDamage, inSector, nearest, targetAlive } from '../src/systems/combat';
+import { angleDiff, applyDeadZone, computeDamage, inSector, nearest } from '../src/systems/combat';
 
 describe('computeDamage', () => {
   it('방어력 0, 편차 중간이면 공격력×배율 그대로', () => {
@@ -55,13 +55,5 @@ describe('applyDeadZone (조이스틱)', () => {
   it('끝까지 밀면 길이 1', () => {
     const v = applyDeadZone(0, 1, 0.15);
     expect(Math.hypot(v.x, v.y)).toBeCloseTo(1);
-  });
-});
-
-describe('targetAlive (적 수 증가)', () => {
-  it('잡을수록 늘고 최대치에서 멈춘다', () => {
-    expect(targetAlive(0, 4, 5, 14)).toBe(4);
-    expect(targetAlive(10, 4, 5, 14)).toBe(6);
-    expect(targetAlive(1000, 4, 5, 14)).toBe(14);
   });
 });

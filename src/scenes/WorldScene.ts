@@ -25,16 +25,13 @@ import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
 import { beginPractice, endPractice, INVENTORY_MAX, POTION_MAX, addMasteryKill, build, changed, codexKill, gainExp, gapHere, lastEmberGain, persist, run, sellItem, skillFx, stashItem, stats, weaponType } from '../state/game';
 import { BOSS_INFO, AWAKEN_LEVEL, type BossId, awakenScale, awakenedExp, isRift, riftStage, sealedChance } from '../systems/awaken';
-import { bossRankLabel, bossRankReward, rankDown, rankUp } from '../systems/bossRank';
 import { computeDamage, nearest } from '../systems/combat';
 import { enterFloor, picksDue } from '../systems/deepRun';
 import { generateDungeon, generateRift } from '../systems/dungeonGen';
 import { emberLeft } from '../systems/ember';
 import { type GemSource, rollGem } from '../systems/gems';
 import { DOORS, DUMMY_AT, TOWN_PROPS } from '../data/town';
-import { MEAL_BY_ID, type MealId } from '../data/services';
 import { arenaOf, type Practice, practiceMap } from '../systems/practice';
-import { mealUntil, restMeal } from '../systems/services';
 import { Dummy } from '../entities/Dummy';
 import { pendingChapter, winterCame } from '../systems/story';
 import { firstText, STORY } from '../data/story';
@@ -60,7 +57,7 @@ import { type PortalSave } from '../systems/travel';
 import { ui } from '../ui/ui';
 import { buildMap } from './world/mapBuild';
 import { onWolfDefeated, onDragonDefeated, onHydraDefeated, stageUp, onChiefDefeated, onRiftCleared, onGolemDefeated, onFirstStaff, openGate, newTitles } from './world/bossStory';
-import { spawnMarkers, FOE_STATS, announceBossRank, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
+import { spawnMarkers, FOE_STATS, tierScale, maybeTreasureGoblin, maybeGoldSlime, makeEnemy } from './world/spawns';
 import { updateRecall, updateBlocked, markExits, spawnReturnGate, checkExits, RECALL_MS } from './world/exits';
 import { updateChests, dropRegional, spawnPickup, trackPity, setPiece, spawnDrop, collect, updatePickups } from './world/loot';
 import { scheduleHorde, updateHorde } from './world/horde';
@@ -385,7 +382,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       this.folk = new TownPeople(this);
     }
     ui.hooks.restBlock = () => (this.livingEnemies().some((e) => e.aggro) ? '적에게 노려지는 중, 휴식 불가.' : (this.open?.restBlock() ?? null));
-    ui.hooks.rest = (meal = '', price = 0) => this.rest(meal, price);
+    ui.hooks.rest = (price = 0) => this.rest(price);
 
     this.setupKeyboard();
     if (!this.scene.isActive('hud')) this.scene.launch('hud');
@@ -438,7 +435,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     maybeTreasureGoblin(this);
     scheduleHorde(this);
     if (run.save.quests.list.length === 0) fillQuests(run.save.quests, run.save.flags, Math.random);
-    announceBossRank(this);
     if (this.map.id === 'dungeon' && !run.save.flags.dungeonVisited) {
       run.save.flags.dungeonVisited = true;
       this.time.delayedCall(700, () => ui.toast('철창을 여는 조건: 방의 몬스터 전멸'));
@@ -583,8 +579,8 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
   }
 
   private resting = false;
-  /** 모닥불 · 여관에서 쉬기. 듣던 식사는 끝나고, 새로 먹은 것이 있으면 그 효과가 시작된다 */
-  private rest(meal: MealId | '', price: number) {
+  /** 모닥불 · 여관에서 쉬기 */
+  private rest(price: number) {
     if (this.resting) return;
     this.resting = true;
     const cam = this.cameras.main;
@@ -595,15 +591,12 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
       run.save.gold = Math.max(0, run.save.gold - price); // 값은 정말 쉴 때 낸다 (그 사이 요새를 나가면 내지 않는다)
       persist();
       run.save.clock = clock;
-      restMeal(run.save.town, meal);
       run.save.restAt = Math.max(1, Math.floor(run.save.stats.playMs));
       if (!this.player.dead) this.player.hp = stats().maxHp;
       persist();
       // 그새 지도를 떠나는 중이면 밝히지 않는다 (떠나는 어두워짐이 끊기면 이동이 끝나지 않는다)
       if (!this.leaving) cam.fadeIn(700, 0, 0, 0);
       sfx('success');
-      if (meal) ui.toast(`${MEAL_BY_ID[meal].name}: ${MEAL_BY_ID[meal].desc} (${mealUntil(run.save.town)})`, 'good');
-      else if (run.save.town.meal) ui.toast(`${MEAL_BY_ID[run.save.town.meal].name} 효과 유지 (${mealUntil(run.save.town)})`, 'good');
     });
   }
 
@@ -966,11 +959,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     s.stats.deaths++;
     const lost = Math.floor(s.gold * DEATH_GOLD_LOSS);
     s.gold -= lost;
-    let rankNote = '';
-    if (this.boss && this.boss.alive && this.boss.rank > 0) {
-      const r = rankDown(s.bossRank, this.boss.kind);
-      rankNote = `\n보스의 다시 도전 단계 1 하락 (${r > 0 ? bossRankLabel(r) : '기본'}).`;
-    }
     // 굴에서 쓰러지면 도전이 끝난다
     let deepNote = '';
     if (this.map.depth && s.deep) {
@@ -982,7 +970,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     this.time.delayedCall(900, () => {
       ui.dialog({
         title: '쓰러졌다…',
-        text: `정신을 잃은 뒤, 순찰병의 손에 요새로 귀환.${lost > 0 ? `\n치료비로 ${lost} G 지불.` : ''}${rankNote}${deepNote}`,
+        text: `정신을 잃은 뒤, 순찰병의 손에 요새로 귀환.${lost > 0 ? `\n치료비로 ${lost} G 지불.` : ''}${deepNote}`,
         choices: [{ label: '요새에서 다시 일어나기', action: () => this.travel('town', 'a') }],
       });
     });
@@ -1041,15 +1029,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     }
     const b = build();
     const hunter = b.powers.has('hunter');
-    // 보스 다시 도전 단계: 이번 싸움의 단계로 보상을 키운다
-    const rank = enemy.rank;
-    const rw = bossRankReward(rank);
     const drop = rollDrop(table, tier, Math.random, {
       itemChance: (hunter ? POWER_FX.hunter.itemChance : 1) * b.fortune,
-      luck: (hunter ? POWER_FX.hunter.luck : 1) * b.fortune * rw.luck,
+      luck: (hunter ? POWER_FX.hunter.luck : 1) * b.fortune,
       pity: run.save.pity,
     });
-    if (rw.bonusItem) drop.items.push(makeItem(bossTier, Math.random, { minRarity: rw.bonusItem, allowBoss: true, luck: b.fortune * rw.luck }));
     if (kind === 'treasure') {
       // 보물 고블린: 장비 두 개 더
       for (let i = 0; i < 2; i++) drop.items.push(makeItem(tier, Math.random, { minRarity: 1, luck: b.fortune * 1.5 }));
@@ -1081,11 +1065,11 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     if (kind === 'goldslime' || kind === 'treasure') drop.gold = Math.round(drop.gold * sc.gold);
     const night = nightHere(this.map.id, run.save.clock);
     if (giant) drop.gold = Math.round(drop.gold * sc.gold);
-    drop.gold = Math.round(drop.gold * b.goldMult * rw.gold * (night ? NIGHT_BONUS.gold : 1));
+    drop.gold = Math.round(drop.gold * b.goldMult * (night ? NIGHT_BONUS.gold : 1));
     // 보석
     const gemSrc: GemSource = bossTier || giant || kind === 'treasure' ? 'boss' : enemy.champion || enemy.elite || kind === 'goldslime' ? 'champion' : 'normal';
     const gemTier = this.map.depth ? 2 + Math.floor(this.map.depth / 2) : tier;
-    for (let i = 0; i < (bossTier ? 3 + rw.gems : giant ? 2 : 1); i++) {
+    for (let i = 0; i < (bossTier ? 3 : giant ? 2 : 1); i++) {
       const g = rollGem(gemTier, gemSrc, Math.random, b.fortune - 1);
       if (g) spawnPickup(this, 'gem', x, y, 1, undefined, undefined, g);
     }
@@ -1101,7 +1085,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const setId = SET_OF_BOSS[enemy.kind];
     if (setId) {
       const firstKill = (run.save.codex.kills[enemy.kind] ?? 0) <= 1;
-      if (firstKill || Math.random() < SET_DROP_CHANCE + rw.setChance) {
+      if (firstKill || Math.random() < SET_DROP_CHANCE) {
         const piece = setPiece(setId, bossTier, b.fortune);
         if (awakenLv > 0 && AWK_MULT[BASE_BY_ID[piece.base].tier]) piece.awk = true;
         drop.items.push(piece);
@@ -1125,7 +1109,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     const bonus = comboExpBonus(this.combo);
     const baseExp = awakenLv > 0 ? awakenedExp(enemy.kind as BossId, awakenLv, run.save.level) : drop.exp * sc.exp * levelGap(run.save.level, sc.level).exp;
-    const exp = Math.round(baseExp * (1 + bonus) * rw.exp * (night ? NIGHT_BONUS.exp : 1));
+    const exp = Math.round(baseExp * (1 + bonus) * (night ? NIGHT_BONUS.exp : 1));
     this.floatAt(x, y - 6, `+${exp} EXP`, '#b9a6ff', 12);
     const lvBefore = run.save.level;
     const gained = gainExp(exp);
@@ -1159,11 +1143,6 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
     this.questEvent({ type: 'kill', kind: enemy.elite ? 'goblin' : enemy.kind, champion: !!enemy.champion });
     if (this.combo >= 10) this.questEvent({ type: 'combo', n: this.combo });
-    if (bossTier && !enemy.rift && !run.save.flags.dragonDefeated && enemy.kind !== 'dragon') {
-      const next = rankUp(run.save.bossRank, enemy.kind);
-      if (next > rank) this.time.delayedCall(3200, () => ui.toast(`다음 도전부터 ${enemy.stats.name.replace(/ ★\d+$/, '')} ${bossRankLabel(next)}: 난이도 상승, 보상 증가`, 'info', '#ffd27a'));
-    }
-
     if (enemy.rift) onRiftCleared(this, x, y);
     else {
       const titles = earnedTitles(run.save);

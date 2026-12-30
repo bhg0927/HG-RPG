@@ -300,7 +300,8 @@ async function mains(only) {
     for (const power of [undefined, 'manafeast']) { wear('gloves', 'hide_gloves', power); p.manaHitAt = 1e12; run.mana = 10; p.manaHit(false, true); out[`feast_${!!power}`] = run.mana - 10; }
     p.manaHitAt = 0;
     for (const power of [undefined, 'wellspring']) { wear('ring', 'rune_ring', power); run.mana = 10; p.refillMana(1000); out[`well_${!!power}`] = run.mana - 10; }
-    for (const power of [undefined, 'bloodcast']) { wear('accessory', 'moon_pendant', power); run.hp = 800; run.mana = 0; p.manaDry = false; out[`blood_${!!power}`] = [p.payMain(10), run.hp]; }
+    const { NO_RUNES } = await import('/src/systems/mainRunes.ts');
+    for (const power of [undefined, 'bloodcast']) { wear('accessory', 'moon_pendant', power); run.hp = 800; run.mana = 0; p.manaDry = false; out[`blood_${!!power}`] = [p.payMain(10, NO_RUNES), run.hp]; }
     return out;
   });
   console.log('  마나 전설 효과', JSON.stringify(pw));
@@ -1880,14 +1881,14 @@ async function services() {
     if (!(await text()).includes(want)) bad(`${n}: 기능이 안 보임`);
   }
   // 대장간: 분해 · 교환
-  await talk('smith'); await click('[data-act=c0]'); await click('[data-tab=break]');
-  await look('services-break', '[data-tab=break]');
+  await talk('smith'); await click('[data-act=c0]'); await click('[data-tab=mat]'); await click('[data-act=sub][data-id=break]');
+  await look('services-break', '[data-act=sub][data-id=break]');
   await click('[data-act=break][data-uid=t2]'); await click('[data-act=break][data-uid=t2]');
-  await click('[data-tab=swap]'); await look('services-swap', '[data-tab=swap]');
+  await click('[data-act=sub][data-id=swap]'); await look('services-swap', '[data-act=sub][data-id=swap]');
   await click('[data-act=from][data-id=fang]'); await click('[data-act=swap][data-id=pelt][data-n="1"]');
   const m = await page.evaluate(() => { const { materials: m, inventory } = window.rpg.run.save; return [inventory.length, m.fang, m.pelt, m.ore]; });
   if (m.join() !== '3,47,33,21') bad(`분해 · 교환 결과가 다름: ${m}`);
-  // 잡화점: 팔고 되사기 · 재료
+  // 잡화점: 팔고 되사기
   await talk('merchant'); await click('[data-act=c0]'); await click('[data-tab=sell]');
   const g0 = await page.evaluate(() => window.rpg.run.save.gold);
   await click('[data-act=sell][data-uid=t3]'); await click('[data-act=sell][data-uid=t3]');
@@ -1895,22 +1896,18 @@ async function services() {
   await click('[data-act=back][data-uid=t3]');
   const b = await page.evaluate(() => [window.rpg.run.save.gold, window.rpg.run.save.inventory.some((i) => i.uid === 't3' && i.power === 'twobeat')]);
   if (b[0] !== g0 || !b[1]) bad(`되사기 결과가 다름: ${b}`);
-  await click('[data-tab=mat]'); await look('services-mat', '[data-tab=mat]'); await click('[data-act=mat][data-id=bone][data-n="5"]');
-  if ((await page.evaluate(() => window.rpg.run.save.materials.bone)) !== 61) bad('재료를 못 삼');
-  // 여관: 먹고 쉬기 → 낮밤이 바뀌고 식사가 남는다. 모닥불에서 쉬면 식사가 끝난다
+  // 여관: 쉬면 낮밤이 바뀌고 값을 낸다. 바로 뒤 모닥불은 기다리게 한다
   await talk('inn'); await look('services-inn');
-  const c0 = await page.evaluate(() => window.rpg.run.save.clock);
-  await click('[data-act=restMeal][data-id=pie]'); await page.waitForTimeout(1800);
-  const r1 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.town.meal]);
-  if (!(r1[0] > c0 + 60000) || r1[1] !== 'pie') bad(`여관에서 쉬기가 안 됨: ${r1}`);
+  const c0 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.gold]);
+  await click('[data-act=rest]'); await page.waitForTimeout(1800);
+  const r1 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.gold]);
+  if (!(r1[0] > c0[0] + 60000) || !(r1[1] < c0[1])) bad(`여관에서 쉬기가 안 됨: ${c0} → ${r1}`);
   await talk('campfire');
   if (!(await text()).includes('조금 전 휴식')) bad('여관에서 쉰 뒤 모닥불이 기다리게 하지 않음');
   await page.evaluate(() => { window.rpg.run.save.restAt = 0; });
-  for (const want of ['pie', '']) {
-    await page.evaluate(() => { window.rpg.run.save.restAt = 0; });
-    await talk('campfire'); await click('[data-act=c0]'); await page.waitForTimeout(1800);
-    if ((await page.evaluate(() => window.rpg.run.save.town.meal)) !== want) bad(`쉰 뒤 식사가 ${want || '끝나야'} 함`);
-  }
+  await talk('campfire'); await click('[data-act=c0]'); await page.waitForTimeout(1800);
+  const c2 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.gold]);
+  if (!(c2[0] > r1[0] + 60000) || c2[1] !== r1[1]) bad(`모닥불에서 쉬기가 안 됨: ${r1} → ${c2}`);
   // 파수탑 · 회관
   await talk('tower'); await look('services-tower');
   if (!(await text()).includes('사냥꾼')) bad('파수탑에 사냥꾼이 없음');
@@ -1918,7 +1915,7 @@ async function services() {
   await click('[data-act=replay][data-id=ending]');
   for (let i = 0; i < 3; i++) await click('[data-act=c0]');
   if (!(await text()).includes('기사단 회관')) bad('이야기를 다 본 뒤 회관으로 안 돌아옴');
-  for (const t of ['title', 'giant']) { await click(`[data-act=sub][data-id=${t}]`); await look(`services-hall-${t}`, `[data-act=sub][data-id=${t}]`); }
+  for (const t of ['giant']) { await click(`[data-act=sub][data-id=${t}]`); await look(`services-hall-${t}`, `[data-act=sub][data-id=${t}]`); }
   // 훈련장: 허수아비를 때리면 피해가 쌓이고, 쓰러지거나 쫓아오지 않는다
   await page.evaluate(() => { window.rpg.ui.close(); const w = window.game.scene.getScene('world'); const d = w.livingEnemies()[0]; window.__d = d; w.player.body.reset(d.x - 20, d.y); });
   const d = await page.evaluate(async () => {
@@ -2234,6 +2231,11 @@ async function final() {
   for (const [name, x, y] of [['smith', 14, 13], ['yard', 18, 19]]) { await save(([x, y]) => window.game.scene.getScene('world').player.body.reset(x * 16, y * 16), [x, y]); await page.waitForTimeout(700); await shot(page, `final-${name}`); }
   // 대장간: 실패하면 절반
   await save(() => { window.rpg.run.save.equip.weapon.plus = 8; window.rpg.run.version++; });
+  await save(() => { const s = window.rpg.run.save; window.__inv = s.inventory; s.inventory = [{ ...s.equip.weapon, uid: 'mv', gems: [], plus: 9 }]; });
+  await talk('smith'); await click('[data-act=c0]'); await shot(page, 'final-enhance-move'); await insides(page, 'final-enhance-move');
+  await talk('smith'); await click('[data-act=c0]');
+  await click('[data-act=move][data-slot=weapon]'); await click('[data-act=move][data-slot=weapon]');
+  if ((await save(() => { const s = window.rpg.run.save; const r = `${s.equip.weapon.plus},${s.inventory[0].plus}`; s.equip.weapon.plus = 8; s.inventory = window.__inv; window.rpg.run.version++; return r; })) !== '9,0') bad('강화 옮기기가 안 됨');
   await talk('smith'); await click('[data-act=c0]'); await shot(page, 'final-enhance');
   const g0 = await save(() => window.rpg.run.save.gold);
   const cost = await save(async () => { const { enhanceCost } = await import('/src/systems/items.ts'); return enhanceCost(window.rpg.run.save.equip.weapon); });
@@ -2251,13 +2253,8 @@ async function final() {
   }
   const got = await save(() => { const s = window.rpg.run.save; return [s.inventory.length, s.materials.ore, Object.keys(s.gems).filter((k) => k.endsWith('4')).length]; });
   if (got[0] !== 1 || got[1] !== 10 || got[2] < 1) bad(`산 것이 안 들어옴: ${got}`);
-  // 여관: 한 번 쉬어도 남고 두 번째에 끝난다
-  await talk('inn'); await click('[data-act=restMeal][data-id=pie]'); await page.waitForTimeout(1800);
-  await talk('inn'); await insides(page, 'final-inn'); await shot(page, 'final-inn');
-  for (const want of ['pie', '']) { await talk('inn'); await click('[data-act=rest]'); await page.waitForTimeout(1800); const m = await save(() => window.rpg.run.save.town.meal); if (m !== want) bad(`식사가 ${want || '끝나야'} 하는데 ${m}`); }
   // 파수탑 · 회관
   await talk('tower'); await insides(page, 'final-tower'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; });
-  if (!(await text()).includes('하늘')) bad('다음 날씨가 없음');
   await shot(page, 'final-tower');
   await talk('hall'); await insides(page, 'final-hall'); await click('[data-act=sub][data-id=story]'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; }); await shot(page, 'final-hall');
   await click('[data-act=chapter][data-id=c5]'); await click('[data-act=skip]');
@@ -2370,14 +2367,14 @@ async function echo() {
   }
   await page.close();
 }
-/** 긴 겨울: 첫눈 장면 → 요새의 눈 → 화톳불 지피기 · 지키기 → 녹은 땅과 돌 → 마지막 장면. 두 그림 모두 */
-async function winter(newArt) {
-  const label = `긴 겨울 ${newArt ? '새' : '예전'} 그림`;
+/** 긴 겨울: 첫눈 장면 → 요새의 눈 → 화톳불 지피기 · 지키기 → 녹은 땅과 돌 → 마지막 장면. 예전 그림은 src/art/cute 없이 돌려 본다 */
+async function winter() {
+  const label = '긴 겨울';
   const page = await open(label);
-  await page.evaluate((a) => { const s = window.rpg.run.save; s.settings.newArt = a; s.story.seen = s.story.seen.filter((c) => c !== 'w1'); }, newArt);
+  await page.evaluate(() => { const s = window.rpg.run.save; s.story.seen = s.story.seen.filter((c) => c !== 'w1'); });
   await go(page, 'town');
   await page.waitForFunction(() => document.body.textContent.includes('긴 겨울 · 첫눈'), null, { timeout: 8000 });
-  await shot(page, `winter-snow-${newArt}`);
+  await shot(page, `winter-snow`);
   for (let i = 0; i < 6; i++) { await page.evaluate(() => document.querySelector('[data-act=next]')?.click()); await page.waitForTimeout(120); }
   if (!(await page.evaluate(() => window.rpg.run.save.story.seen.includes('w1')))) problems.push(`[${label}] 첫눈 장면이 끝나지 않음`);
   await go(page, 'pass');
@@ -2392,11 +2389,11 @@ async function winter(newArt) {
     }, i);
     await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('지핀다'))?.click());
     await page.waitForFunction(() => window.game.scene.getScene('world').livingEnemies().filter((e) => e.horde).length >= 3, null, { timeout: 8000 });
-    await shot(page, `winter-vigil-${id}-${newArt}`);
+    await shot(page, `winter-vigil-${id}`);
     await page.evaluate(() => { const w = window.game.scene.getScene('world'); w.winter.vigil.wave = 9; w.winter.vigil.heat = 0.999; for (const e of w.livingEnemies()) { e.alive = false; e.destroy(); } });
     await page.waitForFunction((id) => window.rpg.run.save.winter.fires.includes(id), id, { timeout: 5000 });
     await page.waitForTimeout(1200);
-    await shot(page, `winter-lit-${id}-${newArt}`);
+    await shot(page, `winter-lit-${id}`);
   }
   const r = await page.evaluate(() => { const w = window.game.scene.getScene('world'); return { stones: w.npcs.filter((n) => n.id === 'waypoint').length, ice: w.map.rows.join('').includes('IIIII'), storm: w.winter.storm }; });
   if (r.stones !== 3 || r.ice) problems.push(`[${label}] 다 살린 뒤의 고개가 다름: ${JSON.stringify(r)}`);
@@ -2404,7 +2401,7 @@ async function winter(newArt) {
   await page.close();
 }
 const jobs = {
-  winterNew: () => winter(true), winterOld: () => winter(false),
+  winter,
   final, practice1: () => practice(['chief', 'bigwolf', 'golem']), practice2: () => practice(['hydra', 'dragon']), echo,
   people, people2: () => people2(1), people3: () => people2(2),
   story,

@@ -113,8 +113,6 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   alive = true;
   /** 몬스터 무리 습격으로 나온 적 */
   horde = false;
-  /** 보스 다시 도전 단계 (엔딩 전 ★) */
-  rank = 0;
 
   /** 보스 광폭화를 쓰는가 (보스 클래스가 켠다) */
   protected enrageEnabled = false;
