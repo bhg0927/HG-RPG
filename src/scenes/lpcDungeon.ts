@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { tidy } from './cute';
 import { TILE } from '../config';
 import { tileAt, type MapDef } from '../data/maps';
 import { DUNGEON_PROPS, type TownProp } from '../data/town';
@@ -111,8 +112,8 @@ export class DungeonDecor {
           else this.add(ATLAS, 'chains', cx, bottom - 3, top);
         }
         // 구석 거미줄
-        if (tall && this.solid(x - 1, y + 1)) this.scene.add.image(x * TILE, bottom - 34, ATLAS, 'web-l').setOrigin(0, 0).setScale(K).setDepth(0.7).setAlpha(0.75);
-        if (tall && this.solid(x + 1, y + 1)) this.scene.add.image((x + 1) * TILE, bottom - 34, ATLAS, 'web-r').setOrigin(1, 0).setScale(K).setDepth(0.7).setAlpha(0.75);
+        if (tall && this.solid(x - 1, y + 1)) tidy(this.scene.add.image(x * TILE, bottom - 34, ATLAS, 'web-l'), false).setOrigin(0, 0).setScale(K).setDepth(0.7).setAlpha(0.75);
+        if (tall && this.solid(x + 1, y + 1)) tidy(this.scene.add.image((x + 1) * TILE, bottom - 34, ATLAS, 'web-r'), false).setOrigin(1, 0).setScale(K).setDepth(0.7).setAlpha(0.75);
       }
     }
   }

@@ -1,11 +1,12 @@
 /**
  * 지도 그리기: 바닥 · 벽 · 집 · 장식
  */
+import { trapTex } from './hazards';
 import Phaser from 'phaser';
 import { TILE, TRAP, VENT } from '../../config';
 import { findChar, GATES, SOLID, tileAt } from '../../data/maps';
 import { settings } from '../../input/controls';
-import { fireTex } from '../cute';
+import { fireTex, tidy } from '../cute';
 import { DARKNESS } from '../fx';
 import { LpcWorld, lpcReady } from '../lpc';
 import { seededRng } from '../../systems/loot';
@@ -105,7 +106,7 @@ export function buildMap(world: WorldScene): { x: number; y: number } {
       if (tc !== 'x' && tc !== '*') continue;
       const vent = tc === '*';
       const cyc = vent ? VENT.cycleMs : TRAP.cycleMs;
-      const img = world.add.image(tx * TILE, ty * TILE, vent && world.lpc ? fireTex(world, 'vent-down') : `${world.lpc ? 'lpc-' : ''}${vent ? 'vent' : 'spike'}-down`).setOrigin(0, 0).setDepth(1.2);
+      const img = world.add.image(tx * TILE, ty * TILE, vent && world.lpc ? fireTex(world, 'vent-down') : trapTex(world, `${world.lpc ? 'lpc-' : ''}${vent ? 'vent' : 'spike'}`, 'down')).setOrigin(0, 0).setDepth(1.2);
       if (world.lpc) img.setScale(0.5);
       world.traps.push({ img, vent, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, phase: ((tx * 5 + ty * 3) % 4) * (cyc / 4), hitCycle: -1 });
     }
@@ -178,7 +179,7 @@ export function buildMap(world: WorldScene): { x: number; y: number } {
         if (m.rows[ty][tx] !== g) continue;
         gate.zones.push(addSolid(world, tx * TILE, ty * TILE, TILE, TILE));
         const bars = world.lpc ? world.add.image(tx * TILE, (ty + 1) * TILE, 'lpc-dungeon', 'bars').setOrigin(0, 1).setScale(0.5) : world.add.image(tx * TILE, ty * TILE, 'gate').setOrigin(0, 0);
-        gate.images.push(bars.setDepth(ty * TILE + TILE));
+        gate.images.push(tidy(bars, false).setDepth(ty * TILE + TILE));
       }
     }
     if (gate.zones.length) world.gates.set(g, gate);

@@ -3,6 +3,7 @@
  * 데려오는 사람은 맞지 않는다. 싸움이 나면 멈춰 서고, 뒤처지면 알아서 따라붙는다.
  * 도중에 그만두거나 쓰러져도 잃는 것은 없다 (그 자리에서 다시 시작).
  */
+import { tidy } from '../cute';
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
@@ -156,7 +157,7 @@ export class FieldPeople {
     const { x, y } = at(e.x, e.y);
     const folk = e.thing === 'dog' ? new Folk(world, 'dog', x, y, e.name) : null;
     const piece = e.thing && e.thing !== 'dog' && world.textures.exists(e.thing.tex) ? e.thing : null;
-    const img = piece ? world.add.image(x, y + 5, piece.tex, piece.frame).setOrigin(0.5, 1).setScale(0.5).setTint(piece.tint ?? 0xffffff).setDepth(y) : null;
+    const img = piece ? tidy(world.add.image(x, y + 5, piece.tex, piece.frame)).setOrigin(0.5, 1).setScale(0.5).setTint(piece.tint ?? 0xffffff).setDepth(y) : null;
     const waves = e.waves ? new Waves(world, e.waves, x, y, (i, n) => ui.toast(`${eulReul(e.name)} 노리는 무리 접근 (${i + 1} / ${n})`, 'warn')) : null;
     const mark: Phaser.GameObjects.GameObject[] = [];
     if (!folk) {

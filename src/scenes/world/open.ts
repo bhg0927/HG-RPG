@@ -19,7 +19,7 @@ import { levelGap } from '../../systems/levels';
 import { expToNext } from '../../systems/progression';
 import { fxOf } from '../../fx/fx';
 import { ui } from '../../ui/ui';
-import { fireTex, isCute } from '../cute';
+import { fireTex, isCute, tidyKey } from '../cute';
 import { dyeSheet, sheetOf } from '../lpc';
 import { CHUNK, type Chunk } from '../lpcOpen';
 import type { WorldScene } from '../WorldScene';
@@ -133,7 +133,7 @@ export class OpenField {
   /** 가시 함정 · 분화구 (칸마다 박자를 조금씩 어긋나게) */
   private addTrap(c: Chunk, tx: number, ty: number, vent: boolean) {
     const { world } = this;
-    const img = world.add.image(tx * TILE, ty * TILE, vent ? fireTex(world, 'vent-down') : 'lpc-spike-down').setOrigin(0, 0).setDepth(1.2).setScale(0.5);
+    const img = world.add.image(tx * TILE, ty * TILE, vent ? fireTex(world, 'vent-down') : tidyKey(world, 'lpc-spike-down')).setOrigin(0, 0).setDepth(1.2).setScale(0.5);
     c.objs.push(img);
     world.traps.push({ img, vent, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, phase: ((tx * 5 + ty * 3) % 4) * ((vent ? VENT : TRAP).cycleMs / 4), hitCycle: -1 });
   }

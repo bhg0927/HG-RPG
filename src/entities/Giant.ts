@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { tidy, tidyKey } from '../scenes/cute';
 import { sfx } from '../audio/sfx';
 import { PLAYER, TILE } from '../config';
 import { GIANT, type GiantAttack, type GiantDef } from '../data/giants';
@@ -531,8 +532,8 @@ export class Giant extends Enemy {
     const orb = after === 'pool' || after === 'none';
     const crystal = after === 'burst' && this.scene.textures.exists('lpc-mine') && this.scene.textures.get('lpc-mine').has('crystal2');
     const img = crystal
-      ? this.scene.add.image(x, y, 'lpc-mine', 'crystal2').setOrigin(0.5, 0.85)
-      : this.scene.add.image(x, y, !orb && this.scene.textures.exists('lpc-rock') ? 'lpc-rock' : 'boulder').setOrigin(0.5, 0.85);
+      ? tidy(this.scene.add.image(x, y, 'lpc-mine', 'crystal2')).setOrigin(0.5, 0.85)
+      : this.scene.add.image(x, y, !orb && this.scene.textures.exists('lpc-rock') ? tidyKey(this.scene, 'lpc-rock', true) : 'boulder').setOrigin(0.5, 0.85);
     return img.setScale((orb ? 15 : 26) / img.width).setTint(rock);
   }
 

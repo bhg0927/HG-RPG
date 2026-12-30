@@ -19,7 +19,7 @@ import { EV, type FloatKind } from '../events';
 import { Fx, newFx } from '../fx/fx';
 import { controls, resetControls, settings, vibrate } from '../input/controls';
 import { DARKNESS, Darkness, type LightSpot } from './fx';
-import { chooseArt, isCute } from './cute';
+import { chooseArt, isCute, tidy, tidyKey } from './cute';
 import { LpcWorld, lpcReady } from './lpc';
 import { prepareRegion } from './regionArt';
 import { WorldCombat } from './world/combat';
@@ -609,7 +609,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     const sprite = this.add.sprite(x, y, `npc-${id}`).setOrigin(0.5, 0.75).setDepth(y);
     const stone = !!this.lpc?.open && id === 'waypoint';
     if (stone) {
-      this.add.image(x, y + 4, 'lpc-town', 'waystone').setOrigin(0.5, 1).setScale(0.5).setDepth(y + 4);
+      tidy(this.add.image(x, y + 4, 'lpc-town', 'waystone')).setOrigin(0.5, 1).setScale(0.5).setDepth(y + 4);
       if (!settings.lowFx) {
         const glow = this.add.image(x, y - 14, 'glow').setTint(0x6ac8ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.25).setDepth(y + 5);
         this.tweens.add({ targets: glow, alpha: 0.5, yoyo: true, repeat: -1, duration: 1300, ease: 'Sine.easeInOut' });
@@ -1382,7 +1382,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
 
   /** 독 웅덩이 (두꺼비·마녀·히드라가 남김) */
   poisonPool(x: number, y: number, radius: number, ms: number, atk: number) {
-    const gfx = this.lpc ? this.add.image(x, y, 'lpc-pool').setScale((radius * 2) / 58) : this.add.image(x, y, 'pool').setScale((radius * 2) / 32);
+    const gfx = this.lpc ? this.add.image(x, y, tidyKey(this, 'lpc-pool')).setScale((radius * 2) / 58) : this.add.image(x, y, 'pool').setScale((radius * 2) / 32);
     gfx.setDepth(1.6).setAlpha(0);
     this.tweens.add({ targets: gfx, alpha: 0.85, duration: 200 });
     this.pools.push({ x, y, r: radius, until: this.time.now + ms, atk: Math.round(atk * POISON.poolAtkMult), gfx });

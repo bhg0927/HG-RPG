@@ -222,6 +222,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .hero.lit { background: radial-gradient(70% 34% at 50% 74%, rgba(255, 170, 60, 0.75), transparent), radial-gradient(90% 60% at 50% 30%, #6a4530, #231712 80%); }
 .hero.set { background: radial-gradient(70% 34% at 50% 74%, rgba(80, 255, 210, 0.55), transparent), radial-gradient(90% 60% at 50% 30%, #2c5850, #12201d 80%); }
 .hero-img { width: 128px; height: 128px; position: absolute; left: 50%; top: 50%; margin: -82px 0 0 -64px; background-repeat: no-repeat; image-rendering: pixelated; transform: scale(2); animation: hero 1s steps(2) infinite; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6)); }
+.hero-img.cute { width: 64px; height: 64px; margin: -36px 0 0 -36px; background-position-y: -384px; transform: scale(2); animation: hero-cute 1.2s steps(6) infinite; }
+/* 새 그림은 서 있을 때 빈손이라, 끼고 있는 무기를 곁에 든다 */
+.hero-wp { position: absolute; right: 1px; bottom: 52px; transform: scaleX(-1) rotate(-6deg); filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.7)); }
+.hero-wp .ico { --s: 34px; }
+@keyframes hero-cute { from { background-position-x: 0; } to { background-position-x: -384px; } }
 @keyframes hero { from { background-position-x: 0; } to { background-position-x: -256px; } }
 .eqs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .ui-panel .eq { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 5px 0 4px; border: 0; border-radius: 9px; background: none; box-shadow: none; }

@@ -1,6 +1,7 @@
 /**
  * 버려진 광산: 해골 병사, 코볼트
  */
+import { tidyKey } from '../../scenes/cute';
 import { sfx } from '../../audio/sfx';
 import Phaser from 'phaser';
 import { KOBOLD, SKELETON, type EnemyStats } from '../../config';
@@ -207,7 +208,7 @@ export class Kobold extends Enemy {
     const scene = this.scene;
     const atk = this.stats.atk;
     const r = KOBOLD.bombRadius;
-    const bomb = scene.add.image(x, y, this.skin ? 'lpc-bomb' : 'bomb').setDepth(y);
+    const bomb = scene.add.image(x, y, this.skin ? tidyKey(scene, 'lpc-bomb', true) : 'bomb').setDepth(y);
     const size = this.skin ? 0.5 : 1;
     bomb.setScale(size);
     const g = scene.add.graphics().setDepth(2);

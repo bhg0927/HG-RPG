@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { POISON, TILE, TRAP, VENT } from '../../config';
 import { tileAt } from '../../data/maps';
-import { fireTex } from '../cute';
+import { fireTex, tidyKey } from '../cute';
 import type { WorldScene } from '../WorldScene';
 import { tierScale } from './spawns';
 
@@ -32,14 +32,17 @@ export function updatePoison(world: WorldScene, time: number) {
   }
 }
 
+/** 가시는 새 그림 지도에서 다듬은 것으로 (불구멍은 fireTex 가 이미 고른다) */
+export const trapTex = (world: WorldScene, art: string, to: 'down' | 'up') => (art === 'lpc-spike' ? tidyKey(world, `${art}-${to}`) : `${art}-${to}`);
+
 export function updateTraps(world: WorldScene, time: number) {
   if (!world.traps.length) return;
   const p = world.player;
   for (const t of world.traps) {
     const cfg = t.vent ? VENT : TRAP;
     const art = t.vent && world.lpc ? fireTex(world, 'vent') : `${world.lpc ? 'lpc-' : ''}${t.vent ? 'vent' : 'spike'}`;
-    const down = `${art}-down`;
-    const upKey = `${art}-up`;
+    const down = trapTex(world, art, 'down');
+    const upKey = trapTex(world, art, 'up');
     const up0 = cfg.cycleMs - cfg.upMs;
     const warn0 = up0 - cfg.warnMs;
     const local = (time + t.phase) % cfg.cycleMs;

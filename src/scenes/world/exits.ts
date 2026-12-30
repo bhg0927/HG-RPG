@@ -1,6 +1,7 @@
 /**
  * 길: 출구 표시, 막힌 길, 지역 이동 확인, 귀환
  */
+import { tidyKey } from '../cute';
 import Phaser from 'phaser';
 import { sfx } from '../../audio/sfx';
 import { TILE } from '../../config';
@@ -67,11 +68,11 @@ export function blockExit(world: WorldScene, to: MapId, requires: BossFlag, cell
     if (to === 'swamp' || to === 'volcano') {
       // 바닥을 덮는 물 · 용암
       const key = to === 'swamp' ? `water${(x + y) % 2}` : `lava${(x * 3 + y) % 2}`;
-      const img = world.add.image(px, py, world.lpc ? (to === 'swamp' ? 'lpc-water' : 'lpc-lava') : key).setOrigin(0, 0).setDepth(1.1);
+      const img = world.add.image(px, py, world.lpc ? tidyKey(world, to === 'swamp' ? 'lpc-water' : 'lpc-lava') : key).setOrigin(0, 0).setDepth(1.1);
       img.setDisplaySize(TILE, TILE);
       if (world.map.tint) img.setTint(world.map.tint);
     } else {
-      const img = world.add.image(px + TILE / 2, py + TILE, world.lpc ? 'lpc-boulder' : to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
+      const img = world.add.image(px + TILE / 2, py + TILE, world.lpc ? tidyKey(world, 'lpc-boulder', true) : to === 'forest' ? 'thorns' : 'rubble').setOrigin(0.5, 1).setDepth(py + TILE);
       img.setDisplaySize(TILE, TILE);
       if (world.map.tint) img.setTint(world.map.tint);
     }
@@ -103,7 +104,7 @@ export function signExit(world: WorldScene, to: MapId, depth: number | undefined
   const arrow = { left: '←', right: '→', top: '↑', bottom: '↓' }[side];
   const sx = spot[0] * TILE + TILE / 2;
   const sy = spot[1] * TILE + TILE;
-  world.add.image(sx, sy, world.lpc ? 'lpc-sign' : 'signpost').setOrigin(0.5, 1).setDepth(sy).setScale(world.lpc ? 0.5 : 1);
+  world.add.image(sx, sy, world.lpc ? tidyKey(world, 'lpc-sign', true) : 'signpost').setOrigin(0.5, 1).setDepth(sy).setScale(world.lpc ? 0.5 : 1);
   world.add
     .text(sx, sy - 16, `${arrow} ${name}`, { fontFamily: 'system-ui, sans-serif', fontSize: '6px', color: known ? '#ffe9b0' : '#c9b48a', stroke: '#000000', strokeThickness: 2 })
     .setOrigin(0.5, 1)

@@ -105,13 +105,25 @@ export function soften(img: CanvasImageSource, sx: number, sy: number, w: number
 }
 
 /** 다듬은 그림을 한 번만 만들어 두고 그 이름을 돌려준다 */
-export function softTexture(scene: Phaser.Scene, tex: string, frame?: string): string {
-  const key = `cute-old-${tex}-${frame ?? ''}`;
+export function softTexture(scene: Phaser.Scene, tex: string, frame?: string, line = true): string {
+  const key = `cute-old-${tex}-${frame ?? ''}${line ? '' : '-flat'}`;
   if (!scene.textures.exists(key)) {
     const f = scene.textures.get(tex).get(frame);
-    scene.textures.addCanvas(key, soften(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight));
+    scene.textures.addCanvas(key, soften(f.source.image as HTMLImageElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight, line));
   }
   return key;
+}
+
+/** 새 그림 지도이면 다듬은 그림의 이름을, 아니면 받은 이름 그대로. 바닥에 이어 까는 것은 line 없이 */
+export function tidyKey(scene: Phaser.Scene, tex: string, line = false): string {
+  return isCute((scene as unknown as { map?: MapDef }).map) && scene.textures.exists(tex) ? softTexture(scene, tex, undefined, line) : tex;
+}
+
+/** 이미 놓은 예전 그림을 다듬은 것으로 바꾼다 (새 그림 지도에서만) */
+export function tidy<T extends Phaser.GameObjects.Image>(img: T, line = true): T {
+  if (!img.texture.key.startsWith('lpc-') || !isCute((img.scene as unknown as { map?: MapDef }).map)) return img;
+  const f = img.frame.name;
+  return img.setTexture(softTexture(img.scene, img.texture.key, f === '__BASE' ? undefined : f, line)) as T;
 }
 
 /** 예전 몬스터 그림 한 벌을 통째로 다듬는다. 칸 크기와 자리는 그대로 */

@@ -1,6 +1,8 @@
 /**
  * 메뉴 「장비」 탭: 위에 낀 것, 가운데 가방, 아래에 고른 장비의 비교와 단추
  */
+import { settings } from '../../input/controls';
+import { HAS_CUTE, urlOf } from '../../scenes/cute';
 import { view, esc, type Actions } from '../panel';
 import { renderMenu } from './index';
 import { SLOTS, SLOT_LABEL, type Slot } from '../../data/items';
@@ -29,9 +31,12 @@ function dollHtml(): string {
     const label = slot === 'weapon' ? '무기' : SLOT_LABEL[slot];
     return `<button class="eq ${view.bagFilter === slot ? 'look' : ''}" data-act="slotpick" data-slot="${slot}" aria-label="${label} ${it ? esc(itemName(it)) : '비어 있음'}">${it ? itemBox(it) : '<span class="gem-box empty">＋</span>'}<small>${label}${it?.power ? ' <i>★</i>' : ''}</small></button>`;
   };
+  // 새 그림은 64px 칸, 일곱째 줄이 앞을 보고 서 있는 모습
+  const kind = wt === 'sword' ? 'hero' : 'hero-bare';
+  const me = HAS_CUTE && settings.newArt ? `<div class="hero-img cute" style="background-image:url('${urlOf(kind)}')"></div>${s.equip.weapon ? `<span class="hero-wp">${itemIcon(s.equip.weapon)}</span>` : ''}` : '';
   // 그림판: 128px 칸, 10번째 줄이 앞을 보고 서 있는 모습
   return `<div class="doll">
-      <div class="hero ${sets.some((x) => x.n >= 3) ? 'set' : legend ? 'lit' : ''}"><div class="hero-img" style="background-image:url(assets/lpc/knight-${wt === 'sword' ? 'sword' : 'bare'}.png);background-position-y:${-128 * 10}px"></div></div>
+      <div class="hero ${sets.some((x) => x.n >= 3) ? 'set' : legend ? 'lit' : ''}">${me || `<div class="hero-img" style="background-image:url(assets/lpc/knight-${wt === 'sword' ? 'sword' : 'bare'}.png);background-position-y:${-128 * 10}px"></div>`}</div>
       <div class="eqs">${ORDER.map(box).join('')}<div class="hero-pw"><small>전투력</small><b>${powerOf(stats()).toLocaleString('ko-KR')}</b></div></div>
     </div>
     ${sets.map((x) => `<div class="setline">◆ ${esc(x.set.name)} 세트 ${x.n}/3 · ${esc(x.n >= 3 ? x.set.three.desc : x.set.two.desc)}</div>`).join('')}`;
