@@ -79,7 +79,7 @@ export function makeElite(world: WorldScene, x: number, y: number, kind: NormalK
   const st = { ...base, name: ELITE.name, hp: Math.round(base.hp * ELITE.hp), atk: Math.round(base.atk * ELITE.atk), def: base.def + ELITE.def };
   const e = new Goblin(world, x, y, world, st);
   e.elite = true;
-  e.setBaseTint(0xff9a8a);
+  if (!isCute(world.map) || !e.dressAs('goblinelite')) e.setBaseTint(0xff9a8a); // 새 그림은 뿔 투구를 쓴 모습이 따로 있다
   e.setTitle(ELITE.name, '#ffb0a0');
   e.aggroRange = ENEMY_AI.dungeonAggroRange;
   world.enemies.add(e);

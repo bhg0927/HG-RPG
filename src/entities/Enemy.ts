@@ -237,6 +237,13 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     else this.setTint(color);
   }
 
+  /** 새 그림에만 있는 다른 모습으로 갈아입는다. 그림이 없으면 거짓 */
+  dressAs(look: string): boolean {
+    if (!this.skin) return false;
+    this.skin.dress(look);
+    return true;
+  }
+
   /** 변종의 색 · 몸집 */
   setVariant(id: VariantId, v: Variant) {
     this.variant = id;
