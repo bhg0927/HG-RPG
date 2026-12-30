@@ -56,7 +56,8 @@ export class Fox extends Enemy {
         const p = 1 - (this.stateUntil - time) / FOX.aimMs;
         this.drawLineTelegraph(this.aim, (FOX.dashSpeed * FOX.dashMs) / 1000 + 6, FOX.width * this.size, p);
         this.setFlipX(Math.cos(this.aim) < 0);
-        this.setScale((1 + p * 0.1) * this.size, (1 - p * 0.2) * this.size);
+        if (this.skin) this.skin.pose = p < 0.4 ? 0 : 1; // 점점 낮게 웅크린다
+        else this.setScale((1 + p * 0.1) * this.size, (1 - p * 0.2) * this.size);
         this.halt();
         if (time < this.stateUntil) break;
         this.telegraph.clear();
@@ -64,10 +65,10 @@ export class Fox extends Enemy {
         this.hit = false;
         this.s = 'dash';
         this.stateUntil = time + FOX.dashMs;
-        this.skin?.attack(FOX.dashMs, this.aim);
         break;
       }
       case 'dash':
+        if (this.skin) this.skin.pose = this.stateUntil - time > FOX.dashMs / 2 ? 2 : 3;
         body.setVelocity(Math.cos(this.aim) * FOX.dashSpeed, Math.sin(this.aim) * FOX.dashSpeed);
         if (!this.hit && d <= this.radius + 7) {
           this.hit = true;
@@ -75,6 +76,7 @@ export class Fox extends Enemy {
         }
         if (time >= this.stateUntil || !body.blocked.none) {
           this.s = 'flee';
+          if (this.skin) this.skin.pose = null;
           this.stateUntil = time + FOX.fleeMs;
           this.readyAt = time + FOX.fleeMs + FOX.cooldownMs + Math.random() * 700;
           this.turn = Math.random() < 0.5 ? 1 : -1;
@@ -92,6 +94,7 @@ export class Fox extends Enemy {
 
   protected interrupt() {
     this.setScale(this.size);
+    if (this.skin) this.skin.pose = null;
     this.s = 'circle';
     this.readyAt = this.scene.time.now + FOX.cooldownMs;
   }
@@ -118,6 +121,9 @@ export class Bear extends Enemy {
 
   constructor(scene: Phaser.Scene, x: number, y: number, host: EnemyHost, stats: EnemyStats = BEAR.stats) {
     super(scene, x, y, 'bear', stats, host);
+    // 맞는 범위보다 몸통을 작게: 한 칸짜리 길에 끼지 않는다
+    const r = BEAR.bodyRadius;
+    (this.body as Phaser.Physics.Arcade.Body).setCircle(r, this.width / 2 - r, this.height - r * 2 - 1);
     this.readyAt = scene.time.now + 600 + Math.random() * 600;
   }
 
@@ -146,11 +152,12 @@ export class Bear extends Enemy {
         }
         if (time >= this.readyAt && d <= BEAR.slam.range * k) {
           this.begin('slam', time + BEAR.slam.windup, player);
-          this.skin?.attack(BEAR.slam.windup * 1.25, this.aim);
+          this.skin?.attack(BEAR.slam.windup + 420, this.aim, { hitAt: BEAR.slam.windup });
           break;
         }
         if (time >= this.readyAt && d >= BEAR.charge.from && d <= BEAR.charge.to * Math.max(1, k * 0.8)) {
           this.begin('chargeWind', time + BEAR.charge.windup, player);
+          if (this.skin) this.skin.slump = 1; // 고개를 낮추고 노려본다
           break;
         }
         if (d > BEAR.slam.range * k * 0.7) this.moveToward(player.x, player.y, this.stats.speed);
@@ -178,6 +185,7 @@ export class Bear extends Enemy {
         this.telegraph.clear();
         this.hit = false;
         this.s = 'charge';
+        if (this.skin) Object.assign(this.skin, { slump: null, running: true });
         this.stateUntil = time + (BEAR.charge.length / BEAR.charge.speed) * 1000;
         break;
       case 'charge':
@@ -197,6 +205,7 @@ export class Bear extends Enemy {
 
   private rest(time: number) {
     this.halt();
+    if (this.skin) Object.assign(this.skin, { slump: null, running: false });
     this.s = 'recover';
     this.stateUntil = time + BEAR.recover;
     this.readyAt = time + BEAR.recover + BEAR.cooldownMs + Math.random() * 500;

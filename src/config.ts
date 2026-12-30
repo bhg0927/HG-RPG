@@ -588,7 +588,8 @@ export const FOX = {
 
 /** 서리 곰: 느리지만 잘 밀리지 않는다. 앞을 내리찍거나 곧장 들이받는다 */
 export const BEAR = {
-  stats: { name: '서리 곰', hp: 160, atk: 34, def: 4, speed: 40, radius: 8, knockbackTaken: 0.15 } as EnemyStats,
+  stats: { name: '서리 곰', hp: 160, atk: 34, def: 4, speed: 40, radius: 10, knockbackTaken: 0.15 } as EnemyStats,
+  bodyRadius: 8,
   slam: { range: 34, ahead: 17, radius: 25, windup: 780 },
   charge: { from: 70, to: 170, length: 150, width: 18, windup: 800, speed: 250, mult: 1.2 },
   recover: 900,

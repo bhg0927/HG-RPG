@@ -429,8 +429,10 @@ const SKINS = {
   lavagiant: { tex: 'lpc-lavagiant', cols: 7, side: 28, foot: 210, mid: 132, head: 90, shadow: 4.2, walk: { row: 0, from: 1, n: 6, fps: 5 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 7, fps: 0 }, die: { row: 8, from: 0, n: 6, fps: 4 } },
   moonwolf: { tex: 'lpc-moonwolf', cols: 10, foot: 192, mid: 156, head: 54, shadow: 4.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0 } },
   mirehydra: { tex: 'lpc-mirehydra', cols: 14, foot: 164, mid: 120, head: 66, shadow: 4, walk: { row: 0, from: 0, n: 6, fps: 6 }, idle: { row: 0, from: 0, n: 6, fps: 4 }, attack: { row: 0, from: 6, n: 8, fps: 0 }, die: { row: 4, from: 0, n: 6, fps: 5 }, rest: 4 },
-  bear: { tex: 'lpc-bear', cols: 4, zoom: 1.35, foot: 61, mid: 40, head: 40, shadow: 1.7, walk: { row: 0, from: 0, n: 4, fps: 6 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 4, from: 0, n: 4, fps: 0 }, die: { row: 8, from: 0, n: 4, fps: 8 }, dieByDir: true },
-  fox: { tex: 'lpc-fox', cols: 4, foot: 54, mid: 36, head: 21, shadow: 1.1, walk: { row: 0, from: 0, n: 4, fps: 11 }, idle: { row: 0, from: 1, n: 1, fps: 1 }, attack: { row: 0, from: 0, n: 4, fps: 0 }, die: { row: 4, from: 0, n: 4, fps: 12 }, dieByDir: true },
+  // 공격 줄: 일어섬, 치켜듦 둘, 내리찍음 둘
+  bear: { tex: 'lpc-bear', cols: 10, crisp: true, zoom: 0.8, foot: 148, mid: 108, head: 39, shadow: 2.2, walk: { row: 0, from: 0, n: 5, fps: 7 }, run: { row: 4, from: 5, n: 5, fps: 13 }, idle: { row: 0, from: 0, n: 1, fps: 1 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 9 }, dieByDir: true },
+  // 공격 줄: 웅크림 둘, 뛰어듦 둘, 내려섬 (Fox 가 한 장면씩 고른다). 서 있을 때는 꼬리를 흔든다
+  fox: { tex: 'lpc-fox', cols: 10, crisp: true, foot: 88, mid: 68, head: 30, shadow: 1.2, walk: { row: 0, from: 0, n: 5, fps: 13 }, idle: { row: 4, from: 5, n: 5, fps: 6 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 13 }, dieByDir: true },
   // 울부짖는 줄: 구르기. 받아치는 자세 · 찌르기는 공격 줄의 한 장면에 멈춘다 (Vice.ts)
   vice: { tex: 'lpc-vice', cols: 10, crisp: true, zoom: 0.75, foot: 220, mid: 160, head: 60, shadow: 1.6, walk: { row: 0, from: 0, n: 5, fps: 8 }, idle: { row: 0, from: 4, n: 2, fps: 2 }, attack: { row: 0, from: 5, n: 5, fps: 0 }, die: { row: 4, from: 0, n: 5, fps: 5 }, dieByDir: true, howl: { row: 4, from: 5, n: 5, fps: 0, pace: 1 } },
   // 발 없이 떠 있다
@@ -484,8 +486,9 @@ function lookName(scene: Phaser.Scene, name: string): string {
 /** 이 지도에서 그 몬스터가 쓰는 그림 (변종 색을 미리 만들 때) */
 export function sheetOf(scene: Phaser.Scene, kind: string): string {
   const name = lookName(scene, kind);
-  const tex = name in SKINS ? SKINS[name as keyof typeof SKINS].tex : `lpc-${kind}`;
-  return isCute((scene as unknown as { map?: MapDef }).map) && !name.startsWith('cute-') ? softSheet(scene, tex) : tex;
+  const def: SkinDef | null = name in SKINS ? SKINS[name as keyof typeof SKINS] : null;
+  const tex = def?.tex ?? `lpc-${kind}`;
+  return isCute((scene as unknown as { map?: MapDef }).map) && !name.startsWith('cute-') && !def?.crisp ? softSheet(scene, tex) : tex;
 }
 
 export function dirOf(angle: number): Dir {
