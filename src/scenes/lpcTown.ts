@@ -22,6 +22,7 @@ export function preloadTown(scene: Phaser.Scene) {
   // 구해 온 사람들 (entities/Folk.ts)
   scene.load.spritesheet('lpc-hunter', 'assets/lpc/hunter.png', { frameWidth: 96, frameHeight: 96 });
   scene.load.spritesheet('lpc-folk', 'assets/lpc/folk.png', { frameWidth: 96, frameHeight: 96 });
+  scene.load.spritesheet('winter-folk', 'assets/lpc/winter-folk.png', { frameWidth: 64, frameHeight: 64 });
   scene.load.spritesheet('lpc-dog', 'assets/lpc/dog.png', { frameWidth: 64, frameHeight: 80 });
 }
 

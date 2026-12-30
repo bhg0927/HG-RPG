@@ -1,8 +1,9 @@
-"""긴 겨울의 사람들: 큰 얼굴 여섯과 창병 하랄의 몸. 받은 그림 없이 여기서 바로 그린다.
+"""긴 겨울의 사람들: 큰 얼굴 여섯, 창병 하랄의 몸, 호수의 네 사람 몸. 받은 그림 없이 여기서 바로 그린다.
 
-python3 art/people/build.py [폴더]   (Pillow · numpy 필요) → public/assets/lpc/{winter-busts,merc-lancer}.png
+python3 art/people/build.py [폴더]   (Pillow · numpy 필요) → public/assets/lpc/{winter-busts,merc-lancer,winter-folk}.png
   winter-busts  한 칸 48도트. 한 줄에 여섯(단장 · 하랄 · 아르네 · 시그리드 · 오스발 · 베른트), 줄은 표정(보통 · 기쁨 · 슬픔 · 놀람)
   merc-lancer   한 칸 56도트, 한 줄에 여섯. 네 줄(위 · 왼쪽 · 아래 · 오른쪽)씩 걷기 여섯 / 서기 여섯 / 찌르기 다섯
+  winter-folk   한 칸 32도트, 한 줄에 여섯(서기 둘 · 걷기 넷). 한 사람이 네 줄(위 · 왼쪽 · 아래 · 오른쪽): 아르네 · 시그리드 · 오스발 · 베른트
 """
 import sys
 from pathlib import Path
@@ -289,8 +290,82 @@ def lancer():
         for c, im in enumerate(row): sh.paste(im, (c * 56, r * 56))
     return sh
 
+# ---------- 호수의 네 사람 몸 (32도트 칸, 발은 가운데 x = 16 · y = 29) ----------
+def folk(who, way, step=0, bob=0):
+    p = Pic(32); b = bob; side, up = way == 'side', way == 'up'
+    coat, boot, hair, skin = {'arne': ((146, 98, 66), (84, 64, 72), (176, 112, 58), FAIR), 'sigrid': ((62, 132, 96), (112, 76, 60), (196, 82, 54), FAIR),
+                              'osvald': ((206, 158, 62), (112, 84, 70), (164, 166, 180), FAIR), 'bernt': ((128, 84, 164), (92, 66, 76), (238, 238, 248), TAN)}[who]
+    trim = {'arne': (226, 214, 196), 'sigrid': GOLD, 'osvald': (222, 200, 156), 'bernt': (150, 96, 58)}[who]
+    lo = dark(coat); robe = who == 'osvald'
+    # 뒤로 늘어진 긴 머리 (베른트)
+    if who == 'bernt' and not up: p.part(('p', [(9, 14 + b), (22, 14 + b), (22, 24 + b), (19, 25 + b), (12, 25 + b), (9, 24 + b)] if not side else [(8, 14 + b), (15, 14 + b), (14, 25 + b), (9, 25 + b), (7, 22 + b)], dark(hair, .18)))
+    for s in (-1, 1):
+        x, k = (15 + s * step * 2, 1 if step and s * step < 0 else 0) if side else (16 + s * 2 - (s > 0), 1 if step == s else 0)
+        c = dark(boot) if side and s < 0 else boot; p.part(('r', (x - 1, 26, x + 1 if side else x + 1, 29 - k), c))
+    w = 3 if side else 5
+    p.part(('p', [(16 - w, 20 + b), (15 + w, 20 + b), (16 + w, 27 if robe else 26 + b), (15 - w, 27 if robe else 26 + b)], coat), ('+r', (16 + w - 2, 19, 18 + w, 29), lo))
+    if who == 'arne': p.part(('r', (15 - w, 25 + b, 16 + w, 26 + b), trim), ('+r', (14 + w, 25 + b, 18 + w, 27 + b), dark(trim, .2)), rim=False)
+    if who == 'sigrid' and not up: p.on(('r', (15, 21 + b, 16, 26 + b), (232, 220, 196)))
+    if who in ('osvald', 'bernt'):  # 비스듬히 멘 밧줄 · 가방끈
+        q = [(16 - w, 21 + b), (15 + w, 25 + b)]; p.on(('l', q if up else [(31 - x, y) for x, y in q], trim))
+        if who == 'osvald': p.on(('d', [(x, y) for x, y in [(12, 21 + b), (14, 22 + b), (16, 23 + b), (18, 24 + b)] if not side], dark(trim)), ('l', [(16 - w, 24 + b), (13 + w, 24 + b)], dark(trim, .15)))
+        elif not side: x = 21 if up else 8; p.part(('r', (x, 24 + b, x + 3, 27 + b), trim), ('+r', (x, 26 + b, x + 3, 27 + b), dark(trim)))
+        else: p.part(('r', (11, 24 + b, 14, 27 + b), trim), ('+r', (11, 26 + b, 14, 27 + b), dark(trim)))
+    # 팔
+    sw = step
+    if side: p.part(('r', (15 + sw, 21 + b, 16 + sw, 24 + b), dark(coat, .15)), ('r', (15 + sw, 24 + b, 16 + sw, 25 + b), skin))
+    else:
+        for s in (0, 1): x = 21 if s else 9; y = 24 + b + (sw if s else -sw); p.part(('r', (x, 21 + b, x + 1, y - 1), lo if s else coat), ('r', (x, y, x + 1, y), skin))
+    if who == 'arne': p.part(('e', (15 - w, 18 + b, 16 + w, 22 + b), trim), ('+r', (17, 21 + b, 24, 23 + b), dark(trim, .2)))
+    o = 1 if side else 0
+    # 머리
+    if not up:
+        p.part(('p', [(11 + o, 11 + b), (20 + o, 11 + b), (21 + o, 13 + b), (21 + o, 16 + b), (19 + o, 18 + b), (12 + o, 18 + b), (10 + o, 16 + b), (10 + o, 13 + b)], skin), ('+l', [(12 + o, 18 + b), (19 + o, 18 + b)], dark(skin, .22)))
+        e = [(20, 14)] if side else [(13, 14), (18, 14)]
+        if who == 'arne' and not side: p.on(('d', [(12, 15 + b), (13, 14 + b), (14, 15 + b), (17, 15 + b), (18, 14 + b), (19, 15 + b)], INK))
+        else: p.on(*[('r', (x, y + b, x, y + 1 + b), INK) for x, y in e])
+        p.on(('d', [(18, 16 + b)] if side else [(12, 16 + b), (19, 16 + b)], (240, 156, 124)))
+    H = hair; Hl, Hd = light(H, .6), dark(H, .28)
+    if who == 'arne':
+        if not up: p.part(('p', [(13, 17 + b), (18, 17 + b), (20, 18 + b), (11, 18 + b)] if not side else [(18, 17 + b), (21, 17 + b), (22, 18 + b), (17, 18 + b)], H), line=dark(H, .6))
+        B = (64, 110, 176); p.part(('p', [(10, 11 + b), (11, 7 + b), (14, 5 + b), (17, 5 + b), (20, 7 + b), (21, 11 + b)], B), ('+p', [(17, 4 + b), (22, 7 + b), (22, 12 + b), (18, 12 + b)], dark(B)), ('+l', [(12, 8 + b), (14, 6 + b)], light(B)))
+        D = dark(SNOW, .22)
+        for x, c in ([(12, SNOW)] if side else [(8, SNOW), (21, D)]): p.part(('r', (x, 12 + b, x + 2, 17 + b), c))
+        if up: p.part(('r', (10, 12 + b, 21, 17 + b), dark(B)), ('+r', (10, 12 + b, 17, 17 + b), B))
+        p.part(('p', [(8, 10 + b), (10, 9 + b), (21, 9 + b), (23, 10 + b), (23, 11 + b), (8, 11 + b)], SNOW), ('+r', (18, 8 + b, 24, 13 + b), D), ('+d', [(12, 11 + b), (15, 10 + b)], D))
+        if not up: p.on(*([('r', (20, 14 + b, 20, 15 + b), INK)] if side else [('d', [(12, 15 + b), (13, 14 + b), (14, 15 + b), (17, 15 + b), (18, 14 + b), (19, 15 + b)], INK)]))
+    elif who == 'osvald':
+        if up: p.part(('p', [(10, 13 + b), (11, 9 + b), (14, 7 + b), (17, 7 + b), (20, 9 + b), (21, 13 + b), (20, 18 + b), (11, 18 + b)], skin), ('+r', (9, 13 + b, 22, 19 + b), H), ('+r', (18, 13 + b, 22, 19 + b), Hd), ('+l', [(12, 10 + b), (14, 8 + b)], light(skin, .7)))
+        else:
+            p.part(('p', [(10 + o, 12 + b), (11 + o, 9 + b), (14 + o, 7 + b), (17 + o, 7 + b), (20 + o, 9 + b), (21 + o, 12 + b)], skin), ('+l', [(12 + o, 10 + b), (14 + o, 8 + b)], light(skin, .7))); p.on(('l', [(11 + o, 12 + b), (20 + o, 12 + b)], skin))
+            if side: p.part(('r', (10, 12 + b, 14, 16 + b), H)); p.part(('p', [(14, 17 + b), (21, 17 + b), (22, 18 + b), (19, 22 + b), (16, 20 + b)], H), ('+l', [(16, 20 + b), (19, 22 + b)], Hd))
+            else:
+                for x, c in ((9, H), (21, Hd)): p.part(('r', (x, 12 + b, x + 1, 16 + b), c))
+                p.part(('p', [(11, 17 + b), (20, 17 + b), (20, 18 + b), (17, 22 + b), (14, 22 + b), (11, 18 + b)], H), ('+p', [(17, 16 + b), (21, 16 + b), (21, 19 + b), (17, 23 + b)], Hd)); p.on(('l', [(14, 17 + b), (17, 17 + b)], light(H, .5)))
+            p.on(('r', (14, 12 + b, 21, 13 + b) if side else (11, 12 + b, 20, 13 + b), skin), *[('r', (x, 14 + b, x, 15 + b), INK) for x, _ in e])
+    else:
+        long = who == 'bernt'
+        if up: p.part(('p', [(9, 13 + b), (11, 8 + b), (14, 6 + b), (17, 6 + b), (20, 8 + b), (22, 13 + b), (22, (24 if long else 17) + b), (19, (25 if long else 19) + b), (12, (25 if long else 19) + b), (9, (24 if long else 17) + b)], H), ('+p', [(18, 5 + b), (23, 10 + b), (23, 26 + b), (19, 26 + b)], Hd), ('+l', [(12, 9 + b), (14, 7 + b)], Hl), ('+l', [(15, 14 + b), (15, 18 + b)], Hd))
+        elif side: p.part(('p', [(9, 17 + b), (9, 12 + b), (11, 8 + b), (15, 6 + b), (19, 7 + b), (22, 10 + b), (22, 12 + b), (19, 12 + b), (16, 14 + b), (14, 14 + b), (14, 18 + b), (11, 18 + b)], H), ('+r', (8, 15 + b, 14, 19 + b), Hd), ('+l', [(12, 10 + b), (15, 8 + b)], Hl))
+        else: p.part(('p', [(9, 16 + b), (9, 12 + b), (11, 8 + b), (14, 6 + b), (17, 6 + b), (20, 8 + b), (22, 12 + b), (22, 16 + b), (20, 13 + b), (17, 11 + b), (14, 11 + b), (11, 13 + b)], H), ('+p', [(18, 5 + b), (23, 10 + b), (23, 17 + b), (19, 12 + b)], Hd), ('+l', [(12, 9 + b), (14, 7 + b)], Hl))
+        if long: V = (128, 84, 164); p.on(('l', [(10, 11 + b), (21, 11 + b)] if up else [(11, 10 + b), (20 + o, 10 + b)], V), ('l', [(18, 11 + b), (21, 11 + b)] if up else [(18, 10 + b), (20 + o, 10 + b)], dark(V)))
+        else:
+            for x, c in ([(12, H)] if side else [(9, H), (20, Hd)]):  # 땋은 머리
+                for k in range(3): p.part(('r', (x, 17 + b + k * 2, x + 2, 18 + b + k * 2), light(c, .2) if k % 2 else c), line=dark(H, .7))
+                p.on(('r', (x, 23 + b, x + 2, 23 + b), GOLD))
+            x = 11 if up else 14 if side else 19; p.part(('p', [(x - 1, 9 + b), (x, 8 + b), (x + 1, 8 + b), (x + 2, 9 + b), (x + 2, 10 + b), (x + 1, 11 + b), (x, 11 + b), (x - 1, 10 + b)], (150, 226, 250)), ('+r', (x, 9 + b, x + 1, 10 + b), (255, 246, 190)), line=(48, 92, 150))
+    return p.im
+
+def folks():
+    sh = Image.new('RGBA', (6 * 32, 16 * 32))
+    for i, who in enumerate(('arne', 'sigrid', 'osvald', 'bernt')):
+        for j, way in enumerate(('up', 'side', 'down', 'side')):
+            for k, (st, b) in enumerate(((0, 0), (0, 1), (1, 0), (0, 0), (-1, 0), (0, 0))):
+                im = folk(who, way, st, b); sh.paste(im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if j == 1 else im, (k * 32, (i * 4 + j) * 32))
+    return sh
+
 if __name__ == '__main__':
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else None  # 폴더를 주면 게임에 넣지 않고 거기에 둔다
-    for name, im in (('winter-busts', busts()), ('merc-lancer', lancer())):
+    for name, im in (('winter-busts', busts()), ('merc-lancer', lancer()), ('winter-folk', folks())):
         im = im.resize((im.width * 2, im.height * 2), Image.Resampling.NEAREST)
         im.save(out / f'{name}.png') if out else save(im, f'{name}.png')

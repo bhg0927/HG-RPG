@@ -6,7 +6,6 @@ import type { MercId } from '../data/mercs';
 import type { Mood } from '../data/chapters';
 import { HAS_CUTE, urlOf } from '../scenes/cute';
 import { run } from '../state/game';
-import { DYES, dyedCanvas } from './dye';
 import { esc } from './panel';
 import { pixelIcon } from './pixelIcons';
 
@@ -20,7 +19,9 @@ const FACES = [
 ] as const;
 const FACE_COLS = 9;
 /** 그림판에 없고 파일이 따로 있는 얼굴 (긴 겨울) */
-const LONE_FACES = ['stag', 'vice', 'nameless', 'bear', 'fox', 'lancer'];
+const LONE_FACES = ['stag', 'vice', 'nameless', 'bear', 'fox'];
+/** 긴 겨울의 사람들 (winter-busts.png 의 순서). 어느 그림에서나 이것을 쓴다. 줄은 표정: 보통 다음에 MOODS */
+const WINTER_BUSTS = ['leader', 'lancer', 'sledder', 'herbalist', 'ringer', 'runner'];
 /** 새 그림에서 큰 얼굴이 따로 있는 사람들 (busts.png 의 순서) */
 const BUSTS = [
   'merchant', 'smith', 'elder', 'captain', 'archer', 'warden',
@@ -32,7 +33,7 @@ const BUST_COLS = 6;
 /** 표정 하나가 네 줄. 보통 표정이 맨 위이고 그 아래로 이 순서 */
 const BUST_ROWS = 4;
 const MOODS: Mood[] = ['happy', 'sad', 'shock'];
-if (typeof Image !== 'undefined') for (const src of HAS_CUTE ? [urlOf('portraits'), urlOf('busts')] : ['assets/lpc/portraits.png']) if (src) new Image().src = src;
+if (typeof Image !== 'undefined') for (const src of ['assets/lpc/winter-busts.png', ...(HAS_CUTE ? [urlOf('portraits'), urlOf('busts')] : ['assets/lpc/portraits.png'])]) if (src) new Image().src = src;
 
 /** 새 그림이 있으면 얼굴도 새 그림판으로 (칸의 순서는 같다) */
 let facesSet = false;
@@ -45,41 +46,11 @@ function syncFaces() {
   }
 }
 
-/** 옷 색을 바꾼 사람의 얼굴 (표정마다 하나). 그림을 다 받기 전에는 빈 채로 두지 않고 본뜬 얼굴을 쓴다 */
-const dyed = new Map<string, string>();
-let sheet: HTMLImageElement | null = null;
-/** 어느 얼굴이든 처음 그릴 때 받아 두어, 물들인 얼굴이 나올 때는 이미 와 있게 */
-function dyeSheet(): HTMLImageElement {
-  if (!sheet) {
-    sheet = new Image();
-    sheet.src = HAS_CUTE ? new URL(urlOf('busts'), document.baseURI).href : 'assets/lpc/portraits.png';
-  }
-  return sheet;
-}
-function dyedFace(id: string, mood?: Mood): string | null {
-  const sheet = dyeSheet();
-  const key = `${id}-${(HAS_CUTE && mood) || ''}`;
-  if (dyed.has(key)) return dyed.get(key)!;
-  if (!sheet.complete || !sheet.naturalWidth) return null;
-  const d = DYES[id];
-  const cols = HAS_CUTE ? BUST_COLS : FACE_COLS;
-  const i = HAS_CUTE ? BUSTS.indexOf(d.base) : FACES.indexOf(d.base as (typeof FACES)[number]);
-  const S = sheet.naturalWidth / cols;
-  const row = Math.floor(i / cols) + (HAS_CUTE && mood ? BUST_ROWS * (MOODS.indexOf(mood) + 1) : 0);
-  const url = dyedCanvas(sheet, (i % cols) * S, row * S, S, S, d).toDataURL();
-  dyed.set(key, url);
-  return url;
-}
-
 /** 몬스터 · 용병 · 주민 얼굴. cls 에 'unknown' 을 주면 검은 그림자로 */
 export function face(id: string | MercId | NpcId, cls = '', mood?: Mood): string {
   syncFaces();
-  dyeSheet();
-  if (id in DYES) {
-    const url = dyedFace(id, mood);
-    if (url) return `<span class="face ${HAS_CUTE ? 'bust' : ''} ${cls}"><i style="background:url(${url}) center/100% no-repeat"></i></span>`;
-    id = DYES[id].base;
-  }
+  const w = WINTER_BUSTS.indexOf(id);
+  if (w >= 0) return `<span class="face winter ${cls}"><i style="--c:${w};--r:${mood ? MOODS.indexOf(mood) + 1 : 0}"></i></span>`;
   const b = HAS_CUTE ? BUSTS.indexOf(id) : -1;
   if (b >= 0) return `<span class="face bust ${cls}"><i style="--c:${b % BUST_COLS};--r:${Math.floor(b / BUST_COLS) + BUST_ROWS * (mood ? MOODS.indexOf(mood) + 1 : 0)}"></i></span>`;
   if (id === 'hero') return ''; // 예전 그림에는 주인공 얼굴이 없다

@@ -59,7 +59,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   'merc-warden': [96, 96],
   'merc-healer': [96, 96],
   'merc-mage': [96, 96],
-  'merc-lancer': [96, 96],
+  'merc-lancer': [112, 112],
 };
 
 /** 이 지도에 나오는 모두 (보스가 부르는 졸개까지) */
