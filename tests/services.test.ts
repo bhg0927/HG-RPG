@@ -80,6 +80,9 @@ describe('대장간', () => {
   });
   it('가 본 지역의 재료만', () => {
     expect(knownMaterials({ visited: [], deepest: 0 })).toEqual(['jelly', 'fang', 'ore']);
+    expect(knownMaterials({ visited: ['forest'], deepest: 0 })).not.toContain('wing');
+    expect(knownMaterials({ visited: ['mine'], deepest: 0 })).toContain('wing'); // 박쥐는 광산에도 있다
+    expect(knownMaterials({ visited: [], deepest: 1 })).toContain('wing');
     expect(knownMaterials({ visited: ['forest', 'mine'], deepest: 3 })).toEqual(['jelly', 'fang', 'wing', 'pelt', 'bone', 'ore']);
   });
 });

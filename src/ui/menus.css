@@ -122,7 +122,6 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .trail .now small { color: var(--ink); font-weight: 700; }
 .notes { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .notes li { padding: 7px 4px; border-bottom: 1px solid rgba(255, 220, 150, 0.1); }
-.been { margin: 4px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); }
 .tag { padding: 3px 10px; border-radius: 12px; font-size: 12.5px; background: rgba(255, 214, 140, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.2); }
 .tag.off { color: var(--ink-3); background: none; }
 

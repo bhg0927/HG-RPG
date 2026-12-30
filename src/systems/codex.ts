@@ -22,7 +22,7 @@ export interface CodexMonster {
 export const CODEX_MONSTERS: CodexMonster[] = [
   { kind: 'slime', name: '슬라임', where: '변경 초원' },
   { kind: 'goblin', name: '고블린', where: '변경 초원 · 초소 지하' },
-  { kind: 'bat', name: '박쥐', where: '시련의 굴' },
+  { kind: 'bat', name: '박쥐', where: '버려진 광산 · 시련의 굴' },
   { kind: 'elite', name: '고블린 정예', where: '초소 지하 · 시련의 굴' },
   { kind: 'goldslime', name: '황금 슬라임', where: '어디서나 (드묾)' },
   { kind: 'treasure', name: '보물 고블린', where: '사냥터 (드묾)' },

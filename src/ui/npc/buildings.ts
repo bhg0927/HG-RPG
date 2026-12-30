@@ -1,7 +1,7 @@
 /**
  * 건물 안: 여관 · 파수탑 · 기사단 회관
  */
-import { GIANT_DEFS, GIANTS } from '../../data/giants';
+import { GIANTS } from '../../data/giants';
 import { HUNTERS } from '../../data/hunters';
 import type { RegionId } from '../../data/items';
 import { MAPS } from '../../data/maps';
@@ -10,11 +10,10 @@ import { type Scene, SCENES } from '../../data/story';
 import { NIGHT_FOES, VARIANTS } from '../../data/variants';
 import { run } from '../../state/game';
 import { dayIndex, isNight, phaseAt, restTo } from '../../systems/daytime';
-import { GIANT_REGIONS, giantGear, giantState } from '../../systems/giants';
+import { GIANT_REGIONS, giantState } from '../../systems/giants';
 import { restPrice } from '../../systems/services';
-import { iconHtml } from '../icons';
-import { face, goldHtml, subTabs } from '../parts';
-import { type Actions, esc, show, view } from '../panel';
+import { face, goldHtml } from '../parts';
+import { type Actions, esc, show } from '../panel';
 import { ui } from '../ui';
 import { playChapter, readClue } from './story';
 
@@ -99,10 +98,6 @@ function replay(sc: Scene, i = 0) {
 export function renderHall() {
   const s = run.save;
   const acts: Actions = {
-    sub: (el) => {
-      view.hallSub = el.dataset.id as typeof view.hallSub;
-      renderHall();
-    },
     replay: (el) => {
       const sc = SCENES.find((x) => x.id === el.dataset.id);
       if (sc) replay(sc);
@@ -113,40 +108,24 @@ export function renderHall() {
     },
     clue: (el) => readClue(el.dataset.id as ClueId, renderHall),
   };
-  let body: string;
-  if (view.hallSub === 'story') {
-    const scene = (sc: Scene) =>
-      sc.seen(s.flags)
-        ? `<div class="card">${face(sc.face ?? '')}<div class="c-main"><div class="c-title">${esc(sc.name)}</div><p>${esc(sc.pages[0].title)}</p></div><div class="c-side"><button data-act="replay" data-id="${sc.id}">다시 보기</button></div></div>`
-        : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기</p></div></div>`;
-    const chapter = (c: Chapter) =>
-      s.story.seen.includes(c.id)
-        ? `<div class="card">${face(c.face)}<div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(CHAPTER_NOTE)}</p></div><div class="c-side"><button data-act="chapter" data-id="${c.id}">다시 보기</button></div></div>`
-        : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>${esc(c.hint ?? '아직 보지 못한 이야기')}</p></div></div>`;
-    // 우두머리를 쓰러뜨린 장면 바로 뒤에 그다음 요새 장면
-    body = SCENES.map((sc, i) => scene(sc) + (i ? chapter(CHAPTERS[i - 1]) : '')).join('');
-    // 뒷이야기는 엔딩을 본 뒤에만 자리가 보인다
-    if (s.flags.dragonDefeated) body += `<h4 class="sect">뒷이야기</h4>${CHAPTERS.filter((c) => c.when).map(chapter).join('')}`;
-    const found = CLUES.filter((c) => s.story.clues.includes(c.id));
-    body += `<h4 class="sect">옛 기사단의 단서 <small>${found.length} / ${CLUES.length}</small></h4>${found
-      .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(MAPS[c.map].name)} · ${esc(MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name)}</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
-      .join('')}${found.length < CLUES.length ? '<p class="note">넓은 지역의 명소에서 반짝이는 자리 조사. 가 본 지역의 소문은 메뉴 → 수첩.</p>' : ''}`;
-    body += ECHOES.filter((c) => s.story.clues.includes(c.id))
-      .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>시련의 굴 · 봉인의 균열</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
-      .join('');
-  } else {
-    body = GIANT_DEFS.map((g) => {
-      const n = s.codex.kills[g.kind] ?? 0;
-      const region = GIANT_REGIONS.find((r) => GIANTS[r] === g)!;
-      if (!n) return `<div class="card lock">${face(g.kind, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>빈 받침대. ${s.visited.includes(region) ? `${esc(MAPS[region].name)}의 거인` : '아직 모르는 거인'}</p></div></div>`;
-      const gear = giantGear(region);
-      const have = gear.filter((b) => s.codex.items.includes(b.id));
-      return `<div class="card">${face(g.kind)}<div class="c-main"><div class="c-title">${esc(g.name)}<small>${n}번 처치</small></div><p>${esc(MAPS[region].name)} · 장비 ${have.length}/${gear.length}</p><div class="hall-gear">${gear.map((b) => (have.includes(b) ? iconHtml(b.id) : '<span class="ico none">?</span>')).join('')}</div></div></div>`;
-    }).join('');
-  }
-  const tabs = subTabs(view.hallSub, [
-    { id: 'story', label: '지난 이야기' },
-    { id: 'giant', label: `거인 전리품 ${GIANT_DEFS.filter((g) => s.codex.kills[g.kind]).length}/${GIANT_DEFS.length}` },
-  ]);
-  show(`${head('기사단 회관', s.flags.dragonDefeated ? '벽에 걸린 금빛 깃발' : '벽에 걸린 낡은 깃발')}${tabs}<div class="ui-scroll list">${body}</div>`, acts, { closable: true, wide: true, cls: 'keep', view: `hall:${view.hallSub}` });
+  const scene = (sc: Scene) =>
+    sc.seen(s.flags)
+      ? `<div class="card">${face(sc.face ?? '')}<div class="c-main"><div class="c-title">${esc(sc.name)}</div><p>${esc(sc.pages[0].title)}</p></div><div class="c-side"><button data-act="replay" data-id="${sc.id}">다시 보기</button></div></div>`
+      : `<div class="card lock">${face(sc.face ?? '', 'unknown')}<div class="c-main"><div class="c-title">???</div><p>아직 보지 못한 이야기</p></div></div>`;
+  const chapter = (c: Chapter) =>
+    s.story.seen.includes(c.id)
+      ? `<div class="card">${face(c.face)}<div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(CHAPTER_NOTE)}</p></div><div class="c-side"><button data-act="chapter" data-id="${c.id}">다시 보기</button></div></div>`
+      : `<div class="card lock">${face(c.face, 'unknown')}<div class="c-main"><div class="c-title">???</div><p>${esc(c.hint ?? '아직 보지 못한 이야기')}</p></div></div>`;
+  // 우두머리를 쓰러뜨린 장면 바로 뒤에 그다음 요새 장면
+  let body = SCENES.map((sc, i) => scene(sc) + (i ? chapter(CHAPTERS[i - 1]) : '')).join('');
+  // 뒷이야기는 엔딩을 본 뒤에만 자리가 보인다
+  if (s.flags.dragonDefeated) body += `<h4 class="sect">뒷이야기</h4>${CHAPTERS.filter((c) => c.when).map(chapter).join('')}`;
+  const found = CLUES.filter((c) => s.story.clues.includes(c.id));
+  body += `<h4 class="sect">옛 기사단의 단서 <small>${found.length} / ${CLUES.length}</small></h4>${found
+    .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>${esc(MAPS[c.map].name)} · ${esc(MAPS[c.map].open!.places.find((p) => p.id === c.place)!.name)}</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
+    .join('')}${found.length < CLUES.length ? '<p class="note">넓은 지역의 명소에서 반짝이는 자리 조사. 가 본 지역의 소문은 메뉴 → 수첩.</p>' : ''}`;
+  body += ECHOES.filter((c) => s.story.clues.includes(c.id))
+    .map((c) => `<div class="card"><div class="c-main"><div class="c-title">${esc(c.name)}</div><p>시련의 굴 · 봉인의 균열</p></div><div class="c-side"><button data-act="clue" data-id="${c.id}">읽기</button></div></div>`)
+    .join('');
+  show(`${head('기사단 회관', s.flags.dragonDefeated ? '벽에 걸린 금빛 깃발' : '벽에 걸린 낡은 깃발')}<div class="ui-scroll list">${body}</div>`, acts, { closable: true, wide: true, cls: 'keep', view: 'hall' });
 }

@@ -8,7 +8,7 @@ import { MINUS_STATS, OPT_CAP, type OptKey, PERCENT_STATS, STAT_LABEL, WEAPON_LA
 import { MERCS } from '../../data/mercs';
 import { SETS } from '../../data/sets';
 import { KEYSTONE_LEVEL, SKILL_BY_ID } from '../../data/skills';
-import { build, equippedItems, persist, POTION_MAX, run, stats } from '../../state/game';
+import { build, equippedItems, persist, run, stats } from '../../state/game';
 import { BOSSES, clearedStage } from '../../systems/awaken';
 import { buildFx, setCounts } from '../../systems/build';
 import { EMBER_BREAK_EVERY, emberBreaks, emberSpent } from '../../systems/ember';
@@ -22,7 +22,7 @@ import { CRIT_CAP, expToNext, MAX_LEVEL } from '../../systems/progression';
 import { keystoneOf, skillEffects } from '../../systems/skills';
 import { earnedTitles, titleName, TITLES } from '../../systems/titles';
 import { iconHtml, lootHtml } from '../icons';
-import { goldHtml, meter, subTabs } from '../parts';
+import { meter, subTabs } from '../parts';
 import { renderMenu } from './index';
 
 const num = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 1 });
@@ -133,7 +133,6 @@ function log(): string {
   const s = run.save;
   const row = (k: string, v: string | number) => `<div class="line"><span>${esc(k)}</span><b>${v}</b></div>`;
   return `<div class="ui-scroll">
-    <h4 class="sect">가진 것</h4>${row('골드', goldHtml(s.gold))}${row('물약', `${s.potions} / ${POTION_MAX}`)}${row('봉인석 파편', `${s.shards} / 5`)}
     <h4 class="sect">싸움</h4>${row('처치한 몬스터', num(s.stats.kills))}${row('최고 연속 처치', num(s.stats.bestCombo))}${row('시련의 굴 최고', s.deepest ? `지하 ${s.deepest}층` : '-')}
     ${row('주운 전설 장비', num(s.stats.legendaries))}${row('쓰러진 횟수', num(s.stats.deaths))}${row('플레이 시간', fmtTime(s.stats.playMs))}
     ${s.flags.dragonDefeated ? `<h4 class="sect">각성 처치 단계</h4>${BOSSES.map((b) => row(b.short, clearedStage(s.awaken, b.id) || '-')).join('')}` : ''}</div>`;

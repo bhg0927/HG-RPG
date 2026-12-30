@@ -8,7 +8,7 @@ import { SWAP_RATE, SWAP_RATE_ORE } from '../../data/services';
 import { failRefund, knownMaterials, salvage, swapMaterials, swapRate } from '../../systems/services';
 import { GEMS, GEM_MAX_GRADE, GEM_TYPES, mergeGold } from '../../data/gems';
 import { OWN_RARITY, RARITIES, SLOTS, SLOT_LABEL, type Item, type Slot } from '../../data/items';
-import { INVENTORY_MAX, POTION_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
+import { INVENTORY_MAX, addItem, changed, persist, removeItem, run } from '../../state/game';
 import { addMaterials, canAfford, craftTier, pay, rerollAffixes } from '../../systems/crafting';
 import { gemColor, gemKey, gemName, gemStat, merge, parseGem } from '../../systems/gems';
 import { bulkSellable, canTransfer, enhanceChance, enhanceCost, itemName, itemStats, transferCost, transferPlus } from '../../systems/items';
@@ -120,9 +120,9 @@ export function renderSmith() {
   } else if (view.smithTab === 'craft') {
     const tier = craftTier(!!s.flags.chiefDefeated, s.deepest, !!s.flags.wolfDefeated, !!s.flags.golemDefeated, !!s.flags.hydraDefeated, !!s.flags.dragonDefeated);
     const rows = RECIPES.map((r) => {
-      const full = r.kind === 'potion' ? s.potions >= POTION_MAX : s.inventory.length >= INVENTORY_MAX;
-      const art = r.kind === 'potion' ? lootHtml('potion') : iconHtml(CRAFT_ART[r.id] ?? 'copper_ring');
-      return `<div class="card"><span class="gem-box ${r.kind === 'item' ? 'r1' : ''}">${art}</span><div class="c-main"><div class="c-title">${esc(r.name)}${r.kind === 'item' ? `<small>${tier}단계</small>` : ''}</div><p>${esc(r.desc)}</p><div class="cost">${costHtml(r)}</div></div>
+      const full = s.inventory.length >= INVENTORY_MAX;
+      const art = iconHtml(CRAFT_ART[r.id] ?? 'copper_ring');
+      return `<div class="card"><span class="gem-box r1">${art}</span><div class="c-main"><div class="c-title">${esc(r.name)}<small>${tier}단계</small></div><p>${esc(r.desc)}</p><div class="cost">${costHtml(r)}</div></div>
         <div class="c-side"><button data-act="craft" data-id="${r.id}" class="${canAfford(s, r) && !full ? 'primary' : ''}" ${!canAfford(s, r) || full ? 'disabled' : ''}>${full ? '가득' : '제작'}</button></div></div>`;
     }).join('');
     body = `<p class="note">몬스터가 떨어뜨린 재료로 제작. 장비 단계는 우두머리를 쓰러뜨릴 때마다, 시련의 굴을 4층 내려갈 때마다 상승.</p>
@@ -130,15 +130,10 @@ export function renderSmith() {
     acts.craft = (el) => {
       const r = RECIPES.find((x) => x.id === el.dataset.id);
       if (!r || !pay(s, r)) return;
-      if (r.kind === 'potion') {
-        s.potions = Math.min(POTION_MAX, s.potions + 1);
-        ui.toast('물약 제조 완료', 'good');
-      } else {
-        const item = makeItem(tier, Math.random, { slot: r.slot, weapon: r.weapon, minRarity: 1 });
-        addItem(item);
-        sfx(item.rarity >= 3 ? 'legend' : item.rarity >= 2 ? 'rare' : 'success');
-        ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
-      }
+      const item = makeItem(tier, Math.random, { slot: r.slot, weapon: r.weapon, minRarity: 1 });
+      addItem(item);
+      sfx(item.rarity >= 3 ? 'legend' : item.rarity >= 2 ? 'rare' : 'success');
+      ui.toast(`${itemName(item)} 완성!`, 'item', RARITIES[item.rarity].color);
       persist();
       renderSmith();
     };

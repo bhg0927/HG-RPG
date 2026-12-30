@@ -2,14 +2,12 @@
  * 메뉴 「수첩」 탭: 지금 목표 · 봉인석 여정 · 곁가지 소문
  */
 import { esc, type Actions } from '../panel';
-import { MAPS } from '../../data/maps';
 import { run } from '../../state/game';
 import { BOSSES } from '../../systems/awaken';
 import { currentGoal, sideNotes } from '../../systems/journal';
 import { PEOPLE } from '../../data/people';
 import { peopleNotes, saved } from '../../systems/people';
 import { clueNotes } from '../../systems/story';
-import { WAYPOINT_IDS } from '../../systems/travel';
 import { face } from '../parts';
 import { renderMenu } from './index';
 
@@ -37,7 +35,6 @@ export function journalTab(acts: Actions): string {
     const name = done || i === now ? (BOSSES.find((b) => b.id === t.boss)?.short ?? '') : '???';
     return `<div class="${done ? 'done' : i === now ? 'now' : ''}">${face(t.boss, done || i === now ? '' : 'unknown')}<small>${esc(name)}</small></div>`;
   }).join('');
-  const been = WAYPOINT_IDS.filter((id) => s.visited.includes(id));
   const list = (lines: string[]) => `<ul class="notes">${lines.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
   acts.clue = () => {
     cluesShown.add(goal.id);
@@ -53,8 +50,6 @@ export function journalTab(acts: Actions): string {
     <h4 class="sect">봉인석 파편 <small>${s.shards} / 5</small></h4><div class="trail">${trail}</div>
     ${folk.length ? `<h4 class="sect">사람과 부탁 <small>${saved(s.people).length} / ${PEOPLE.length}</small></h4>${list(folk)}` : ''}
     ${notes.length ? `<h4 class="sect">곁가지 소문</h4>${list(notes)}` : ''}
-    <h4 class="sect">가 본 곳 <small>${been.length} / ${WAYPOINT_IDS.length}</small></h4>
-    <p class="been">${been.length ? been.map((id) => esc(MAPS[id].name)).join(' · ') : '아직 없음'}</p>
     <p class="note">가시덤불 · 잔해 · 물 · 용암으로 막힌 길은 보스를 쓰러뜨리면 열림.</p>
   </div>`;
 }

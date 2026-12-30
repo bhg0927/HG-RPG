@@ -89,8 +89,8 @@ export const failRefund = (f: { dragonDefeated: boolean }) => (f.dragonDefeated 
 /** 가 본 지역에서 나는 재료 (철광석은 어디서나) */
 export function knownMaterials(s: { visited: string[]; deepest: number }): MaterialId[] {
   return MATERIAL_IDS.filter((m) => {
-    const home = MATERIAL_HOME[m];
-    return !home || home === 'field' || (home === 'deep' ? s.deepest > 0 : s.visited.includes(home));
+    const homes = [MATERIAL_HOME[m] ?? 'field'].flat();
+    return homes.some((h) => h === 'field' || (h === 'deep' ? s.deepest > 0 : s.visited.includes(h)));
   });
 }
 

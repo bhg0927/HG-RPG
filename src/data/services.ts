@@ -39,5 +39,5 @@ export const INN_REST = 40;
 /** 허수아비 피해를 재는 시간 */
 export const DUMMY_MS = 10000;
 
-/** 재료가 나는 지역 (가 본 뒤에야 바꿀 수 있다). 박쥐 날개는 시련의 굴 */
-export const MATERIAL_HOME: Partial<Record<MaterialId, RegionId | 'deep'>> = { jelly: 'field', fang: 'field', pelt: 'forest', bone: 'mine', venom: 'swamp', scale: 'volcano', wing: 'deep' };
+/** 재료가 나는 지역 (가 본 뒤에야 바꿀 수 있다). 박쥐 날개는 광산과 시련의 굴 */
+export const MATERIAL_HOME: Partial<Record<MaterialId, RegionId | (RegionId | 'deep')[]>> = { jelly: 'field', fang: 'field', pelt: 'forest', bone: 'mine', venom: 'swamp', scale: 'volcano', wing: ['mine', 'deep'] };

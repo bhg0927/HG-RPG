@@ -44,7 +44,6 @@ export const view = {
   swapFrom: null as MaterialId | null,
   /** 훈련장: 우두머리마다 고른 단계 */
   practice: {} as Partial<Record<BossId, number>>,
-  hallSub: 'story' as 'story' | 'giant',
   /** 탭 안의 작은 갈래 */
   skillsSub: 'tech' as 'tech' | 'rune' | 'tree' | 'ember',
   /** 스킬 화면에서 고른 칸 */

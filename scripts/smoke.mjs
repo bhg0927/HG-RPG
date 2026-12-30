@@ -1908,14 +1908,16 @@ async function services() {
   await talk('campfire'); await click('[data-act=c0]'); await page.waitForTimeout(1800);
   const c2 = await page.evaluate(() => [window.rpg.run.save.clock, window.rpg.run.save.gold]);
   if (!(c2[0] > r1[0] + 60000) || c2[1] !== r1[1]) bad(`모닥불에서 쉬기가 안 됨: ${r1} → ${c2}`);
+  // 대장간 제작: 물약은 없고 장비만. 광산에 가 봤으면 박쥐 날개로 바꿀 수 있다
+  await talk('smith'); await click('[data-act=c0]'); await click('[data-tab=craft]'); await look('services-craft', '[data-tab=craft]');
+  if ((await page.$$('[data-act=craft]')).length !== 9) bad('제작 목록이 9개가 아님');
   // 파수탑 · 회관
   await talk('tower'); await look('services-tower');
   if (!(await text()).includes('사냥꾼')) bad('파수탑에 사냥꾼이 없음');
-  await talk('hall'); await look('services-hall', '[data-act=sub][data-id=story]');
+  await talk('hall'); await look('services-hall');
   await click('[data-act=replay][data-id=ending]');
   for (let i = 0; i < 3; i++) await click('[data-act=c0]');
   if (!(await text()).includes('기사단 회관')) bad('이야기를 다 본 뒤 회관으로 안 돌아옴');
-  for (const t of ['giant']) { await click(`[data-act=sub][data-id=${t}]`); await look(`services-hall-${t}`, `[data-act=sub][data-id=${t}]`); }
   // 훈련장: 허수아비를 때리면 피해가 쌓이고, 쓰러지거나 쫓아오지 않는다
   await page.evaluate(() => { window.rpg.ui.close(); const w = window.game.scene.getScene('world'); const d = w.livingEnemies()[0]; window.__d = d; w.player.body.reset(d.x - 20, d.y); });
   const d = await page.evaluate(async () => {
@@ -2004,7 +2006,7 @@ async function story() {
   if ((await save(() => window.rpg.run.save.story.forgave)) !== 'yes') bad('용서로 바꾸지 못함');
   // 회관
   await page.evaluate(() => window.rpg.ui.talk('hall'));
-  await insides(page, 'story-hall'); await click('[data-act=sub][data-id=story]'); await shot(page, 'story-hall');
+  await insides(page, 'story-hall'); await shot(page, 'story-hall');
   await click('[data-act=chapter][data-id=c5]');
   for (let i = 0; i < 7; i++) await click('[data-act=next]');
   await click('[data-act=clue][data-id=helm]'); await click('[data-act=skip]');
@@ -2256,7 +2258,7 @@ async function final() {
   // 파수탑 · 회관
   await talk('tower'); await insides(page, 'final-tower'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; });
   await shot(page, 'final-tower');
-  await talk('hall'); await insides(page, 'final-hall'); await click('[data-act=sub][data-id=story]'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; }); await shot(page, 'final-hall');
+  await talk('hall'); await insides(page, 'final-hall'); await save(() => { const e = document.querySelector('.ui-panel .ui-scroll'); e.scrollTop = 1e5; }); await shot(page, 'final-hall');
   await click('[data-act=chapter][data-id=c5]'); await click('[data-act=skip]');
   if (!(await text()).includes('기사단 회관')) bad('다시 본 뒤 회관으로 안 돌아옴');
   await page.close();
