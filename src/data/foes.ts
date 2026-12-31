@@ -35,7 +35,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   wolf: [64, 80],
   bigwolf: [184, 184],
   slinger: [64, 64],
-  golem: [96, 144],
+  golem: [144, 144],
   skeleton: [128, 128],
   kobold: [128, 128],
   toad: [120, 144],
@@ -49,10 +49,10 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   oldbear: [164, 144],
   fox: [128, 96],
   moonwolf: [264, 264],
-  crystalgiant: [192, 228],
+  crystalgiant: [272, 272],
   mirehydra: [192, 176],
-  lavagiant: [192, 228],
-  giant: [192, 228], // 거인의 터에 다가갈 때만 (scenes/world/giant.ts)
+  lavagiant: [272, 272],
+  giant: [272, 272], // 거인의 터에 다가갈 때만 (scenes/world/giant.ts)
   drake: [104, 82],
   spirit: [64, 80],
   bat: [96, 96],

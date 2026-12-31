@@ -200,9 +200,6 @@
 | 바위 벽 · 버팀목 · 수정 · 상자 · 뼈 (mine.png) | Reemax (Tuomo Untinen), Lanea Zimmerman (Sharm), Hyptosis, Johann C, Daniel Eddeland (daneeklu), Johannes Sjölund (wulax) | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-cavern-and-ruin-tiles |
 | 갱도 문 · 등불 · 연장 · 광석 더미 · 바위 · 수직 굴 (mine.png) | bluecarrot16, Lanea Zimmerman (Sharm), Ivan Voirol, Reemax | CC-BY 4.0 | https://opengameart.org/content/lpc-mine |
 | 광차 · 선로 (mine.png) | Xenodora | CC-BY-SA 3.0 / GPL 3.0 / GPL 2.0 | https://opengameart.org/content/lpc-mine-carts-and-tracks |
-| 골렘 (golem.png) | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
-| 이끼 거인 (giant.png) — 골렘 그림을 두 배로 다듬고 이끼 색을 입힘 | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
-| 수정 거인 · 용암 거인 (crystalgiant.png, lavagiant.png) — 골렘 그림을 두 배로 다듬고 색을 바꿈 | Stephen Challener (Redshrike), William.Thompsonj | OGA-BY 3.0 / CC-BY 3.0 / CC-BY 4.0 / GPL 2.0 / GPL 3.0 | https://opengameart.org/content/lpc-golem |
 
 해골 병사와 코볼트는 [Universal LPC Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) 의 부위를 겹치고 색을 바꾼 것입니다.
 
@@ -289,7 +286,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| bear · bear-face · oldbear · fox · fox-face · bigwolf · bigwolf-face · moonwolf · moonwolf-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「늙은 외눈 곰」 · 「눈여우」 · 「거대 늑대」 · 「달빛 늑대」. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
+| bear · bear-face · oldbear · fox · fox-face · bigwolf · bigwolf-face · moonwolf · moonwolf-face · golem · giant · crystalgiant · lavagiant 와 그 -face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「늙은 외눈 곰」 · 「눈여우」 · 「거대 늑대」 · 「달빛 늑대」 · 골렘 「무쇠심장」 · 이끼 · 수정 · 용암 거인. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
 | vice · vice-face | 이 게임을 위해 AI 이미지 도구로 만듦 | 받아 온 그림 없음 | 없음 | 도트로 다시 찍고 걷기 · 베기 · 구르기 · 무릎 꿇기를 만들어 붙임 (`art/knight/`) |
 | nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 (`art/nameless/build.py`) |
 | merc-lancer · winter-busts · winter-folk | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 창병 하랄의 몸 · 단장과 하랄과 호수의 네 사람 얼굴 · 네 사람의 몸. 남의 그림을 쓰지 않았다 (`art/people/build.py`) |

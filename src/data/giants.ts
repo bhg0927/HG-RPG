@@ -83,7 +83,7 @@ export interface GiantDef {
   say: { wake: string; tip: string; kneel: string; big: string; rage: string; quit: string };
 }
 
-const STONE = { size: 1.5, shadow: 0.55, smash: 7 / 4, kneel: 2, tired: 3, core: 0.27 };
+const STONE = { size: 1.5, shadow: 0.55, smash: 7 / 4, kneel: 2, tired: 3, core: 0.3 };
 
 export const GIANTS: Partial<Record<RegionId, GiantDef>> = {
   field: {

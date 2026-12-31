@@ -35,6 +35,12 @@ class Clay:
             q = p - a; t = np.clip(q @ v / n, 0, 1); d = q - t[:, None] * v
             return np.sqrt((d * d).sum(1)) - (ra + (rb - ra) * t)
         self.add(f, mat, k, part, a, m)
+    def rock(self, at, r, mat, seed=0, k=0, m=np.eye(3), part=0, sides=17, cut=.2):
+        """면이 깎인 바위"""
+        at, r = np.asarray(at, float), np.asarray(r, float); g = np.random.default_rng(seed); i = np.arange(sides) + .5
+        y = 1 - 2 * i / sides; a = i * 2.39996 + seed; n = np.stack([np.sqrt(1 - y * y) * np.cos(a), y, np.sqrt(1 - y * y) * np.sin(a)], 1) + g.normal(0, .17, (sides, 3))
+        n /= np.linalg.norm(n, axis=1)[:, None]; h = 1 - g.random(sides) * cut; n = n / r; s = r.min()
+        self.add(lambda p: (((p - at) @ m) @ n.T - h).max(1) * s, mat, k, part, at, m)
     def ice(self, at, way, h, r, spin=0, mat='ice'):
         """여섯 모난 얼음 기둥. 끝이 뾰족하다"""
         at = np.asarray(at, float); w = unit(way); u = unit(np.cross(w, (.3, .1, 1))); v = np.cross(w, u)
@@ -69,7 +75,7 @@ class Clay:
         d = np.maximum(d, ground)  # 땅 밑으로는 내려가지 않는다
         return (d, who) if full else d
 
-    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5), views=VIEW, zoom=1):
+    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5), views=VIEW, zoom=1, cover=None):
         """view 쪽에서 본 도트 그림. ramps[재질] = 어두운 색부터 밝은 색까지"""
         o = unit(views[view]); y = np.array([0, 1., 0]); back = o * cos(tilt) + y * sin(tilt)
         up = y * cos(tilt) - o * sin(tilt); right = np.cross(y, o)
@@ -90,6 +96,10 @@ class Clay:
         low = np.clip(p[:, 1] / 26, 0, 1)
         lum = lit * (.62 + .38 * hollow) + .07 * low - .05 - np.clip((far[at] - 70) / 9, 0, 1) * .13 * abs(o[2])
         mats = list(ramps); dim = np.array([ramps[k][2] if len(ramps[k]) > 2 else 0 for k in mats]); mi = np.array([mats.index(q[1]) for q in self.parts])[who]; part = np.array([q[3] for q in self.parts])[who]
+        if cover:  # 이끼 · 금처럼 겉에 덮이는 것: cover(재질, 덩어리에서 본 자리, 면의 방향, 덩어리 번호) → 바뀐 재질
+            for i in np.unique(who):
+                _, mat, _, _, a, m = self.parts[i]; s = np.flatnonzero(who == i); q = (p[s] / (1, 1, self.wide) - a) @ m
+                for name, sel in cover(mat, q, n[s], i): mi[s[sel]] = mats.index(name)
         lum = lum - dim[mi]
         # 털결: 몸을 따라 뒤 · 아래로 길게 늘인 무늬. 덩어리에 붙어 함께 움직인다
         for i in np.unique(who):

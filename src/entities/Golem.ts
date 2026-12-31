@@ -43,8 +43,7 @@ export class Golem extends Enemy {
 
   /** 심장석의 높이 */
   private get coreY() {
-    if (!this.skin) return 8;
-    return this.skin.texture.key.includes('cute-') ? 13 : 17; // 새 그림은 웅크리면 가슴이 더 낮다
+    return this.skin ? 15 : 8;
   }
 
   private get pace() {
