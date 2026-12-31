@@ -1,7 +1,8 @@
 /**
- * 겨울의 왕좌에 까는 얼음 바닥과 왕좌 (코드로 그림)
+ * 겨울의 왕좌에 까는 얼음 바닥(코드로 그림)과 왕좌(art/rooms)
  */
 import Phaser from 'phaser';
+import { ROOMS } from '../winterRooms';
 
 type Px = (c: string, x: number, y: number, w: number, h: number) => void;
 
@@ -24,18 +25,18 @@ const plate = (scene: Phaser.Scene) =>
         r(c, 98 - half, 74 + y, half * 2, 1);
       }
     };
-    disc('#7d9fca', 98, 74);
-    disc('#c6dcf2', 95, 71);
-    disc('#8fb0d8', 86, 64);
-    disc('#b4cfec', 84, 62);
-    disc('#a4c3e6', 50, 37);
-    disc('#b9d4ef', 48, 35);
+    disc('#4a699c', 98, 74);
+    disc('#a9c4e2', 95, 71);
+    disc('#5f82b4', 86, 64);
+    disc('#7e9fcb', 84, 62);
+    disc('#6a8dbe', 50, 37);
+    disc('#88a9d3', 48, 35);
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI) / 8;
       const long = i % 2 === 0;
       for (let k = long ? 50 : 74; k < 84; k += 1) {
         const wob = Math.round(Math.sin(k * 0.45 + i * 2) * 1.2);
-        r(long ? '#e6f4ff' : '#8fb0d8', 98 + Math.cos(a) * k + wob, 74 + Math.sin(a) * k * 0.745, 1, 1);
+        r(long ? '#e6f4ff' : '#5f82b4', 98 + Math.cos(a) * k + wob, 74 + Math.sin(a) * k * 0.745, 1, 1);
       }
     }
     // 흩어진 눈
@@ -46,41 +47,9 @@ const plate = (scene: Phaser.Scene) =>
     }
   });
 
-/** 얼음 기둥이 부챗살로 선 왕좌 */
-const chair = (scene: Phaser.Scene) =>
-  canvas(scene, 'throne-chair', 76, 78, (r) => {
-    const shard = (x: number, top: number, w: number, foot: number) => {
-      for (let y = top; y < foot; y++) {
-        const k = Math.min(1, (y - top) / 16);
-        const half = Math.max(1, (w / 2) * k);
-        r('#1f3566', x - half - 1, y, half * 2 + 2, 1);
-        r('#4f86c4', x - half, y, half * 2, 1);
-        r('#a9dcf8', x - half, y, Math.max(1, half * 0.7), 1);
-        r('#eefaff', x - half, y, 1, 1);
-        r('#2f5a9c', x + half - Math.max(1, half * 0.5), y, Math.max(1, half * 0.5), 1);
-      }
-    };
-    shard(8, 34, 10, 72);
-    shard(68, 34, 10, 72);
-    shard(18, 18, 12, 72);
-    shard(58, 18, 12, 72);
-    shard(28, 6, 12, 70);
-    shard(48, 6, 12, 70);
-    shard(38, 0, 14, 66);
-    // 앉는 자리 (비어 있다)
-    r('#16264c', 23, 34, 30, 32);
-    r('#0e1836', 26, 36, 24, 22);
-    r('#1f3566', 18, 56, 40, 16);
-    r('#6ea6da', 19, 56, 38, 3);
-    r('#3b6cae', 19, 59, 38, 9);
-    r('#28508c', 19, 68, 38, 4);
-    // 쌓인 눈
-    for (const [x, y, w] of [[2, 71, 72], [0, 73, 76], [4, 75, 68], [17, 55, 9], [50, 55, 9], [30, 65, 16]]) r('#f4f9ff', x, y, w, 2);
-  });
-
 export function placeThrone(scene: Phaser.Scene, x: number, y: number) {
   scene.add.image(x, y + 8, plate(scene)).setScale(0.5).setDepth(0.6);
-  scene.add.image(x, y - 14, chair(scene)).setOrigin(0.5, 1).setScale(0.5).setDepth(y - 18);
+  scene.add.image(x, y - 14, ROOMS, 'throne').setOrigin(0.5, 1).setScale(0.5).setDepth(y - 18);
 }
 
 /** 가운데만 뚫린 어둠. 두 배로 늘려 쓴다 (화면 어디에 불이 있어도 끝이 보이지 않는 크기) */

@@ -10,6 +10,7 @@ import { noiseOf } from '../data/openKit';
 import { settings } from '../input/controls';
 import { type Chunk, CPX, type Each, K, type Keep, OpenWorld, PX } from './lpcOpen';
 import { OpenForestCute } from './lpcOpenForestCute';
+import { dressRoom, isRoom, ROOMS, roomCell, roomFloor } from './winterRooms';
 
 /** 눈 덮인 곳: 고개 · 큰사슴의 벌판 · 호수 · 망루 */
 export const isPass = (map: Pick<MapDef, 'id'>) => map.id === 'pass' || map.id === 'antler' || map.id === 'lake' || map.id === 'watch' || map.id === 'throne';
@@ -72,7 +73,7 @@ function* frostGround(g: CanvasRenderingContext2D, map: MapDef, X: number, Y: nu
           }
           continue;
         }
-        const c = away < 5 ? SLUSH : (path ? PATH : SNOW)[tone];
+        const c = roomFloor(map, wx, wy, path, tone) ?? (away < 5 ? SLUSH : (path ? PATH : SNOW)[tone]);
         for (let j = 0; j < step; j++) for (let k = 0; k < step; k++) {
           const o = ((y + j) * CPX + x + k) * 4;
           d[o] = c[0];
@@ -137,7 +138,7 @@ const BARE = /^(daisy|flower|mushroom|shroom|fern|carrot|wheat|lily)/;
 /** 추운 자리에 선 것이면 눈을 얹는다. 꽃과 버섯은 눈에 덮여 보이지 않는다 */
 function frost<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, map: MapDef, o: T): T {
   const img = o as unknown as Phaser.GameObjects.Image;
-  if (!img.texture || img.texture.key === WINTER || cold(map, (img.x / TILE) * PX, (img.y / TILE) * PX - 8) < 0) return o;
+  if (!img.texture || img.texture.key === WINTER || img.texture.key === ROOMS || cold(map, (img.x / TILE) * PX, (img.y / TILE) * PX - 8) < 0) return o;
   const tex = img.texture.key;
   const frame = img.frame.name;
   const name = frame === '__BASE' ? tex.replace(/^cute-old-lpc-\w+?-/, '') : frame;
@@ -150,29 +151,40 @@ function frost<T extends Phaser.GameObjects.GameObject>(scene: Phaser.Scene, map
 export const WINTER = 'lpc-winter';
 export function preloadPass(scene: Phaser.Scene) {
   scene.load.atlas(WINTER, 'assets/winter.png', 'assets/winter.json');
+  scene.load.atlas(ROOMS, 'assets/winter-rooms.png', 'assets/winter-rooms.json');
 }
-export const PASS_KEYS = [WINTER];
+export const PASS_KEYS = [WINTER, ROOMS];
 
 /** 얼음 기둥. 얼음에 갇힌 상자 둘레에는 낮은 것만 세워 상자가 보이게 한다 */
-function putIce(scene: Phaser.Scene, chunk: Chunk, size: number, at: (x: number, y: number) => string, chests: readonly { x: number; y: number }[], add: Keep) {
+function putIce(scene: Phaser.Scene, room: boolean, chunk: Chunk, size: number, at: (x: number, y: number) => string, chests: readonly { x: number; y: number }[], add: Keep) {
   for (let y = chunk.cy * size; y < (chunk.cy + 1) * size; y++) {
     for (let x = chunk.cx * size; x < (chunk.cx + 1) * size; x++) {
-      if (y < 0 || at(x, y) !== 'I') continue;
+      if ((y < 0 && !room) || at(x, y) !== 'I') continue;
       const by = (y + 1) * TILE;
-      add(scene.add.image(x * TILE + TILE / 2, by + 1, WINTER, chests.some((c) => Math.abs(c.x - x) < 2 && Math.abs(c.y - y) < 2) ? 'ice2' : `ice${(x * 5 + y * 3) % 3}`).setOrigin(0.5, 1).setScale(K).setDepth(by));
+      const ice = add(scene.add.image(x * TILE + TILE / 2, by + 1, WINTER, chests.some((c) => Math.abs(c.x - x) < 2 && Math.abs(c.y - y) < 2) ? 'ice2' : `ice${(x * 5 + y * 3) % 3}`).setOrigin(0.5, 1).setScale(K).setDepth(by));
+      // 왕좌의 벽: 바깥으로 갈수록 어둡게 가라앉힌다
+      if (room) {
+        const near = (d: number) => [[0, d], [0, -d], [d, 0], [-d, 0]].some(([u, v]) => at(x + u, y + v) !== 'I');
+        ice.setTint(near(1) ? 0xffffff : near(2) ? 0xb4c6ee : 0x8298d0);
+      }
     }
   }
 }
 
 /** 예전 그림(LPC)으로 */
 export class OpenPass extends OpenWorld {
+  /** 보스방의 벽과 소품 칸은 따로 그린다 (winterRooms.ts) */
+  protected override at(x: number, y: number) {
+    return roomCell(this.map, x, y, super.at(x, y));
+  }
   protected override *draw(g: CanvasRenderingContext2D, X: number, Y: number, each: Each): Generator<void> {
     yield* super.draw(g, X, Y, each);
     yield* frostGround(g, this.map, X, Y, 1);
   }
   protected override stand(chunk: Chunk, add: Keep) {
     super.stand(chunk, (o) => add(frost(this.scene, this.map, o)));
-    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), this.map.open?.chests ?? [], add);
+    if (isRoom(this.map)) dressRoom(this.scene, this.map, chunk, this.size, add);
+    putIce(this.scene, isRoom(this.map), chunk, this.size, (x, y) => this.at(x, y), this.map.open?.chests ?? [], add);
   }
   protected override placed(chunk: Chunk, add: Keep) {
     super.placed(chunk, (o) => add(frost(this.scene, this.map, o)));
@@ -192,6 +204,10 @@ export class PassCute extends OpenForestCute {
   }
   /** 검은 숲의 밤빛 대신 눈 */
   protected override night() {}
+  /** 보스방의 벽과 소품 칸은 따로 그린다 (winterRooms.ts) */
+  protected override at(x: number, y: number) {
+    return roomCell(this.map, x, y, super.at(x, y));
+  }
   protected override *draw(g: CanvasRenderingContext2D, X: number, Y: number, each: Each): Generator<void> {
     yield* super.draw(g, X, Y, each);
     yield* frostGround(g, this.map, X, Y, 2);
@@ -203,7 +219,8 @@ export class PassCute extends OpenForestCute {
       if (img.texture?.key === 'glow' || img.texture?.key.includes('shroom')) img.setVisible(false);
       return add(frost(this.scene, this.map, o));
     });
-    putIce(this.scene, chunk, this.size, (x, y) => this.at(x, y), this.map.open?.chests ?? [], add);
+    if (isRoom(this.map)) dressRoom(this.scene, this.map, chunk, this.size, add);
+    putIce(this.scene, isRoom(this.map), chunk, this.size, (x, y) => this.at(x, y), this.map.open?.chests ?? [], add);
   }
   protected override placed(chunk: Chunk, add: Keep) {
     super.placed(chunk, (o) => add(frost(this.scene, this.map, o)));

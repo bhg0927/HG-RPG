@@ -213,7 +213,8 @@ export class Nameless extends Enemy {
         this.halt();
         this.blow(half);
         this.telegraph.clear();
-        this.telegraph.fillStyle(0x5aa8ea, 0.3 + 0.08 * Math.sin(time * 0.03)).slice(this.x, this.y, N.breath.reach, this.aim - half, this.aim + half).fillPath();
+        this.telegraph.fillStyle(0xd8f2ff, 0.42 + 0.1 * Math.sin(time * 0.03)).slice(this.x, this.y, N.breath.reach, this.aim - half, this.aim + half).fillPath();
+        this.telegraph.lineStyle(2, 0xffffff, 0.9).slice(this.x, this.y, N.breath.reach, this.aim - half, this.aim + half).strokePath();
         if (time >= this.tickAt) {
           this.tickAt = time + N.breath.tickMs;
           if (inSector(this, this.aim, player, N.breath.reach, half, 4)) player.hurt(this.stats.atk * N.breath.mult, this.x, this.y);
@@ -373,7 +374,7 @@ export class Nameless extends Enemy {
       const cuts = o.gaps.map((a) => Phaser.Math.Angle.Normalize(a)).sort((a, b) => a - b);
       cuts.forEach((a, i) => {
         const to = i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + Math.PI * 2;
-        for (const [w, c, al] of [[N.ring.band * 1.6, 0x4a9ad8, 0.35], [N.ring.band * 0.7, 0xdff6ff, 0.95]] as const) {
+        for (const [w, c, al] of [[N.ring.band * 1.6, 0x1c3f86, 0.6], [N.ring.band * 0.8, 0xf4fcff, 1]] as const) {
           g.lineStyle(w, c, al * fade).beginPath();
           g.arc(o.x, o.y, o.r, a + o.half, to - o.half).strokePath();
         }

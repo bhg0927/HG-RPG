@@ -54,5 +54,6 @@
 | 이름 없는 겨울 (받지 않고 코드로 그림) | `art/nameless/` | `python3 art/nameless/build.py` → `public/assets/lpc/nameless.png` · `nameless-face.png` (곰과 같은 도구 `art/beasts/sculpt.py`) | 들어감 (`SKINS.nameless`) |
 | 단장 · 하랄 · 호수의 네 사람 (받지 않고 코드로 그림) | `art/people/` | `python3 art/people/build.py` → `public/assets/lpc/winter-busts.png` (얼굴) · `merc-lancer.png` · `winter-folk.png` (몸) | 들어감 (`parts.ts` 의 `WINTER_BUSTS` · `SKINS['merc-lancer']` · `Folk.ts`) |
 | 고개 소품 (화톳불 · 얼음 · 석상 · 수레) | `art/pass/` | `python3 art/pass/build.py` → `public/assets/winter.png` · `winter.json` | 들어감 (`src/scenes/lpcPass.ts`) |
+| 겨울 보스방 셋의 꾸밈 (고목 · 돌무더기 · 망루 탑 · 종 · 깃발 · 성벽 · 얼음 기둥 · 왕좌, 받지 않고 코드로 그림) | `art/rooms/` | `python3 art/rooms/build.py` → `public/assets/winter-rooms.png` · `winter-rooms.json` | 들어감 (놓는 자리와 바닥은 `src/scenes/winterRooms.ts`) |
 
 제미나이로 만든 그림(`*.webp`, 자주색 배경)을 게임이 읽는 한 벌(`*.png`)로 굽는다. 줄 · 칸의 순서는 각 `build.py` 맨 위에, 함께 쓰는 것은 `art/bake.py` 에 있다. Cute Fantasy 그림이 섞이지 않아 이 저장소에 둔다.

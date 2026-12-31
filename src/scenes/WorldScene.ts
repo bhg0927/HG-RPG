@@ -5,6 +5,7 @@ import { buffsUnlockedBetween } from '../data/buffs';
 import { type MaterialId } from '../data/crafting';
 import { AWK_MULT, BASE_BY_ID, EXTRA_SLOTS, type Item, WEAPON_LABEL } from '../data/items';
 import { type LairBoss, MINIONS, type NormalKind } from '../data/foes';
+import { isRoom } from './winterRooms';
 import { MAPS, type MapDef, type MapId, type NpcId, SOLID, tileAt } from '../data/maps';
 import type { ComboId, MercId } from '../data/mercs';
 import { POWER_FX } from '../data/powers';
@@ -354,7 +355,7 @@ export class WorldScene extends Phaser.Scene implements ArenaApi, ChiefHost {
     // 위·아래로 여유를 둬서 지도 끝에서도 캐릭터가 버튼에 가려지지 않게
     const cam = this.cameras.main;
     // 요새 · 초소 지하는 성문과 계단이 상태창에 가리지 않게 위쪽을 더 보여 준다
-    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'deep'].includes(this.map.id) && lpcReady(this) ? 46 : CAM_PAD.top;
+    const padTop = ['town', 'dungeon', 'forest', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'deep'].includes(this.map.id) && lpcReady(this) ? (isRoom(this.map) ? 104 : 46) : CAM_PAD.top; // 겨울 보스방은 위쪽 벽의 탑과 종이 체력바에 가리지 않게 더 보여 준다
     cam.setBounds(0, -padTop, this.map.rows[0].length * TILE, this.map.rows.length * TILE + padTop + CAM_PAD.bottom);
     cam.setBackgroundColor(this.map.bg ?? (this.map.floor === 'w' ? 0x2a1618 : 0x2d4a2b));
     cam.startFollow(this.player, true, 0.15, 0.15);

@@ -56,6 +56,12 @@ class Clay:
                 h = (p - a) @ n; out = np.minimum(out, np.where(inside, h * h, near))
             return np.sqrt(out) - thick
         self.add(f, mat, 0, part, at, m)
+    def box(self, at, half, mat, edge=.6, k=0, m=np.eye(3), part=0):
+        """모서리를 조금 깎은 네모 (돌벽 · 나무)"""
+        at, half = np.asarray(at, float), np.asarray(half, float) - edge
+        def f(p):
+            q = np.abs((p - at) @ m) - half; return np.sqrt((np.maximum(q, 0) ** 2).sum(1)) + np.minimum(q.max(1), 0) - edge
+        self.add(f, mat, k, part, at, m)
     def ice(self, at, way, h, r, spin=0, mat='ice'):
         """여섯 모난 얼음 기둥. 끝이 뾰족하다"""
         at = np.asarray(at, float); w = unit(way); u = unit(np.cross(w, (.3, .1, 1))); v = np.cross(w, u)
