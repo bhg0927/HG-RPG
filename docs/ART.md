@@ -50,7 +50,7 @@
 | --- | --- | --- | --- |
 | 서리뿔 큰사슴 | `art/stag/` | `python3 art/stag/build.py` → `public/assets/lpc/stag.png` · `stag-face.png` | 들어감 (`lpc.ts` 의 `SKINS.stag`) |
 | 얼어붙은 부단장 | `art/knight/` | `python3 art/knight/build.py` → `public/assets/lpc/vice.png` · `vice-face.png` | 들어감 (`SKINS.vice`) |
-| 서리 곰 · 늙은 외눈 곰 · 눈여우 · 거대 늑대 · 달빛 늑대 · 골렘 · 바위 거인 셋 (받지 않고 코드로 그림) | `art/beasts/` | `python3 art/beasts/build.py` → `public/assets/lpc/{bear,oldbear,fox,bigwolf,moonwolf,golem,giant,crystalgiant,lavagiant}.png` · `{이름}-face.png` (이름을 주면 그것만) (폴더를 주면 거기에 미리 보기) | 들어감 (`SKINS.bear` · `SKINS.fox`) |
+| 서리 곰 · 늙은 외눈 곰 · 눈여우 · 거대 늑대 · 달빛 늑대 · 골렘 · 바위 거인 셋 · 흑요 드래곤 (받지 않고 코드로 그림) | `art/beasts/` | `python3 art/beasts/build.py` → `public/assets/lpc/{bear,oldbear,fox,bigwolf,moonwolf,golem,giant,crystalgiant,lavagiant,dragon}.png` · `{이름}-face.png` (이름을 주면 그것만) (폴더를 주면 거기에 미리 보기) | 들어감 (`SKINS.bear` · `SKINS.fox`) |
 | 이름 없는 겨울 (받지 않고 코드로 그림) | `art/nameless/` | `python3 art/nameless/build.py` → `public/assets/lpc/nameless.png` · `nameless-face.png` (곰과 같은 도구 `art/beasts/sculpt.py`) | 들어감 (`SKINS.nameless`) |
 | 단장 · 하랄 · 호수의 네 사람 (받지 않고 코드로 그림) | `art/people/` | `python3 art/people/build.py` → `public/assets/lpc/winter-busts.png` (얼굴) · `merc-lancer.png` · `winter-folk.png` (몸) | 들어감 (`parts.ts` 의 `WINTER_BUSTS` · `SKINS['merc-lancer']` · `Folk.ts`) |
 | 고개 소품 (화톳불 · 얼음 · 석상 · 수레) | `art/pass/` | `python3 art/pass/build.py` → `public/assets/winter.png` · `winter.json` | 들어감 (`src/scenes/lpcPass.ts`) |

@@ -41,6 +41,21 @@ class Clay:
         y = 1 - 2 * i / sides; a = i * 2.39996 + seed; n = np.stack([np.sqrt(1 - y * y) * np.cos(a), y, np.sqrt(1 - y * y) * np.sin(a)], 1) + g.normal(0, .17, (sides, 3))
         n /= np.linalg.norm(n, axis=1)[:, None]; h = 1 - g.random(sides) * cut; n = n / r; s = r.min()
         self.add(lambda p: (((p - at) @ m) @ n.T - h).max(1) * s, mat, k, part, at, m)
+    def web(self, tris, thick, mat, at, part=0, m=np.eye(3)):
+        """얇은 막: 세모 여럿을 이은 것 (날개 막 · 꼬리 끝)"""
+        T = []
+        for a, b, c in tris:
+            a, b, c = (np.asarray(q, float) for q in (a, b, c)); n = np.cross(b - a, c - a); L = np.linalg.norm(n)
+            if L > 1e-6: T.append((a, b, c, n / L))
+        def f(p):
+            out = np.full(len(p), 1e6)
+            for a, b, c, n in T:
+                inside = np.ones(len(p), bool); near = np.full(len(p), 1e9)
+                for u, v in ((a, b), (b, c), (c, a)):
+                    e = v - u; q = p - u; inside &= q @ np.cross(n, e) >= 0; t = np.clip(q @ e / (e @ e), 0, 1); d = q - t[:, None] * e; near = np.minimum(near, (d * d).sum(1))
+                h = (p - a) @ n; out = np.minimum(out, np.where(inside, h * h, near))
+            return np.sqrt(out) - thick
+        self.add(f, mat, 0, part, at, m)
     def ice(self, at, way, h, r, spin=0, mat='ice'):
         """여섯 모난 얼음 기둥. 끝이 뾰족하다"""
         at = np.asarray(at, float); w = unit(way); u = unit(np.cross(w, (.3, .1, 1))); v = np.cross(w, u)

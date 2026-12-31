@@ -18,8 +18,8 @@ const FACES = [
   'miner', 'fisher', 'monk', 'artisan', 'peddler', 'apprentice', 'archivist',
 ] as const;
 const FACE_COLS = 9;
-/** 그림판에 없고 파일이 따로 있는 얼굴 (긴 겨울 · 늑대 · 골렘 · 거인) */
-const LONE_FACES = ['stag', 'vice', 'nameless', 'bear', 'fox', 'bigwolf', 'moonwolf', 'golem', 'giant', 'crystalgiant', 'lavagiant'];
+/** 그림판에 없고 파일이 따로 있는 얼굴 (긴 겨울 · 늑대 · 골렘 · 거인 · 드래곤) */
+const LONE_FACES = ['stag', 'vice', 'nameless', 'bear', 'fox', 'bigwolf', 'moonwolf', 'golem', 'giant', 'crystalgiant', 'lavagiant', 'dragon'];
 /** 긴 겨울의 사람들 (winter-busts.png 의 순서). 어느 그림에서나 이것을 쓴다. 줄은 표정: 보통 다음에 MOODS */
 const WINTER_BUSTS = ['leader', 'lancer', 'sledder', 'herbalist', 'ringer', 'runner'];
 /** 새 그림에서 큰 얼굴이 따로 있는 사람들 (busts.png 의 순서) */

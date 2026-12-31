@@ -14,7 +14,7 @@ export const urlOf = (n: string) => PNG[`../art/cute/${n}.png`];
 /** 사람 · 몬스터 그림의 한 칸 크기 */
 const SHEETS: Record<string, number> = { hero: 64, 'hero-bare': 64, goblin: 64, slinger: 64, bat: 88, treasuregob: 64, goblinelite: 64, chicken: 64, pig: 64, slime: 96, goldslime: 96, npc: 64, dog: 80 };
 /** 지역에 들어갈 때만 올리는 큰 그림 (regionArt.ts) */
-export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, skeleton: 80, kobold: 80, toad: 96, witch: 96, hydra: 192, mirehydra: 192, spirit: 80, drake: 120, dragon: 280, 'merc-archer': 96, 'merc-warden': 96, 'merc-healer': 96, 'merc-mage': 96 };
+export const CUTE_REGION: Record<string, number> = { chief: 192, wolf: 88, skeleton: 80, kobold: 80, toad: 96, witch: 96, hydra: 192, mirehydra: 192, spirit: 80, drake: 120, 'merc-archer': 96, 'merc-warden': 96, 'merc-healer': 96, 'merc-mage': 96 };
 const CUTE_MAPS = ['field', 'town', 'dungeon', 'forest', 'den', 'mine', 'quarry', 'swamp', 'lair', 'volcano', 'peak', 'pass', 'antler', 'lake', 'watch', 'throne', 'deep'];
 const NAMES = [...Object.keys(SHEETS), 'tiles', 'props'];
 

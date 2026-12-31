@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { DRAGON, type EnemyStats } from '../config';
 import { inSector } from '../systems/combat';
 import { fireTex } from '../scenes/cute';
+import { dirOf } from '../scenes/lpc';
 import { Enemy } from './Enemy';
 import { breathFx, flameFx } from './enemies/volcano';
 import type { ChiefHost } from './GoblinChief';
@@ -236,8 +237,9 @@ export class Dragon extends Enemy {
   private mouthFire(ang: number) {
     const mx = Math.cos(ang) * 30;
     const my = Math.sin(ang) * 14 - 18;
-    // 새 그림은 머리가 더 높다
-    const from = this.skin?.texture.key.startsWith('cute-') ? { x: this.x + Math.cos(ang) * 36, y: this.y - 44 + Math.sin(ang) * 6 } : undefined;
+    // 그림이 보는 쪽(위 · 왼쪽 · 아래 · 오른쪽)의 입 자리
+    const [dx, up] = [[Math.cos(ang) * 12, 46], [-54, 36], [Math.cos(ang) * 12, 28], [54, 36]][dirOf(ang)];
+    const from = { x: this.x + dx, y: this.y - up };
     flameFx(this.scene, this.x + mx, this.y + my, ang, DRAGON.breath.reach - 22, DRAGON.breath.halfAngle * 0.8, 12, from);
   }
 

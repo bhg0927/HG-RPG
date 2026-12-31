@@ -41,7 +41,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   toad: [120, 144],
   witch: [128, 128],
   hydra: [192, 176],
-  dragon: [205, 161],
+  dragon: [280, 228],
   stag: [264, 264],
   vice: [248, 224],
   nameless: [192, 192],
