@@ -6,7 +6,7 @@ import { music, setMusicLevel } from '../../audio/music';
 import { audio, setIgnoreSilent, setSfxLevel, sfx, wakeAudio } from '../../audio/sfx';
 import { TRACKS } from '../../data/music';
 import { settings } from '../../input/controls';
-import { eraseSave, persist, run, startNewGame, useSave } from '../../state/game';
+import { eraseSave, persist, run, saving, startNewGame, useSave } from '../../state/game';
 import { HAS_CUTE } from '../../scenes/cute';
 import { exportCode, importCode } from '../../state/save';
 import { subTabs, switchRow } from '../parts';
@@ -41,7 +41,7 @@ export function settingsTab(acts: Actions): string {
     ${choice('sfx', '효과음', VOLUME, audio.level)}
     ${HAS_AUDIO_SESSION ? switchRow('silent', audio.ignoreSilent, '무음 모드에서도 소리', '아이폰 옆 무음 스위치를 켜 둬도 재생') : '<p class="note">아이폰은 무음 모드(옆 스위치)를 켜면 소리 없음.</p>'}`;
   const asking = view.confirm === 'import';
-  const save = `<div class="line"><span>자동 저장</span><b>${s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}</b></div>
+  const save = `<div class="line"><span>자동 저장</span><b>${!saving.ok ? '<span class="lack">실패 · 저장 코드 보관 필요</span>' : s.savedAt ? esc(new Date(s.savedAt).toLocaleString('ko-KR')) : '없음'}</b></div>
     <p class="note">이 브라우저에만 보관. 브라우저 데이터를 지우거나 기기를 바꾸면 사라지므로, 저장 코드를 메모장에 따로 보관 권장.</p>
     <h4 class="sect">내보내기</h4>
     <textarea class="code" readonly rows="1">${esc(code)}</textarea>

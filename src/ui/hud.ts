@@ -233,7 +233,11 @@ export class HudView {
   }
 
   zone(name: string, sub: string) {
-    this.q('.hud-zone b').textContent = name;
+    const b = this.q('.hud-zone b');
+    b.textContent = name;
+    // 긴 이름은 한 줄에 들어올 때까지 글자를 줄인다
+    b.style.fontSize = '';
+    for (let px = 26; px >= 15 && b.offsetWidth > window.innerWidth - 24; px--) b.style.fontSize = `${px}px`;
     this.q('.hud-zone small').textContent = sub;
     this.replay('.hud-zone');
   }

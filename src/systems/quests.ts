@@ -3,6 +3,7 @@
  * 레벨이 천천히 오르는 동안에도 "다음에 할 일"이 늘 눈앞에 있게 한다.
  */
 import { GEM_TYPES } from '../data/gems';
+import { VARIANTS } from '../data/variants';
 import { gemKey } from './gems';
 import { ZONE_LEVEL } from './levels';
 import type { Rng } from './loot';
@@ -78,6 +79,14 @@ export const MONSTER_NAMES: Record<string, string> = {
   bear: '서리 곰',
 };
 
+/** 고개 · 호수의 의뢰에 적는 이름: 그곳에 사는 변종 */
+const WINTER_NAMES: Record<string, Record<string, string>> = {
+  pass: { wolf: VARIANTS.frostwolf.name, skeleton: VARIANTS.icebone.name, slime: VARIANTS.snowslime.name },
+  lake: { spirit: VARIANTS.frostwisp.name },
+};
+/** 의뢰의 몬스터가 눈빛으로 물든 변종인가 (얼굴도 그 색으로) */
+export const isFrosted = (q: Quest) => !!WINTER_NAMES[q.map ?? '']?.[q.target ?? ''];
+
 const open = (needs: string | null, f: Flags) => !needs || !!f[needs];
 
 export function newQuestState(): QuestState {
@@ -149,7 +158,7 @@ export function fillQuests(st: QuestState, f: Flags, rng: Rng): void {
 export function questTitle(q: Quest): string {
   switch (q.kind) {
     case 'kill':
-      return `${q.map === 'pass' ? '고개의 ' : q.map === 'lake' ? '호수의 ' : ''}${MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
+      return `${q.map === 'pass' ? '고개의 ' : q.map === 'lake' ? '호수의 ' : ''}${WINTER_NAMES[q.map ?? '']?.[q.target ?? ''] ?? MONSTER_NAMES[q.target ?? ''] ?? '몬스터'} ${q.need}마리 처치`;
     case 'champion':
       return `강화 몬스터 ${q.need}마리 처치`;
     case 'combo':

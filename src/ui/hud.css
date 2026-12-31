@@ -76,9 +76,11 @@
 
 /* ---- 큰 글씨 ---- */
 .hud-zone, .hud-ult { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; }
-.hud-zone { top: 27%; }
-.hud-zone b { display: inline-flex; align-items: center; gap: 12px; font: 800 27px/1.25 var(--title-font); color: #ffe9b8; text-shadow: 0 2px 3px #000, 0 0 16px rgba(0, 0, 0, 0.9); }
-.hud-zone b::before, .hud-zone b::after { content: ''; width: 38px; height: 1.5px; background: linear-gradient(90deg, transparent, var(--brass-lt)); }
+/* 위쪽 알림 (두 줄까지) 바로 아래 */
+.hud-zone { top: max(27%, calc(env(safe-area-inset-top, 0px) + 200px)); }
+.has-map .hud-zone { top: max(27%, calc(env(safe-area-inset-top, 0px) + 252px)); }
+.hud-zone b { display: inline-flex; white-space: nowrap; align-items: center; gap: 12px; font: 800 27px/1.25 var(--title-font); color: #ffe9b8; text-shadow: 0 2px 3px #000, 0 0 16px rgba(0, 0, 0, 0.9); }
+.hud-zone b::before, .hud-zone b::after { content: ''; flex: none; width: 1.4em; height: 1.5px; background: linear-gradient(90deg, transparent, var(--brass-lt)); }
 .hud-zone b::after { transform: scaleX(-1); }
 .hud-zone small { display: block; margin-top: 2px; font-size: 13.5px; color: #e6d8b8; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .hud-zone.play { animation: zone 2.6s ease-out; }

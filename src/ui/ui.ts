@@ -12,8 +12,7 @@ import { broughtHome, lookErrand, talkPerson } from './npc/people';
 import { PEOPLE, PERSON_BY_ID, type PersonId } from '../data/people';
 import { lookClue, playChapter } from './npc/story';
 import { type Chapter, type ClueId, ME } from '../data/chapters';
-import { hasSave, loadGame, run, startNewGame } from '../state/game';
-import { SAVE_KEY, parseSave } from '../state/save';
+import { loadGame, run, savedGame, startNewGame } from '../state/game';
 import type { BossId } from '../systems/awaken';
 import { codexBonus } from '../systems/codex';
 import { LEADER } from '../data/chapters';
@@ -321,7 +320,8 @@ export const ui = {
 
   showTitle(onStart: (start: StartInfo) => void) {
     init();
-    const saved = hasSave() ? parseSave(localStorageGet()) : null;
+    const { save: saved, lost } = savedGame();
+    const trouble = !lost ? '' : saved ? `마지막 저장을 읽지 못해 직전 저장(${new Date(saved.savedAt).toLocaleString('ko-KR')})으로 이어집니다.` : '저장을 읽지 못했습니다. 따로 보관한 저장 코드가 있으면 새로 시작한 뒤 메뉴 → 설정 → 저장에서 불러오세요.';
     const bg = titleBackdrop(root, saved?.settings.lowFx ?? false);
     const go = (start: StartInfo) => {
       bg.classList.add('out');
@@ -339,6 +339,7 @@ export const ui = {
       show(
         `<div class="title-logo">이그나르드</div>
          <div class="title-sub">IGNARD · 용의 잔불</div>
+         ${trouble ? `<p class="small lack">${esc(trouble)}</p>` : ''}
          <div class="btns col">${cont}
            <button class="${saved ? (armed ? 'danger' : '') : 'primary big'}" data-act="new">${armed ? '기존 저장을 지우고 새로 시작' : '새로 시작'}</button>
          </div>
@@ -367,12 +368,3 @@ export const ui = {
     render();
   },
 };
-
-function localStorageGet(): string | null {
-  try {
-    return localStorage.getItem(SAVE_KEY);
-  } catch {
-    return null;
-  }
-}
-

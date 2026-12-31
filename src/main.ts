@@ -6,7 +6,7 @@ import { controls, cutscene, resetControls } from './input/controls';
 import { BootScene } from './scenes/BootScene';
 import { HudScene } from './scenes/HudScene';
 import { WorldScene } from './scenes/WorldScene';
-import { persist, resumeClock, run } from './state/game';
+import { persist, resumeClock, run, saving } from './state/game';
 import { ui } from './ui/ui';
 
 const debug = new URLSearchParams(location.search).has('debug');
@@ -76,6 +76,14 @@ ui.hooks.restartWorld = (start) => {
 
 initAudio();
 initMusic();
+
+// 저장이 안 되면 곧바로, 그 뒤로는 되살아날 때까지 가끔 알린다
+const warnSave = () => {
+  if (!saving.ok) ui.toast('저장 실패! 지금 끄면 진행이 사라진다. 메뉴 → 설정 → 저장에서 저장 코드를 복사해 보관', 'danger');
+};
+saving.onFail = warnSave;
+saving.onBack = () => ui.toast('저장이 다시 된다', 'good');
+setInterval(warnSave, 180_000);
 
 // 앱을 내리거나 탭을 닫을 때 저장
 document.addEventListener('visibilitychange', () => {

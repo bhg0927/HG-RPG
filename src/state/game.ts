@@ -24,7 +24,7 @@ import { levelGap } from '../systems/levels';
 import { skillEffects, type SkillEffects } from '../systems/skills';
 import { rememberSold } from '../systems/services';
 import { returnGems } from '../systems/gems';
-import { INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, oldRulesOf, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
+import { INVENTORY_HARD_MAX, INVENTORY_MAX, keepPrev, newSave, oldRulesOf, pickSave, PREV_KEY, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
 
 export { INVENTORY_MAX };
 export const POTION_MAX = 10;
@@ -187,14 +187,14 @@ export function changed() {
   run.mana = Math.min(run.mana, stats().maxMana);
 }
 
-export function hasSave(): boolean {
-  return parseSave(storage()?.getItem(SAVE_KEY) ?? null) !== null;
-}
+/** 이어할 저장과, 마지막 저장이 깨졌는지 */
+export const savedGame = () => pickSave(storage());
 
 export function loadGame(): boolean {
-  const raw = storage()?.getItem(SAVE_KEY) ?? null;
-  const s = parseSave(raw);
+  const { save: s, raw } = savedGame();
   if (!s) return false;
+  keepPrev(storage());
+  prevAt = performance.now();
   // 규칙이 바뀌어 저장을 옮길 때는 원문을 한 벌 남긴다 (옮긴 저장은 되돌릴 수 없다)
   const old = oldRulesOf(raw);
   if (old !== null) {
@@ -225,11 +225,17 @@ export function useSave(s: SaveData) {
 }
 
 export function startNewGame() {
+  keepPrev(storage()); // 깨진 저장도 원문은 남긴다
   useSave(newSave());
   persist();
 }
 
 let lastPersist = performance.now();
+/** 직전 저장은 이만큼마다 새로 남긴다 */
+const PREV_MS = 5 * 60_000;
+let prevAt = performance.now();
+/** 저장이 되고 있는가. 바뀌면 알린다 (화면은 main.ts 가 맡는다) */
+export const saving = { ok: true, onFail: () => {}, onBack: () => {} };
 
 /** 플레이 시간 재기를 지금부터 다시 (앱을 내렸다 올렸을 때 · 저장을 새로 쓸 때). 그 사이 시간은 세지 않는다 */
 export function resumeClock() {
@@ -243,12 +249,24 @@ export function persist(): boolean {
   lastPersist = now;
   run.save.settings = { autoAttack: settings.autoAttack, vibrate: settings.vibrate, sfx: audio.level, bgm: music.level, ignoreSilent: audio.ignoreSilent, lowFx: settings.lowFx, nightLight: settings.nightLight };
   run.save.savedAt = Date.now();
+  let ok = false;
   try {
-    storage()?.setItem(SAVE_KEY, JSON.stringify(run.practice ? { ...run.save, ...run.practice } : run.save)); // 연습하다 꺼도 쓴 물약은 되돌아온다
-    return true;
+    const store = storage();
+    if (store && now - prevAt > PREV_MS) {
+      prevAt = now;
+      keepPrev(store);
+    }
+    store?.setItem(SAVE_KEY, JSON.stringify(run.practice ? { ...run.save, ...run.practice } : run.save)); // 연습하다 꺼도 쓴 물약은 되돌아온다
+    ok = !!store;
   } catch {
-    return false;
+    /* 아래에서 알린다 */
   }
+  if (ok !== saving.ok) {
+    saving.ok = ok;
+    if (ok) saving.onBack();
+    else saving.onFail();
+  }
+  return ok;
 }
 
 /** 연습을 시작하거나(처음 한 번 적어 둔다) 다시 할 때: 물약 · 궁극기를 처음대로 */
@@ -267,6 +285,7 @@ export function endPractice() {
 export function eraseSave() {
   try {
     storage()?.removeItem(SAVE_KEY);
+    storage()?.removeItem(PREV_KEY);
   } catch {
     /* 무시 */
   }

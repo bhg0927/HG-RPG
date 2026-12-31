@@ -6,7 +6,7 @@ import { POTION_MAX, addItem, changed, gainExp, lastEmberGain, persist, run, sta
 import { gemName } from '../../systems/gems';
 import { itemName } from '../../systems/items';
 import { makeItem } from '../../systems/loot';
-import { QUEST_REGIONS, QUEST_STREAK, fillQuests, isDone, questHint, questReward, questTitle, rerollCost, type QuestKind } from '../../systems/quests';
+import { QUEST_REGIONS, QUEST_STREAK, fillQuests, isDone, isFrosted, questHint, questReward, questTitle, rerollCost, type QuestKind } from '../../systems/quests';
 import { pointsTotal } from '../../systems/skills';
 import { rewardsBetween } from '../../systems/techs';
 import { ui } from '../ui';
@@ -26,7 +26,7 @@ export function renderBoard() {
     .map((q) => {
       const done = isDone(q);
       const rw = questReward(q, s.level, () => 0.99);
-      const icon = q.kind === 'combo' || q.kind === 'chest' ? `<span class="gem-box">${q.kind === 'combo' ? iconHtml('chief_greatblade') : lootHtml('coin')}</span>` : face(q.target ?? QUEST_FACE[q.kind] ?? 'goblin');
+      const icon = q.kind === 'combo' || q.kind === 'chest' ? `<span class="gem-box">${q.kind === 'combo' ? iconHtml('chief_greatblade') : lootHtml('coin')}</span>` : face(q.target ?? QUEST_FACE[q.kind] ?? 'goblin', isFrosted(q) ? 'frost' : '');
       return `<div class="paper ${done ? 'done' : ''}">${icon}<div class="c-main"><div class="c-title">${esc(questTitle(q))}</div><p>${esc(questHint(q))}</p>${meter(q.have / q.need, done ? '#6fae5c' : '#d9a441', `${q.have} / ${q.need}`)}
         <div class="rewards"><span>${lootHtml('coin', 'mini-i')}${rw.gold.toLocaleString('ko-KR')}</span><span>경험치 ${rw.exp.toLocaleString('ko-KR')}</span><span>${lootHtml('potion', 'mini-i')}${rw.potions}</span><span>${lootHtml('ruby1', 'mini-i')}${q.kind === 'boss' ? '확정' : '확률'}</span></div></div>
         <div class="c-side">${done ? `<button class="primary" data-act="claim" data-id="${q.id}">보상 받기</button>` : `<button data-act="reroll" data-id="${q.id}" ${s.gold < cost ? 'disabled' : ''}>바꾸기<small>${goldHtml(cost)}</small></button>`}</div></div>`;

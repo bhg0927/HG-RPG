@@ -7,6 +7,7 @@ import { toasts } from './panel';
 const TOAST_QUEUE_MAX = 5;
 const toastQueue: { text: string; kind: string; color?: string }[] = [];
 let toastNow: string | null = null;
+let timer = 0;
 
 function pumpToast() {
   if (toastNow !== null || !toastQueue.length) return;
@@ -21,7 +22,7 @@ function pumpToast() {
   // 글이 길수록 오래, 뒤에 기다리는 알림이 있으면 짧게
   let ms = Math.min(4800, Math.max(2000, 1400 + t.text.length * 55));
   if (toastQueue.length) ms = Math.min(ms, t.kind === 'danger' ? 3200 : 1700);
-  setTimeout(() => {
+  timer = window.setTimeout(() => {
     el.classList.add('out');
     toastNow = null;
     pumpToast();
@@ -29,8 +30,12 @@ function pumpToast() {
   setTimeout(() => el.remove(), ms + 450);
 }
 
+/** 기다리는 것도, 떠 있는 것도 지운다 */
 export function clearToasts() {
   toastQueue.length = 0;
+  clearTimeout(timer);
+  toastNow = null;
+  toasts?.replaceChildren();
 }
 
 export function pushToast(text: string, kind: string, color?: string) {

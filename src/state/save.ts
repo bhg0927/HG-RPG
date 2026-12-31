@@ -658,3 +658,35 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
+
+/** 직전 저장 (마지막 저장이 깨졌을 때 되살린다) · 읽지 못한 저장의 원문 */
+export const PREV_KEY = `${SAVE_KEY}-prev`;
+export const BROKEN_KEY = `${SAVE_KEY}-broken`;
+
+/** 읽을 수 있는 저장을 고른다. lost: 마지막 저장이 있는데 읽지 못했다 */
+export function pickSave(store: Pick<KeyValueStore, 'getItem'> | null): { save: SaveData | null; raw: string | null; from: 'last' | 'prev' | null; lost: boolean } {
+  const read = (key: string) => {
+    try {
+      return store?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const last = read(SAVE_KEY);
+  const save = parseSave(last);
+  if (save) return { save, raw: last, from: 'last', lost: false };
+  const lost = !!last;
+  const prevRaw = lost ? read(PREV_KEY) : null;
+  const prev = parseSave(prevRaw);
+  return { save: prev, raw: prevRaw, from: prev ? 'prev' : null, lost };
+}
+
+/** 지금 적힌 저장을 직전 저장으로 옮겨 둔다. 읽지 못하는 것이면 직전 저장을 건드리지 않고 따로 남긴다 */
+export function keepPrev(store: KeyValueStore | null): void {
+  try {
+    const raw = store?.getItem(SAVE_KEY);
+    if (raw) store!.setItem(parseSave(raw) ? PREV_KEY : BROKEN_KEY, raw);
+  } catch {
+    /* 자리가 없으면 넘어간다 */
+  }
+}
