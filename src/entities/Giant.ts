@@ -199,8 +199,8 @@ export class Giant extends Enemy {
       this.giantHost.onBossPhase(2);
     }
     if (this.legs >= this.maxHp * this.g.kneel.at && (this.s === 'chase' || this.s === 'recover')) this.kneel(time);
-    // 새 그림의 늑대는 납작 엎드리므로 심장석도 더 낮다
-    const low = this.leaper && this.skin?.texture.key.startsWith('cute-') ? 0.5 : 1;
+    // 늑대는 납작 엎드리므로 심장석도 더 낮다
+    const low = this.leaper && this.skin ? 0.5 : 1;
     if (this.core) this.core.setPosition(this.x, this.y - this.headRoom * this.def.look.core * low).setRadius(5 + Math.sin(time * 0.015) * 1.6).setDepth(this.y + 0.7);
 
     const progress = Phaser.Math.Clamp(1 - (this.stateUntil - time) / this.windup, 0, 1);

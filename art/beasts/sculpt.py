@@ -69,12 +69,12 @@ class Clay:
         d = np.maximum(d, ground)  # 땅 밑으로는 내려가지 않는다
         return (d, who) if full else d
 
-    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5), views=VIEW):
+    def shoot(self, view, w, h, foot, ramps, paint, tilt=.24, mid=0, grain=.16, light=(-.42, .78, .5), views=VIEW, zoom=1):
         """view 쪽에서 본 도트 그림. ramps[재질] = 어두운 색부터 밝은 색까지"""
         o = unit(views[view]); y = np.array([0, 1., 0]); back = o * cos(tilt) + y * sin(tilt)
         up = y * cos(tilt) - o * sin(tilt); right = np.cross(y, o)
         base = foot - mid * abs(o[0]) * o[0] * sin(tilt)  # 앞뒤로 긴 몸을 칸 가운데로
-        gy, gx = np.mgrid[:h * SS, :w * SS]; sx = ((gx + .5) / SS - w / 2).ravel(); sy = (base - (gy + .5) / SS).ravel()
+        gy, gx = np.mgrid[:h * SS, :w * SS]; sx = ((gx + .5) / SS - w / 2).ravel() / zoom; sy = (base - (gy + .5) / SS).ravel() / zoom
         start = sx[:, None] * right + sy[:, None] * up + 70 * back
         far = np.zeros(len(sx)); go = np.arange(len(sx)); hit = np.zeros(len(sx), bool)
         for _ in range(70):
@@ -122,7 +122,7 @@ class Clay:
         for i, k in enumerate(mats): s = (best == i) & on; rgb[s] = np.array(ramps[k][0], np.uint8)[step[s]]
         P = np.pad(on, 1); rim = on & ~(P[:-2, 1:-1] & P[2:, 1:-1] & P[1:-1, :-2] & P[1:-1, 2:]); rgb[rim] = INK
         for a, face, kind in self.marks:  # 눈처럼 도트를 손으로 찍는 것
-            x, yy, dep = a @ right + w / 2, base - a @ up, 70 - a @ back; ix, iy = int(x), int(yy)
+            x, yy, dep = a @ right * zoom + w / 2, base - a @ up * zoom, 70 - a @ back; ix, iy = int(x), int(yy)
             if face @ back < .12 or not (2 < ix < w - 3 and 2 < iy < h - 3) or not on[iy, ix] or z[iy, ix] < dep - 4: continue
             for dx, dy, col in paint(kind, view):
                 if 0 <= iy + dy < h and 0 <= ix + dx < w and on[iy + dy, ix + dx]: rgb[iy + dy, ix + dx] = col

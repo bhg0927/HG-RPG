@@ -33,7 +33,7 @@ export const MINIONS: Record<LairBoss, NormalKind[]> = {
 export const REGION_SHEETS: Record<string, [number, number]> = {
   chief: [192, 192],
   wolf: [64, 80],
-  bigwolf: [96, 120],
+  bigwolf: [184, 184],
   slinger: [64, 64],
   golem: [96, 144],
   skeleton: [128, 128],
@@ -48,7 +48,7 @@ export const REGION_SHEETS: Record<string, [number, number]> = {
   bear: [164, 144],
   oldbear: [164, 144],
   fox: [128, 96],
-  moonwolf: [192, 240],
+  moonwolf: [264, 264],
   crystalgiant: [192, 228],
   mirehydra: [192, 176],
   lavagiant: [192, 228],

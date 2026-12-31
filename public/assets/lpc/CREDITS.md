@@ -105,7 +105,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| wolf, bigwolf, moonwolf | Stephen "Redshrike" Challener (그림), William.Thompsonj (기여) | OGA-BY 3.0 / CC-BY 3.0·4.0 / GPL 2.0·3.0 | [LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) | 동작을 다시 배열, 잿빛으로 색 변경, 거대 늑대는 1.5배로 키움 |
+| wolf | Stephen "Redshrike" Challener (그림), William.Thompsonj (기여) | OGA-BY 3.0 / CC-BY 3.0·4.0 / GPL 2.0·3.0 | [LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) | 동작을 다시 배열, 잿빛으로 색 변경 |
 | forest (마른 나무) | "[LPC] Trees Mega-Pack" by bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener and the Open Surge team (http://opensnc.sourceforge.net), Gaurav Munjal, Ivan Voirol (Silver IV), Guido Bos, Yar, Paulina Riva (PauR), William.Thompsonj, Casper Nilsson, ansimuz, qubodup, Bart K., Blarumyrran, Lanea Zimmerman (Sharm), Leonard Pabin, Chris Phillips, Barbara Rivera, Talosaurus | **CC-BY-SA 3.0** | [LPC Trees](https://opengameart.org/content/lpc-trees) | 필요한 부분만 잘라 합침 |
 | forest (고사리 · 버섯 · 그루터기 · 통나무 · 덤불 · 부들 · 연잎) | "[LPC] Flowers / Plants / Fungi / Wood" by bluecarrot16, Guido Bos, Ivan Voirol (Silver IV), SpiderDave, William.Thompsonj, Yar, Stephen Challener and the Open Surge team, Gaurav Munjal, Johann Charlot, Casper Nilsson, Jetrel, Zabin, Hyptosis, Surt, Lanea Zimmerman, George Bailey, ansimuz, Buch, Open Pixel Project contributors (OpenPixelProject.com) | **CC-BY-SA 3.0** | [LPC Flowers / Plants / Fungi / Wood](https://opengameart.org/content/lpc-flowers-plants-fungi-wood) | 필요한 부분만 잘라 합침 |
 | forest (이끼 통나무 · 거미줄) | Reemax (Tuomo Untinen), Hyptosis | CC-BY-SA 3.0 / GPL 2.0·3.0 | [LPC Forest Tiles](https://opengameart.org/content/lpc-forest-tiles) | 필요한 부분만 잘라 합침 |
@@ -289,7 +289,7 @@
 
 | 파일 | 작가 | 라이선스 | 출처 | 고친 점 |
 |---|---|---|---|---|
-| bear · bear-face · oldbear · fox · fox-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「늙은 외눈 곰」 · 「눈여우」. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
+| bear · bear-face · oldbear · fox · fox-face · bigwolf · bigwolf-face · moonwolf · moonwolf-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「서리 곰」 · 「늙은 외눈 곰」 · 「눈여우」 · 「거대 늑대」 · 「달빛 늑대」. 남의 그림을 쓰지 않았다 (`art/beasts/build.py`) |
 | vice · vice-face | 이 게임을 위해 AI 이미지 도구로 만듦 | 받아 온 그림 없음 | 없음 | 도트로 다시 찍고 걷기 · 베기 · 구르기 · 무릎 꿇기를 만들어 붙임 (`art/knight/`) |
 | nameless · nameless-face | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 「이름 없는 겨울」. 남의 그림을 쓰지 않았다 (`art/nameless/build.py`) |
 | merc-lancer · winter-busts · winter-folk | 이 게임을 위해 코드로 그림 | 받아 온 그림 없음 | 없음 | 창병 하랄의 몸 · 단장과 하랄과 호수의 네 사람 얼굴 · 네 사람의 몸. 남의 그림을 쓰지 않았다 (`art/people/build.py`) |
