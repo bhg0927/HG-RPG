@@ -137,6 +137,12 @@ export function transferCost(from: Item, to: Item, refund = 0): number {
   return Math.round(Math.max(need * 0.1, need - enhanceWorth(from, 0, from.plus, refund)));
 }
 
+/** 비교용: 두 장비의 강화를 높은 쪽으로 맞춘 사본 (원래 장비는 그대로) */
+export function evenedPlus(a: Item, b: Item): [Item, Item] {
+  const plus = Math.max(a.plus, b.plus);
+  return [{ ...a, plus }, { ...b, plus }];
+}
+
 /** 강화 단계를 옮긴다. 원래 장비는 +0 이 된다 */
 export function transferPlus(from: Item, to: Item): boolean {
   if (!canTransfer(from, to)) return false;

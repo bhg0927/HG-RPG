@@ -1232,6 +1232,25 @@ async function options() {
     if ((await page.locator('.pop .cmp tr').count()) < 3) problems.push('[장비 옵션] 자세한 비교표가 없음');
     await page.click('.pop [data-act=less]');
   }
+  // 강화 맞춰 비교: 켜면 낮은 쪽이 같은 강화로 계산되고, 장비 자체는 그대로
+  const even = await page.evaluate(() => {
+    const s = window.rpg.run.save;
+    const it = { ...s.equip.weapon, uid: 'even-test', plus: 0 };
+    const was = s.equip.weapon.plus;
+    s.equip.weapon.plus = 7; s.inventory.push(it); window.rpg.run.version++;
+    window.rpg.ui.close(); window.rpg.ui.openMenu('bag');
+    const gain = () => document.querySelector('.dock .gain-tag').textContent;
+    document.querySelector('.tile[data-uid="even-test"]').click();
+    const off = gain();
+    document.querySelector('.dock [data-act=even]').click();
+    const on = gain();
+    const kept = [s.equip.weapon.plus, it.plus].join() === '7,0' && s.settings.evenPlus;
+    document.querySelector('.bag-head [data-act=even]').click();
+    s.equip.weapon.plus = was; s.inventory.splice(s.inventory.indexOf(it), 1); window.rpg.run.version++;
+    window.rpg.ui.close(); window.rpg.ui.openMenu('bag');
+    return { off, on, kept };
+  });
+  if (!even.off.includes('▼') || !even.on.includes('그대로') || !even.kept) problems.push(`[장비 옵션] 강화 맞춰 비교 ${JSON.stringify(even)}`);
   // 위 칸을 누르면 그 부위만, 갈아입으면 가방의 것과 바뀐다
   const swap = await page.evaluate(() => {
     const s = window.rpg.run.save;

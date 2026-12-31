@@ -50,6 +50,8 @@ export const settings = {
   lowFx: false,
   /** 밤 밝기 0 어둡게 · 1 보통 · 2 밝게 */
   nightLight: 1,
+  /** 장비 비교: 두 장비의 강화를 높은 쪽으로 맞춰 본다 */
+  evenPlus: false,
 };
 
 export function vibrate(ms: number): void {

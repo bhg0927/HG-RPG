@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BY_ID, EXTRA_SLOTS, ITEM_BASES, SLOTS, type Item } from '../src/data/items';
 import { RECIPES } from '../src/data/crafting';
 import { exportCode, importCode, INVENTORY_HARD_MAX, INVENTORY_MAX, newSave, normalizeSave, oldRulesOf, RULES_VERSION, sanitizeItem } from '../src/state/save';
-import { canTransfer, enhanceCost, transferCost, transferPlus } from '../src/systems/items';
+import { canTransfer, evenedPlus, enhanceCost, transferCost, transferPlus } from '../src/systems/items';
 import { makeItem, seededRng, WEAPON_SHARE } from '../src/systems/loot';
 import { computeStats, CRIT_CAP, CRIT_DMG } from '../src/systems/progression';
 import { computeDamage } from '../src/systems/combat';
@@ -59,6 +59,13 @@ describe('강화 옮기기', () => {
     expect(canTransfer(to, from)).toBe(false);
     expect(transferPlus(from, to)).toBe(true);
     expect([from.plus, to.plus]).toEqual([0, 7]);
+  });
+  it('비교용으로 강화를 맞춰도 원래 장비는 그대로', () => {
+    const worn = item('obsidian_sword', { plus: 7 });
+    const fresh = item('magma_axe', { plus: 2 });
+    expect(evenedPlus(worn, fresh).map((i) => i.plus)).toEqual([7, 7]);
+    expect(evenedPlus(fresh, worn).map((i) => i.plus)).toEqual([7, 7]);
+    expect([worn.plus, fresh.plus]).toEqual([7, 2]);
   });
   it('비슷한 장비끼리는 싸고, 싼 장비로 비싼 장비를 올리는 지름길은 막는다', () => {
     const near = transferCost(item('obsidian_sword', { plus: 7 }), item('magma_axe'));

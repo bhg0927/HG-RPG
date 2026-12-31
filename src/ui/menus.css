@@ -490,6 +490,14 @@ small.lock { color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
 .brief { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 8px; font-size: 13px; line-height: 1.45; }
 .brief > span:first-child { flex: 1 0 100%; color: var(--ink-2); }
 .dock .sides { margin-top: 7px; }
+/* 강화 맞춰 비교: 켜고 끄는 줄 */
+.ui-panel .even { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 7px; padding: 4px 10px; font-size: 13px; text-align: left; }
+.ui-panel .even small { display: block; margin-left: auto; text-align: right; white-space: nowrap; font-size: 12px; color: var(--ink-3); }
+.even i { flex: none; position: relative; width: 30px; height: 17px; border-radius: 9px; background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.25); }
+.even i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 11px; height: 11px; border-radius: 50%; background: var(--ink-3); }
+.even.on i { background: var(--good); }
+.even.on i::after { left: 16px; background: #fff; }
+.even span { flex: none; }
 .pop .btns { position: sticky; bottom: -14px; margin: 10px -14px -14px; padding: 10px 14px 14px; background: linear-gradient(transparent, #1b130e 22%); }
 .dock.short { min-height: 76px; }
 .sgroup { margin-top: 8px; border-radius: 10px; background: color-mix(in srgb, var(--cc) 8%, rgba(0, 0, 0, 0.24)); }

@@ -14,9 +14,12 @@ import { codexBonus } from '../systems/codex';
 import { gemColor, gemName, gemStat, parseGem, returnGems, socketCount } from '../systems/gems';
 import { masteryLevel, powerOf, sidesOf } from '../systems/growth';
 import { regionTag } from '../systems/regional';
-import { affixInfo, formatStat, getBase, itemName, itemStats, statLines, weaponTypeOf } from '../systems/items';
+import { affixInfo, evenedPlus, formatStat, getBase, itemName, itemStats, statLines, transferCost, weaponTypeOf } from '../systems/items';
 import { type DerivedStats, computeStats } from '../systems/progression';
 import { itemIcon, lootHtml } from './icons';
+import { goldHtml } from './parts';
+import { settings } from '../input/controls';
+import { failRefund } from '../systems/services';
 import { ui } from './ui';
 
 export function itemMini(item: Item) {
@@ -60,28 +63,50 @@ export function itemTitle(item: Item) {
   return `<span class="r${item.rarity}">${esc(itemName(item))}</span> <small class="muted">${esc(r.name)} ${esc(kind)} · ${base.tier}단계${base.region ? ` · <span class="region-tag">${esc(regionTag(item.base)!)}</span>` : ''}</small>`;
 }
 
-/** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나 */
-export function statsWith(item: Item): { cur: DerivedStats; next: DerivedStats } {
+/** 같은 부위에 지금 낀 것 (강화가 다를 때만 맞춰 볼 뜻이 있다) */
+function unevenWorn(item: Item): Item | null {
+  const worn = run.save.equip[getBase(item).slot];
+  return worn && worn.uid !== item.uid && worn.plus !== item.plus ? worn : null;
+}
+
+/** 이 아이템으로 바꿔 끼면 능력치가 어떻게 바뀌나. even: 두 장비의 강화를 높은 쪽으로 맞춰서 */
+export function statsWith(item: Item, even = false): { cur: DerivedStats; next: DerivedStats } {
   const slot = getBase(item).slot;
-  const cur = stats();
+  const worn = even ? unevenWorn(item) : null;
   const others = equippedItems().filter((i) => getBase(i).slot !== slot && i.uid !== item.uid);
-  const newWeapon = slot === 'weapon' ? item : run.save.equip.weapon;
-  const mLv = masteryLevel(run.save.mastery[weaponTypeOf(newWeapon)] ?? 0);
-  const eq = [...others, item];
-  const next = computeStats(run.save.level, eq, run.save.skills, mLv, statBonus(codexBonus(run.save.codex), eq, run.save.ember));
-  return { cur, next };
+  const wear = (it: Item) => {
+    const mLv = masteryLevel(run.save.mastery[weaponTypeOf(slot === 'weapon' ? it : run.save.equip.weapon)] ?? 0);
+    const eq = [...others, it];
+    return computeStats(run.save.level, eq, run.save.skills, mLv, statBonus(codexBonus(run.save.codex), eq, run.save.ember));
+  };
+  if (!worn) return { cur: stats(), next: wear(item) };
+  const [a, b] = evenedPlus(worn, item);
+  return { cur: a.plus === worn.plus ? stats() : wear(a), next: wear(b) };
 }
 
 /** 이 아이템으로 바꾸면 전투력이 얼마나 바뀌나 */
-export function powerGain(item: Item): number {
-  const { cur, next } = statsWith(item);
+export function powerGain(item: Item, even = false): number {
+  const { cur, next } = statsWith(item, even);
   return powerOf(next) - powerOf(cur);
+}
+
+/** 켜고 끄는 단추: 강화 맞춰 비교. 두 장비의 강화가 다를 때만 나온다 */
+function evenHtml(item: Item): string {
+  const worn = unevenWorn(item);
+  if (!worn) return '';
+  const on = settings.evenPlus;
+  const top = Math.max(worn.plus, item.plus);
+  // 지금 것이 더 높으면 새 장비로 옮길 수 있다 (대장간)
+  const move = worn.plus > item.plus ? ` · 옮기기 ${goldHtml(transferCost(worn, item, failRefund(run.save.flags)))}` : '로 계산';
+  return `<button class="even ${on ? 'on' : ''}" data-act="even" aria-pressed="${on}"><i></i><span>강화 맞춰 비교</span><small>${on ? `둘 다 +${top}${move}` : `지금 +${worn.plus} · 이것 +${item.plus}`}</small></button>`;
 }
 
 /** 지금 장비와 나란히 비교하는 표 */
 export function deltaHtml(item: Item): string {
   const slot = getBase(item).slot;
-  const { cur, next } = statsWith(item);
+  const { cur, next } = statsWith(item, settings.evenPlus);
+  const worn = settings.evenPlus ? unevenWorn(item) : null;
+  const tag = worn ? ` +${Math.max(worn.plus, item.plus)}` : '';
   const style =
     slot === 'weapon' && weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon)
       ? `<div class="muted small">싸우는 방식이 ${WEAPON_LABEL[weaponTypeOf(item)]}(으)로 변경</div>`
@@ -106,12 +131,12 @@ export function deltaHtml(item: Item): string {
   ];
   const changedRows = rows.map(([k, label, mul]) => ({ label, a: Math.round(cur[k] * mul), b: Math.round(next[k] * mul), pct: mul === 100 ? '%' : '' })).filter((r) => r.a !== r.b);
   const optRows = OPT_KEYS.filter((k) => k !== 'critDmg' && cur.opt[k] !== next.opt[k]).map((k: OptKey) => ({ label: `${STAT_LABEL[k]}${MINUS_STATS.has(k) ? ' 감소' : ''}`, a: cur.opt[k], b: next.opt[k], pct: k === 'killHp' ? '' : '%' }));
-  return `${sidesHtml(cur, next)}<table class="cmp"><tr><th></th><th>지금</th><th>바꾸면</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${[...changedRows, ...optRows].map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
+  return `${sidesHtml(cur, next)}<table class="cmp"><tr><th></th><th>지금${tag}</th><th>바꾸면${tag}</th><th></th></tr>${line('전투력', powerOf(cur), powerOf(next), '', 'pw')}${[...changedRows, ...optRows].map((r) => line(r.label, r.a, r.b, r.pct)).join('')}</table>${style}`;
 }
 
 /** 좁은 목록용 한 줄 비교: 전투력이 얼마나 오르내리나 */
-export function gainTag(item: Item): string {
-  const d = powerGain(item);
+export function gainTag(item: Item, even = false): string {
+  const d = powerGain(item, even);
   if (weaponTypeOf(item) !== weaponTypeOf(run.save.equip.weapon) && getBase(item).slot === 'weapon') return `<span class="gain-tag other">${WEAPON_LABEL[weaponTypeOf(item)]}</span>`;
   return d === 0 ? '<span class="gain-tag">전투력 그대로</span>' : `<span class="gain-tag ${d > 0 ? 'up' : 'down'}">전투력 ${d > 0 ? '▲' : '▼'}${Math.abs(d).toLocaleString('ko-KR')}</span>`;
 }
@@ -134,9 +159,9 @@ export function gemDot(key: string, cls = '') {
 /** 아래 설명 칸의 요약: 이름 · 전투력 차이 · 능력치와 옵션 · 공격/생존/편의 */
 export function itemBrief(item: Item, equipped: boolean): string {
   const lines = statLines(item);
-  const { cur, next } = equipped ? { cur: stats(), next: stats() } : statsWith(item);
-  return `<div class="d-row">${itemBox(item)}<div class="d-main detail-title">${itemTitle(item)}</div>${equipped ? '<span class="gain-tag">장착 중</span>' : gainTag(item)}</div>
-    <div class="brief"><span>${lines.base.map(esc).join(' · ')}</span>${item.affixes.map((a) => affixHtml(a, item.tier, false)).join('')}${item.power ? `<span class="affix hi">★ ${esc(POWER_BY_ID[item.power].name)}</span>` : ''}${socketCount(item) ? `<span class="muted">보석 홈 ${item.gems?.length ?? 0} / ${socketCount(item)}</span>` : ''}</div>${equipped ? '' : sidesHtml(cur, next)}`;
+  const { cur, next } = equipped ? { cur: stats(), next: stats() } : statsWith(item, settings.evenPlus);
+  return `<div class="d-row">${itemBox(item)}<div class="d-main detail-title">${itemTitle(item)}</div>${equipped ? '<span class="gain-tag">장착 중</span>' : gainTag(item, settings.evenPlus)}</div>
+    <div class="brief"><span>${lines.base.map(esc).join(' · ')}</span>${item.affixes.map((a) => affixHtml(a, item.tier, false)).join('')}${item.power ? `<span class="affix hi">★ ${esc(POWER_BY_ID[item.power].name)}</span>` : ''}${socketCount(item) ? `<span class="muted">보석 홈 ${item.gems?.length ?? 0} / ${socketCount(item)}</span>` : ''}</div>${equipped ? '' : `${evenHtml(item)}${sidesHtml(cur, next)}`}`;
 }
 
 /** 아이템 정보 팝업 (창 위에 겹침). 바깥을 누르면 닫힌다 */
@@ -183,7 +208,7 @@ export function itemPopup(item: Item, equipped: boolean, buttons: string): strin
     <div class="pop-head">${itemBox(item)}<div class="detail-title">${itemTitle(item)}</div></div>
     <div class="lines">${lines.base.map((l) => `<div>${esc(l)}</div>`).join('')}${item.affixes.map((a) => `<div>${affixHtml(a, item.tier)}</div>`).join('')}</div>
     ${power}${sockets}${setHtml}
-    ${equipped ? '' : `${vs}${deltaHtml(item)}`}
+    ${equipped ? '' : `${vs}${evenHtml(item)}${deltaHtml(item)}`}
     <div class="btns">${buttons}</div>
   </div></div>`;
 }

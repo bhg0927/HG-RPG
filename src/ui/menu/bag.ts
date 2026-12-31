@@ -6,7 +6,8 @@ import { view, esc, type Actions } from '../panel';
 import { renderMenu } from './index';
 import { SLOTS, SLOT_LABEL, type Slot } from '../../data/items';
 import { SETS, SET_OF_BASE } from '../../data/sets';
-import { INVENTORY_MAX, equip, equippedItems, removeItem, run, stats, unequip } from '../../state/game';
+import { settings } from '../../input/controls';
+import { INVENTORY_MAX, equip, equippedItems, persist, removeItem, run, stats, unequip } from '../../state/game';
 import { setCounts } from '../../systems/build';
 import { powerOf } from '../../systems/growth';
 import { getBase, itemName, weaponTypeOf } from '../../systems/items';
@@ -46,7 +47,7 @@ export function bagTab(acts: Actions): string {
   const order = Object.fromEntries(ORDER.map((sl, i) => [sl, i])) as Record<Slot, number>;
   const shown = s.inventory
     .filter((it) => view.bagFilter === 'all' || getBase(it).slot === view.bagFilter)
-    .map((it) => ({ it, b: getBase(it), gain: powerGain(it) }))
+    .map((it) => ({ it, b: getBase(it), gain: powerGain(it, settings.evenPlus) }))
     .sort((x, y) => order[x.b.slot] - order[y.b.slot] || y.b.tier - x.b.tier || y.it.rarity - x.it.rarity || y.it.plus - x.it.plus);
   const tiles = shown
     .map(
@@ -73,7 +74,7 @@ export function bagTab(acts: Actions): string {
   const full = s.inventory.length >= INVENTORY_MAX;
   const body = `
     ${dollHtml()}
-    <div class="bag-head"><b>${all ? '가방' : `${view.bagFilter === 'weapon' ? '무기' : SLOT_LABEL[view.bagFilter as Slot]} ${shown.length}개`}</b>${all ? `<span class="${full ? 'lack' : ''}">${s.inventory.length} / ${INVENTORY_MAX}${full ? ' 가득 참' : ''}</span>` : '<button data-act="allbag">전체 보기</button>'}<em>${goldHtml(s.gold)}</em></div>
+    <div class="bag-head"><b>${all ? '가방' : `${view.bagFilter === 'weapon' ? '무기' : SLOT_LABEL[view.bagFilter as Slot]} ${shown.length}개`}</b>${all ? `<span class="${full ? 'lack' : ''}">${s.inventory.length} / ${INVENTORY_MAX}${full ? ' 가득 참' : ''}</span>` : '<button data-act="allbag">전체 보기</button>'}${settings.evenPlus ? '<button class="even-on" data-act="even" aria-label="강화 맞춰 비교 끄기">강화 맞춤 ✕</button>' : ''}<em>${goldHtml(s.gold)}</em></div>
     <div class="ui-scroll">${shown.length ? `<div class="grid">${tiles}</div>` : `<div class="empty-note">${s.inventory.length ? '이 부위의 다른 장비 없음' : '텅 빈 가방'}</div>`}
       <p class="note mats">${matsHtml(s.materials)}</p></div>${dock}${pop}`;
   acts.slotpick = (el) => {
@@ -107,6 +108,11 @@ export function bagTab(acts: Actions): string {
     renderMenu();
     // 아래 설명 칸이 커지며 가려졌으면 보이는 곳으로
     document.querySelector('.ui-panel .tile.look')?.scrollIntoView({ block: 'nearest' });
+  };
+  acts.even = () => {
+    settings.evenPlus = !settings.evenPlus;
+    persist();
+    renderMenu();
   };
   acts.noop = () => {};
   acts.equip = (el) => {
